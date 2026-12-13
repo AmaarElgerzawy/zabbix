@@ -1,0 +1,262 @@
+zabbix_export:
+  version: '8.0'
+  media_types:
+    - name: WhatsApp
+      type: WEBHOOK
+      parameters:
+        - name: alert_message
+          value: '{ALERT.MESSAGE}'
+        - name: alert_subject
+          value: '{ALERT.SUBJECT}'
+        - name: api_key
+          value: '<PLACE YOUR EVOLUTION API KEY>'
+        - name: base_url
+          value: '<PLACE EVOLUTION API URL, e.g. http://192.168.1.10:8080>'
+        - name: country_code
+          value: '20'
+        - name: http_proxy
+          value: ''
+        - name: instance
+          value: '<PLACE INSTANCE NAME>'
+        - name: send_to
+          value: '{ALERT.SENDTO}'
+      status: ENABLED
+      attempts: '3'
+      attempt_interval: 10s
+      timeout: 30s
+      script: |
+        var WhatsApp = {
+        	params: {},
+
+        	setParams: function (params) {
+        		['base_url', 'instance', 'send_to'].forEach(function (field) {
+        			if (typeof params[field] !== 'string' || params[field].trim() === ''
+        					|| params[field].indexOf('<PLACE') === 0) {
+        				throw 'Parameter "' + field + '" is not set.';
+        			}
+        		});
+
+        		WhatsApp.params = params;
+        		WhatsApp.params.base_url = params.base_url.trim().replace(/\/+$/, '');
+        	},
+
+        	// Same rules as whatsapp_sender.py normalize_number():
+        	// group JIDs (...@g.us) stay as they are, "00" prefix is dropped,
+        	// a local number starting with "0" gets the country code.
+        	normalizeNumber: function (number) {
+        		number = number.trim();
+
+        		if (number.indexOf('@') !== -1) {
+        			return number;
+        		}
+
+        		var digits = number.replace(/\D/g, ''),
+        			country_code = (WhatsApp.params.country_code || '').replace(/\D/g, '');
+
+        		if (digits.indexOf('00') === 0) {
+        			digits = digits.substring(2);
+        		}
+        		else if (digits.indexOf('0') === 0 && country_code !== '') {
+        			digits = country_code + digits.substring(1);
+        		}
+
+        		if (digits === '') {
+        			throw 'Invalid phone number: "' + number + '".';
+        		}
+
+        		return digits;
+        	},
+
+        	buildText: function (subject, message) {
+        		subject = (subject || '').trim();
+        		message = (message || '').trim();
+
+        		if (subject !== '' && message !== '') {
+        			return '*' + subject + '*\n\n' + message;
+        		}
+
+        		return subject || message;
+        	},
+
+        	sendText: function (number, text) {
+        		var request = new HttpRequest(),
+        			url = WhatsApp.params.base_url + '/message/sendText/' + encodeURIComponent(WhatsApp.params.instance),
+        			body = JSON.stringify({number: number, text: text}),
+        			response,
+        			status;
+
+        		request.addHeader('Content-Type: application/json');
+
+        		if (typeof WhatsApp.params.api_key === 'string' && WhatsApp.params.api_key !== '') {
+        			request.addHeader('apikey: ' + WhatsApp.params.api_key);
+        		}
+
+        		if (typeof WhatsApp.params.http_proxy === 'string' && WhatsApp.params.http_proxy.trim() !== '') {
+        			request.setProxy(WhatsApp.params.http_proxy.trim());
+        		}
+
+        		Zabbix.log(4, '[ WhatsApp Webhook ] Sending to ' + number + ' via ' + url);
+
+        		response = request.post(url, body);
+        		status = request.getStatus();
+
+        		if (status !== 200 && status !== 201) {
+        			throw number + ': HTTP ' + status + ': ' + String(response).substring(0, 300);
+        		}
+        	}
+        };
+
+        try {
+        	var params = JSON.parse(value),
+        		recipients,
+        		text,
+        		failed = [];
+
+        	WhatsApp.setParams(params);
+
+        	recipients = params.send_to.split(/[,;]/)
+        		.map(function (item) { return item.trim(); })
+        		.filter(function (item) { return item !== ''; });
+
+        	if (recipients.length === 0) {
+        		throw 'No recipient in "Send to".';
+        	}
+
+        	text = WhatsApp.buildText(params.alert_subject, params.alert_message);
+
+        	if (text === '') {
+        		throw 'Subject and message are both empty.';
+        	}
+
+        	recipients.forEach(function (recipient) {
+        		try {
+        			WhatsApp.sendText(WhatsApp.normalizeNumber(recipient), text);
+        		}
+        		catch (error) {
+        			failed.push(String(error));
+        		}
+        	});
+
+        	if (failed.length > 0) {
+        		throw failed.join('; ');
+        	}
+
+        	return 'OK';
+        }
+        catch (error) {
+        	Zabbix.log(3, '[ WhatsApp Webhook ] Notification failed: ' + error);
+        	throw 'Sending failed: ' + error;
+        }
+      description: |
+        Sends notifications to WhatsApp through Evolution API.
+
+        Setup:
+        1. Import this media type, open it and fill in the parameters:
+        - base_url: Evolution API address, e.g. http://192.168.1.10:8080
+        - api_key: Evolution API key
+        - instance: Evolution API instance name
+        - country_code: prefix for local numbers that start with 0 (20 = Egypt)
+        - http_proxy: optional, leave empty if not needed
+
+        2. In the user's "Media" tab, add type "WhatsApp" and put the phone number in "Send to", e.g. 201012345678 or 01012345678. Several numbers can be separated by commas. A group ID (...@g.us) works too.
+
+        3. Enable an action that sends to this user (e.g. "Report problems to Zabbix administrators").
+      message_templates:
+        - event_source: TRIGGERS
+          operation_mode: PROBLEM
+          subject: 'Problem: {EVENT.NAME}'
+          message: |
+            Problem started at {EVENT.TIME} on {EVENT.DATE}
+            Problem name: {EVENT.NAME}
+            Host: {HOST.NAME}
+            Severity: {EVENT.SEVERITY}
+            Operational data: {EVENT.OPDATA}
+            Original problem ID: {EVENT.ID}
+            {TRIGGER.URL}
+        - event_source: TRIGGERS
+          operation_mode: RECOVERY
+          subject: 'Resolved in {EVENT.DURATION}: {EVENT.NAME}'
+          message: |
+            Problem has been resolved in {EVENT.DURATION} at {EVENT.RECOVERY.TIME} on {EVENT.RECOVERY.DATE}
+            Problem name: {EVENT.NAME}
+            Host: {HOST.NAME}
+            Severity: {EVENT.SEVERITY}
+            Original problem ID: {EVENT.ID}
+            {TRIGGER.URL}
+        - event_source: TRIGGERS
+          operation_mode: UPDATE
+          subject: 'Updated problem in {EVENT.AGE}: {EVENT.NAME}'
+          message: |
+            {USER.FULLNAME} {EVENT.UPDATE.ACTION} problem at {EVENT.UPDATE.DATE} {EVENT.UPDATE.TIME}.
+            {EVENT.UPDATE.MESSAGE}
+
+            Current problem status is {EVENT.STATUS}, age is {EVENT.AGE}, acknowledged: {EVENT.ACK.STATUS}.
+        - event_source: DISCOVERY
+          operation_mode: PROBLEM
+          subject: 'Discovery: {DISCOVERY.DEVICE.STATUS} {DISCOVERY.DEVICE.IPADDRESS}'
+          message: |
+            Discovery rule: {DISCOVERY.RULE.NAME}
+
+            Device IP: {DISCOVERY.DEVICE.IPADDRESS}
+            Device DNS: {DISCOVERY.DEVICE.DNS}
+            Device status: {DISCOVERY.DEVICE.STATUS}
+            Device uptime: {DISCOVERY.DEVICE.UPTIME}
+
+            Device service name: {DISCOVERY.SERVICE.NAME}
+            Device service port: {DISCOVERY.SERVICE.PORT}
+            Device service status: {DISCOVERY.SERVICE.STATUS}
+            Device service uptime: {DISCOVERY.SERVICE.UPTIME}
+        - event_source: AUTOREGISTRATION
+          operation_mode: PROBLEM
+          subject: 'Autoregistration: {HOST.HOST}'
+          message: |
+            Host name: {HOST.HOST}
+            Host IP: {HOST.IP}
+            Agent port: {HOST.PORT}
+        - event_source: INTERNAL
+          operation_mode: PROBLEM
+          subject: '[{EVENT.STATUS}] {EVENT.NAME}'
+          message: |
+            Problem started at {EVENT.TIME} on {EVENT.DATE}
+            Problem name: {EVENT.NAME}
+            Host: {HOST.NAME}
+            Original problem ID: {EVENT.ID}
+        - event_source: INTERNAL
+          operation_mode: RECOVERY
+          subject: '[{EVENT.STATUS}] {EVENT.NAME}'
+          message: |
+            Problem has been resolved in {EVENT.DURATION} at {EVENT.RECOVERY.TIME} on {EVENT.RECOVERY.DATE}
+            Problem name: {EVENT.NAME}
+            Host: {HOST.NAME}
+            Original problem ID: {EVENT.ID}
+        - event_source: SERVICE
+          operation_mode: PROBLEM
+          subject: 'Service "{SERVICE.NAME}" problem: {EVENT.NAME}'
+          message: |
+            Service problem started at {EVENT.TIME} on {EVENT.DATE}
+            Service problem name: {EVENT.NAME}
+            Service: {SERVICE.NAME}
+            Severity: {EVENT.SEVERITY}
+            Original problem ID: {EVENT.ID}
+            Service description: {SERVICE.DESCRIPTION}
+
+            {SERVICE.ROOTCAUSE}
+        - event_source: SERVICE
+          operation_mode: RECOVERY
+          subject: 'Service "{SERVICE.NAME}" resolved in {EVENT.DURATION}: {EVENT.NAME}'
+          message: |
+            Service "{SERVICE.NAME}" has been resolved at {EVENT.RECOVERY.TIME} on {EVENT.RECOVERY.DATE}
+            Problem name: {EVENT.NAME}
+            Problem duration: {EVENT.DURATION}
+            Severity: {EVENT.SEVERITY}
+            Original problem ID: {EVENT.ID}
+            Service description: {SERVICE.DESCRIPTION}
+        - event_source: SERVICE
+          operation_mode: UPDATE
+          subject: 'Changed "{SERVICE.NAME}" service status to {EVENT.UPDATE.SEVERITY} in {EVENT.AGE}'
+          message: |
+            Changed "{SERVICE.NAME}" service status to {EVENT.UPDATE.SEVERITY} at {EVENT.UPDATE.DATE} {EVENT.UPDATE.TIME}.
+            Current problem age is {EVENT.AGE}.
+            Service description: {SERVICE.DESCRIPTION}
+
+            {SERVICE.ROOTCAUSE}
