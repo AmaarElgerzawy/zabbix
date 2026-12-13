@@ -144,7 +144,6 @@
 #define ZBX_PROTO_TAG_PRIVPROTOCOL		"privprotocol"
 #define ZBX_PROTO_TAG_CONTEXTNAME		"contextname"
 #define ZBX_PROTO_TAG_MAX_REPS			"max_repetitions"
-#define ZBX_PROTO_TAG_RETRIES			"retries"
 #define ZBX_PROTO_TAG_IPMI_SENSOR		"ipmi_sensor"
 #define ZBX_PROTO_TAG_TIMEOUT			"timeout"
 #define ZBX_PROTO_TAG_URL			"url"
@@ -156,10 +155,6 @@
 #define ZBX_PROTO_TAG_SSL_CERT_FILE		"ssl_cert_file"
 #define ZBX_PROTO_TAG_SSL_KEY_FILE		"ssl_key_file"
 #define ZBX_PROTO_TAG_SSL_KEY_PASSWORD		"ssl_key_password"
-#define ZBX_PROTO_TAG_QUERY			"query"
-#define ZBX_PROTO_TAG_TIME_SHIFT		"time_shift"
-#define ZBX_PROTO_TAG_LOOKBACK_LIMIT		"lookback_limit"
-#define ZBX_PROTO_TAG_GRANULARITY		"granularity"
 #define ZBX_PROTO_TAG_MAINTENANCE_STATUS	"maintenance_status"
 #define ZBX_PROTO_TAG_MAINTENANCE_TYPE		"maintenance_type"
 #define ZBX_PROTO_TAG_IPMI_AUTHTYPE		"ipmi_authtype"
@@ -220,27 +215,9 @@
 #define ZBX_PROTO_TAG_DEL_HOSTPROXYIDS		"del_hostproxyids"
 #define ZBX_PROTO_TAG_RESET			"reset"
 #define ZBX_PROTO_TAG_VARIANT			"variant"
-#define ZBX_PROTO_TAG_ACKNOWLEDGE		"acknowledge"
-#define ZBX_PROTO_TAG_UNACKNOWLEDGE		"unacknowledge"
-#define ZBX_PROTO_TAG_UNSUPPRESS		"unsuppress"
-#define ZBX_PROTO_TAG_OLD			"old"
-#define ZBX_PROTO_TAG_NEW			"new"
-#define ZBX_PROTO_TAG_TIME			"time"
-#define ZBX_PROTO_TAG_CLOSE			"close"
-#define ZBX_PROTO_TAG_CAUSE			"cause"
-#define ZBX_PROTO_TAG_SYMPTOM			"symptom"
 #define ZBX_PROTO_TAG_AUTH			"auth"
 #define ZBX_PROTO_TAG_LEASE_DURATION		"lease_duration"
 #define ZBX_PROTO_TAG_PREPROC			"preproc"
-#define ZBX_PROTO_TAG_PROXY_SECRETS_PROVIDER	"proxy_secrets_provider"
-#define ZBX_PROTO_TAG_WAIT_TIME			"wait_time"
-#define ZBX_PROTO_TAG_IDLE_TIME			"idle_time"
-#define ZBX_PROTO_TAG_CONN_PROVIDED		"connections_provided"
-#define ZBX_PROTO_TAG_IDLE_TIMEOUT		"idle_timeout"
-#define ZBX_PROTO_TAG_MAX_IDLE			"max_idle"
-#define ZBX_PROTO_TAG_MAX_OPEN			"max_open"
-#define ZBX_PROTO_TAG_CEP_RULEID		"cep_ruleid"
-
 
 #define ZBX_PROTO_VALUE_FAILED		"failed"
 #define ZBX_PROTO_VALUE_SUCCESS		"success"
@@ -273,11 +250,6 @@
 #define ZBX_PROTO_VALUE_ZABBIX_ALERT_SEND	"alert.send"
 #define ZBX_PROTO_VALUE_ZABBIX_ITEM_TEST	"item.test"
 #define ZBX_PROTO_VALUE_EXPRESSIONS_EVALUATE	"expressions.evaluate"
-#define ZBX_PROTO_VALUE_DEVICE_INIT		"device.init"
-#define ZBX_PROTO_VALUE_DEVICE_OFFBOARD		"device.offboard"
-#define ZBX_PROTO_VALUE_DEVICE_DEACTIVATE	"device.deactivate"
-#define ZBX_PROTO_VALUE_DEVICE_NOTIFY		"device.notify"
-#define ZBX_PROTO_VALUE_MEDIA_TEST		"media.test"
 
 #define ZBX_PROTO_VALUE_HISTORY_UPLOAD_ENABLED	"enabled"
 #define ZBX_PROTO_VALUE_HISTORY_UPLOAD_DISABLED	"disabled"
@@ -290,8 +262,6 @@
 #define ZBX_PROTO_VALUE_SUPPRESSION_UNSUPPRESS	"unsuppress"
 
 #define ZBX_PROTO_VALUE_TRUE			"true"
-
-#define ZBX_PROTO_VALUE_CEP_RULE_RESET		"cep.rule.reset"
 
 typedef enum
 {
@@ -344,13 +314,12 @@ const char	*zbx_json_strerror(void);
 void	zbx_json_init(struct zbx_json *j, size_t allocate);
 void	zbx_json_initarray(struct zbx_json *j, size_t allocate);
 void	zbx_json_init_with(struct zbx_json *j, const char *src, size_t len);
-void	zbx_json_reset(struct zbx_json *j);
-void	zbx_json_reset_array(struct zbx_json *j);
+void	zbx_json_clean(struct zbx_json *j);
 void	zbx_json_free(struct zbx_json *j);
 void	zbx_json_addobject(struct zbx_json *j, const char *name);
 void	zbx_json_addarray(struct zbx_json *j, const char *name);
 void	zbx_json_addstring(struct zbx_json *j, const char *name, const char *string, zbx_json_type_t type);
-size_t	zbx_json_addstring_limit(struct zbx_json *j, const char *name, const char *string, zbx_json_type_t type,
+size_t	zbx_json_addstring_limit( struct zbx_json *j, const char *name, const char *string, zbx_json_type_t type,
 		size_t max_size);
 void	zbx_json_adduint64(struct zbx_json *j, const char *name, zbx_uint64_t value);
 void	zbx_json_addint64(struct zbx_json *j, const char *name, zbx_int64_t value);
@@ -366,8 +335,6 @@ const char	*zbx_json_next_value(const struct zbx_json_parse *jp, const char *p, 
 const char	*zbx_json_next_value_dyn(const struct zbx_json_parse *jp, const char *p, char **string,
 		size_t *string_alloc, zbx_json_type_t *type);
 const char	*zbx_json_pair_next(const struct zbx_json_parse *jp, const char *p, char *name, size_t len);
-const char	*zbx_json_pair_next_dyn(const struct zbx_json_parse *jp, const char *p, char **name,
-		size_t *name_alloc);
 const char	*zbx_json_pair_by_name(const struct zbx_json_parse *jp, const char *name);
 int		zbx_json_value_by_name(const struct zbx_json_parse *jp, const char *name, char *string, size_t len,
 		zbx_json_type_t *type);
@@ -381,10 +348,8 @@ const char	*zbx_json_decodevalue(const char *p, char *string, size_t size, zbx_j
 const char	*zbx_json_decodevalue_dyn(const char *p, char **string, size_t *string_alloc, zbx_json_type_t *type);
 void		zbx_json_escape(char **string);
 int		zbx_json_open_path(const struct zbx_json_parse *jp, const char *path, struct zbx_json_parse *out);
-char		*zbx_json_raw_value_by_path_dyn(const struct zbx_json_parse *jp, const char *path);
 zbx_json_type_t	zbx_json_valuetype(const char *p);
 struct zbx_json	*zbx_json_clone(const struct zbx_json *src);
-void	zbx_json_copy(struct zbx_json *dst, const struct zbx_json *src);
 
 /* jsonpath support */
 
@@ -432,27 +397,18 @@ typedef struct zbx_jsonpath_index zbx_jsonpath_index_t;
 
 int	zbx_jsonpath_compile(const char *path, zbx_jsonpath_t *jsonpath);
 int	zbx_jsonpath_query(const struct zbx_json_parse *jp, const char *path, char **output);
+int	zbx_jsonobj_query_ext(zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path, char **output);
 void	zbx_jsonpath_clear(zbx_jsonpath_t *jsonpath);
 
 zbx_jsonpath_index_t	*zbx_jsonpath_index_create(char **error);
 void	zbx_jsonpath_index_free(zbx_jsonpath_index_t *index);
 
-void	zbx_jsonobj_init(zbx_jsonobj_t *obj);
 int	zbx_jsonobj_open(const char *data, zbx_jsonobj_t *obj);
 void	zbx_jsonobj_clear(zbx_jsonobj_t *obj);
-int	zbx_jsonobj_query(const zbx_jsonobj_t *obj, const char *path, char **output);
-int	zbx_jsonobj_query_ext(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path, char **output);
-int	zbx_jsonobj_to_string(char **str, size_t *str_alloc, size_t *str_offset, const zbx_jsonobj_t *obj);
-zbx_jsonobj_t	*zbx_jsonobj_get_value(const zbx_jsonobj_t *obj, const char *name);
+int	zbx_jsonobj_query(zbx_jsonobj_t *obj, const char *path, char **output);
+int	zbx_jsonobj_to_string(char **str, size_t *str_alloc, size_t *str_offset, zbx_jsonobj_t *obj);
 void	zbx_jsonobj_remove_value(zbx_jsonobj_t *obj, const char *name);
-int	zbx_json_validate_ext(const char *start, char **error);
-int	zbx_jsonobj_query_vector_str(const zbx_jsonobj_t *obj, const char *path, zbx_vector_str_t *output);
-int	zbx_jsonobj_query_ext_vector_str(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path,
-		zbx_vector_str_t *output);
-int	zbx_jsonobj_query_ext_precompiled_vector_str(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index,
-		zbx_jsonpath_t *jsonpath, zbx_vector_str_t *output);
-int	zbx_jsonobj_query_precompiled_vector_str(const zbx_jsonobj_t *obj, zbx_jsonpath_t *jsonpath,
-		zbx_vector_str_t *output);
 
+zbx_jsonobj_t *zbx_jsonobj_get_value(zbx_jsonobj_t *obj, const char *name);
 
 #endif /* ZABBIX_ZJSON_H */

@@ -177,9 +177,6 @@ try
 	findElementStrict(browser,"xpath", "//li[@id='config' and @class='has-submenu is-expanded']");
 
 	clickElement(browser, "link text", "Hosts");
-
-	Zabbix.sleep(1000); // Hosts is clicked and datatable is loaded
-
 	clickElement(browser, "xpath", "//input[@id='all_hosts']");
 	clickElement(browser, "xpath", "//button[text()='Disable']");
 
@@ -238,17 +235,12 @@ try
 		Zabbix.log(3, "finished navigation");
 
 		browser2.setElementWaitTimeout(3000);
+		browser2.setScriptTimeout(15000);
 		findElementStrict(browser2, "xpath", "//div[@class='dashboard is-ready']");
 
 		browser2.setElementWaitTimeout(0);
 
-		try {
-			findElementStrict(browser2, "xpath", "//div[@class='no-data-message']");
-		}
-		catch (error) {
-			Zabbix.log(5, "screenshot: " + browser2.getScreenshot());
-			throw error;
-		}
+		findElementStrict(browser2, "xpath", "//div[@class='no-data-message']");
 
 		browser2.setElementWaitTimeout(3000);
 
@@ -262,7 +254,7 @@ try
 		el = findElementStrict(browser2, "xpath", "//input[@id='url']");
 		el.sendKeys(parameters.url + "zabbix.php?action=queue.overview");
 
-		clickElement(browser2, "xpath", "//button[@class='js-button-submit']");
+		clickElement(browser2, "xpath", "//button[@class='dialogue-widget-save']");
 
 		el = findElementStrict(browser2, "xpath", "//iframe");
 		browser2.switchFrame(el);
@@ -285,7 +277,7 @@ try
 		el = browser2.findElement("link text", "Sign out");
 
 		Zabbix.log(3, "collect performance entries");
-		browser2.collectPerfEntries();	// only collect, dashboard performance entries are too big to fit into history table
+		browser2.collectPerfEntries();
 
 		try
 		{
@@ -327,9 +319,6 @@ try
 	}
 	catch (error)
 	{
-		if (null !== browser2.getError())
-			browser.setError(browser2.getError());
-
 		throw error;
 	}
 
@@ -428,6 +417,7 @@ catch (err)
 }
 
 result = browser.getResult();
+result.browserDashboard = browserDashboardResult;
 
 Zabbix.log(3, "finished");
 return JSON.stringify(result);

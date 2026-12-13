@@ -217,8 +217,7 @@ class Script {
 			confirmation
 		}, {
 			dialogueid: 'script-userinput-form',
-			dialogue_class: 'modal-popup-small',
-			position: Overlay.prototype.POSITION_CENTER,
+			dialogue_class: 'modal-popup-small position-middle',
 			trigger_element
 		});
 
@@ -320,7 +319,7 @@ class Script {
 			const overlay = overlayDialogue({
 				title: dialogue_title,
 				content: content.outerHTML,
-				class: 'modal-popup modal-popup-small',
+				class: 'modal-popup modal-popup-small position-middle',
 				buttons: [
 					{
 						title: t('Cancel'),
@@ -336,13 +335,10 @@ class Script {
 						action: resolve
 					}
 				]
-			}, {
-				position: Overlay.prototype.POSITION_CENTER,
-				trigger_element
-			});
+			}, trigger_element);
 
 			// Display the close button after the screen reader announces the dialog title.
-			overlay.$dialogue.$head.$close_button.show();
+			overlay.$dialogue.$close_btn.show();
 		});
 	}
 

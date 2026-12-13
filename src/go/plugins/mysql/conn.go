@@ -47,18 +47,22 @@ type MyConn struct {
 
 // ConnManager is thread-safe structure for manage connections.
 type ConnManager struct {
-	connectionsMu sync.Mutex
-	connections   map[connKey]*MyConn
-	keepAlive     time.Duration
-	Destroy       context.CancelFunc
-	queryStorage  yarn.Yarn
-	log           log.Logger
+	connectionsMu  sync.Mutex
+	connections    map[connKey]*MyConn
+	keepAlive      time.Duration
+	connectTimeout time.Duration
+	callTimeout    time.Duration
+	Destroy        context.CancelFunc
+	queryStorage   yarn.Yarn
+	log            log.Logger
 }
 
 type connectionManagerOptions struct {
-	keepAlive    time.Duration
-	queryStorage yarn.Yarn
-	logger       log.Logger
+	keepAlive      time.Duration
+	connectTimeout time.Duration
+	callTimeout    time.Duration
+	queryStorage   yarn.Yarn
+	logger         log.Logger
 }
 
 type connKey struct {
@@ -109,11 +113,13 @@ func NewConnManager(options *connectionManagerOptions) *ConnManager {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	connMgr := &ConnManager{
-		connections:  make(map[connKey]*MyConn),
-		keepAlive:    options.keepAlive,
-		Destroy:      cancel, // Destroy stops originated goroutines and closes connections.
-		queryStorage: options.queryStorage,
-		log:          options.logger,
+		connections:    make(map[connKey]*MyConn),
+		keepAlive:      options.keepAlive,
+		connectTimeout: options.connectTimeout,
+		callTimeout:    options.callTimeout,
+		Destroy:        cancel, // Destroy stops originated goroutines and closes connections.
+		queryStorage:   options.queryStorage,
+		log:            options.logger,
 	}
 
 	go connMgr.housekeeper(ctx)
@@ -122,7 +128,7 @@ func NewConnManager(options *connectionManagerOptions) *ConnManager {
 }
 
 // GetConnection returns an existing connection or creates a new one.
-func (c *ConnManager) GetConnection(u *uri.URI, params map[string]string, connectionTimeout int) (*MyConn, error) {
+func (c *ConnManager) GetConnection(u *uri.URI, params map[string]string) (*MyConn, error) {
 	ck := createConnKey(u, params)
 
 	conn := c.getConn(ck)
@@ -136,7 +142,7 @@ func (c *ConnManager) GetConnection(u *uri.URI, params map[string]string, connec
 
 	c.log.Tracef("creating new connection for host: %s", u.Host())
 
-	conn, err := c.create(ck, connectionTimeout)
+	conn, err := c.create(ck)
 	if err != nil {
 		return nil, err
 	}
@@ -204,9 +210,7 @@ func (c *ConnManager) housekeeper(ctx context.Context) {
 }
 
 // create creates a new connection with given credentials.
-//
-//nolint:gocritic // we'll leave this for the refactor.
-func (c *ConnManager) create(ck connKey, connectionTimeout int) (*MyConn, error) {
+func (c *ConnManager) create(ck connKey) (*MyConn, error) {
 	details, err := getTLSDetails(ck)
 	if err != nil {
 		return nil, err
@@ -217,7 +221,7 @@ func (c *ConnManager) create(ck connKey, connectionTimeout int) (*MyConn, error)
 		return nil, errs.Wrap(err, "failed to get TLS config")
 	}
 
-	config, err := getMySQLConfig(&ck.uri, tlsConfig, connectionTimeout)
+	config, err := getMySQLConfig(&ck.uri, tlsConfig, c.connectTimeout, c.callTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -274,14 +278,16 @@ func (c *ConnManager) setConn(ck connKey, conn *MyConn) *MyConn {
 func getMySQLConfig(
 	u *uri.URI,
 	tlsConfig *tls.Config,
-	connectionTimeout int,
+	connectTimeout,
+	callTimeout time.Duration,
 ) (*mysql.Config, error) {
 	config := mysql.NewConfig()
 	config.User = u.User()
 	config.Passwd = u.Password()
 	config.Net = u.Scheme()
 	config.Addr = u.Addr()
-	config.Timeout = time.Duration(connectionTimeout) * time.Second
+	config.Timeout = connectTimeout
+	config.ReadTimeout = callTimeout
 	config.InterpolateParams = true
 
 	if tlsConfig == nil {

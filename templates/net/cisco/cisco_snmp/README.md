@@ -11,7 +11,7 @@
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -20,7 +20,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -32,29 +32,28 @@ Refer to the vendor documentation.
 |----|-----------|-------|
 |{$MEMORY.UTIL.MAX}||`90`|
 |{$CPU.UTIL.CRIT}||`90`|
-|{$TEMP_CRIT_LOW}|<p>Critical threshold for low temperature.</p>|`5`|
-|{$TEMP_WARN}|<p>Warning threshold for temperature.</p>|`50`|
-|{$TEMP_CRIT}|<p>Critical threshold for temperature.</p>|`60`|
-|{$TEMP_WARN:"CPU"}|<p>Warning threshold for CPU temperature.</p>|`70`|
-|{$TEMP_CRIT:"CPU"}|<p>Critical threshold for CPU temperature.</p>|`75`|
-|{$TEMP_WARN_STATUS}|<p>Value indicating the state when the temperature is in the warning condition.</p>|`2`|
-|{$TEMP_CRIT_STATUS}|<p>Value indicating the state when the temperature is in critical condition.</p>|`3`|
-|{$TEMP_DISASTER_STATUS}|<p>Value indicating the state when the temperature is in disaster condition.</p>|`4`|
-|{$PSU_WARN_STATUS:"warning"}|<p>Value indicating the PSU status for the warning condition.</p>|`2`|
-|{$PSU_CRIT_STATUS:"critical"}|<p>Value indicating the PSU status for the critical condition.</p>|`3`|
-|{$PSU_CRIT_STATUS:"shutdown"}|<p>Value indicating the PSU status for the shutdown condition.</p>|`4`|
-|{$PSU_WARN_STATUS:"notFunctioning"}|<p>Value indicating the PSU status for the not-functioning condition.</p>|`6`|
-|{$FAN_WARN_STATUS:"warning"}|<p>Value indicating the FAN status for the warning condition.</p>|`2`|
-|{$FAN_CRIT_STATUS:"critical"}|<p>Value indicating the FAN status for the critical condition.</p>|`3`|
-|{$FAN_CRIT_STATUS:"shutdown"}|<p>Value indicating the FAN status for the shutdown condition.</p>|`4`|
-|{$FAN_WARN_STATUS:"notFunctioning"}|<p>Value indicating the FAN status for the not-functioning condition.</p>|`6`|
+|{$TEMP_CRIT}||`60`|
+|{$TEMP_CRIT_LOW}||`5`|
+|{$TEMP_WARN}||`50`|
+|{$TEMP_CRIT:"CPU"}||`75`|
+|{$TEMP_WARN:"CPU"}||`70`|
+|{$TEMP_WARN_STATUS}||`2`|
+|{$TEMP_CRIT_STATUS}||`3`|
+|{$TEMP_DISASTER_STATUS}||`4`|
+|{$PSU_CRIT_STATUS:"critical"}||`3`|
+|{$PSU_CRIT_STATUS:"shutdown"}||`4`|
+|{$PSU_WARN_STATUS:"warning"}||`2`|
+|{$PSU_WARN_STATUS:"notFunctioning"}||`6`|
+|{$FAN_CRIT_STATUS:"critical"}||`3`|
+|{$FAN_CRIT_STATUS:"shutdown"}||`4`|
+|{$FAN_WARN_STATUS:"warning"}||`2`|
+|{$FAN_WARN_STATUS:"notFunctioning"}||`6`|
 |{$SNMP.TIMEOUT}|<p>Time interval for the SNMP availability trigger.</p>|`5m`|
-|{$SNMP.UPTIME.WARN}|<p>Uptime threshold above which the "Host has been restarted" problem auto-resolves.</p>|`10m`|
 |{$ICMP_LOSS_WARN}|<p>Warning threshold of ICMP packet loss in %.</p>|`20`|
 |{$ICMP_RESPONSE_TIME_WARN}|<p>Warning threshold of the average ICMP response time in seconds.</p>|`0.15`|
-|{$IFCONTROL}|<p>Link status trigger will be fired only for interfaces where the context macro equals "1".</p>|`1`|
-|{$IF.UTIL.MAX}|<p>Used as a threshold in the interface utilization trigger.</p>|`90`|
 |{$IF.ERRORS.WARN}|<p>Warning threshold of error packet rate. Can be used with interface name as context.</p>|`2`|
+|{$IF.UTIL.MAX}|<p>Used as a threshold in the interface utilization trigger.</p>|`90`|
+|{$IFCONTROL}|<p>Link status trigger will be fired only for interfaces where the context macro equals "1".</p>|`1`|
 |{$NET.IF.IFNAME.MATCHES}|<p>Used for network interface discovery. Can be overridden on the host or linked template level.</p>|`^.*$`|
 |{$NET.IF.IFNAME.NOT_MATCHES}|<p>Filters out `loopbacks`, `nulls`, docker `veth` links and `docker0 bridge` by default.</p>|`Macro too long. Please see the template.`|
 |{$NET.IF.IFOPERSTATUS.MATCHES}|<p>Used for network interface discovery. Can be overridden on the host or linked template level.</p>|`^.*$`|
@@ -102,7 +101,7 @@ Refer to the vendor documentation.
 |----|-----------|----------|--------|--------------------------------|
 |Cisco IOS: Device has been replaced|<p>Device serial number has changed. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS by SNMP/system.hw.serialnumber,#1)<>last(/Cisco IOS by SNMP/system.hw.serialnumber,#2) and length(last(/Cisco IOS by SNMP/system.hw.serialnumber))>0`|Info|**Manual close**: Yes|
 |Cisco IOS: Operating system description has changed|<p>The description of the operating system has changed. Possible reasons are that the system has been updated or replaced. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS by SNMP/system.sw.os[sysDescr.0],#1)<>last(/Cisco IOS by SNMP/system.sw.os[sysDescr.0],#2) and length(last(/Cisco IOS by SNMP/system.sw.os[sysDescr.0]))>0`|Info|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: System name has changed</li></ul>|
-|Cisco IOS: Host has been restarted|<p>The uptime counter has decreased, which indicates that the host has been restarted.<br>A decrease is ignored if the previous value was close enough to the 32-bit SNMP counter limit (2^32 hundredths of a second, about 497 days) for the counter to have wrapped between the two readings.<br>The problem is resolved automatically once uptime exceeds {$SNMP.UPTIME.WARN}.</p>|`(last(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])>0 and change(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])<0 and last(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0],#2)<42949672.96-(lastclock(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])-lastclock(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0],#2))) or (last(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])=0 and change(/Cisco IOS by SNMP/system.net.uptime[sysUpTime.0])<0 and last(/Cisco IOS by SNMP/system.net.uptime[sysUpTime.0],#2)<42949672.96-(lastclock(/Cisco IOS by SNMP/system.net.uptime[sysUpTime.0])-lastclock(/Cisco IOS by SNMP/system.net.uptime[sysUpTime.0],#2)))`|Warning|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: No SNMP data collection</li></ul>|
+|Cisco IOS: Host has been restarted|<p>Uptime is less than 10 minutes.</p>|`(last(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])>0 and last(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])<10m) or (last(/Cisco IOS by SNMP/system.hw.uptime[hrSystemUptime.0])=0 and last(/Cisco IOS by SNMP/system.net.uptime[sysUpTime.0])<10m)`|Warning|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: No SNMP data collection</li></ul>|
 |Cisco IOS: System name has changed|<p>The name of the system has changed. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS by SNMP/system.name,#1)<>last(/Cisco IOS by SNMP/system.name,#2) and length(last(/Cisco IOS by SNMP/system.name))>0`|Info|**Manual close**: Yes|
 |Cisco IOS: No SNMP data collection|<p>SNMP is not available for polling. Please check device connectivity and SNMP settings.</p>|`max(/Cisco IOS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0`|Warning|**Depends on**:<br><ul><li>Cisco IOS: Unavailable by ICMP ping</li></ul>|
 |Cisco IOS: Unavailable by ICMP ping|<p>Last three attempts returned timeout. Please check device connectivity.</p>|`max(/Cisco IOS by SNMP/icmpping,#3)=0`|High||
@@ -279,7 +278,7 @@ This template is designed for the effortless deployment of Cisco IOS versions 12
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -288,7 +287,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -300,29 +299,28 @@ Refer to the vendor documentation.
 |----|-----------|-------|
 |{$MEMORY.UTIL.MAX}||`90`|
 |{$CPU.UTIL.CRIT}||`90`|
-|{$TEMP_CRIT_LOW}|<p>Critical threshold for low temperature.</p>|`5`|
-|{$TEMP_WARN}|<p>Warning threshold for temperature.</p>|`50`|
-|{$TEMP_CRIT}|<p>Critical threshold for temperature.</p>|`60`|
-|{$TEMP_WARN:"CPU"}|<p>Warning threshold for CPU temperature.</p>|`70`|
-|{$TEMP_CRIT:"CPU"}|<p>Critical threshold for CPU temperature.</p>|`75`|
-|{$TEMP_WARN_STATUS}|<p>Value indicating the state when the temperature is in the warning condition.</p>|`2`|
-|{$TEMP_CRIT_STATUS}|<p>Value indicating the state when the temperature is in critical condition.</p>|`3`|
-|{$TEMP_DISASTER_STATUS}|<p>Value indicating the state when the temperature is in disaster condition.</p>|`4`|
-|{$PSU_WARN_STATUS:"warning"}|<p>Value indicating the PSU status for the warning condition.</p>|`2`|
-|{$PSU_CRIT_STATUS:"critical"}|<p>Value indicating the PSU status for the critical condition.</p>|`3`|
-|{$PSU_CRIT_STATUS:"shutdown"}|<p>Value indicating the PSU status for the shutdown condition.</p>|`4`|
-|{$PSU_WARN_STATUS:"notFunctioning"}|<p>Value indicating the PSU status for the not-functioning condition.</p>|`6`|
-|{$FAN_WARN_STATUS:"warning"}|<p>Value indicating the FAN status for the warning condition.</p>|`2`|
-|{$FAN_CRIT_STATUS:"critical"}|<p>Value indicating the FAN status for the critical condition.</p>|`3`|
-|{$FAN_CRIT_STATUS:"shutdown"}|<p>Value indicating the FAN status for the shutdown condition.</p>|`4`|
-|{$FAN_WARN_STATUS:"notFunctioning"}|<p>Value indicating the FAN status for the not-functioning condition.</p>|`6`|
+|{$TEMP_CRIT}||`60`|
+|{$TEMP_CRIT_LOW}||`5`|
+|{$TEMP_WARN}||`50`|
+|{$TEMP_CRIT:"CPU"}||`75`|
+|{$TEMP_WARN:"CPU"}||`70`|
+|{$TEMP_WARN_STATUS}||`2`|
+|{$TEMP_CRIT_STATUS}||`3`|
+|{$TEMP_DISASTER_STATUS}||`4`|
+|{$PSU_CRIT_STATUS:"critical"}||`3`|
+|{$PSU_CRIT_STATUS:"shutdown"}||`4`|
+|{$PSU_WARN_STATUS:"warning"}||`2`|
+|{$PSU_WARN_STATUS:"notFunctioning"}||`6`|
+|{$FAN_CRIT_STATUS:"critical"}||`3`|
+|{$FAN_CRIT_STATUS:"shutdown"}||`4`|
+|{$FAN_WARN_STATUS:"warning"}||`2`|
+|{$FAN_WARN_STATUS:"notFunctioning"}||`6`|
 |{$SNMP.TIMEOUT}|<p>Time interval for the SNMP availability trigger.</p>|`5m`|
-|{$SNMP.UPTIME.WARN}|<p>Uptime threshold above which the "Host has been restarted" problem auto-resolves.</p>|`10m`|
 |{$ICMP_LOSS_WARN}|<p>Warning threshold of ICMP packet loss in %.</p>|`20`|
 |{$ICMP_RESPONSE_TIME_WARN}|<p>Warning threshold of the average ICMP response time in seconds.</p>|`0.15`|
-|{$IFCONTROL}|<p>Link status trigger will be fired only for interfaces where the context macro equals "1".</p>|`1`|
-|{$IF.UTIL.MAX}|<p>Used as a threshold in the interface utilization trigger.</p>|`90`|
 |{$IF.ERRORS.WARN}|<p>Warning threshold of error packet rate. Can be used with interface name as context.</p>|`2`|
+|{$IF.UTIL.MAX}|<p>Used as a threshold in the interface utilization trigger.</p>|`90`|
+|{$IFCONTROL}|<p>Link status trigger will be fired only for interfaces where the context macro equals "1".</p>|`1`|
 |{$NET.IF.IFNAME.MATCHES}|<p>Used for network interface discovery. Can be overridden on the host or linked template level.</p>|`^.*$`|
 |{$NET.IF.IFNAME.NOT_MATCHES}|<p>Filters out `loopbacks`, `nulls`, docker `veth` links and `docker0 bridge` by default.</p>|`Macro too long. Please see the template.`|
 |{$NET.IF.IFOPERSTATUS.MATCHES}|<p>Used for network interface discovery. Can be overridden on the host or linked template level.</p>|`^.*$`|
@@ -369,7 +367,7 @@ Refer to the vendor documentation.
 |----|-----------|----------|--------|--------------------------------|
 |Cisco IOS: Device has been replaced|<p>Device serial number has changed. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.serialnumber,#1)<>last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.serialnumber,#2) and length(last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.serialnumber))>0`|Info|**Manual close**: Yes|
 |Cisco IOS: Operating system description has changed|<p>The description of the operating system has changed. Possible reasons are that the system has been updated or replaced. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.sw.os[sysDescr.0],#1)<>last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.sw.os[sysDescr.0],#2) and length(last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.sw.os[sysDescr.0]))>0`|Info|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: System name has changed</li></ul>|
-|Cisco IOS: Host has been restarted|<p>The uptime counter has decreased, which indicates that the host has been restarted.<br>A decrease is ignored if the previous value was close enough to the 32-bit SNMP counter limit (2^32 hundredths of a second, about 497 days) for the counter to have wrapped between the two readings.<br>The problem is resolved automatically once uptime exceeds {$SNMP.UPTIME.WARN}.</p>|`(last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])>0 and change(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])<0 and last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0],#2)<42949672.96-(lastclock(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])-lastclock(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0],#2))) or (last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])=0 and change(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.net.uptime[sysUpTime.0])<0 and last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.net.uptime[sysUpTime.0],#2)<42949672.96-(lastclock(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.net.uptime[sysUpTime.0])-lastclock(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.net.uptime[sysUpTime.0],#2)))`|Warning|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: No SNMP data collection</li></ul>|
+|Cisco IOS: Host has been restarted|<p>Uptime is less than 10 minutes.</p>|`(last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])>0 and last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])<10m) or (last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.hw.uptime[hrSystemUptime.0])=0 and last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.net.uptime[sysUpTime.0])<10m)`|Warning|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: No SNMP data collection</li></ul>|
 |Cisco IOS: System name has changed|<p>The name of the system has changed. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.name,#1)<>last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.name,#2) and length(last(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/system.name))>0`|Info|**Manual close**: Yes|
 |Cisco IOS: No SNMP data collection|<p>SNMP is not available for polling. Please check device connectivity and SNMP settings.</p>|`max(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0`|Warning|**Depends on**:<br><ul><li>Cisco IOS: Unavailable by ICMP ping</li></ul>|
 |Cisco IOS: Unavailable by ICMP ping|<p>Last three attempts returned timeout. Please check device connectivity.</p>|`max(/Cisco IOS versions 12.0_3_T-12.2_3.5 by SNMP/icmpping,#3)=0`|High||
@@ -528,7 +526,7 @@ This template is designed for the effortless deployment of Cisco IOS prior to 12
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -537,7 +535,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -549,24 +547,23 @@ Refer to the vendor documentation.
 |----|-----------|-------|
 |{$MEMORY.UTIL.MAX}||`90`|
 |{$CPU.UTIL.CRIT}||`90`|
-|{$TEMP_CRIT_LOW}|<p>Critical threshold for low temperature.</p>|`5`|
-|{$TEMP_WARN}|<p>Warning threshold for temperature.</p>|`50`|
-|{$TEMP_CRIT}|<p>Critical threshold for temperature.</p>|`60`|
-|{$TEMP_WARN:"CPU"}|<p>Warning threshold for CPU temperature.</p>|`70`|
-|{$TEMP_CRIT:"CPU"}|<p>Critical threshold for CPU temperature.</p>|`75`|
-|{$TEMP_WARN_STATUS}|<p>Value indicating the state when the temperature is in the warning condition.</p>|`2`|
-|{$TEMP_CRIT_STATUS}|<p>Value indicating the state when the temperature is in critical condition.</p>|`3`|
-|{$TEMP_DISASTER_STATUS}|<p>Value indicating the state when the temperature is in disaster condition.</p>|`4`|
-|{$PSU_WARN_STATUS:"warning"}|<p>Value indicating the PSU status for the warning condition.</p>|`2`|
-|{$PSU_CRIT_STATUS:"critical"}|<p>Value indicating the PSU status for the critical condition.</p>|`3`|
-|{$PSU_CRIT_STATUS:"shutdown"}|<p>Value indicating the PSU status for the shutdown condition.</p>|`4`|
-|{$PSU_WARN_STATUS:"notFunctioning"}|<p>Value indicating the PSU status for the not-functioning condition.</p>|`6`|
-|{$FAN_WARN_STATUS:"warning"}|<p>Value indicating the FAN status for the warning condition.</p>|`2`|
-|{$FAN_CRIT_STATUS:"critical"}|<p>Value indicating the FAN status for the critical condition.</p>|`3`|
-|{$FAN_CRIT_STATUS:"shutdown"}|<p>Value indicating the FAN status for the shutdown condition.</p>|`4`|
-|{$FAN_WARN_STATUS:"notFunctioning"}|<p>Value indicating the FAN status for the not-functioning condition.</p>|`6`|
+|{$TEMP_CRIT}||`60`|
+|{$TEMP_CRIT_LOW}||`5`|
+|{$TEMP_WARN}||`50`|
+|{$TEMP_CRIT:"CPU"}||`75`|
+|{$TEMP_WARN:"CPU"}||`70`|
+|{$TEMP_WARN_STATUS}||`2`|
+|{$TEMP_CRIT_STATUS}||`3`|
+|{$TEMP_DISASTER_STATUS}||`4`|
+|{$PSU_CRIT_STATUS:"critical"}||`3`|
+|{$PSU_CRIT_STATUS:"shutdown"}||`4`|
+|{$PSU_WARN_STATUS:"warning"}||`2`|
+|{$PSU_WARN_STATUS:"notFunctioning"}||`6`|
+|{$FAN_CRIT_STATUS:"critical"}||`3`|
+|{$FAN_CRIT_STATUS:"shutdown"}||`4`|
+|{$FAN_WARN_STATUS:"warning"}||`2`|
+|{$FAN_WARN_STATUS:"notFunctioning"}||`6`|
 |{$SNMP.TIMEOUT}|<p>Time interval for the SNMP availability trigger.</p>|`5m`|
-|{$SNMP.UPTIME.WARN}|<p>Uptime threshold above which the "Host has been restarted" problem auto-resolves.</p>|`10m`|
 |{$ICMP_LOSS_WARN}|<p>Warning threshold of ICMP packet loss in %.</p>|`20`|
 |{$ICMP_RESPONSE_TIME_WARN}|<p>Warning threshold of the average ICMP response time in seconds.</p>|`0.15`|
 
@@ -603,7 +600,7 @@ Refer to the vendor documentation.
 |Cisco IOS: High CPU utilization|<p>The CPU utilization is too high. The system might be slow to respond.</p>|`min(/Cisco IOS prior to 12.0_3_T by SNMP/system.cpu.util[avgBusy5],5m)>{$CPU.UTIL.CRIT}`|Warning||
 |Cisco IOS: Device has been replaced|<p>Device serial number has changed. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.serialnumber,#1)<>last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.serialnumber,#2) and length(last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.serialnumber))>0`|Info|**Manual close**: Yes|
 |Cisco IOS: Operating system description has changed|<p>The description of the operating system has changed. Possible reasons are that the system has been updated or replaced. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS prior to 12.0_3_T by SNMP/system.sw.os[sysDescr.0],#1)<>last(/Cisco IOS prior to 12.0_3_T by SNMP/system.sw.os[sysDescr.0],#2) and length(last(/Cisco IOS prior to 12.0_3_T by SNMP/system.sw.os[sysDescr.0]))>0`|Info|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: System name has changed</li></ul>|
-|Cisco IOS: Host has been restarted|<p>The uptime counter has decreased, which indicates that the host has been restarted.<br>A decrease is ignored if the previous value was close enough to the 32-bit SNMP counter limit (2^32 hundredths of a second, about 497 days) for the counter to have wrapped between the two readings.<br>The problem is resolved automatically once uptime exceeds {$SNMP.UPTIME.WARN}.</p>|`(last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])>0 and change(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])<0 and last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0],#2)<42949672.96-(lastclock(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])-lastclock(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0],#2))) or (last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])=0 and change(/Cisco IOS prior to 12.0_3_T by SNMP/system.net.uptime[sysUpTime.0])<0 and last(/Cisco IOS prior to 12.0_3_T by SNMP/system.net.uptime[sysUpTime.0],#2)<42949672.96-(lastclock(/Cisco IOS prior to 12.0_3_T by SNMP/system.net.uptime[sysUpTime.0])-lastclock(/Cisco IOS prior to 12.0_3_T by SNMP/system.net.uptime[sysUpTime.0],#2)))`|Warning|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: No SNMP data collection</li></ul>|
+|Cisco IOS: Host has been restarted|<p>Uptime is less than 10 minutes.</p>|`(last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])>0 and last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])<10m) or (last(/Cisco IOS prior to 12.0_3_T by SNMP/system.hw.uptime[hrSystemUptime.0])=0 and last(/Cisco IOS prior to 12.0_3_T by SNMP/system.net.uptime[sysUpTime.0])<10m)`|Warning|**Manual close**: Yes<br>**Depends on**:<br><ul><li>Cisco IOS: No SNMP data collection</li></ul>|
 |Cisco IOS: System name has changed|<p>The name of the system has changed. Acknowledge to close the problem manually.</p>|`last(/Cisco IOS prior to 12.0_3_T by SNMP/system.name,#1)<>last(/Cisco IOS prior to 12.0_3_T by SNMP/system.name,#2) and length(last(/Cisco IOS prior to 12.0_3_T by SNMP/system.name))>0`|Info|**Manual close**: Yes|
 |Cisco IOS: No SNMP data collection|<p>SNMP is not available for polling. Please check device connectivity and SNMP settings.</p>|`max(/Cisco IOS prior to 12.0_3_T by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0`|Warning|**Depends on**:<br><ul><li>Cisco IOS: Unavailable by ICMP ping</li></ul>|
 |Cisco IOS: Unavailable by ICMP ping|<p>Last three attempts returned timeout. Please check device connectivity.</p>|`max(/Cisco IOS prior to 12.0_3_T by SNMP/icmpping,#3)=0`|High||

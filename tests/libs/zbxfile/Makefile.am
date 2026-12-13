@@ -3,6 +3,8 @@ include ../Makefile.include
 noinst_PROGRAMS = \
 	zbx_buf_readln
 
+# zbxfile depends on zbxcommon
+
 FILE_LIBS = \
 	$(ANY_GROUPED_LIBS) \
 	$(MOCK_DATA_DEPS) \

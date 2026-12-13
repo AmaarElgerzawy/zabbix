@@ -56,9 +56,7 @@ AC_DEFUN([CONF_TESTS],
 			tests/libs/zbxcomms/Makefile
 			tests/libs/zbxcommshigh/Makefile
 			tests/libs/zbxcfg/Makefile
-			tests/libs/zbxcachevalue/Makefile
-			tests/libs/zbxcacheconfig/Makefile
-			tests/libs/zbxdb/Makefile
+			tests/libs/zbxdbcache/Makefile
 			tests/libs/zbxdbhigh/Makefile
 			tests/libs/zbxeval/Makefile
 			tests/libs/zbxexpr/Makefile
@@ -73,8 +71,7 @@ AC_DEFUN([CONF_TESTS],
 			tests/libs/zbxpreproc/Makefile
 			tests/libs/zbxprometheus/Makefile
 			tests/libs/zbxregexp/Makefile
-			tests/libs/zbxcalc/Makefile
-			tests/libs/zbxdbwrap/Makefile
+			tests/libs/zbxexpression/Makefile
 			tests/libs/zbxsysinfo/Makefile
 			tests/libs/zbxsysinfo/agent/Makefile
 			tests/libs/zbxsysinfo/common/Makefile
@@ -82,14 +79,10 @@ AC_DEFUN([CONF_TESTS],
 			tests/libs/zbxtagfilter/Makefile
 			tests/libs/zbxtrends/Makefile
 			tests/libs/zbxhttp/Makefile
-			tests/libs/zbxhttppoller/Makefile
 			tests/libs/zbxtime/Makefile
 			tests/libs/zbxvariant/Makefile
 			tests/libs/zbxxml/Makefile
 			tests/libs/zbxodbc/Makefile
-			tests/libs/zbxip/Makefile
-			tests/libs/zbxproxybuffer/Makefile
-			tests/libs/zbxtelemetry/Makefile
 			tests/zabbix_server/Makefile
 			tests/zabbix_server/pinger/Makefile
 			tests/zabbix_server/service/Makefile

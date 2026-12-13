@@ -13,20 +13,16 @@
 **/
 
 #include "vmware_ds.h"
-
-#include "zbxcommon.h"
-
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-
 #include "vmware_internal.h"
 #include "vmware_service_cfglists.h"
-
-#include "zbxnum.h"
 
 #include "zbxxml.h"
 #ifdef HAVE_LIBXML2
 #	include <libxml/xpath.h>
 #endif
+#include "zbxnum.h"
+
+#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
 
 ZBX_PTR_VECTOR_IMPL(vmware_datastore_ptr, zbx_vmware_datastore_t *)
 
@@ -308,19 +304,19 @@ zbx_vmware_datastore_t	*vmware_service_create_datastore(const zbx_vmware_service
 	{
 		if (NULL != (value = zbx_xml_doc_read_value(doc, ZBX_XPATH_DATASTORE_SUMMARY("capacity"))))
 		{
-			(void)zbx_is_uint64(value, &capacity);
+			zbx_is_uint64(value, &capacity);
 			zbx_free(value);
 		}
 
 		if (NULL != (value = zbx_xml_doc_read_value(doc, ZBX_XPATH_DATASTORE_SUMMARY("freeSpace"))))
 		{
-			(void)zbx_is_uint64(value, &free_space);
+			zbx_is_uint64(value, &free_space);
 			zbx_free(value);
 		}
 
 		if (NULL != (value = zbx_xml_doc_read_value(doc, ZBX_XPATH_DATASTORE_SUMMARY("uncommitted"))))
 		{
-			(void)zbx_is_uint64(value, &uncommitted);
+			zbx_is_uint64(value, &uncommitted);
 			zbx_free(value);
 		}
 	}

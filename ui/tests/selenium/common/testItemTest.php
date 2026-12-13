@@ -88,8 +88,8 @@ class testItemTest extends CWebTest {
 		$context = $is_host ? 'host' : 'template';
 
 		if ($item_type === 'Discovery rule') {
-			$create_link = 'zabbix.php?action=lldrule.list&filter_set=1&filter_hostids[]='.$id.'&context='.$context;
-			$saved_link = 'zabbix.php?action=popup&popup='.$items.'.edit&context='.$context.'&itemid=';
+			$create_link = 'host_discovery.php?form=create&hostid='.$id.'&context='.$context;
+			$saved_link = $items.'.php?form=update&context=host&hostid='.$id.'&itemid=';
 		}
 		else {
 			$create_link = ($items === null)
@@ -98,9 +98,15 @@ class testItemTest extends CWebTest {
 		}
 
 		$this->page->login()->open($create_link);
-		$this->query('button:Create '.lcfirst($item_type))->one()->click();
-		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
-		$item_form = $dialog->asForm();
+
+		if ($item_type !== 'Discovery rule') {
+			$this->query('button:'.(($items === null) ? 'Create item prototype' : 'Create item'))->one()->click();
+			$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
+			$item_form = $dialog->asForm();
+		}
+		else {
+			$item_form = $this->query('name:itemForm')->asForm()->waitUntilReady()->one();
+		}
 
 		// Create item.
 		$item_form->fill([
@@ -160,10 +166,19 @@ class testItemTest extends CWebTest {
 				}
 
 				$this->query('link', $item_name)->waitUntilClickable()->one()->click();
-				$button = COverlayDialogElement::find()->one()->waitUntilReady()->query('button:Execute now')->one();
+
+				if ($item_type === 'Discovery rule') {
+					$button = $this->query('button:Execute now')->waitUntilVisible()->one();
+				}
+				else {
+					$button = COverlayDialogElement::find()->one()->waitUntilReady()->query('button:Execute now')->one();
+				}
 
 				$this->assertTrue($button->isEnabled($enabled));
-				COverlayDialogElement::find()->one()->close();
+
+				if ($item_type !== 'Discovery rule') {
+					COverlayDialogElement::find()->one()->close();
+				}
 			}
 		}
 	}
@@ -422,9 +437,6 @@ class testItemTest extends CWebTest {
 						'Type' => 'Zabbix agent',
 						'Key' => ''
 					],
-					'inline_errors' => [
-						'Key' => 'This field cannot be empty.'
-					],
 					'error' => 'Incorrect value for field "key_": key is empty.'
 				]
 			],
@@ -434,9 +446,6 @@ class testItemTest extends CWebTest {
 					'fields' => [
 						'Type' => 'Zabbix agent',
 						'Key' => 'key space'
-					],
-					'inline_errors' => [
-						'Key' => 'Incorrect syntax near " space".'
 					],
 					'error' => 'Incorrect value for field "key_": incorrect syntax near " space".'
 				]
@@ -451,9 +460,6 @@ class testItemTest extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Regular expression', 'parameter_1' => '', 'parameter_2' => '2']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.'
-					],
 					'error' => 'Invalid parameter "/1/params/1": cannot be empty.'
 				]
 			],
@@ -466,9 +472,6 @@ class testItemTest extends CWebTest {
 					],
 					'preprocessing' => [
 						['type' => 'Regular expression', 'parameter_1' => '1', 'parameter_2' => '']
-					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_1' => 'Output: This field cannot be empty.'
 					],
 					'error' => 'Invalid parameter "/1/params/2": cannot be empty.'
 				]
@@ -483,9 +486,6 @@ class testItemTest extends CWebTest {
 					'preprocessing' => [
 						['type' => 'XML XPath', 'parameter_1' => '']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'XPath: This field cannot be empty.'
-					],
 					'error' => 'Invalid parameter "/1/params/1": cannot be empty.'
 				]
 			],
@@ -497,17 +497,12 @@ class testItemTest extends CWebTest {
 						'Key' => 'test.item.preproc.no.custom.error'
 					],
 					'preprocessing' => [
-						[
-							'type' => 'Regular expression',
-							'parameter_1' => '1',
-							'parameter_2' => '2',
-							'on_fail' => true,
-							'error_handler' => 'Set error to',
-							'error_handler_params' => ''
-						]
-					],
-					'inline_errors' => [
-						'id:preprocessing_0_error_handler_params' => 'Error message: This field cannot be empty.'
+						['type' => 'Regular expression',
+						'parameter_1' => '1',
+						'parameter_2' => '2',
+						'on_fail' => true,
+						'error_handler' => 'Set error to',
+						'error_handler_params' => '']
 					],
 					'error' => 'Invalid parameter "/1/error_handler_params": cannot be empty.'
 				]
@@ -585,9 +580,7 @@ class testItemTest extends CWebTest {
 						'Type' => 'Calculated',
 						'Key' => 'calculated0'
 					],
-					'inline_errors' => [
-						'Formula' => 'This field cannot be empty.'
-					]
+					'test_error' => 'Incorrect value for field "Formula": incorrect expression starting from "".'
 				]
 			],
 			[
@@ -598,9 +591,7 @@ class testItemTest extends CWebTest {
 						'Key' => 'calculated1',
 						'Formula' => '((),9'
 					],
-					'inline_errors' => [
-						'Formula' => 'Incorrect expression starting from "),9".'
-					]
+					'test_error' => 'Incorrect value for field "Formula": incorrect expression starting from "),9".'
 				]
 			],
 			[
@@ -611,9 +602,7 @@ class testItemTest extends CWebTest {
 						'Key' => 'calculated2',
 						'Formula' => '{{?{{?{{?'
 					],
-					'inline_errors' => [
-						'Formula' => 'Incorrect expression starting from "{{?{{?{{?".'
-					]
+					'test_error' => 'Incorrect value for field "Formula": incorrect expression starting from "{{?{{?{{?".'
 				]
 			],
 			[
@@ -741,21 +730,21 @@ class testItemTest extends CWebTest {
 	 * @param array		$data			data provider
 	 * @param boolean	$is_host		true if host, false if template
 	 * @param string	$id				id of a host, template or LLD rule
-	 * @param string	$item_type		pointer to form in URL
+	 * @param string	$items			pointer to form in URL
+	 * @param boolean   $lld            true if lld, false if item or item prototype
 	 */
-	public function checkTestItem($data, $is_host, $id, $item_type = null) {
-		$lld = ($item_type === 'lldrule');
+	public function checkTestItem($data, $is_host, $id, $items = null, $lld = false) {
 		$context = ($is_host === true) ? 'host' : 'template';
-		$create_link = ($item_type === 'item prototype')
+		$create_link = ($items === null)
 			? 'zabbix.php?action=item.prototype.list&context='.$context.'&parent_discoveryid='.$id
-			: 'zabbix.php?action='.$item_type.'.list&context='.$context.'&filter_set=1&filter_hostids[0]='.$id;
+			: 'zabbix.php?action=item.list&context='.$context.'&filter_set=1&filter_hostids[0]='.$id;
 
 		if (!$is_host && $data['fields']['Type'] === 'IPMI agent') {
 			return;
 		}
 
 		$this->page->login()->open($create_link);
-		$this->query('button:'.(($lld) ? 'Create discovery rule' : 'Create '.$item_type))->one()->click();
+		$this->query('button:'.(($items === null) ? 'Create item prototype' : 'Create item'))->one()->click();
 		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
 		$item_form = $dialog->asForm();
 		$item_form->fill($data['fields']);
@@ -780,15 +769,9 @@ class testItemTest extends CWebTest {
 			$this->addPreprocessingSteps($data['preprocessing']);
 		}
 
-		// Open Test item dialog form. Dialog should not be opened in case if inline validation error persists.
+		// Open Test item dialog form.
 		$dialog->getFooter()->query('button:Test')->one()->click();
-
-		if (array_key_exists('inline_errors', $data)) {
-			$this->assertEquals(1, COverlayDialogElement::find()->all()->count());
-		}
-		else {
-			$overlay = COverlayDialogElement::find(1)->waitUntilPresent()->one()->waitUntilReady();
-		}
+		$overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
@@ -1018,7 +1001,7 @@ class testItemTest extends CWebTest {
 
 						if ($is_host) {
 							$fields_value['proxy'] = '';
-							$fields_state['proxy'] = false;
+							$fields_state['proxy'] = true;
 						}
 
 						break;
@@ -1049,75 +1032,63 @@ class testItemTest extends CWebTest {
 						['Zabbix internal', 'External check', 'Database monitor', 'HTTP agent', 'JMX agent',
 						'Calculated', 'Script', 'Browser'])) {
 					$details = 'Connection to Zabbix server "localhost:10051" refused. Possible reasons:';
-
-					// Click Get value button.
-					$test_form->query('button:Get value')->one()->click();
-					$this->assertMessage(TEST_BAD, null, $details);
-					$test_form->getOverlayMessage()->close();
-
-					// Click Test button in test form.
-					$overlay->query('button:Get value and test')->one()->waitUntilVisible()->click();
-					$this->assertMessage(TEST_BAD, null, $details);
-					$test_form->getOverlayMessage()->close();
 				}
 				else {
-					$fields = ($data['fields']['Type'] === 'SNMP agent')
-						? ['id:interface_address' => '127.0.0.1', 'id:interface_details_community' => 'public']
-						: ['id:interface_address' => '127.0.0.1'];
-
-					$expected_errors = array_fill_keys(array_keys($fields), 'This field cannot be empty.');
-
-					// Click Get value button and assert inline errors.
-					$test_form->query('button:Get value')->one()->click();
-					$this->assertInlineError($test_form, $expected_errors);
-
-					// Check that inline errors are removed after specifying valid values and removing focus.
-					foreach ($fields as $locator => $value) {
-						$field = $test_form->getField($locator);
-
-						// Fill fields with values to remove inline errors.
-						$field->fill($value);
-						$this->page->removeFocus();
-						$field->waitUntilClassesNotPresent('has-error');
-
-						// Clear field values to invoke inline errors again.
-						$field->fill('');
-					}
-
-					// Click Test button in test form and assert inline errors.
-					$overlay->query('button:Get value and test')->one()->waitUntilVisible()->click();
-					$this->assertInlineError($test_form, $expected_errors);
+					$details = ($data['fields']['Type'] === 'SNMP agent')
+						? 'Incorrect value for field "SNMP community": cannot be empty.'
+						: 'Incorrect value for field "Host address": cannot be empty.';
 				}
 
-				// Check empty interface fields for item types that use network interface and has IP address and port fields.
+				// Click Get value button.
+				$button = $test_form->query('button:Get value')->one();
+				$button->click();
+				$this->assertMessage(TEST_BAD, null, $details);
+				$test_form->getOverlayMessage()->close();
+
+				// Click Test button in test form.
+				$overlay->query('button:Get value and test')->one()->waitUntilVisible()->click();
+				$this->assertMessage(TEST_BAD, null, $details);
+				$test_form->getOverlayMessage()->close();
+
+				// Check empty interface fields.
 				if (in_array($data['fields']['Type'], ['Zabbix agent', 'SNMP agent', 'IPMI agent', 'Simple check'])) {
-
-					// Array for IDs of fields that will have inline validation error.
-					$error_ids = [];
-
-					$elements['address']->clear();
-					$error_ids[] = 'id:interface_address';
-
 					if ($data['fields']['Type'] !== 'Simple check') {
 						$elements['port']->clear();
+						$button->click();
 
-						if (array_key_exists('interface', $data)) {
-							$error_ids[] = 'id:interface_port';
+						if (!$is_host && !array_key_exists('interface', $data)) {
+							$details = ($data['fields']['Type'] === 'SNMP agent')
+								? 'Incorrect value for field "SNMP community": cannot be empty.'
+								: 'Incorrect value for field "Host address": cannot be empty.';
 						}
+						else {
+							$details = 'Incorrect value for field "Port": cannot be empty.';
+						}
+
+						$this->assertMessage(TEST_BAD, null, $details);
+						$test_form->getOverlayMessage()->close();
 					}
 
-					if (!$is_host && $data['fields']['Type'] === 'SNMP agent') {
-						$error_ids[] = 'id:interface_details_community';
+					$elements['address']->clear();
+					$button->click();
+					$details = (!$is_host && $data['fields']['Type'] === 'SNMP agent')
+						? 'Incorrect value for field "SNMP community": cannot be empty.'
+						: 'Incorrect value for field "Host address": cannot be empty.';
+					$this->assertMessage(TEST_BAD, null, $details);
+					$test_form->getOverlayMessage()->close();
+
+					// Check SNMP empty fields for Template.
+					if (!$is_host && (CTestArrayHelper::get($data, 'snmp_fields.community'))) {
+						$test_form->fill(['id:interface_details_community' => $data['snmp_fields']['community']]);
+						$button->click();
+						$this->assertMessage(TEST_BAD, null, 'Incorrect value for field "Host address": cannot be empty.');
+						$test_form->getOverlayMessage()->close();
+
+						$elements['address']->fill('127.0.0.1');
+						$button->click();
+						$this->assertMessage(TEST_BAD, null, 'Incorrect value for field "Port": cannot be empty.');
+						$test_form->getOverlayMessage()->close();
 					}
-
-					$test_form->query('button:Get value')->one()->click();
-
-					// Convert the flat array of IDs into the associative array format required by assertInlineError.
-					// Example output: ['id:interface_address' => 'This field cannot be empty.', ...]
-					$expected_errors = array_fill_keys($error_ids, 'This field cannot be empty.');
-
-					// Assert all inline errors at once
-					$this->assertInlineError($test_form, $expected_errors);
 				}
 
 				// Uncheck "Get value from host" checkbox.
@@ -1128,7 +1099,7 @@ class testItemTest extends CWebTest {
 					foreach (['address', 'port', 'proxy'] as $field) {
 						$elements[$field]->waitUntilNotVisible();
 					}
-					$test_form->query('button:Get value')->waitUntilNotVisible();
+					$button->waitUntilNotVisible();
 					// Check that Test button changed its name.
 					$this->assertFalse($overlay->query('button:Get value and test')->one(false)->isValid());
 					$overlay->query('button:Test')->waitUntilVisible()->one();
@@ -1167,8 +1138,8 @@ class testItemTest extends CWebTest {
 						 * (0)macro (1)=> (2)value
 						 */
 						$macros['actual'][] = [
-							'macro' => $columns[0]->query('tag:z-textarea-flexible')->one()->getValue(),
-							'value' => $columns[2]->query('tag:z-textarea-flexible')->one()->getValue()
+							'macro' => $columns[0]->getText(),
+							'value' => $columns[2]->getText()
 						];
 					}
 					foreach ($macros as &$array) {
@@ -1191,21 +1162,17 @@ class testItemTest extends CWebTest {
 				}
 				break;
 			case TEST_BAD:
-				if (array_key_exists('inline_errors', $data)) {
-					$this->assertInlineError($item_form, $data['inline_errors']);
+				if (CTestArrayHelper::get($data, 'test_error')) {
+					$overlay->query('button:Get value and test')->one()->click();
+					$data['error'] = $data['test_error'];
 				}
-				else {
-					if (CTestArrayHelper::get($data, 'test_error')) {
-						$overlay->query('button:Get value and test')->one()->click();
-						$data['error'] = $data['test_error'];
-					}
 
-					$this->assertMessage(TEST_BAD, null, $data['error']);
-				}
+				$this->assertMessage(TEST_BAD, null, $data['error']);
 				break;
 		}
 
-		COverlayDialogElement::closeAll();
+		$overlay->close();
+		$dialog->close();
 	}
 
 	/**
@@ -1238,7 +1205,7 @@ class testItemTest extends CWebTest {
 					}
 				}
 			}
-			if ($lld === false) {
+			if ($lld === false){
 				$not_supported->check();
 				$this->assertFalse($value->isEnabled());
 			}
@@ -1261,9 +1228,16 @@ class testItemTest extends CWebTest {
 	 * @param int		$i			index number of preprocessing step
 	 */
 	private function checkTestButtonInPreprocessing($item_type, $enabled = true, $i = 0) {
-		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
-		$item_form = $dialog->asForm();
-		$test_button = $dialog->getFooter()->query('button:Test')->one();
+
+		if ($item_type == 'Discovery rule') {
+			$item_form = $this->query('name:itemForm')->waitUntilPresent()->asForm()->one();
+			$test_button = $this->query('id:test_item')->waitUntilVisible()->one();
+		}
+		else {
+			$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
+			$item_form = $dialog->asForm();
+			$test_button = $dialog->getFooter()->query('button:Test')->one();
+		}
 
 		$this->assertTrue($test_button->isEnabled($enabled));
 		$item_form->selectTab('Preprocessing');
@@ -1274,13 +1248,11 @@ class testItemTest extends CWebTest {
 		$item_form->selectTab($item_type);
 	}
 
-	private function saveFormAndCheckMessage($message, $lld = false) {
-		if ($lld) {
-			$item_form = $this->query('name:itemForm')->waitUntilPresent()->asForm()->one();
-		}
-		else {
-			$item_form = COverlayDialogElement::find()->waitUntilReady()->one()->asForm();
-		}
+	private function saveFormAndCheckMessage($message, $lld = 'false') {
+
+		$item_form = $lld
+			? $this->query('name:itemForm')->waitUntilPresent()->asForm()->one()
+			: COverlayDialogElement::find()->one()->waitUntilReady()->asForm();
 
 		$item_form->submit();
 		$this->page->waitUntilReady();

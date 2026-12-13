@@ -15,6 +15,7 @@ XML_LIBS = \
 	$(MOCK_DATA_DEPS) \
 	$(MOCK_TEST_DEPS)
 
+
 XML_COMPILER_FLAGS = \
 	-I@top_srcdir@/tests \
 	$(CMOCKA_CFLAGS)

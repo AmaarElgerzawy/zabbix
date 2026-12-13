@@ -25,34 +25,12 @@ $info_table = (new CTableInfo())
 	->setHeader([_('Parameter'), _('Value'), _('Details')])
 	->setHeadingColumn(0)
 	->addClass(ZBX_STYLE_LIST_TABLE_STICKY_HEADER)
-	->addClass(ZBX_STYLE_ROUNDED_SURFACE);
-
-if (array_key_exists('serverid', $data) && $data['serverid'] !== '') {
-	$info_table->addRow([
-		_('Zabbix server ID'),
-		[
-			(new CTrim($data['serverid'], 8))
-				->setHint($data['serverid'])
-				->addClass(ZBX_STYLE_MIDDLE)
-				->addClass(ZBX_STYLE_FORM_INPUT_MARGIN),
-			(new CButton())
-				->removeId()
-				->setTitle(_('Copy to clipboard'))
-				->addClass(ZBX_ICON_COPY)
-				->addClass(ZBX_STYLE_BTN_ALT)
-				->addClass('btn-medium')
-				->addClass('js-copy-button')
-		],
-		''
+	->addRow([
+		_('Zabbix server is running'),
+		(new CSpan($status['is_running'] ? _('Yes') : _('No')))
+			->addClass($status['is_running'] ? ZBX_STYLE_COLOR_POSITIVE : ZBX_STYLE_COLOR_NEGATIVE),
+		$data['system_info']['server_details']
 	]);
-}
-
-$info_table->addRow([
-	_('Zabbix server is running'),
-	(new CSpan($status['is_running'] ? _('Yes') : _('No')))
-		->addClass($status['is_running'] ? ZBX_STYLE_COLOR_POSITIVE : ZBX_STYLE_COLOR_NEGATIVE),
-	$data['system_info']['server_details']
-]);
 
 $server_version = $status['has_status'] ? $status['server_version'] : '';
 $server_version_details = '';
@@ -100,7 +78,7 @@ if ($data['system_info']['is_software_update_check_enabled']) {
 	}
 }
 
-if ($data['user_type'] == USER_TYPE_ZABBIX_ADMIN || $data['user_type'] == USER_TYPE_SUPER_ADMIN) {
+if ($data['user_type'] == USER_TYPE_SUPER_ADMIN) {
 	$info_table->addRow([
 		_('Zabbix server version'),
 		$server_version,
@@ -114,7 +92,7 @@ $info_table->addRow([
 	$frontend_version_details
 ]);
 
-if ($data['user_type'] == USER_TYPE_ZABBIX_ADMIN || $data['user_type'] == USER_TYPE_SUPER_ADMIN) {
+if ($data['user_type'] == USER_TYPE_SUPER_ADMIN) {
 	if ($data['system_info']['is_software_update_check_enabled'] && $data['show_software_update_check_details']) {
 		$info_table
 			->addRow([
@@ -300,7 +278,19 @@ if ($data['user_type'] == USER_TYPE_ZABBIX_ADMIN || $data['user_type'] == USER_T
 		);
 	}
 
-	if ($data['system_info'][CHousekeepingHelper::OVERRIDE_NEEDED_HISTORY]) {
+	foreach ($data['system_info']['dbversion_status'] as $dbversion ) {
+		if ($dbversion['database'] === 'Oracle') {
+			$db_error = _(
+				'Warning! Support for Oracle DB is deprecated since Zabbix 7.0 and will be removed in future versions.'
+			);
+
+			$info_table->addRow(
+				(new CRow([$dbversion['database'], '', $db_error]))->addClass(ZBX_STYLE_COLOR_NEGATIVE)
+			);
+		}
+	}
+
+	if (array_key_exists(CHousekeepingHelper::OVERRIDE_NEEDED_HISTORY, $data['system_info'])) {
 		$info_table->addRow((new CRow([
 			_('Housekeeping'),
 			_('Override item history period'),
@@ -314,7 +304,7 @@ if ($data['user_type'] == USER_TYPE_ZABBIX_ADMIN || $data['user_type'] == USER_T
 		])));
 	}
 
-	if ($data['system_info'][CHousekeepingHelper::OVERRIDE_NEEDED_TRENDS]) {
+	if (array_key_exists(CHousekeepingHelper::OVERRIDE_NEEDED_TRENDS, $data['system_info'])) {
 		$info_table->addRow((new CRow([
 			_('Housekeeping'),
 			_('Override item trend period'),
@@ -340,15 +330,6 @@ if ($data['user_type'] == USER_TYPE_ZABBIX_ADMIN || $data['user_type'] == USER_T
 			_('High availability cluster'),
 			_('Disabled'),
 			''
-		]);
-	}
-
-	if ($data['system_info']['http_auth_warning']) {
-		$info_table->addRow([
-			'$ALLOW_HTTP_AUTH',
-			_('Deprecated'),
-			(new CSpan(_s('Use %1$s instead', '$ZBX_FEATURE_FLAGS[\'http_auth_enabled\']')))
-				->addClass(ZBX_STYLE_COLOR_WARNING)
 		]);
 	}
 }

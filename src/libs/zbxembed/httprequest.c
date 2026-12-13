@@ -15,18 +15,15 @@
 #include "httprequest.h"
 #include "embed.h"
 
+#include "zbxstr.h"
+#include "zbxjson.h"
+#include "zbxhttp.h"
 #include "duktape.h"
-
-#ifdef HAVE_LIBCURL
-
+#include "zbxalgo.h"
+#include "zbxcurl.h"
 #include "global.h"
 
-#include "zbxtime.h"
-#include "zbxjson.h"
-#include "zbxstr.h"
-#include "zbxhttp.h"
-#include "zbxcurl.h"
-#include "zbxalgo.h"
+#ifdef HAVE_LIBCURL
 
 #define ZBX_HTTPAUTH_NONE	CURLAUTH_NONE
 #define ZBX_HTTPAUTH_BASIC	CURLAUTH_BASIC
@@ -846,7 +843,7 @@ static duk_ret_t	es_httprequest_set_httpauth(duk_context *ctx)
 		goto out;
 	}
 
-	ZBX_CURL_SETOPT(ctx, request->handle, CURLOPT_HTTPAUTH, (long)mask, err);
+	ZBX_CURL_SETOPT(ctx, request->handle, CURLOPT_HTTPAUTH, mask, err);
 
 	if (NULL != username)
 		ZBX_CURL_SETOPT(ctx, request->handle, CURLOPT_USERNAME, username, err);

@@ -16,7 +16,6 @@
 #define ZABBIX_MOCK_DATA_H
 
 #include "zbxtime.h"
-#include "zbxalgo.h"
 
 int	zbx_mock_data_init(void **state);
 int	zbx_mock_data_free(void **state);
@@ -41,8 +40,7 @@ typedef enum
 	ZBX_MOCK_NOT_A_BINARY,
 	ZBX_MOCK_NOT_AN_UINT64,
 	ZBX_MOCK_NOT_A_FLOAT,
-	ZBX_MOCK_NOT_AN_INT,
-	ZBX_MOCK_NOT_AN_UINT32
+	ZBX_MOCK_NOT_AN_INT
 }
 zbx_mock_error_t;
 
@@ -63,7 +61,6 @@ zbx_mock_error_t	zbx_mock_parameter_exists(const char *path);
 zbx_mock_error_t	zbx_mock_uint64(zbx_mock_handle_t object, zbx_uint64_t *value);
 zbx_mock_error_t	zbx_mock_float(zbx_mock_handle_t object, double *value);
 zbx_mock_error_t	zbx_mock_int(zbx_mock_handle_t object, int *value);
-zbx_mock_error_t	zbx_mock_uint32(zbx_mock_handle_t object, zbx_uint32_t *value);
 
 /* date/time support */
 #define ZBX_MOCK_TIMESTAMP_MAX_LEN	37
@@ -74,10 +71,5 @@ zbx_mock_error_t	zbx_timespec_to_strtime(const zbx_timespec_t *ts, char *buffer,
 
 /* miscelanious functions */
 void	zbx_set_fopen_mock_callback(FILE *(*fopen_callback)(const char *, const char *));
-
-/* test setup functions for zbx_comms library*/
-void	zbx_comms_mock_poll_set_mode_from_param(const char *param);
-void	zbx_comms_set_test_comms(int status);
-void	zbx_comms_setup_read(zbx_vector_int32_t *v);
 
 #endif	/* ZABBIX_MOCK_DATA_H */

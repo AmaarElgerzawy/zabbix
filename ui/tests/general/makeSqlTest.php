@@ -33,7 +33,8 @@ class makeSqlTest extends CTest {
 					'sortfield' => ['host', 'name'],
 					'sortorder' => [ZBX_SORT_DOWN, ZBX_SORT_UP]
 				],
-				'SELECT h.hostid,h.host,h.name FROM hosts h WHERE h.hostid IN (9998,9999,10000,10001,10002,10003) AND h.maintenanceid=1 ORDER BY h.host DESC,h.name'
+				'SELECT h.hostid,h.host,h.name FROM hosts h WHERE h.hostid IN (9998,9999,10000,10001,10002,10003) AND h.maintenanceid=1 ORDER BY h.host DESC,h.name',
+				'SELECT h.hostid,h.host,h.name FROM hosts h WHERE h.hostid BETWEEN 9998 AND 10003 AND h.maintenanceid=1 ORDER BY h.host DESC,h.name'
 			],
 			[
 				'hosts', null,
@@ -46,6 +47,7 @@ class makeSqlTest extends CTest {
 					'sortfield' => ['host', 'name'],
 					'sortorder' => [ZBX_SORT_DOWN, ZBX_SORT_UP]
 				],
+				'SELECT hostid,host,name FROM hosts WHERE hostid IN (10001,10002,10003) AND maintenanceid=1 ORDER BY host DESC,name',
 				'SELECT hostid,host,name FROM hosts WHERE hostid IN (10001,10002,10003) AND maintenanceid=1 ORDER BY host DESC,name'
 			],
 			[
@@ -54,6 +56,7 @@ class makeSqlTest extends CTest {
 					'countOutput' => true,
 					'hostids' => [10001]
 				],
+				'SELECT COUNT(h.*) AS rowscount FROM hosts h WHERE h.hostid=10001',
 				'SELECT COUNT(h.*) AS rowscount FROM hosts h WHERE h.hostid=10001'
 			],
 			[
@@ -62,6 +65,7 @@ class makeSqlTest extends CTest {
 					'countOutput' => true,
 					'hostids' => [10001, 10002, 10003]
 				],
+				'SELECT COUNT(*) AS rowscount FROM hosts WHERE hostid IN (10001,10002,10003)',
 				'SELECT COUNT(*) AS rowscount FROM hosts WHERE hostid IN (10001,10002,10003)'
 			],
 			[
@@ -73,6 +77,7 @@ class makeSqlTest extends CTest {
 						'roleid' => [3, 4]
 					]
 				],
+				'SELECT userid FROM users WHERE userid=2 AND roleid IN (3,4)',
 				'SELECT userid FROM users WHERE userid=2 AND roleid IN (3,4)'
 			]
 		];
@@ -84,11 +89,14 @@ class makeSqlTest extends CTest {
 	 * @param string $table_name
 	 * @param string $table_alias
 	 * @param array  $options
-	 * @param string $expected
+	 * @param string $expected_non_oracle
+	 * @param string $expected_oracle
 	 */
-	public function test($table_name, $table_alias, $options, $expected) {
+	public function test($table_name, $table_alias, $options, $expected_non_oracle, $expected_oracle) {
+		global $DB;
+
 		$sql = DB::makeSql($table_name, $options, $table_alias);
 
-		$this->assertEquals($expected, $sql);
+		$this->assertEquals($DB['TYPE'] == ZBX_DB_ORACLE ? $expected_oracle : $expected_non_oracle, $sql);
 	}
 }

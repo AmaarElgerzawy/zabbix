@@ -18,7 +18,6 @@
 #include "zbxtasks.h"
 
 #include "zbxcomms.h"
-#include "zbxtelemetry.h"
 #include "zbxthreads.h"
 #include "zbxversion.h"
 
@@ -38,7 +37,6 @@ typedef struct
 	int				config_enable_global_scripts;
 	const char			*config_ssh_key_location;
 	const char			*config_webdriver_url;
-	const zbx_apm_db_config_t	*config_apm_db_config;
 }
 zbx_thread_taskmanager_args;
 

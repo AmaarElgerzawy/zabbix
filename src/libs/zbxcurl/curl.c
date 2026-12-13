@@ -12,7 +12,6 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxcommon.h"
 #include "zbxcurl.h"
 
 #ifdef HAVE_LIBCURL
@@ -21,11 +20,8 @@
 
 /* added in 7.85.0 (0x075500) */
 #if LIBCURL_VERSION_NUM < 0x075500
-#	define CURLOPT_PROTOCOLS_STR		10318L
-#	define CURLOPT_REDIR_PROTOCOLS_STR	10319L
+#	define CURLOPT_PROTOCOLS_STR	10318L
 #endif
-
-static int	zbx_curl_has_multi_wait(char **error);
 
 static unsigned int	libcurl_version_num(void)
 {
@@ -57,18 +53,18 @@ CURLMcode	zbx_curl_multi_wait(CURLM *multi_handle, int timeout_ms, int *numfds)
 		short		revents;
 	};
 #endif
-	static ZBX_THREAD_LOCAL void		*handle;
-	static ZBX_THREAD_LOCAL CURLMcode	(*fptr)(CURLM *, struct curl_waitfd *, unsigned int, int, int *) = NULL;
+	static void		*handle;
+	static CURLMcode	(*fptr)(CURLM *, struct curl_waitfd *, unsigned int, int, int *) = NULL;
 
 	if (NULL == fptr)
 	{
 		/* this check must be performed before calling this function */
-		if (SUCCEED != zbx_curl_has_multi_wait(NULL))
+		if (SUCCEED != zbx_curl_good_for_elasticsearch(NULL))
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "zbx_curl_multi_wait() should never be called when using"
 					" cURL library < 7.28.0 (using version %s)", libcurl_version_str());
 			THIS_SHOULD_NEVER_HAPPEN;
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 #if (defined(_WINDOWS) || defined(STATIC_LINKING)) && LIBCURL_VERSION_NUM >= 0x071c00
 		else
@@ -77,7 +73,7 @@ CURLMcode	zbx_curl_multi_wait(CURLM *multi_handle, int timeout_ms, int *numfds)
 		if (NULL == (handle = dlopen(NULL, RTLD_LAZY | RTLD_NOLOAD)))
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot dlopen() Zabbix binary: %s", dlerror());
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		/* use *(void **)(&fptr) to silence the "-pedantic" warning */
@@ -85,7 +81,7 @@ CURLMcode	zbx_curl_multi_wait(CURLM *multi_handle, int timeout_ms, int *numfds)
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot find cURL function curl_multi_wait(): %s", dlerror());
 			dlclose(handle);
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 #endif
 	}
@@ -141,9 +137,8 @@ const char	*zbx_curl_content_type(CURL *easyhandle)
 		void		*anchor;
 	};
 #endif
-	static ZBX_THREAD_LOCAL void		*handle;
-	static ZBX_THREAD_LOCAL CURLHcode	(*fptr)(CURL *, const char *, size_t, unsigned int, int,
-			struct curl_header **) = NULL;
+	static void		*handle;
+	static CURLHcode	(*fptr)(CURL *, const char *, size_t, unsigned int, int, struct curl_header **) = NULL;
 
 	struct curl_header	*type;
 	unsigned int		origin;
@@ -161,7 +156,7 @@ const char	*zbx_curl_content_type(CURL *easyhandle)
 		if (NULL == (handle = dlopen(NULL, RTLD_LAZY | RTLD_NOLOAD)))
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot dlopen() Zabbix binary: %s", dlerror());
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		/* use *(void **)(&fptr) to silence the "-pedantic" warning */
@@ -169,7 +164,7 @@ const char	*zbx_curl_content_type(CURL *easyhandle)
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot find cURL function curl_easy_header(): %s", dlerror());
 			dlclose(handle);
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 #endif
 	}
@@ -230,29 +225,11 @@ static void	setopt_error(const char *option, CURLcode err, char **error)
 			option, curl_easy_strerror(err), libcurl_version_str());
 }
 
-/******************************************************************************
- *                                                                            *
- * Purpose: limits the protocols cURL is allowed to use to HTTP and, when it  *
- *          is supported, HTTPS                                               *
- *                                                                            *
- * Parameters: easyhandle - [IN] cURL easy handle                             *
- *             opt        - [IN] deprecated numeric protocol option to use    *
- *                               with cURL older than 7.85.0                  *
- *             opt_str    - [IN] the *_STR counterpart of "opt"               *
- *             error      - [OUT] error message                               *
- *                                                                            *
- * Return value: SUCCEED - the protocols were limited                         *
- *               FAIL - otherwise                                             *
- *                                                                            *
- * Comments: the caller must ensure that the cURL library is at least 7.19.4  *
- *           (0x071304), neither option exists before that version.           *
- *                                                                            *
- ******************************************************************************/
-static int	curl_setopt_http_protocols(CURL *easyhandle, long opt, long opt_str, char **error)
+int	zbx_curl_setopt_https(CURL *easyhandle, char **error)
 {
 	CURLcode	err;
-	static ZBX_THREAD_LOCAL const char	*protocols_str;
-	static ZBX_THREAD_LOCAL long		protocols;
+	static ZBX_THREAD_LOCAL char	*protocols_str;
+	static ZBX_THREAD_LOCAL long	protocols = 0;
 
 /* added in 7.19.4 (0x071304), deprecated since 7.85.0 */
 #if LIBCURL_VERSION_NUM < 0x071304
@@ -260,56 +237,45 @@ static int	curl_setopt_http_protocols(CURL *easyhandle, long opt, long opt_str, 
 #	define CURLPROTO_HTTPS		(1<<1)
 #endif
 
-	if (NULL == protocols_str)
+	/* CURLOPT_PROTOCOLS (181L) is supported starting with version 7.19.4 (0x071304) */
+	if (libcurl_version_num() >= 0x071304)
 	{
-		if (SUCCEED == zbx_curl_protocol("HTTPS", NULL))
+		if (0 == protocols)
 		{
-			protocols_str = "HTTP,HTTPS";
-			protocols = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+			if (SUCCEED == zbx_curl_protocol("HTTPS", NULL))
+			{
+				protocols_str = "HTTP,HTTPS";
+				protocols = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+			}
+			else
+			{
+				protocols_str = "HTTP";
+				protocols = CURLPROTO_HTTP;
+			}
+		}
+
+		/* CURLOPT_PROTOCOLS was replaced by CURLOPT_PROTOCOLS_STR and deprecated in 7.85.0 (0x075500) */
+		if (libcurl_version_num() >= 0x075500)
+		{
+			if (CURLE_OK != (err = curl_easy_setopt(easyhandle,
+					CURLOPT_PROTOCOLS_STR, protocols_str)))
+			{
+				setopt_error(protocols_str, err, error);
+				return FAIL;
+			}
 		}
 		else
 		{
-			protocols_str = "HTTP";
-			protocols = CURLPROTO_HTTP;
+			/* 181L is CURLOPT_PROTOCOLS, remove when cURL requirement will become >= 7.85.0 */
+			if (CURLE_OK != (err = curl_easy_setopt(easyhandle, 181L, protocols)))
+			{
+				setopt_error(protocols_str, err, error);
+				return FAIL;
+			}
 		}
 	}
 
-	/* the numeric options were replaced by their *_STR counterparts */
-	/* remove when cURL requirement will become >= 7.85.0 (0x075500) */
-	if (libcurl_version_num() >= 0x075500)
-		err = curl_easy_setopt(easyhandle, (CURLoption)opt_str, protocols_str);
-	else
-		err = curl_easy_setopt(easyhandle, (CURLoption)opt, protocols);
-
-	if (CURLE_OK != err)
-	{
-		setopt_error(protocols_str, err, error);
-		return FAIL;
-	}
-
 	return SUCCEED;
-}
-
-int	zbx_curl_setopt_https(CURL *easyhandle, char **error)
-{
-	/* CURLOPT_PROTOCOLS (181L) is supported starting with version 7.19.4 (0x071304) */
-	if (libcurl_version_num() < 0x071304)
-		return SUCCEED;
-
-	return curl_setopt_http_protocols(easyhandle, 181L, CURLOPT_PROTOCOLS_STR, error);
-}
-
-int	zbx_curl_setopt_redir_https(CURL *easyhandle, char **error)
-{
-	/* CURLOPT_REDIR_PROTOCOLS (182L) is supported starting with version 7.19.4 (0x071304) */
-	if (libcurl_version_num() < 0x071304)
-	{
-		*error = zbx_dsprintf(*error, "cURL library cannot limit the protocols redirects are followed"
-				" with (using version %s, 7.19.4 or newer is required)", libcurl_version_str());
-		return FAIL;
-	}
-
-	return curl_setopt_http_protocols(easyhandle, 182L, CURLOPT_REDIR_PROTOCOLS_STR, error);
 }
 
 int	zbx_curl_setopt_smtps(CURL *easyhandle, char **error)
@@ -376,7 +342,7 @@ int	zbx_curl_setopt_ssl_version(CURL *easyhandle, char **error)
 
 	if (libcurl_version_num() >= 0x072200)
 	{
-		if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_SSLVERSION, (long)CURL_SSLVERSION_TLSv1_2)))
+		if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2)))
 		{
 			setopt_error("CURL_SSLVERSION_TLSv1_2", err, error);
 			return FAIL;
@@ -386,7 +352,7 @@ int	zbx_curl_setopt_ssl_version(CURL *easyhandle, char **error)
 	return SUCCEED;
 }
 
-int	zbx_curl_has_http_bearer(char **error)
+int	zbx_curl_has_bearer(char **error)
 {
 	/* added in 7.61.0 (0x073d00) */
 	if (libcurl_version_num() < 0x073d00)
@@ -395,23 +361,6 @@ int	zbx_curl_has_http_bearer(char **error)
 		{
 			*error = zbx_dsprintf(*error, "cURL library version %s does not support HTTP Bearer token"
 					" authentication, 7.61.0 or newer is required", libcurl_version_str());
-		}
-
-		return FAIL;
-	}
-
-	return SUCCEED;
-}
-
-int	zbx_curl_has_oauth2_bearer(char **error)
-{
-	/* added in 7.33.0 (0x072100) */
-	if (libcurl_version_num() < 0x072100)
-	{
-		if (NULL != error)
-		{
-			*error = zbx_dsprintf(*error, "cURL library version %s does not support OAuth 2.0 Bearer Access"
-					" token authentication, 7.33.0 or newer is required", libcurl_version_str());
 		}
 
 		return FAIL;
@@ -453,15 +402,15 @@ int	zbx_curl_has_smtp_auth(char **error)
 	return SUCCEED;
 }
 
-static int	zbx_curl_has_multi_wait(char **error)
+int	zbx_curl_good_for_elasticsearch(char **error)
 {
-	/* History providers need curl_multi_wait() which was added in 7.28.0 (0x071c00) */
+	/* Elasticsearch needs curl_multi_wait() which was added in 7.28.0 (0x071c00) */
 	if (libcurl_version_num() < 0x071c00)
 	{
 		if (NULL != error)
 		{
-			*error = zbx_dsprintf(*error, "cURL library version %s is too old,"
-					" 7.28.0 or newer is required", libcurl_version_str());
+			*error = zbx_dsprintf(*error, "cURL library version %s is too old for Elasticsearch history"
+					" backend, 7.28.0 or newer is required", libcurl_version_str());
 		}
 
 		return FAIL;
@@ -469,57 +418,4 @@ static int	zbx_curl_has_multi_wait(char **error)
 
 	return SUCCEED;
 }
-
-static int	curl_initialized = 0;
-
-/******************************************************************************
- *                                                                            *
- * Purpose: initialize cURL library global state                              *
- *                                                                            *
- * Comments: Safe to call multiple times.                                     *
- *                                                                            *
- ******************************************************************************/
-void	zbx_curl_init(void)
-{
-	if (0 == curl_initialized)
-	{
-		CURLcode	err;
-
-		if (CURLE_OK != (err = curl_global_init(CURL_GLOBAL_ALL)))
-		{
-			zabbix_log(LOG_LEVEL_ERR, "cannot initialize cURL: %s", curl_easy_strerror(err));
-
-			exit(EXIT_FAILURE);
-		}
-
-		curl_initialized = 1;
-	}
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: cleanup cURL library global state                                 *
- *                                                                            *
- * Comments: Safe to call without initialization.                             *
- *                                                                            *
- ******************************************************************************/
-void	zbx_curl_cleanup(void)
-{
-	if (0 != curl_initialized)
-	{
-		curl_global_cleanup();
-		curl_initialized = 0;
-	}
-}
-
-#else
-
-void	zbx_curl_init(void)
-{
-}
-
-void	zbx_curl_cleanup(void)
-{
-}
-
 #endif /* HAVE_LIBCURL */

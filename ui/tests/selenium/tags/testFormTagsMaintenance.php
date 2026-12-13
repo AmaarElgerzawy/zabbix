@@ -118,9 +118,7 @@ class testFormTagsMaintenance extends testFormTags {
 							'value' => 'value1'
 						]
 					],
-					'inline_error' => [
-						'id:tags_0_tag' => 'Tag: This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -141,9 +139,7 @@ class testFormTagsMaintenance extends testFormTags {
 							'value' => 'value'
 						]
 					],
-					'inline_error' => [
-						'id:tags_1_tag' => 'Tag name, operator and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, operator, value)=(tag, 0, value) already exists.'
 				]
 			],
 			[
@@ -169,7 +165,7 @@ class testFormTagsMaintenance extends testFormTags {
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
 							'tag' => 'Long tag name. Long tag name. Long tag name. Long tag name. Long tag name.'
-								.' Long tag name. Long tag name. Long tag name.',
+									.' Long tag name. Long tag name. Long tag name.',
 							'operator' => 'Equals',
 							'value' => 'Long tag value. Long tag value. Long tag value. Long tag value. Long tag value.'
 									.' Long tag value. Long tag value. Long tag value. Long tag value.'
@@ -203,9 +199,7 @@ class testFormTagsMaintenance extends testFormTags {
 							'value' => 'value1'
 						]
 					],
-					'inline_error' => [
-						'id:tags_0_tag' => 'Tag: This field cannot be empty.'
-					]
+					'error_details'=>'Invalid parameter "/1/tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -220,9 +214,7 @@ class testFormTagsMaintenance extends testFormTags {
 							'value' => 'maintenance update'
 						]
 					],
-					'inline_error' => [
-						'id:tags_1_tag' => 'Tag name, operator and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, operator, value)=(maintenance action, 2, maintenance update) already exists.'
 				]
 			],
 			[
@@ -237,9 +229,7 @@ class testFormTagsMaintenance extends testFormTags {
 							'value' => ''
 						]
 					],
-					'inline_error' => [
-						'id:tags_2_tag' => 'Tag name, operator and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/3": value (tag, operator, value)=(maintenance tag without value, 0, ) already exists.'
 				]
 			],
 			[

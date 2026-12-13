@@ -19,6 +19,7 @@
  * @var array $data
  */
 
+$this->addJsFile('class.calendar.js');
 $this->includeJsFile('maintenance.list.js.php');
 
 $filter = (new CFilter())
@@ -39,7 +40,7 @@ $filter = (new CFilter())
 							'parameters' => [
 								'srctbl' => 'host_groups',
 								'srcfld1' => 'groupid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_groups_',
 								'editable' => 1
 							]
@@ -63,7 +64,7 @@ $filter = (new CFilter())
 				(new CRadioButtonList('filter_status', (int) $data['filter']['status']))
 					->addValue(_('Any'), -1)
 					->addValue(_x('Active', 'maintenance status'), MAINTENANCE_STATUS_ACTIVE)
-					->addValue(_x('Upcoming', 'maintenance status'), MAINTENANCE_STATUS_UPCOMING)
+					->addValue(_x('Approaching', 'maintenance status'), MAINTENANCE_STATUS_APPROACH)
 					->addValue(_x('Expired', 'maintenance status'), MAINTENANCE_STATUS_EXPIRED)
 					->setModern(true)
 			)
@@ -100,8 +101,8 @@ foreach ($data['maintenances'] as $maintenanceid => $maintenance) {
 			$maintenance_status = (new CSpan(_x('Expired', 'maintenance status')))->addClass(ZBX_STYLE_RED);
 			break;
 
-		case MAINTENANCE_STATUS_UPCOMING:
-			$maintenance_status = (new CSpan(_x('Upcoming', 'maintenance status')))->addClass(ZBX_STYLE_ORANGE);
+		case MAINTENANCE_STATUS_APPROACH:
+			$maintenance_status = (new CSpan(_x('Approaching', 'maintenance status')))->addClass(ZBX_STYLE_ORANGE);
 			break;
 
 		case MAINTENANCE_STATUS_ACTIVE:
@@ -109,15 +110,11 @@ foreach ($data['maintenances'] as $maintenanceid => $maintenance) {
 			break;
 	}
 
-	$maintenance_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', 'maintenance.edit')
-		->setArgument('maintenanceid', $maintenanceid)
-		->getUrl();
-
 	$maintenance_list->addRow([
 		$data['allowed_edit'] ? new CCheckBox('maintenanceids['.$maintenanceid.']', $maintenanceid) : null,
-		new CLink($maintenance['name'], $maintenance_url),
+		(new CLink($maintenance['name']))
+			->addClass('js-edit-maintenance')
+			->setAttribute('data-maintenanceid', $maintenanceid),
 		$maintenance['maintenance_type'] ? _('No data collection') : _('With data collection'),
 		zbx_date2str(DATE_TIME_FORMAT, $maintenance['active_since']),
 		zbx_date2str(DATE_TIME_FORMAT, $maintenance['active_till']),

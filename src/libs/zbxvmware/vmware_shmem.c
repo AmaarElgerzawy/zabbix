@@ -13,13 +13,9 @@
 **/
 
 #include "vmware_shmem.h"
-#include "vmware_internal.h"
+#include "vmware_hv.h"
+#include "vmware_perfcntr.h"
 #include "zbxshmem.h"
-
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-#	include "vmware_hv.h"
-#	include "vmware_perfcntr.h"
-#endif
 
 #define VMWARE_VECTOR_CREATE(ref, type)	zbx_vector_##type##_create_ext(ref, __vm_shmem_malloc_func, \
 		__vm_shmem_realloc_func, __vm_shmem_free_func)
@@ -1020,7 +1016,7 @@ zbx_vmware_data_t	*vmware_shmem_data_dup(zbx_vmware_data_t *src)
 		if (SUCCEED != zbx_hashset_reserve(&data->vms_index, hv->vms.values_num))
 		{
 			THIS_SHOULD_NEVER_HAPPEN;
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		for (int i = 0; i < hv->vms.values_num; i++)
@@ -1190,7 +1186,7 @@ void	vmware_shmem_evtseverity_copy(zbx_hashset_t *dst, const zbx_vector_vmware_k
 	if (SUCCEED != zbx_hashset_reserve(dst, src->values_num))
 	{
 		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	for (int i = 0; i < src->values_num; i++)

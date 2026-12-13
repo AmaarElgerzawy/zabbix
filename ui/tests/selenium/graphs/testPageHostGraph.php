@@ -74,18 +74,23 @@ class testPageHostGraph extends CLegacyWebTest {
 		$this->page->waitUntilReady();
 		$breadcrumbs = [
 			self::HOST_LIST_PAGE => 'All hosts',
-			'zabbix.php?action=popup&popup=host.edit&hostid='.$hostid => $host_name,
+			(new CUrl('zabbix.php'))
+				->setArgument('action', 'host.edit')
+				->setArgument('hostid', $hostid)
+				->getUrl() => $host_name,
 			'zabbix.php?action=item.list&filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Items',
 			'zabbix.php?action=trigger.list&filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Triggers',
-			'zabbix.php?action=graph.list&filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Graphs',
-			'zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Discovery rules',
+			'graphs.php?filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Graphs',
+			'host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Discovery rules',
 			'httpconf.php?filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context=host' => 'Web scenarios'
 		];
 		$count_items = CDBHelper::getValue('SELECT COUNT(*) FROM items WHERE hostid='.$hostid);
 		$count_graphs = CDBHelper::getCount($sql);
 
 		foreach ($breadcrumbs as $url => $text) {
-			$this->zbxTestAssertElementPresentXpath('//a[@href="'.$url.'"][text()="'.$text.'"]');
+			$this->assertTrue($this->query('xpath://a[@href="'.$url.'"][text()="'.$text.'"]')
+					->one()->isVisible()
+			);
 
 			// Check item and graph count.
 			if ($text === 'Items' || $text === 'Graphs') {
@@ -95,7 +100,7 @@ class testPageHostGraph extends CLegacyWebTest {
 		}
 
 		// Check table headers on page.
-		$xpath = '//form[@name="graph_form"]//thead/tr/th[not(@class)]';
+		$xpath = '//form[@name="graphForm"]//thead/tr/th[not(@class)]';
 		$get_headers = $this->query('xpath', $xpath)->all();
 		foreach ($get_headers as $row) {
 			$table_headers[] = $row->getText();
@@ -112,8 +117,8 @@ class testPageHostGraph extends CLegacyWebTest {
 
 			// Check name value.
 			$this->assertEquals($graph['name'],
-					$element->query('xpath:.//a[@href="zabbix.php?action=popup&popup=graph.edit&graphid='.
-					$graph['graphid'].'&context=host"]')->one()->getText()
+					$element->query('xpath:./td/a[@href="graphs.php?form=update&context=host&graphid='.
+							$graph['graphid'].'&filter_hostids%5B0%5D='.$hostid.'"]')->one()->getText()
 			);
 
 			// Check width value.
@@ -468,7 +473,6 @@ class testPageHostGraph extends CLegacyWebTest {
 		}
 
 		$dialog->submit();
-		$this->page->waitUntilReady();
 
 		if (array_key_exists('error', $data)) {
 			$this->assertMessage(TEST_BAD, null, $data['error']);
@@ -745,15 +749,15 @@ class testPageHostGraph extends CLegacyWebTest {
 		$table->waitUntilReloaded();
 
 		if ($data['host'] === 'all') {
-			$this->zbxTestAssertElementPresentXpath(
-					'//button[@id="form"][@disabled][text()="Create graph (select host first)"]'
+			$this->assertTrue($this->query('xpath://button[@id="form"][@disabled][text()="Create graph (select host first)"]')
+					->one()->isVisible()
 			);
 		}
 
 		if (array_key_exists('graph', $data)) {
 			foreach ($data['graph'] as $graph) {
-				$this->assertTrue($this->query('xpath://a[contains(@href,"zabbix.php?action=popup&popup=graph.edit")]'.
-						'[text()="'.$graph.'"]')->one()->isVisible()
+				$this->assertTrue($this->query('xpath://a[contains(@href,"graphs.php?form=update")][text()="'.$graph.'"]')
+					->one()->isVisible()
 				);
 			}
 		}
@@ -765,7 +769,7 @@ class testPageHostGraph extends CLegacyWebTest {
 	private function openPageHostGraphs($host, $context) {
 		$hostid = ($host !== 'all') ? CDBHelper::getValue('SELECT hostid FROM hosts where host='.zbx_dbstr($host)) : 0;
 
-		$this->zbxTestLogin('zabbix.php?action=graph.list&filter_hostids%5B%5D='.$hostid.'&filter_set=1&context='.$context);
+		$this->zbxTestLogin('graphs.php?filter_set=1&filter_hostids%5B0%5D='.$hostid.'&context='.$context);
 
 		return $hostid;
 	}

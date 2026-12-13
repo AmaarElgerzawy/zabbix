@@ -7,7 +7,7 @@ This template is designed for the effortless deployment of VeloCloud SD-WAN Edge
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -16,7 +16,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -37,14 +37,14 @@ This template has been tested on:
 |{$HTTP.TLS.VERIFY}|<p>TLS certificate verification for the script item: "none" - disabled, "peer" - verify the certificate chain and expiration, "full" - full verification. Any other value enables full verification. To override the setting for this template only, define the macro with the context "VeloCloud SD-WAN Edge", e.g. {$HTTP.TLS.VERIFY:"VeloCloud SD-WAN Edge"}.</p>|`full`|
 |{$VELOCLOUD.TOKEN}|<p>VeloCloud SD-WAN Orchestrator API token.</p>||
 |{$VELOCLOUD.URL}|<p>VeloCloud SD-WAN Orchestrator URL, e.g., `vco.velocloud.net`.</p>||
-|{$VELOCLOUD.ENTERPRISE.ID}|<p>VeloCloud SD-WAN Enterprise ID. Specify a single Enterprise ID (requires READ EDGE privileges). By default parameter is empty, data will be retrieved for all Enterprises (privileges required: READ ENTERPRISE and READ EDGE).</p>||
+|{$VELOCLOUD.ENTERPRISE.ID}|<p>SD-WAN Enterprise ID.</p>||
 |{$VELOCLOUD.EDGE.ID}|<p>SD-WAN Edge ID.</p>||
 |{$VELOCLOUD.EDGE.MEMORY.UTIL.WARN}|<p>Warning threshold of cluster memory utilization expressed in percent.</p>|`70`|
 |{$VELOCLOUD.EDGE.CPU.UTIL.WARN}|<p>Warning threshold of cluster service CPU utilization expressed in percent.</p>|`80`|
 |{$VELOCLOUD.EDGE.FREQUENCY}|<p>Update interval for raw item collection.</p>|`15m`|
 |{$VELOCLOUD.EDGE.DATA.TIMEOUT}|<p>Response timeout for API.</p>|`15s`|
-|{$VELOCLOUD.LLD.LINKS.NAME.FILTER.MATCHES}|<p>Filter for discoverable links.</p>|`.*`|
-|{$VELOCLOUD.LLD.LINKS.NAME.FILTER.NOT_MATCHES}|<p>Filter to exclude discovered links.</p>|`CHANGE_IF_NEEDED`|
+|{$VELOCLOUD.LLD.LINKS.NAME.FILTER.MATCHES}|<p>Filter for discoverable links by name.</p>|`.*`|
+|{$VELOCLOUD.LLD.LINKS.NAME.FILTER.NOT_MATCHES}|<p>Filter to exclude discovered links by name.</p>|`CHANGE_IF_NEEDED`|
 
 ### Items
 
@@ -166,7 +166,7 @@ This template is designed for the effortless deployment of VeloCloud SD-WAN moni
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -175,7 +175,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 

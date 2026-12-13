@@ -65,15 +65,19 @@ class WidgetView extends CControllerDashboardWidgetView {
 			return [];
 		}
 
-		if ($this->isTemplateDashboard()) {
-			$groupids = null;
-			$evaltype = TAG_EVAL_TYPE_AND_OR;
-			$tags = null;
-		}
-		else {
-			$groupids = $this->fields_values['groupids'] ? getSubGroups($this->fields_values['groupids']) : null;
-			$evaltype = $this->fields_values['evaltype_host'];
-			$tags = $this->fields_values['host_tags'] ?: null;
+		$groupids = null;
+		$evaltype = null;
+		$tags = null;
+
+		if (!$this->isTemplateDashboard()) {
+			if ($this->fields_values['groupids']) {
+				$groupids = getSubGroups($this->fields_values['groupids']);
+			}
+
+			if ($this->fields_values['host_tags']) {
+				$evaltype = $this->fields_values['evaltype_host'];
+				$tags = $this->fields_values['host_tags'];
+			}
 		}
 
 		$hostids = $this->fields_values['hostids'] ?: null;
@@ -89,7 +93,6 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'filter' => $filter,
 				'evaltype' => $evaltype,
 				'tags' => $tags,
-				'inheritedTags' => true,
 				'monitored_hosts' => true,
 				'preservekeys' => true
 			]);
@@ -110,7 +113,6 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'hostids' => $hostids,
 			'evaltype' => $this->fields_values['evaltype_item'],
 			'tags' => $this->fields_values['item_tags'] ?: null,
-			'inheritedTags' => true,
 			'selectValueMap' => ['mappings'],
 			'searchWildcardsEnabled' => true,
 			'searchByAny' => true,
@@ -145,9 +147,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		for ($batch = 0; $batch < $batches && count($cells) < $limit; $batch++) {
 			$batch_items = array_slice($items, $batch * $limit, $limit);
-			// Extra byte to trim values that exceeds length limit.
-			$length = ZBX_HINTBOX_HTML_LIMIT + 1;
-			$db_history = Manager::History()->getLastValues($batch_items, 1, $history_period, $length);
+			$db_history = Manager::History()->getLastValues($batch_items, 1, $history_period);
 
 			foreach ($batch_items as $item) {
 				if (!array_key_exists($item['itemid'], $db_history)) {

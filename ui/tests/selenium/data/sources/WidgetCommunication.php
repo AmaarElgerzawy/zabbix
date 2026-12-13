@@ -621,8 +621,8 @@ class WidgetCommunication {
 								]
 							],
 							[
-								'type' => 'topitems',
-								'name' => 'Top items listener',
+								'type' => 'dataover',
+								'name' => 'Data overview listener',
 								'x' => 21,
 								'y' => 0,
 								'width' => 19,
@@ -635,28 +635,23 @@ class WidgetCommunication {
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.item_tags.0.tag',
+										'name' => 'tags.0.tag',
 										'value' => 'item'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.0.item_tags.0.operator',
+										'name' => 'tags.0.operator',
 										'value' => TAG_OPERATOR_LIKE
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.item_tags.0.value',
+										'name' => 'tags.0.value',
 										'value' => 'widget communication'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'rf_rate',
 										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.items.0',
-										'value' => 'Trapper item'
 									]
 								]
 							],
@@ -865,8 +860,8 @@ class WidgetCommunication {
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'layout',
-										'value' => 1 // WidgetForm::LAYOUT_VERTICAL
+										'name' => 'style',
+										'value' => STYLE_TOP
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
@@ -1357,8 +1352,8 @@ class WidgetCommunication {
 								]
 							],
 							[
-								'type' => 'topitems',
-								'name' => 'Top items listener',
+								'type' => 'dataover',
+								'name' => 'Data overview listener',
 								'x' => 21,
 								'y' => 0,
 								'width' => 15,
@@ -1371,28 +1366,23 @@ class WidgetCommunication {
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.item_tags.0.tag',
+										'name' => 'tags.0.tag',
 										'value' => 'item'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.0.item_tags.0.operator',
+										'name' => 'tags.0.operator',
 										'value' => TAG_OPERATOR_LIKE
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.item_tags.0.value',
+										'name' => 'tags.0.value',
 										'value' => 'widget communication'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'rf_rate',
 										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.items.0',
-										'value' => 'Trapper item'
 									]
 								]
 							],
@@ -1711,8 +1701,8 @@ class WidgetCommunication {
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'layout',
-										'value' => 1 // WidgetForm::LAYOUT_VERTICAL
+										'name' => 'style',
+										'value' => STYLE_TOP
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
@@ -1762,87 +1752,12 @@ class WidgetCommunication {
 								]
 							],
 							[
-								'type' => 'hostcard',
-								'name' => 'Host card listener',
-								'x' => 21,
-								'y' => 12,
-								'width' => 19,
-								'height' => 4,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'hostid._reference',
-										'value' => 'JRVYU._hostid'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.0',
-										'value' => 2
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.1',
-										'value' => 3
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.2',
-										'value' => 4
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'rf_rate',
-										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'reference',
-										'value' => 'ICWLP'
-									]
-								]
-							],
-							[
-								'type' => 'itemcard',
-								'name' => 'Item card listener',
-								'x' => 40,
-								'y' => 12,
-								'width' => 19,
-								'height' => 4,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name' => 'itemid.0',
-										'value' => $itemids[self::FIRST_HOST_NAME.':trap.widget.communication']
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.0',
-										'value' => 2
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.1',
-										'value' => 4
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.2',
-										'value' => 3
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'override_hostid._reference',
-										'value' => 'JRVYU._hostid'
-									]
-								]
-							],
-							[
 								'type' => 'itemnavigator',
 								'name' => 'Item navigator listener',
-								'x' => 59,
+								'x' => 21,
 								'y' => 12,
-								'width' => 13,
-								'height' => 4,
+								'width' => 16,
+								'height' => 3,
 								'fields' => [
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
@@ -1874,10 +1789,10 @@ class WidgetCommunication {
 							[
 								'type' => 'gauge',
 								'name' => 'Gauge listener',
-								'x' => 21,
-								'y' => 16,
+								'x' => 37,
+								'y' => 12,
 								'width' => 16,
-								'height' => 3,
+								'height' => 4,
 								'fields' => [
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_ITEM,
@@ -1909,10 +1824,10 @@ class WidgetCommunication {
 							[
 								'type' => 'graph',
 								'name' => 'Graph (classic) listener',
-								'x' => 37,
-								'y' => 16,
-								'width' => 18,
-								'height' => 3,
+								'x' => 53,
+								'y' => 12,
+								'width' => 19,
+								'height' => 4,
 								'fields' => [
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
@@ -1944,9 +1859,9 @@ class WidgetCommunication {
 							[
 								'type' => 'itemhistory',
 								'name' => 'Item history listener',
-								'x' => 55,
+								'x' => 21,
 								'y' => 16,
-								'width' => 17,
+								'width' => 16,
 								'height' => 3,
 								'fields' => [
 									[
@@ -1984,8 +1899,8 @@ class WidgetCommunication {
 							[
 								'type' => 'item',
 								'name' => 'Item value listener',
-								'x' => 21,
-								'y' => 19,
+								'x' => 37,
+								'y' => 16,
 								'width' => 16,
 								'height' => 3,
 								'fields' => [
@@ -2014,9 +1929,9 @@ class WidgetCommunication {
 							[
 								'type' => 'url',
 								'name' => 'URL listener',
-								'x' => 37,
-								'y' => 19,
-								'width' => 18,
+								'x' => 53,
+								'y' => 16,
+								'width' => 19,
 								'height' => 3,
 								'fields' => [
 									[
@@ -2033,56 +1948,6 @@ class WidgetCommunication {
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
 										'name' => 'override_hostid._reference',
 										'value' => 'JRVYU._hostid'
-									]
-								]
-							],
-							[
-								'type' => 'svggraph',
-								'name' => 'SVG graph listener',
-								'x' => 55,
-								'y' => 19,
-								'width' => 17,
-								'height' => 3,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'ds.0.hosts.0',
-										'value' => '1st host for widgets'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'ds.0.items.0',
-										'value' => 'Trapper item'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'ds.0.color_palette',
-										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'ds.0.override_hostid._reference',
-										'value' => 'JRVYU._hostid'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'righty',
-										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show_hostnames',
-										'value' => 1
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'reference',
-										'value' => 'GYNQD'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'rf_rate',
-										'value' => 0
 									]
 								]
 							]
@@ -2348,11 +2213,6 @@ class WidgetCommunication {
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'rf_rate',
 										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show_hostnames',
-										'value' => SVG_GRAPH_LABELS_IN_HOSTNAMES_SHOW
 									]
 								]
 							],
@@ -2429,41 +2289,6 @@ class WidgetCommunication {
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'decimal_places',
 										'value' => 0
-									]
-								]
-							],
-							[
-								'type' => 'itemcard',
-								'name' => 'Item card listener',
-								'x' => 27,
-								'y' => 10,
-								'width' => 18,
-								'height' => 5,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'itemid._reference',
-										'value' => 'QFWQX._itemid'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.0',
-										'value' => 2
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.1',
-										'value' => 4
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.2',
-										'value' => 6
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sections.3',
-										'value' => 3
 									]
 								]
 							]
@@ -2623,7 +2448,7 @@ class WidgetCommunication {
 								]
 							],
 							[
-								'type' => 'topitems',
+								'type' => 'dataover',
 								'name' => 'Host and group from different broadcasters',
 								'x' => 22,
 								'y' => 6,
@@ -2642,28 +2467,23 @@ class WidgetCommunication {
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.item_tags.0.tag',
+										'name' => 'tags.0.tag',
 										'value' => 'item'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.0.item_tags.0.operator',
+										'name' => 'tags.0.operator',
 										'value' => TAG_OPERATOR_LIKE
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.item_tags.0.value',
+										'name' => 'tags.0.value',
 										'value' => 'widget communication'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'rf_rate',
 										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.items.0',
-										'value' => 'Trapper item'
 									]
 								]
 							]
@@ -3291,8 +3111,8 @@ class WidgetCommunication {
 								]
 							],
 							[
-								'type' => 'topitems',
-								'name' => 'Top item host listener from honeycomb',
+								'type' => 'dataover',
+								'name' => 'Data overview host listener from honeycomb',
 								'x' => 36,
 								'y' => 12,
 								'width' => 18,
@@ -3322,11 +3142,6 @@ class WidgetCommunication {
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'rf_rate',
 										'value' => 0
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.items.0',
-										'value' => 'Trapper item'
 									]
 								]
 							],
@@ -3423,10 +3238,10 @@ class WidgetCommunication {
 										'name' => 'hostids._reference',
 										'value' => 'CEPBS._hostids'
 									],
-									[
+																		[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'layout',
-										'value' => 1 // WidgetForm::LAYOUT_VERTICAL
+										'name' => 'style',
+										'value' => STYLE_TOP
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,

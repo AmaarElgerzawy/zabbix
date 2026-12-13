@@ -19,6 +19,8 @@
  * @var array $data
  */
 
+$this->addJsFile('class.calendar.js');
+
 $this->includeJsFile('slareport.list.js.php');
 
 $filter = (new CFilter())
@@ -43,7 +45,7 @@ $filter = (new CFilter())
 							'parameters' => [
 								'srctbl' => 'sla',
 								'srcfld1' => 'slaid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_slaid',
 								'enabled_only' => 1
 							]

@@ -18,6 +18,7 @@
 #include "../audit/audit_server.h"
 
 #include "zbx_ha_constants.h"
+#include "zbxdbhigh.h"
 #include "zbxipcservice.h"
 #include "zbxserialize.h"
 #include "zbxthreads.h"
@@ -35,7 +36,6 @@
 #include "zbxalgo.h"
 #include "zbxlog.h"
 #include "zbxself.h"
-#include "zbxtimekeeper.h"
 
 #define ZBX_HA_POLL_PERIOD	5
 
@@ -83,8 +83,6 @@ typedef struct
 
 	const char	*name;
 	char		*error;
-
-	zbx_dbconn_t	*dbconn;
 }
 zbx_ha_info_t;
 
@@ -220,7 +218,7 @@ static void	ha_update_parent(zbx_ipc_async_socket_t *rtc_socket, zbx_ha_info_t *
 	if (SUCCEED != ret)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot send HA notification to main process");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -237,7 +235,7 @@ static void	ha_send_heartbeat(zbx_ipc_async_socket_t *rtc_socket)
 			SUCCEED != zbx_ipc_async_socket_flush(rtc_socket, ZBX_HA_SERVICE_TIMEOUT))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot send HA heartbeat to main process");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 }
 
@@ -281,15 +279,15 @@ static void	ha_set_error(zbx_ha_info_t *info, const char *fmt, ...)
 static int	ha_db_begin(zbx_ha_info_t *info)
 {
 	if (ZBX_DB_DOWN == info->db_status)
-		info->db_status = zbx_dbconn_open(info->dbconn);
+		info->db_status = zbx_db_connect(ZBX_DB_CONNECT_ONCE);
 
 	if (ZBX_DB_OK <= info->db_status)
-		info->db_status = zbx_dbconn_begin(info->dbconn);
+		info->db_status = zbx_db_begin_basic();
 
 	if (ZBX_DB_FAIL == info->db_status)
 		ha_set_error(info, "database error");
 	else if (ZBX_DB_DOWN == info->db_status)
-		zbx_dbconn_close(info->dbconn);
+		zbx_db_close();
 
 	return info->db_status;
 }
@@ -303,16 +301,16 @@ static int	ha_db_begin(zbx_ha_info_t *info)
  ******************************************************************************/
 static int	ha_db_rollback(zbx_ha_info_t *info)
 {
-	if (ZBX_DB_OK > (info->db_status = zbx_dbconn_rollback(info->dbconn)))
+	if (ZBX_DB_OK > (info->db_status = zbx_db_rollback_basic()))
 	{
 		if (ZBX_DB_DOWN == info->db_status)
-			zbx_dbconn_close(info->dbconn);
+			zbx_db_close();
 	}
 
 	if (ZBX_DB_FAIL == info->db_status)
 		ha_set_error(info, "database error");
 	else if (ZBX_DB_DOWN == info->db_status)
-		zbx_dbconn_close(info->dbconn);
+		zbx_db_close();
 
 	return info->db_status;
 }
@@ -327,16 +325,16 @@ static int	ha_db_rollback(zbx_ha_info_t *info)
 static int	ha_db_commit(zbx_ha_info_t *info)
 {
 	if (ZBX_DB_OK <= info->db_status)
-		info->db_status = zbx_dbconn_commit(info->dbconn);
-	else
-		zbx_dbconn_rollback(info->dbconn);
+		info->db_status = zbx_db_commit_basic();
 
 	if (ZBX_DB_OK > info->db_status)
 	{
+		zbx_db_rollback_basic();
+
 		if (ZBX_DB_FAIL == info->db_status)
 			ha_set_error(info, "database error");
 		else
-			zbx_dbconn_close(info->dbconn);
+			zbx_db_close();
 	}
 
 	return info->db_status;
@@ -357,7 +355,7 @@ static zbx_db_result_t	ha_db_select(zbx_ha_info_t *info, const char *sql, ...)
 		return NULL;
 
 	va_start(args, sql);
-	result = zbx_dbconn_vselect(info->dbconn, sql, args);
+	result = zbx_db_vselect(sql, args);
 	va_end(args);
 
 	if (NULL == result)
@@ -387,7 +385,7 @@ static int	ha_db_execute(zbx_ha_info_t *info, const char *sql, ...)
 		return FAIL;
 
 	va_start(args, sql);
-	info->db_status = zbx_dbconn_vexecute(info->dbconn, sql, args);
+	info->db_status = zbx_db_vexecute(sql, args);
 	va_end(args);
 
 	return ZBX_DB_OK <= info->db_status ? SUCCEED : FAIL;
@@ -403,28 +401,22 @@ static int	ha_db_update_config(zbx_ha_info_t *info)
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
-	if (NULL == (result = ha_db_select(info, "select name, value_str, value_int from settings"
-			" where name in ('ha_failover_delay', 'auditlog_enabled', 'auditlog_mode')")))
+	if (NULL == (result = ha_db_select(info, "select ha_failover_delay,auditlog_enabled,auditlog_mode "
+			"from config")))
 	{
 		return FAIL;
 	}
 
-	while (NULL != (row = zbx_db_fetch(result)))
+	if (NULL != (row = zbx_db_fetch(result)))
 	{
-		if (0 == strcmp(row[0], "ha_failover_delay"))
-		{
-			if (SUCCEED != zbx_is_time_suffix(row[1], &info->failover_delay, ZBX_LENGTH_UNLIMITED))
-				THIS_SHOULD_NEVER_HAPPEN;
-		}
-		else if (0 == strcmp(row[0], "auditlog_enabled"))
-		{
-			info->auditlog_enabled = atoi(row[2]);
-		}
-		else if (0 == strcmp(row[0], "auditlog_mode"))
-		{
-			info->auditlog_mode = atoi(row[2]);
-		}
+		if (SUCCEED != zbx_is_time_suffix(row[0], &info->failover_delay, ZBX_LENGTH_UNLIMITED))
+			THIS_SHOULD_NEVER_HAPPEN;
+
+		info->auditlog_enabled = atoi(row[1]);
+		info->auditlog_mode = atoi(row[2]);
 	}
+	else
+		THIS_SHOULD_NEVER_HAPPEN;
 
 	zbx_db_free_result(result);
 
@@ -657,7 +649,7 @@ static int	ha_db_get_time(zbx_ha_info_t *info, int *db_time)
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	if (NULL == (result = ha_db_select(info, "select " ZBX_DB_TIMESTAMP() " from settings limit 1")))
+	if (NULL == (result = ha_db_select(info, "select " ZBX_DB_TIMESTAMP() " from config")))
 		goto out;
 
 	if (NULL != (row = zbx_db_fetch(result)))
@@ -688,7 +680,7 @@ static void	ha_flush_audit(zbx_ha_info_t *info)
 		return;
 	}
 
-	info->db_status = zbx_audit_flush_dbconn(info->dbconn, ZBX_AUDIT_HA_CONTEXT);
+	info->db_status = zbx_audit_flush_once(ZBX_AUDIT_HA_CONTEXT);
 }
 
 /******************************************************************************
@@ -743,17 +735,15 @@ static void	ha_db_create_node(zbx_ha_info_t *info, zbx_ha_config_t *ha_config)
 	}
 
 	zbx_new_cuid(nodeid.str);
-	name_esc = zbx_dbconn_dyn_escape_string(info->dbconn, info->name);
+	name_esc = zbx_db_dyn_escape_string(info->name);
 
 	if (SUCCEED == ha_db_execute(info, "insert into ha_node (ha_nodeid,name,status,lastaccess)"
 			" values ('%s','%s',%d," ZBX_DB_TIMESTAMP() ")",
 			nodeid.str, name_esc, ZBX_NODE_STATUS_STOPPED))
 	{
-		zbx_audit_entry_t 	*audit_entry;
-
 		zbx_audit_init(info->auditlog_enabled, info->auditlog_mode, ZBX_AUDIT_HA_CONTEXT);
-		audit_entry = zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_ADD, nodeid.str, info->name);
-		zbx_audit_ha_add_create_fields(audit_entry, nodeid.str, info->name, ZBX_NODE_STATUS_STOPPED);
+		zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_ADD, nodeid.str, info->name);
+		zbx_audit_ha_add_create_fields(nodeid.str, info->name, ZBX_NODE_STATUS_STOPPED);
 		ha_flush_audit(info);
 	}
 
@@ -802,14 +792,12 @@ static int	ha_db_check_unavailable_nodes(zbx_ha_info_t *info, zbx_vector_ha_node
 
 		if (db_time >= nodes->values[i]->lastaccess + info->failover_delay)
 		{
-			zbx_audit_entry_t 	*audit_entry;
-
 			zbx_vector_str_append(&unavailable_nodes, nodes->values[i]->ha_nodeid.str);
 
-			audit_entry = zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE,
+			zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE,
 					nodes->values[i]->ha_nodeid.str, nodes->values[i]->name);
-			zbx_audit_entry_update_int(audit_entry, ZBX_AUDIT_HA_STATUS, nodes->values[i]->status,
-					ZBX_NODE_STATUS_UNAVAILABLE);
+			zbx_audit_ha_update_field_int(nodes->values[i]->ha_nodeid.str, ZBX_AUDIT_HA_STATUS,
+					nodes->values[i]->status, ZBX_NODE_STATUS_UNAVAILABLE);
 		}
 	}
 
@@ -821,7 +809,7 @@ static int	ha_db_check_unavailable_nodes(zbx_ha_info_t *info, zbx_vector_ha_node
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update ha_node set status=%d where",
 				ZBX_NODE_STATUS_UNAVAILABLE);
 
-		zbx_dbconn_add_str_condition_alloc(info->dbconn, &sql, &sql_alloc, &sql_offset, "ha_nodeid",
+		zbx_db_add_str_condition_alloc(&sql, &sql_alloc, &sql_offset, "ha_nodeid",
 				(const char **)unavailable_nodes.values, unavailable_nodes.values_num);
 
 		ret = ha_db_execute(info, "%s", sql);
@@ -855,7 +843,6 @@ static void	ha_db_register_node(zbx_ha_info_t *info, zbx_ha_config_t *ha_config)
 	size_t			sql_alloc = 0, sql_offset = 0;
 	unsigned short		port = 0;
 	zbx_ha_node_t		*node;
-	zbx_audit_entry_t	*audit_entry;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
@@ -896,14 +883,15 @@ static void	ha_db_register_node(zbx_ha_info_t *info, zbx_ha_config_t *ha_config)
 	ha_get_external_address(&address, &port, ha_config);
 
 	zbx_audit_init(info->auditlog_enabled, info->auditlog_mode, ZBX_AUDIT_HA_CONTEXT);
-	audit_entry = zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, info->ha_nodeid.str, info->name);
+	zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, info->ha_nodeid.str, info->name);
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update ha_node set lastaccess="
 				ZBX_DB_TIMESTAMP() ",ha_sessionid='%s'", ha_sessionid.str);
 
 	if (ha_status != node->status)
 	{
-		zbx_audit_entry_update_int(audit_entry, ZBX_AUDIT_HA_STATUS, node->status, ha_status);
+		zbx_audit_ha_update_field_int(info->ha_nodeid.str, ZBX_AUDIT_HA_STATUS,
+				node->status, ha_status);
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ",status=%d", ha_status);
 	}
 
@@ -911,17 +899,17 @@ static void	ha_db_register_node(zbx_ha_info_t *info, zbx_ha_config_t *ha_config)
 	{
 		char	*address_esc;
 
-		address_esc = zbx_dbconn_dyn_escape_string(info->dbconn, address);
-
-		zbx_audit_entry_update_string(audit_entry, ZBX_AUDIT_HA_ADDRESS, node->address, address);
-
+		address_esc = zbx_db_dyn_escape_string(address);
+		zbx_audit_ha_update_field_string(node->ha_nodeid.str, ZBX_AUDIT_HA_ADDRESS,
+				node->address, address);
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ",address='%s'", address_esc);
 		zbx_free(address_esc);
 	}
 
 	if (port != node->port)
 	{
-		zbx_audit_entry_update_int(audit_entry, ZBX_AUDIT_HA_PORT, node->port, port);
+		zbx_audit_ha_update_field_int(info->ha_nodeid.str, ZBX_AUDIT_HA_PORT, node->port,
+				port);
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ",port=%d", port);
 	}
 
@@ -1125,16 +1113,15 @@ static void	ha_check_nodes(zbx_ha_info_t *info, zbx_ha_config_t *ha_config)
 
 	if (ha_status != node->status)
 	{
-		zbx_audit_entry_t 	*audit_entry;
-
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ",status=%d", ha_status);
 
-		audit_entry = zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, node->ha_nodeid.str, node->name);
-		zbx_audit_entry_update_int(audit_entry, ZBX_AUDIT_HA_STATUS, node->status, ha_status);
+		zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, node->ha_nodeid.str, node->name);
+		zbx_audit_ha_update_field_int(node->ha_nodeid.str, ZBX_AUDIT_HA_STATUS, node->status,
+				ha_status);
 
 		if (ZBX_NODE_STATUS_ACTIVE == ha_status)
 		{
-			zbx_audit_entry_add_int(audit_entry, NULL, NULL, ZBX_AUDIT_HA_STATUS_CHANGE_REASON_TO_ACTIVE,
+			zbx_audit_ha_add_field_int(info->ha_nodeid.str, ZBX_AUDIT_HA_STATUS_CHANGE_REASON_TO_ACTIVE,
 					ha_status_change_reason);
 		}
 	}
@@ -1143,15 +1130,13 @@ static void	ha_check_nodes(zbx_ha_info_t *info, zbx_ha_config_t *ha_config)
 
 	if (SUCCEED == ha_db_execute(info, "%s", sql) && FAIL != unavailable_index)
 	{
-		zbx_audit_entry_t 	*audit_entry;
-		zbx_ha_node_t		*last_active = nodes.values[unavailable_index];
+		zbx_ha_node_t	*last_active = nodes.values[unavailable_index];
 
 		ha_db_execute(info, "update ha_node set status=%d where ha_nodeid='%s'",
 				ZBX_NODE_STATUS_UNAVAILABLE, last_active->ha_nodeid.str);
 
-		audit_entry = zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, last_active->ha_nodeid.str,
-				last_active->name);
-		zbx_audit_entry_update_int(audit_entry, ZBX_AUDIT_HA_STATUS, last_active->status,
+		zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, last_active->ha_nodeid.str, last_active->name);
+		zbx_audit_ha_update_field_int(last_active->ha_nodeid.str, ZBX_AUDIT_HA_STATUS, last_active->status,
 				ZBX_NODE_STATUS_UNAVAILABLE);
 	}
 
@@ -1434,7 +1419,7 @@ static void	ha_set_failover_delay(zbx_ha_info_t *info, zbx_ipc_client_t *client,
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	if (NULL == (result = ha_db_select(info, "select value_str from settings where name='ha_failover_delay'")))
+	if (NULL == (result = ha_db_select(info, "select configid,ha_failover_delay from config")))
 	{
 		error = "database error";
 		goto out;
@@ -1443,23 +1428,19 @@ static void	ha_set_failover_delay(zbx_ha_info_t *info, zbx_ipc_client_t *client,
 	memcpy(&delay, message->data, sizeof(delay));
 
 	if (NULL != (row = zbx_db_fetch(result)) &&
-		SUCCEED == ha_db_execute(info, "update settings set value_str='%ds' where name='ha_failover_delay'",
-		delay))
+		SUCCEED == ha_db_execute(info, "update config set ha_failover_delay=%d", delay))
 	{
-#define DELAY_STR_BUFSZ		32
-		char			delay_str[DELAY_STR_BUFSZ] = {0};
-		zbx_audit_entry_t	*audit_entry;
+		zbx_uint64_t	configid;
 
 		info->failover_delay = delay;
-		zbx_snprintf(delay_str, sizeof(delay_str), "%ds", delay);
+		zabbix_log(LOG_LEVEL_WARNING, "HA failover delay set to %ds", delay);
 
-		zabbix_log(LOG_LEVEL_WARNING, "HA failover delay set to %s", delay_str);
-
+		ZBX_STR2UINT64(configid, row[0]);
 		zbx_audit_init(info->auditlog_enabled, info->auditlog_mode, ZBX_AUDIT_HA_CONTEXT);
-		audit_entry = zbx_audit_settings_create_entry(ZBX_AUDIT_HA_CONTEXT, ZBX_AUDIT_ACTION_UPDATE);
-		zbx_audit_entry_update_string(audit_entry, "ha_failover_delay", row[0], delay_str);
+		zbx_audit_settings_create_entry(ZBX_AUDIT_HA_CONTEXT, ZBX_AUDIT_ACTION_UPDATE, configid);
+		zbx_audit_settings_update_field_int(ZBX_AUDIT_HA_CONTEXT, configid, "settings.ha_failover_delay",
+				atoi(row[1]), delay);
 		ha_flush_audit(info);
-#undef DELAY_STR_BUFSZ
 	}
 	else
 		error = "database error";
@@ -1544,11 +1525,10 @@ static void	ha_db_update_exit_status(zbx_ha_info_t *info)
 	if (SUCCEED == ha_db_execute(info, "update ha_node set status=%d where ha_nodeid='%s'",
 			ZBX_NODE_STATUS_STOPPED, info->ha_nodeid.str))
 	{
-		zbx_audit_entry_t 	*audit_entry;
-
 		zbx_audit_init(info->auditlog_enabled, info->auditlog_mode, ZBX_AUDIT_HA_CONTEXT);
-		audit_entry = zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, info->ha_nodeid.str, info->name);
-		zbx_audit_entry_update_int(audit_entry, ZBX_AUDIT_HA_STATUS, info->ha_status, ZBX_NODE_STATUS_STOPPED);
+		zbx_audit_ha_create_entry(ZBX_AUDIT_ACTION_UPDATE, info->ha_nodeid.str, info->name);
+		zbx_audit_ha_update_field_int(info->ha_nodeid.str, ZBX_AUDIT_HA_STATUS, info->ha_status,
+				ZBX_NODE_STATUS_STOPPED);
 		ha_flush_audit(info);
 	}
 out:
@@ -1876,21 +1856,21 @@ ZBX_THREAD_ENTRY(ha_manager_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start HA manager service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (FAIL == rtc_open(&rtc_socket, ZBX_HA_SERVICE_TIMEOUT, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start HA manager service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (FAIL == zbx_ipc_async_socket_send(&rtc_socket, ZBX_IPC_SERVICE_HA_REGISTER, NULL, 0) ||
 			FAIL == zbx_ipc_async_socket_flush(&rtc_socket, ZBX_HA_SERVICE_TIMEOUT))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot register HA manager to runtime control service");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_cuid_clear(info.ha_nodeid);
@@ -1903,9 +1883,6 @@ ZBX_THREAD_ENTRY(ha_manager_thread, args)
 	info.failover_delay = ZBX_HA_DEFAULT_FAILOVER_DELAY;
 	info.auditlog_enabled = 0;
 	info.auditlog_mode = 0;
-
-	info.dbconn = zbx_dbconn_create();
-	zbx_dbconn_set_connect_options(info.dbconn, ZBX_DB_CONNECT_ONCE);
 
 	tick = zbx_time();
 
@@ -2062,12 +2039,12 @@ pause:
 
 	ha_db_update_exit_status(&info);
 
-	zbx_dbconn_free(info.dbconn);
+	zbx_db_close();
 
 	zbx_ipc_async_socket_close(&rtc_socket);
 	zbx_ipc_service_close(&service);
 
 	zabbix_log(LOG_LEVEL_INFORMATION, "HA manager has been stopped");
 
-	zbx_exit(EXIT_SUCCESS);
+	exit(EXIT_SUCCESS);
 }

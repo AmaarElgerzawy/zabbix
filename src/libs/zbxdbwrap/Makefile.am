@@ -16,13 +16,8 @@ libzbxdbwrap_a_SOURCES = \
 	graph_linking.c \
 	graph_linking.h \
 	host.c \
-	item.c \
 	user.c \
-	permission.c \
-	macro_ctx_trigger.c \
-	tag_cache.c \
-	tag_cache.h \
-	macro_ctx_common.c
+	permission.c
 
 libzbxdbwrap_a_CFLAGS = \
 	-I$(top_srcdir)/src/zabbix_server/ \

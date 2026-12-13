@@ -1,8 +1,10 @@
 body {
 	position: relative;
 	background-color: $body-bg-color;
-	font-family: var(--font-stack);
-	font-size: var(--font-body-size);
+	font: {
+		size: $font-body-size;
+		family: $font-stack;
+	}
 	line-height: $body-line-height;
 	color: $font-color;
 }
@@ -19,7 +21,7 @@ h2 {
 
 h3 {
 	font-size: $font-h3-size;
-	text-transform: uppercase;
+	text-transform: $font-transform;
 	color: $font-alt-color;
 	letter-spacing: .0688em;
 	text-rendering: optimizeLegibility;
@@ -62,9 +64,10 @@ p {
 }
 
 pre {
-	font-family: var(--font-stack-mono);
-	font-size: $font-mono-size;
-
+	font: {
+		family: $font-stack-mono;
+		size: $font-mono-size;
+	}
 	@extend %space-pre-wrap;
 
 	a {
@@ -78,10 +81,6 @@ pre {
 	span {
 		@extend %space-pre-wrap;
 	}
-}
-
-.trimmed-content::after {
-	content: '\2026';
 }
 
 a {
@@ -153,7 +152,7 @@ svg a {
 }
 
 .monospace-font {
-	font-family: var(--font-stack-mono);
+	font-family: $font-stack-mono;
 }
 
 .float-left {
@@ -162,11 +161,7 @@ svg a {
 
 .text-placeholder {
 	padding: 1px 4px;
-	border-radius: var(--badge-border-radius);
+	border-radius: 2px;
 	background-color: $text-placeholder-bg-color;
 	color: $text-placeholder-color;
-}
-
-.align-top {
-	vertical-align: top;
 }

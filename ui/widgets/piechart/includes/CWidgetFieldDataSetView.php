@@ -20,7 +20,7 @@ use CButton,
 	CButtonIcon,
 	CButtonLink,
 	CCol,
-	CColorPicker,
+	CColor,
 	CDiv,
 	CFormField,
 	CFormGrid,
@@ -42,12 +42,9 @@ use CButton,
 	CTemplateTag,
 	CTextBox,
 	CVar,
-	CWidgetFieldView,
-	CWidgetFieldTagsView;
+	CWidgetFieldView;
 
-use CRadioButtonList;
 use Zabbix\Widgets\CWidgetField;
-use Zabbix\Widgets\Fields\CWidgetFieldTags;
 
 class CWidgetFieldDataSetView extends CWidgetFieldView {
 
@@ -217,11 +214,8 @@ class CWidgetFieldDataSetView extends CWidgetFieldView {
 				]))->addClass('js-items-multiselect');
 			}
 
-			$dataset_head[] = (new CColorPicker($field_name.'['.$row_num.'][color]',
-				$field_name.'['.$row_num.'][color_palette]')
-			)
-				->setPalette($value['color_palette'] ?? null)
-				->setColor($value['color'] ?? null);
+			$dataset_head[] = (new CColor($field_name.'['.$row_num.'][color]', $value['color']))
+				->appendColorPickerJs(false);
 
 			if ($host_pattern_field !== null) {
 				$dataset_head[] = $host_pattern_field;
@@ -230,34 +224,6 @@ class CWidgetFieldDataSetView extends CWidgetFieldView {
 
 			$dataset_head[] = $item_pattern_field;
 			$dataset_head[] = new CScriptTag($item_pattern_field->getPostJS());
-
-			$item_tags_evaltype_field = [
-				new CLabel(_('Item tags')),
-				new CFormField(
-					(new CRadioButtonList($field_name.'['.$row_num.'][item_tags_evaltype]',
-						(int) $value['item_tags_evaltype'])
-					)
-						->addValue(_('And/Or'), TAG_EVAL_TYPE_AND_OR)
-						->addValue(_('Or'), TAG_EVAL_TYPE_OR)
-						->setModern()
-				)
-			];
-			$item_tags_table_field = [];
-			$item_tags_table_view = (new CWidgetFieldTagsView(
-				(new CWidgetFieldTags($field_name.'['.$row_num.'][item_tags]'))->setValue($value['item_tags'])
-			))->setFormName($this->form_name);
-
-			foreach ($item_tags_table_view->getViewCollection() as
-					['label' => $label, 'view' => $view, 'class' => $class]) {
-				$item_tags_table_field[] = [$label, (new CFormField($view))->addClass($class)];
-			}
-
-			$item_tags_table_field[] = $item_tags_table_view->getTemplates();
-			$item_tags_table_field[] = (new CScriptTag($item_tags_table_view->getJavaScript()))->setOnDocumentReady();
-
-			$form_grid_right = (new CFormGrid())
-				->addItem($item_tags_evaltype_field)
-				->addItem($item_tags_table_field);
 		}
 		else {
 			$item_rows = [];
@@ -307,8 +273,6 @@ class CWidgetFieldDataSetView extends CWidgetFieldView {
 			$dataset_head = array_merge($dataset_head, [
 				(new CDiv([$empty_msg_block, $items_list]))->addClass('items-list table-forms-separator')
 			]);
-
-			$form_grid_right = null;
 		}
 
 		$dataset_head[] = (new CDiv(
@@ -382,8 +346,7 @@ class CWidgetFieldDataSetView extends CWidgetFieldView {
 									->setId($field_name.'_'.$row_num.'_data_set_label')
 									->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
 							)
-						]),
-					$form_grid_right
+						])
 				])
 		]))
 			->addClass(ZBX_STYLE_LIST_ACCORDION_ITEM)
@@ -399,7 +362,9 @@ class CWidgetFieldDataSetView extends CWidgetFieldView {
 				->addClass('table-col-handle')
 				->addClass(ZBX_STYLE_TD_DRAG_ICON),
 			(new CCol(
-				(new CColorPicker($this->field->getName().'['.$ds_num.'][color][]'))->setColor($color)
+				(new CColor($this->field->getName().'['.$ds_num.'][color][]', $color,
+					'items_'.$ds_num.'_'.$row_num.'_color'
+				))->appendColorPickerJs(false)
 			))->addClass('table-col-color'),
 			(new CCol(new CSpan($row_num.':')))->addClass('table-col-no'),
 			(new CCol([
@@ -424,8 +389,7 @@ class CWidgetFieldDataSetView extends CWidgetFieldView {
 			(new CCol([
 				(new CButton('button', _('Remove')))
 					->addClass(ZBX_STYLE_BTN_LINK)
-					->addClass('element-table-remove')
-					->addClass('js-remove-item'),
+					->addClass('element-table-remove'),
 				new CVar($this->field->getName().'['.$ds_num.'][itemids][]', $itemid,
 					'items_'.$ds_num.'_'.$row_num.'_itemid'
 				),

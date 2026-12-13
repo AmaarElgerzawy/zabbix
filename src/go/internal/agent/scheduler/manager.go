@@ -30,12 +30,12 @@ import (
 	"golang.zabbix.com/agent2/internal/agent/resultcache"
 	"golang.zabbix.com/agent2/internal/monitor"
 	"golang.zabbix.com/agent2/pkg/glexpr"
+	"golang.zabbix.com/agent2/pkg/itemutil"
 	"golang.zabbix.com/agent2/plugins/external"
 	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/log"
 	"golang.zabbix.com/sdk/plugin"
 	"golang.zabbix.com/sdk/plugin/comms"
-	"golang.zabbix.com/sdk/plugin/itemutil"
 )
 
 const (
@@ -50,10 +50,7 @@ const (
 	defaultCapacity = 1000
 
 	maxItemTimeout = 600 // seconds
-)
-
-var (
-	_ Scheduler = (*Manager)(nil)
+	minItemTimeout = 1   // seconds
 )
 
 // ErrUnsupportedTimeout is thrown if timeout value cannot be parsed or exceeds limit (> maxTimeout or 0).
@@ -66,9 +63,6 @@ type Request struct {
 	LastLogsize *uint64 `json:"lastlogsize"`
 	Mtime       *int    `json:"mtime"`
 	Timeout     any     `json:"timeout"`
-
-	// Server doesn't send this value. It's used to mark plaintext passive and active checks requests.
-	LegacyTimeout bool
 }
 
 // Manager implements Scheduler interface and manages plugin interface usage.
@@ -132,7 +126,6 @@ type Scheduler interface {
 	PerformTask(
 		key string,
 		timeout time.Duration,
-		legacyTimeout bool,
 		clientID uint64,
 	) (result *string, err error)
 	Query(command string) (status string)
@@ -229,19 +222,14 @@ func parseItemTimeout(s string) (int, error) {
 	return seconds, nil
 }
 
-// ParseAndValidateItemTimeout parses and validates item timeouts.
-// Parses passive and active check item timeouts. Accepts nil, float, int and
-// string values. Timeout value must be in range from 1 to 600.
-// Nil and zero values are set to Agent.Options timeout value.
-// String values must be in `[integer]m` or `[integer]s` format, e.g. `4m` or
-// `150s`.
-// Returns item timeout in seconds.
-func ParseAndValidateItemTimeout(unparsedTimeout any) (int, error) {
+// ParseItemTimeoutAny converts item timeout to seconds (if it is in form of suffixes time) and
+// validates it (whether it is within limits).
+func ParseItemTimeoutAny(timeoutIn any) (int, error) {
 	var timeout int
+
 	var err error
 
-	//nolint:wsl_v5 // false positive
-	switch v := unparsedTimeout.(type) {
+	switch v := timeoutIn.(type) {
 	case nil:
 		timeout = agent.Options.Timeout
 	case float64:
@@ -251,30 +239,19 @@ func ParseAndValidateItemTimeout(unparsedTimeout any) (int, error) {
 	case string:
 		timeout, err = parseItemTimeout(v)
 	default:
-		err = errs.Wrapf(ErrUnsupportedTimeout, "unexpected timeout %q of type %T", unparsedTimeout, unparsedTimeout)
+		err = errs.Wrapf(ErrUnsupportedTimeout, "unexpected timeout %q of type %T", timeoutIn, timeoutIn)
 	}
 
-	if err != nil {
-		return 0, errs.Wrap(err, "item timeout parse failed")
-	}
-
-	// this should never happen, but we'll do this just in case
-	if timeout == 0 {
-		return agent.Options.Timeout, nil
-	}
-
-	if timeout > maxItemTimeout {
-		return 0, errs.Wrapf(
-			ErrUnsupportedTimeout,
-			"timeout '%d' is larger than maximum allowed duration of '%d'",
-			timeout, maxItemTimeout,
-		)
-	}
-
-	if timeout < 0 {
-		return 0, errs.Wrapf(
-			ErrUnsupportedTimeout, "timeout '%d' is negative", timeout,
-		)
+	if err == nil {
+		if timeout > maxItemTimeout {
+			err = errs.Wrapf(
+				ErrUnsupportedTimeout, "timeout %d is too large, max - %d", timeout, maxItemTimeout,
+			)
+		} else if timeout < minItemTimeout {
+			err = errs.Wrapf(
+				ErrUnsupportedTimeout, "timeout %d is too small, min - %d", timeout, minItemTimeout,
+			)
+		}
 	}
 
 	return timeout, err
@@ -283,8 +260,9 @@ func ParseAndValidateItemTimeout(unparsedTimeout any) (int, error) {
 // processUpdateRequest processes client update request. It's being used for multiple requests
 // (active checks on a server) and also for direct requests (single passive and internal checks).
 func (m *Manager) processUpdateRequestRun(update *updateRequest) {
-	c, ok := m.clients[update.clientID]
-	if !ok {
+	var c *client
+	var ok bool
+	if c, ok = m.clients[update.clientID]; !ok {
 		if len(update.requests) == 0 {
 			log.Debugf(
 				"[%d] skipping empty update for unregistered client",
@@ -307,17 +285,20 @@ func (m *Manager) processUpdateRequestRun(update *updateRequest) {
 		var p *pluginAgent
 
 		r.Key = m.aliases.Get(r.Key)
-		key, params, err = itemutil.ParseKey(r.Key)
-
-		if err == nil { //nolint:nestif
+		if key, params, err = itemutil.ParseKey(r.Key); err == nil {
 			p, ok = m.plugins[key]
 			if ok && update.clientID != agent.LocalChecksClientID {
-				ok = keyaccess.CheckRules(r.Key, key, params)
+				ok = keyaccess.CheckRules(key, params)
 			}
 			if !ok {
-				err = errs.New("Unsupported item key.")
+				err = fmt.Errorf("Unknown metric %s", key)
 			} else {
-				err = c.addRequest(p, r, update.sink, update.now, update.firstActiveChecksRefreshed)
+				var timeout int
+				timeout, err = ParseItemTimeoutAny(r.Timeout)
+
+				if err == nil {
+					err = c.addRequest(p, r, timeout, update.sink, update.now, update.firstActiveChecksRefreshed)
+				}
 			}
 		}
 
@@ -410,9 +391,8 @@ func (m *Manager) processCommandRequest(update *commandRequest) {
 			wait = "nowait"
 		}
 		params := []string{rc.Command, wait}
-		rawMetric := fmt.Sprintf("system.run[%s,%s]", rc.Command, wait)
 
-		if !keyaccess.CheckRules(rawMetric, "system.run", params) {
+		if !keyaccess.CheckRules("system.run", params) {
 			log.Debugf("Remote command '%s' is not allowed", rc.Command)
 
 			update.sink.WriteCommand(
@@ -773,7 +753,6 @@ func (r resultWriter) PersistSlotsAvailable() int {
 func (m *Manager) PerformTask(
 	key string,
 	timeout time.Duration,
-	legacyTimeout bool,
 	clientID uint64,
 ) (*string, error) {
 	var lastLogsize uint64
@@ -788,11 +767,10 @@ func (m *Manager) PerformTask(
 		nil,
 		[]*Request{
 			{
-				Key:           key,
-				LastLogsize:   &lastLogsize,
-				Mtime:         &mtime,
-				Timeout:       int(timeout.Seconds()),
-				LegacyTimeout: legacyTimeout,
+				Key:         key,
+				LastLogsize: &lastLogsize,
+				Mtime:       &mtime,
+				Timeout:     int(timeout.Seconds()),
 			},
 		},
 		time.Now(),

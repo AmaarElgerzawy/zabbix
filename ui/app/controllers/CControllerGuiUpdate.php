@@ -16,87 +16,84 @@
 
 class CControllerGuiUpdate extends CController {
 
-	protected function init(): void {
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
-	}
-
-	public static function getValidationRules(): array {
+	protected function checkInput() {
+		$themes = array_keys(APP::getThemes());
 		$timezones = array_keys(CTimezoneHelper::getList());
-		$timezones[] = ZBX_DEFAULT_TIMEZONE;
 
-		return ['object', 'fields' => [
-			'default_lang' => ['setting default_lang', 'in' => array_keys(getLocales())],
-			'default_timezone' => ['setting default_timezone', 'required', 'in' => $timezones],
-			'default_theme' => ['setting default_theme', 'required', 'in' => array_keys(APP::getThemes())],
-			'search_limit' => ['setting search_limit', 'required', 'min' => 1, 'max' => 999999],
-			'max_overview_table_size' => ['setting max_overview_table_size', 'required', 'min' => 5, 'max' => 999999],
-			'max_in_table' => ['setting max_in_table', 'required', 'min' => 1, 'max' => 99999],
-			'server_check_interval' => ['setting server_check_interval', 'required',
-				'in' => [0, SERVER_CHECK_INTERVAL]
-			],
-			'work_period' => ['setting work_period', 'required', 'not_empty',
-				'use' => [CTimePeriodsParser::class, ['usermacros' => true]],
-				'messages' => ['use' => _('Invalid time period.')]
-			],
-			'show_technical_errors' => ['boolean', 'required'],
-			'history_period' => ['setting history_period', 'required', 'not_empty',
-				'use' => [CTimeUnitValidator::class, ['min' => SEC_PER_DAY, 'max' => 7 * SEC_PER_DAY]]
-			],
-			'period_default' => ['setting period_default', 'required', 'not_empty',
-				'use' => [CTimeUnitValidator::class,
-					['min' => SEC_PER_MIN, 'max' => 10 * SEC_PER_YEAR, 'with_year' => true]
-				]
-			],
-			'max_period' => ['setting max_period', 'required', 'not_empty',
-				'use' => [CTimeUnitValidator::class,
-					['min' => SEC_PER_YEAR, 'max' => 10 * SEC_PER_YEAR, 'with_year' => true]
-				]
-			]
-		]];
-	}
+		$fields = [
+			'default_lang' =>				'db config.default_lang|in '.implode(',', array_keys(getLocales())),
+			'default_timezone' =>			'required|in '.ZBX_DEFAULT_TIMEZONE.','.implode(',', $timezones).'|db config.default_timezone',
+			'default_theme' =>				'required|db config.default_theme|in '.implode(',', $themes),
+			'search_limit' =>				'required|db config.search_limit|ge 1|le 999999',
+			'max_overview_table_size' =>	'required|db config.max_overview_table_size|ge 5|le 999999',
+			'max_in_table' =>				'required|db config.max_in_table|ge 1|le 99999',
+			'server_check_interval' =>		'required|db config.server_check_interval|in 0,'.SERVER_CHECK_INTERVAL,
+			'work_period' =>				'required|db config.work_period|time_periods',
+			'show_technical_errors' =>		'db config.show_technical_errors|in 0,1',
+			'history_period' =>				'required|db config.history_period|time_unit '.implode(':', [SEC_PER_DAY, 7 * SEC_PER_DAY]),
+			'period_default' =>				'required|db config.period_default|time_unit_year '.implode(':', [SEC_PER_MIN, 10 * SEC_PER_YEAR]),
+			'max_period' =>					'required|db config.max_period|time_unit_year '.implode(':', [SEC_PER_YEAR, 10 * SEC_PER_YEAR])
+		];
 
-	protected function checkInput(): bool {
-		$ret = $this->validateInput(self::getValidationRules());
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$form_errors = $this->getValidationError();
-			$response = $form_errors
-				? ['form_errors' => $form_errors]
-				: ['error' => [
-					'title' => _('Cannot update configuration'),
-					'messages' => array_column(get_and_clear_messages(), 'message')
-				]];
+			switch ($this->GetValidationError()) {
+				case self::VALIDATION_ERROR:
+					$response = new CControllerResponseRedirect(
+						(new CUrl('zabbix.php'))->setArgument('action', 'gui.edit')
+					);
+					$response->setFormData($this->getInputAll());
+					CMessageHelper::setErrorTitle(_('Cannot update configuration'));
+					$this->setResponse($response);
+					break;
 
-			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode($response)])
-			);
+				case self::VALIDATION_FATAL_ERROR:
+					$this->setResponse(new CControllerResponseFatal());
+					break;
+			}
 		}
 
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL);
 	}
 
-	protected function doAction(): void {
-		$result = API::Settings()->update($this->getInputAll());
+	protected function doAction() {
+		$settings = [
+			CSettingsHelper::DEFAULT_THEME => $this->getInput('default_theme'),
+			CSettingsHelper::DEFAULT_TIMEZONE => $this->getInput('default_timezone'),
+			CSettingsHelper::SEARCH_LIMIT => $this->getInput('search_limit'),
+			CSettingsHelper::MAX_OVERVIEW_TABLE_SIZE => $this->getInput('max_overview_table_size'),
+			CSettingsHelper::MAX_IN_TABLE => $this->getInput('max_in_table'),
+			CSettingsHelper::SERVER_CHECK_INTERVAL => $this->getInput('server_check_interval'),
+			CSettingsHelper::WORK_PERIOD => $this->getInput('work_period'),
+			CSettingsHelper::SHOW_TECHNICAL_ERRORS => $this->getInput('show_technical_errors', 0),
+			CSettingsHelper::HISTORY_PERIOD => $this->getInput('history_period'),
+			CSettingsHelper::PERIOD_DEFAULT => $this->getInput('period_default'),
+			CSettingsHelper::MAX_PERIOD => $this->getInput('max_period')
+		];
 
-		$output = [];
+		if ($this->hasInput('default_lang')) {
+			$settings[CSettingsHelper::DEFAULT_LANG] = $this->getInput('default_lang');
+		}
+
+		$result = API::Settings()->update($settings);
+
+		$response = new CControllerResponseRedirect(
+			(new CUrl('zabbix.php'))->setArgument('action', 'gui.edit')
+		);
 
 		if ($result) {
-			$output['success'] = [
-				'title' => _('Configuration updated')
-			];
+			CMessageHelper::setSuccessTitle(_('Configuration updated'));
 		}
 		else {
-			$output['error'] = [
-				'title' => _('Cannot update configuration'),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
+			$response->setFormData($this->getInputAll());
+			CMessageHelper::setErrorTitle(_('Cannot update configuration'));
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$this->setResponse($response);
 	}
 }

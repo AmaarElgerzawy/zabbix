@@ -17,9 +17,9 @@
 #include "template.h"
 #include "trigger_linking.h"
 #include "graph_linking.h"
-#include "tag_cache.h"
 
 #include "zbxcacheconfig.h"
+#include "zbxexpression.h"
 #include "audit/zbxaudit_host.h"
 #include "audit/zbxaudit_item.h"
 #include "audit/zbxaudit_trigger.h"
@@ -49,24 +49,19 @@ zbx_sysmap_element_types_t;
 
 typedef struct
 {
+	zbx_uint64_t	id;
+	char		*name;
+}
+zbx_id_name_pair_t;
+
+typedef struct
+{
 	zbx_uint64_t	ugsetid;
 	int		permission;
 } zbx_hgset_permission_t;
 
 ZBX_VECTOR_DECL(hgset_permission, zbx_hgset_permission_t)
 ZBX_VECTOR_IMPL(hgset_permission, zbx_hgset_permission_t)
-
-ZBX_VECTOR_IMPL(id_name_pair, zbx_id_name_pair_t)
-
-static int	id_name_pair_compare(const void *d1, const void *d2)
-{
-	const zbx_id_name_pair_t	*p1 = (const zbx_id_name_pair_t *)d1;
-	const zbx_id_name_pair_t	*p2 = (const zbx_id_name_pair_t *)d2;
-
-	ZBX_RETURN_IF_NOT_EQUAL(p1->id, p2->id);
-
-	return 0;
-}
 
 static zbx_hash_t	zbx_ids_names_hash_func(const void *data)
 {
@@ -214,7 +209,7 @@ static void	DBget_profiles_by_source_idxs_values(zbx_vector_uint64_t *profileids
 	char	*sql = NULL;
 	size_t	sql_alloc = 0, sql_offset = 0;
 
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select profileid from profiles where");
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select distinct profileid from profiles where");
 
 	if (NULL != source)
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " source='%s' and", source);
@@ -225,23 +220,13 @@ static void	DBget_profiles_by_source_idxs_values(zbx_vector_uint64_t *profileids
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and");
 	}
 
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "value_id", value_ids->values, value_ids->values_num);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "value_id", value_ids);
+	zbx_db_select_uint64(sql, profileids);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	profileid;
-
-		ZBX_STR2UINT64(profileid, row[0]);
-		zbx_vector_uint64_append(profileids, profileid);
-	}
-	zbx_db_large_query_clear(&query);
 	zbx_free(sql);
 
 	zbx_vector_uint64_sort(profileids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(profileids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 }
 
 /******************************************************************************
@@ -257,9 +242,8 @@ static void	DBget_profiles_by_source_idxs_values(zbx_vector_uint64_t *profileids
 static void	DBget_sysmapelements_by_element_type_ids(zbx_vector_uint64_t *selementids, int elementtype,
 		const zbx_vector_uint64_t *elementids)
 {
-	char		*sql = NULL;
-	size_t		sql_alloc = 0, sql_offset = 0;
-	zbx_db_row_t	row;
+	char	*sql = NULL;
+	size_t	sql_alloc = 0, sql_offset = 0;
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 			"select distinct selementid"
@@ -268,131 +252,13 @@ static void	DBget_sysmapelements_by_element_type_ids(zbx_vector_uint64_t *seleme
 				" and",
 			elementtype);
 
-	zbx_db_large_query_t	query;
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "elementid", elementids->values,
+			elementids->values_num);
+	zbx_db_select_uint64(sql, selementids);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "elementid", elementids);
-
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	elementid;
-
-		ZBX_STR2UINT64(elementid, row[0]);
-		zbx_vector_uint64_append(selementids, elementid);
-	}
-	zbx_db_large_query_clear(&query);
 	zbx_free(sql);
 
 	zbx_vector_uint64_sort(selementids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(selementids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-}
-
-static void	DBget_trigger_map_links(const zbx_vector_uint64_t *triggerids, zbx_vector_uint64_t *linkids)
-{
-	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0;
-	zbx_db_row_t		row;
-	zbx_db_large_query_t	query;
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-			"select distinct linkid from sysmaps_link_triggers where");
-
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "triggerid", triggerids);
-
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	linkid;
-
-		ZBX_STR2UINT64(linkid, row[0]);
-		zbx_vector_uint64_append(linkids, linkid);
-	}
-	zbx_db_large_query_clear(&query);
-	zbx_free(sql);
-
-	zbx_vector_uint64_sort(linkids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(linkids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-}
-
-static void	DBupdate_trigger_map_links(const zbx_vector_uint64_t *linkids)
-{
-	char	*sql = NULL;
-	size_t	sql_alloc = 256, sql_offset = 0;
-
-	if (0 == linkids->values_num)
-		return;
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update sysmaps_links sl set indicator_type=0 where "
-			"not exists ("
-			" select null from sysmaps_link_triggers slt where slt.linkid=sl.linkid"
-			") and");
-
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "sl.linkid",
-			linkids->values, linkids->values_num);
-
-	zbx_db_execute("%s", sql);
-	zbx_free(sql);
-}
-
-void	zbx_db_update_item_map_links(const zbx_vector_uint64_t *itemids)
-{
-	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0;
-	zbx_vector_uint64_t	linkids;
-	zbx_db_row_t		row;
-	zbx_db_large_query_t	query;
-
-	if (0 == itemids->values_num)
-		return;
-
-	zbx_vector_uint64_create(&linkids);
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select distinct linkid"
-			" from sysmaps_links"
-			" where");
-
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "itemid", itemids);
-
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	linkid;
-
-		ZBX_STR2UINT64(linkid, row[0]);
-		zbx_vector_uint64_append(&linkids, linkid);
-	}
-	zbx_db_large_query_clear(&query);
-
-	if (0 == linkids.values_num)
-		goto clean;
-
-	zbx_vector_uint64_sort(&linkids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(&linkids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-	sql_offset = 0;
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update sysmaps_links "
-				"set itemid=null,indicator_type=0 where");
-
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "linkid",
-			linkids.values, linkids.values_num);
-
-	zbx_db_execute("%s", sql);
-
-	sql_offset = 0;
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from sysmap_link_threshold where");
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "linkid",
-			linkids.values, linkids.values_num);
-
-	zbx_db_execute("%s", sql);
-clean:
-	zbx_free(sql);
-	zbx_vector_uint64_destroy(&linkids);
 }
 
 /******************************************************************************
@@ -407,31 +273,21 @@ clean:
 static void	DBget_sysmapelements_triggers_by_ids(zbx_vector_uint64_t *selementids,
 		const zbx_vector_uint64_t *triggerids)
 {
-	char		*sql = NULL;
-	size_t		sql_alloc = 0, sql_offset = 0;
-	zbx_db_row_t	row;
+	char	*sql = NULL;
+	size_t	sql_alloc = 0, sql_offset = 0;
 
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
 			"select distinct selementid"
 			" from sysmap_element_trigger"
 			" where");
 
-	zbx_db_large_query_t	query;
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "triggerid", triggerids->values,
+			triggerids->values_num);
+	zbx_db_select_uint64(sql, selementids);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "triggerid", triggerids);
-
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	elementid;
-
-		ZBX_STR2UINT64(elementid, row[0]);
-		zbx_vector_uint64_append(selementids, elementid);
-	}
-	zbx_db_large_query_clear(&query);
 	zbx_free(sql);
 
 	zbx_vector_uint64_sort(selementids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(selementids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 }
 
 /******************************************************************************
@@ -488,17 +344,13 @@ static int	validate_linked_templates(const zbx_vector_uint64_t *templateids, cha
 	if (SUCCEED == ret)
 	{
 		sql_offset = 0;
-		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-				"select t1.description,h2.host"
-				" from items i1,functions f1,triggers t1,functions f2,items i2,hosts h2"
-				" where i1.itemid=f1.itemid"
-					" and f1.triggerid=t1.triggerid"
-					" and t1.triggerid=f2.triggerid"
-					" and f2.itemid=i2.itemid"
-					" and i2.hostid=h2.hostid"
-					" and h2.status=%d"
-					" and",
-				HOST_STATUS_TEMPLATE);
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
+				"select f1.triggerid,i2.hostid"
+				" from items i1"
+				" join functions f1 on f1.itemid=i1.itemid"
+				" join functions f2 on f2.triggerid=f1.triggerid"
+				" join items i2 on i2.itemid=f2.itemid"
+				" where");
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "i1.hostid",
 				templateids->values, templateids->values_num);
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and not");
@@ -509,10 +361,40 @@ static int	validate_linked_templates(const zbx_vector_uint64_t *templateids, cha
 
 		if (NULL != (row = zbx_db_fetch(result)))
 		{
+			zbx_uint64_t	triggerid, hostid;
+			zbx_db_result_t	error_result;
+			zbx_db_row_t	error_row;
+
+			ZBX_STR2UINT64(triggerid, row[0]);
+			ZBX_STR2UINT64(hostid, row[1]);
+
+			sql_offset = 0;
+			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+					"select t.description,h.host"
+					" from triggers t,hosts h"
+					" where t.triggerid=" ZBX_FS_UI64
+						" and h.hostid=" ZBX_FS_UI64,
+					triggerid, hostid);
+
+			error_result = zbx_db_select_n(sql, 1);
+
+			if (NULL != (error_row = zbx_db_fetch(error_result)))
+			{
+				zbx_snprintf(error, max_error_len,
+						"trigger \"%s\" has items from template \"%s\"",
+						error_row[0], error_row[1]);
+			}
+			else
+			{
+				zbx_snprintf(error, max_error_len,
+						"failed to retrieve trigger description or host for triggerid "
+						ZBX_FS_UI64 " and hostid " ZBX_FS_UI64, triggerid, hostid);
+				THIS_SHOULD_NEVER_HAPPEN;
+				zabbix_log(LOG_LEVEL_ERR, "%s", error);
+			}
+
 			ret = FAIL;
-			zbx_snprintf(error, max_error_len,
-					"trigger \"%s\" has items from template \"%s\"",
-					row[0], row[1]);
+			zbx_db_free_result(error_result);
 		}
 		zbx_db_free_result(result);
 	}
@@ -522,7 +404,8 @@ static int	validate_linked_templates(const zbx_vector_uint64_t *templateids, cha
 	{
 		sql_offset = 0;
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-				"select t1.description,h1.host,t2.description,h2.host"
+				/* don't remove "description2 and host2" aliases, the ORACLE needs them */
+				"select t1.description,h1.host,t2.description as description2,h2.host as host2"
 				" from trigger_depends td,triggers t1,functions f1,items i1,hosts h1,"
 					"triggers t2,functions f2,items i2,hosts h2"
 				" where td.triggerid_down=t1.triggerid"
@@ -767,7 +650,8 @@ static int	validate_httptests(zbx_uint64_t hostid, const zbx_vector_uint64_t *te
 
 		sql_offset = 0;
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-				"select t.httpstepid,h.httpstepid"
+				/* don't remove "h_httpstepid" alias, the ORACLE needs it */
+				"select t.httpstepid,h.httpstepid as h_httpstepid"
 				" from httpstep t"
 					" left join httpstep h"
 						" on h.httptestid=" ZBX_FS_UI64
@@ -776,7 +660,7 @@ static int	validate_httptests(zbx_uint64_t hostid, const zbx_vector_uint64_t *te
 				" where t.httptestid=" ZBX_FS_UI64
 					" and h.httpstepid is null"
 				" union "
-				"select t.httpstepid,h.httpstepid"
+				"select t.httpstepid,h.httpstepid as h_httpstepid"
 				" from httpstep h"
 					" left outer join httpstep t"
 						" on t.httptestid=" ZBX_FS_UI64
@@ -821,58 +705,6 @@ static void	zbx_graph_valid_free(zbx_template_graph_valid_t *graph)
 
 /******************************************************************************
  *                                                                            *
- * Purpose: check that host is either created by LLD or that templates do not *
- *          have LLD rules of nested type                                     *
- *                                                                            *
- * Parameters: hostid      - [IN] host identifier                             *
- *             templateids - [IN] template IDs                                *
- *             error       - [OUT] error message                              *
- *             max_error_len - [IN] maximum error message length              *
- *                                                                            *
- * Return value: SUCCEED - validation passed                                  *
- *               FAIL    - otherwise                                          *
- *                                                                            *
- ******************************************************************************/
-static int	validate_nested_lldrules(zbx_uint64_t hostid, const zbx_vector_uint64_t *templateids,
-		char *error, size_t max_error_len)
-{
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-	int		ret = SUCCEED;
-	char		*sql = NULL;
-	size_t		sql_alloc = 0, sql_offset = 0;
-
-	result = zbx_db_select("select flags from hosts where hostid=" ZBX_FS_UI64, hostid);
-
-	if (NULL == (row = zbx_db_fetch(result)))
-		goto out;
-
-	if (0 != (atoi(row[0]) & ZBX_FLAG_DISCOVERY_CREATED))
-		goto out;
-
-	zbx_db_free_result(result);
-
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "select itemid from items where type=%d and flags&%d=0 and",
-			ITEM_TYPE_NESTED_LLD, ZBX_FLAG_DISCOVERY_PROTOTYPE);
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hostid", templateids->values,
-			templateids->values_num);
-
-	result = zbx_db_select("%s", sql);
-	zbx_free(sql);
-
-	if (NULL != zbx_db_fetch(result))
-	{
-		zbx_strlcpy(error, "nested LLD rules are supported only on hosts created by LLD", max_error_len);
-		ret = FAIL;
-	}
-out:
-	zbx_db_free_result(result);
-
-	return ret;
-}
-
-/******************************************************************************
- *                                                                            *
  * Description: Check collisions between host and linked template             *
  *                                                                            *
  * Parameters: hostid      - [IN] host identifier from database               *
@@ -902,9 +734,6 @@ static int	validate_host(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids, 
 		goto out;
 
 	if (SUCCEED != (ret = validate_httptests(hostid, templateids, error, max_error_len)))
-		goto out;
-
-	if (SUCCEED != (ret = validate_nested_lldrules(hostid, templateids, error, max_error_len)))
 		goto out;
 
 	zbx_vector_graph_valid_ptr_create(&graphs);
@@ -1075,10 +904,10 @@ static int	validate_host(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids, 
 				"select i.key_"
 				" from items i,items t"
 				" where i.key_=t.key_"
-					" and i.flags&%d<>t.flags&%d"
+					" and i.flags<>t.flags"
 					" and i.hostid=" ZBX_FS_UI64
 					" and",
-				ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_PROTOTYPE, hostid);
+				hostid);
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "t.hostid",
 				templateids->values, templateids->values_num);
 
@@ -1116,15 +945,15 @@ static int	validate_host(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids, 
 
 		sql_offset = 0;
 
-		/* check if items from template require interfaces and */
-		/* are interfaces of required types configured for host */
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 				"select distinct type"
 				" from items"
-				" where type in (%d,%d,%d,%d,%d)"
+				" where type not in (%d,%d,%d,%d,%d,%d,%d,%d,%d,%d)"
 					" and",
-				ITEM_TYPE_ZABBIX, ITEM_TYPE_IPMI, ITEM_TYPE_JMX, ITEM_TYPE_SNMPTRAP, ITEM_TYPE_SNMP);
-
+				/* item types with interface types INTERFACE_TYPE_OPT or INTERFACE_TYPE_UNKNOWN */
+				ITEM_TYPE_TRAPPER, ITEM_TYPE_INTERNAL, ITEM_TYPE_ZABBIX_ACTIVE,
+				ITEM_TYPE_HTTPTEST, ITEM_TYPE_DB_MONITOR, ITEM_TYPE_CALCULATED, ITEM_TYPE_DEPENDENT,
+				ITEM_TYPE_HTTPAGENT, ITEM_TYPE_SCRIPT, ITEM_TYPE_BROWSER);
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hostid",
 				templateids->values, templateids->values_num);
 
@@ -1135,9 +964,21 @@ static int	validate_host(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids, 
 			type = (unsigned char)atoi(trow[0]);
 			type = zbx_get_interface_type_by_item_type(type);
 
-			if ((INTERFACE_TYPE_AGENT == type || INTERFACE_TYPE_SNMP == type ||
-					INTERFACE_TYPE_IPMI == type || INTERFACE_TYPE_JMX == type) &&
-					0 == interfaceids[type - 1])
+			if (INTERFACE_TYPE_ANY == type)
+			{
+				for (i = 0; INTERFACE_TYPE_COUNT > i; i++)
+				{
+					if (0 != interfaceids[i])
+						break;
+				}
+
+				if (INTERFACE_TYPE_COUNT == i)
+				{
+					zbx_strlcpy(error, "cannot find any interfaces on host", max_error_len);
+					ret = FAIL;
+				}
+			}
+			else if (0 == interfaceids[type - 1])
 			{
 				zbx_snprintf(error, max_error_len, "cannot find \"%s\" host interface",
 						zbx_interface_type_string((zbx_interface_type_t)type));
@@ -1177,6 +1018,46 @@ static void	DBupdate_action_conditions(int conditiontype, const zbx_vector_uint6
 
 /******************************************************************************
  *                                                                            *
+ * Purpose:  adds table and field with specific id to housekeeper list        *
+ *                                                                            *
+ * Parameters: ids       - [IN] identifiers for data removal                  *
+ *             field     - [IN] field name from table                         *
+ *             tables_hk - [IN] table name to delete information from         *
+ *             count     - [IN] number of tables in tables array              *
+ *                                                                            *
+ * Comments: !!! Don't forget to sync the code with PHP !!!                   *
+ *                                                                            *
+ ******************************************************************************/
+static void	DBadd_to_housekeeper(const zbx_vector_uint64_t *ids, const char *field, const char * const *tables_hk,
+		int count)
+{
+	int		i, j;
+	zbx_uint64_t	housekeeperid;
+	zbx_db_insert_t	db_insert;
+
+	zabbix_log(LOG_LEVEL_DEBUG, "In %s() values_num:%d", __func__, ids->values_num);
+
+	if (0 == ids->values_num)
+		goto out;
+
+	housekeeperid = zbx_db_get_maxid_num("housekeeper", count * ids->values_num);
+
+	zbx_db_insert_prepare(&db_insert, "housekeeper", "housekeeperid", "tablename", "field", "value", (char *)NULL);
+
+	for (i = 0; i < ids->values_num; i++)
+	{
+		for (j = 0; j < count; j++)
+			zbx_db_insert_add_values(&db_insert, housekeeperid++, tables_hk[j], field, ids->values[i]);
+	}
+
+	zbx_db_insert_execute(&db_insert);
+	zbx_db_insert_clean(&db_insert);
+out:
+	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: deletes trigger from database                                     *
  *                                                                            *
  * Parameters:                                                                *
@@ -1186,46 +1067,70 @@ static void	DBupdate_action_conditions(int conditiontype, const zbx_vector_uint6
  ******************************************************************************/
 void	zbx_db_delete_triggers(zbx_vector_uint64_t *triggerids, int audit_context_mode)
 {
+	char			*sql = NULL;
+	size_t			sql_alloc = 256, sql_offset;
 	zbx_vector_uint64_t	selementids;
-	zbx_vector_uint64_t	linkids;
+	const char		*event_tables[] = {"events"};
+
+	ZBX_UNUSED(audit_context_mode);
 
 	if (0 == triggerids->values_num)
 		return;
 
-	zbx_vector_uint64_create(&linkids);
-
-	DBget_trigger_map_links(triggerids, &linkids);
+	sql = (char *)zbx_malloc(sql, sql_alloc);
 
 	zbx_vector_uint64_create(&selementids);
 	DBget_sysmapelements_triggers_by_ids(&selementids, triggerids);
 
-	zbx_audit_trigger_delete(audit_context_mode, triggerids);
-
 	DBupdate_action_conditions(ZBX_CONDITION_TYPE_TRIGGER, triggerids);
 
-	zbx_db_execute_multiple_query("delete from trigger_tag where", "triggerid", triggerids);
-	zbx_db_execute_multiple_query("delete from functions where", "triggerid", triggerids);
-	zbx_db_execute_multiple_query("delete from trigger_discovery where", "triggerid", triggerids);
-	zbx_db_execute_multiple_query("delete from trigger_depends where", "triggerid_down", triggerids);
-	zbx_db_execute_multiple_query("delete from trigger_depends where", "triggerid_up", triggerids);
-	zbx_db_execute_multiple_query("delete from triggers where", "triggerid", triggerids);
+	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from trigger_tag where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "triggerid", triggerids->values,
+			triggerids->values_num);
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
+
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from functions where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "triggerid", triggerids->values,
+			triggerids->values_num);
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
+
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
+			"delete from triggers"
+			" where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "triggerid", triggerids->values,
+			triggerids->values_num);
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
 
 	if (0 != selementids.values_num)
 	{
 		/* this query to delete map trigger elements must be executed after the query to delete trigger */
-		zbx_db_execute_multiple_query(
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
 				"delete from sysmaps_elements"
 				" where selementid not in ("
 					"select selementid from sysmap_element_trigger"
 				")"
-					" and",
-				"selementid", &selementids);
+					" and");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "selementid", selementids.values,
+				selementids.values_num);
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 	}
 
-	DBupdate_trigger_map_links(&linkids);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	zbx_db_execute("%s", sql);
+
+	/* add housekeeper task to delete problems associated with trigger, this allows old events to be deleted */
+	DBadd_to_housekeeper(triggerids, "triggerid", event_tables, ARRSIZE(event_tables));
 
 	zbx_vector_uint64_destroy(&selementids);
-	zbx_vector_uint64_destroy(&linkids);
+
+	zbx_free(sql);
 }
 
 /******************************************************************************
@@ -1242,8 +1147,6 @@ static void	DBdelete_trigger_hierarchy(zbx_vector_uint64_t *triggerids, int audi
 	char			*sql = NULL;
 	size_t			sql_alloc = 256, sql_offset = 0;
 	zbx_vector_uint64_t	children_triggerids;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
@@ -1254,29 +1157,15 @@ static void	DBdelete_trigger_hierarchy(zbx_vector_uint64_t *triggerids, int audi
 
 	zbx_vector_uint64_create(&children_triggerids);
 
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select triggerid from trigger_discovery where");
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select distinct td.triggerid,t.description,t.flags from "
+			"trigger_discovery td, triggers t where td.triggerid=t.triggerid and");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "parent_triggerid", triggerids->values,
+			triggerids->values_num);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "parent_triggerid", triggerids);
+	zbx_audit_DBselect_delete_for_trigger(audit_context_mode, sql, &children_triggerids);
+	zbx_vector_uint64_setdiff(triggerids, &children_triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	triggerid;
-
-		ZBX_STR2UINT64(triggerid, row[0]);
-		zbx_vector_uint64_append(&children_triggerids, triggerid);
-	}
-	zbx_db_large_query_clear(&query);
-
-	if (0 != children_triggerids.values_num)
-	{
-		zbx_vector_uint64_sort(&children_triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_vector_uint64_uniq(&children_triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-		zbx_vector_uint64_setdiff(triggerids, &children_triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-		DBdelete_trigger_hierarchy(&children_triggerids, audit_context_mode);
-	}
-
+	zbx_db_delete_triggers(&children_triggerids, audit_context_mode);
 	zbx_db_delete_triggers(triggerids, audit_context_mode);
 
 	zbx_vector_uint64_destroy(&children_triggerids);
@@ -1302,8 +1191,6 @@ static void	DBdelete_triggers_by_itemids(zbx_vector_uint64_t *itemids, int audit
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
 	zbx_vector_uint64_t	triggerids;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() values_num:%d", __func__, itemids->values_num);
 
@@ -1312,20 +1199,11 @@ static void	DBdelete_triggers_by_itemids(zbx_vector_uint64_t *itemids, int audit
 
 	zbx_vector_uint64_create(&triggerids);
 
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select triggerid from functions where");
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "itemid", itemids);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select distinct f.triggerid,t.description,t.flags from "
+			"functions f join triggers t on t.triggerid=f.triggerid where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	triggerid;
-
-		ZBX_STR2UINT64(triggerid, row[0]);
-		zbx_vector_uint64_append(&triggerids, triggerid);
-	}
-	zbx_db_large_query_clear(&query);
-
-	zbx_vector_uint64_sort(&triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(&triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+	zbx_audit_DBselect_delete_for_trigger(audit_context_mode, sql, &triggerids);
 
 	DBdelete_trigger_hierarchy(&triggerids, audit_context_mode);
 	zbx_vector_uint64_destroy(&triggerids);
@@ -1345,6 +1223,8 @@ out:
  ******************************************************************************/
 void	zbx_db_delete_graphs(zbx_vector_uint64_t *graphids, int audit_context_mode)
 {
+	char			*sql = NULL;
+	size_t			sql_alloc = 256, sql_offset = 0;
 	zbx_vector_uint64_t	profileids;
 	const char		*profile_idx =  "web.favorite.graphids";
 
@@ -1355,20 +1235,34 @@ void	zbx_db_delete_graphs(zbx_vector_uint64_t *graphids, int audit_context_mode)
 	if (0 == graphids->values_num)
 		goto out;
 
+	sql = (char *)zbx_malloc(sql, sql_alloc);
+
 	zbx_vector_uint64_create(&profileids);
+
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	/* delete from profiles */
 	DBget_profiles_by_source_idxs_values(&profileids, "graphid", &profile_idx, 1, graphids);
 	if (0 != profileids.values_num)
-		zbx_db_execute_multiple_query("delete from profiles where", "profileid", &profileids);
-
-	zbx_audit_graph_delete(audit_context_mode, graphids);
+	{
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from profiles where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "profileid", profileids.values,
+				profileids.values_num);
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	}
 
 	/* delete from graphs */
-	zbx_db_execute_multiple_query("delete from graph_discovery where", "graphid", graphids);
-	zbx_db_execute_multiple_query("delete from graphs where", "graphid", graphids);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from graphs where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "graphid", graphids->values, graphids->values_num);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	zbx_db_execute("%s", sql);
 
 	zbx_vector_uint64_destroy(&profileids);
+
+	zbx_free(sql);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1387,8 +1281,6 @@ static void	DBdelete_graph_hierarchy(zbx_vector_uint64_t *graphids, int audit_co
 	char			*sql = NULL;
 	size_t			sql_alloc = 256, sql_offset = 0;
 	zbx_vector_uint64_t	children_graphids;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
@@ -1399,29 +1291,15 @@ static void	DBdelete_graph_hierarchy(zbx_vector_uint64_t *graphids, int audit_co
 
 	zbx_vector_uint64_create(&children_graphids);
 
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select graphid from graph_discovery where");
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc,  &sql_offset, "parent_graphid", graphids);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select distinct gd.graphid,g.name,g.flags from"
+			" graph_discovery gd,graphs g where g.graphid=gd.graphid and ");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "parent_graphid", graphids->values,
+			graphids->values_num);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	graphid;
+	zbx_audit_DBselect_delete_for_graph(audit_context_mode, sql, &children_graphids);
+	zbx_vector_uint64_setdiff(graphids, &children_graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
-		ZBX_STR2UINT64(graphid, row[0]);
-		zbx_vector_uint64_append(&children_graphids, graphid);
-	}
-	zbx_db_large_query_clear(&query);
-
-	if (0 != children_graphids.values_num)
-	{
-		zbx_vector_uint64_sort(&children_graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_vector_uint64_uniq(&children_graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-		zbx_vector_uint64_setdiff(graphids, &children_graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-
-		DBdelete_graph_hierarchy(&children_graphids, audit_context_mode);
-	}
-
+	zbx_db_delete_graphs(&children_graphids, audit_context_mode);
 	zbx_db_delete_graphs(graphids, audit_context_mode);
 
 	zbx_vector_uint64_destroy(&children_graphids);
@@ -1441,12 +1319,12 @@ out:
 static void	DBdelete_graphs_by_itemids(const zbx_vector_uint64_t *itemids, int audit_context_mode)
 {
 	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0;
+	size_t			sql_alloc = 256, sql_offset;
+	zbx_db_result_t		result;
 	zbx_db_row_t		row;
+	zbx_uint64_t		graphid;
 	zbx_vector_uint64_t	graphids;
-	zbx_db_large_query_t	query;
-	zbx_hashset_t		item_index, graph_index;
-	zbx_hashset_iter_t	iter;
+	int			index;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() values_num:%d", __func__, itemids->values_num);
 
@@ -1454,78 +1332,41 @@ static void	DBdelete_graphs_by_itemids(const zbx_vector_uint64_t *itemids, int a
 		goto out;
 
 	sql = (char *)zbx_malloc(sql, sql_alloc);
-	zbx_hashset_create(&graph_index, (size_t)itemids->values_num, ZBX_DEFAULT_UINT64_HASH_FUNC,
-			ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	zbx_vector_uint64_create(&graphids);
 
 	/* select all graphs with items */
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "select graphid from graphs_items where");
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "itemid", itemids);
+	sql_offset = 0;
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "select distinct gi.graphid,g.name,g.flags from "
+			"graphs_items gi,graphs g where gi.graphid=g.graphid and ");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "gi.itemid", itemids->values, itemids->values_num);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	graphid;
-
-		ZBX_STR2UINT64(graphid, row[0]);
-		zbx_hashset_insert(&graph_index, &graphid, sizeof(graphid));
-		zbx_vector_uint64_append(&graphids, graphid);
-	}
-	zbx_db_large_query_clear(&query);
+	zbx_audit_DBselect_delete_for_graph(audit_context_mode, sql, &graphids);
 
 	if (0 == graphids.values_num)
 		goto clean;
 
-	zbx_vector_uint64_sort(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_uniq(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-	/* filter out graphs with other items */
-
-	zbx_hashset_create(&item_index, (size_t)itemids->values_num, ZBX_DEFAULT_UINT64_HASH_FUNC,
-			ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-	for (int i = 0; i < itemids->values_num; i++)
-		zbx_hashset_insert(&item_index, &itemids->values[i], sizeof(itemids->values[i]));
-
+	/* select graphs with other items */
 	sql_offset = 0;
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select distinct graphid,itemid"
+			"select distinct graphid"
 			" from graphs_items"
 			" where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "graphid", graphids.values, graphids.values_num);
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " and not");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
+	result = zbx_db_select("%s", sql);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "graphid", &graphids);
-
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
+	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_uint64_t	graphid, itemid;
-
-		ZBX_STR2UINT64(itemid, row[1]);
-
-		if (NULL != zbx_hashset_search(&item_index, &itemid))
-			continue;
-
 		ZBX_STR2UINT64(graphid, row[0]);
-		zbx_hashset_remove(&graph_index, &graphid);
+		if (FAIL != (index = zbx_vector_uint64_bsearch(&graphids, graphid, ZBX_DEFAULT_UINT64_COMPARE_FUNC)))
+			zbx_vector_uint64_remove(&graphids, index);
 	}
-	zbx_db_large_query_clear(&query);
-	zbx_hashset_destroy(&item_index);
+	zbx_db_free_result(result);
 
-	if (0 != graph_index.num_data)
-	{
-		zbx_uint64_t	*graphid;
-
-		zbx_vector_uint64_clear(&graphids);
-		zbx_hashset_iter_reset(&graph_index, &iter);
-		while (NULL != (graphid = (zbx_uint64_t *)zbx_hashset_iter_next(&iter)))
-			zbx_vector_uint64_append(&graphids, *graphid);
-
-		zbx_vector_uint64_sort(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_vector_uint64_uniq(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-		DBdelete_graph_hierarchy(&graphids, audit_context_mode);
-	}
+	DBdelete_graph_hierarchy(&graphids, audit_context_mode);
 clean:
 	zbx_vector_uint64_destroy(&graphids);
-	zbx_hashset_destroy(&graph_index);
 	zbx_free(sql);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -1536,71 +1377,51 @@ out:
  * Purpose: gets linked (discovered, dependent, etc) items                    *
  *                                                                            *
  ******************************************************************************/
-static void	db_get_linked_items(const zbx_vector_uint64_t *itemids, const char *filter, const char *field,
-		zbx_vector_uint64_t *itemids_linked)
+static int	db_get_linked_items(zbx_vector_uint64_t *itemids, int audit_context_mode, const char *filter,
+		const char *field)
 {
 	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
-	zbx_uint64_t		itemid;
+	size_t			sql_alloc = 256, sql_offset = 0, sql_mark = 0;
+	zbx_vector_uint64_t	itemids_tmp, *pitemids = itemids;
+	int			ret;
 
 	sql = (char *)zbx_malloc(sql, sql_alloc);
 
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select i.itemid from ");
+	zbx_vector_uint64_create(&itemids_tmp);
+
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select distinct i.itemid,i.name,i.flags from ");
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, filter);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, field, itemids);
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		ZBX_STR2UINT64(itemid, row[0]);
-		zbx_vector_uint64_append(itemids_linked, itemid);
+	sql_mark = sql_offset;
 
+	zbx_vector_uint64_sort(itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+
+	for(;;)
+	{
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, field, pitemids->values,
+				pitemids->values_num);
+		zbx_vector_uint64_clear(&itemids_tmp);
+
+		if (FAIL == (ret = zbx_audit_DBselect_delete_for_item(audit_context_mode, sql, &itemids_tmp)))
+			break;
+
+		if (0 == itemids_tmp.values_num)
+			break;
+
+		sql_offset = sql_mark;
+
+		zbx_vector_uint64_sort(&itemids_tmp, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		zbx_vector_uint64_uniq(&itemids_tmp, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		zbx_vector_uint64_append_array(itemids, itemids_tmp.values, itemids_tmp.values_num);
+		pitemids = &itemids_tmp;
 	}
-	zbx_db_large_query_clear(&query);
+
+	zbx_vector_uint64_sort(itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+	zbx_vector_uint64_destroy(&itemids_tmp);
 
 	zbx_free(sql);
-}
 
-/******************************************************************************
- *                                                                            *
- * Purpose: gets linked (discovered, dependent, etc) items                    *
- *                                                                            *
- ******************************************************************************/
-static void	db_get_item_prototypes(const zbx_vector_uint64_t *itemids, zbx_vector_uint64_t *proto_itemids,
-		zbx_vector_uint64_t *proto_lldruleids)
-{
-	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
-	zbx_uint64_t		itemid;
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-			"select id.itemid,i.flags"
-			" from items i,item_discovery id"
-			" where id.itemid=i.itemid"
-				" and");
-
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "id.lldruleid", itemids);
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		unsigned char	flags;
-
-		ZBX_STR2UINT64(itemid, row[0]);
-		ZBX_STR2UCHAR(flags, row[1]);
-
-		if (0 == (flags & ZBX_FLAG_DISCOVERY_RULE))
-			zbx_vector_uint64_append(proto_itemids, itemid);
-		else
-			zbx_vector_uint64_append(proto_lldruleids, itemid);
-
-	}
-	zbx_db_large_query_clear(&query);
-
-	zbx_free(sql);
+	return ret;
 }
 
 /******************************************************************************
@@ -1614,64 +1435,109 @@ static void	db_get_item_prototypes(const zbx_vector_uint64_t *itemids, zbx_vecto
  ******************************************************************************/
 void	zbx_db_delete_items(zbx_vector_uint64_t *itemids, int audit_context_mode)
 {
+	char			*sql = NULL;
+	size_t			sql_alloc = 256, sql_offset;
 	zbx_vector_uint64_t	profileids;
+	const char		*event_tables[] = {"events"};
 	const char		*profile_idx = "web.favorite.graphids";
-	zbx_vector_uint64_t	itemids_linked, linked_llruleids;
+	unsigned char		history_mode, trends_mode;
+	zbx_vector_str_t	hk_history;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() values_num:%d", __func__, itemids->values_num);
 
 	if (0 == itemids->values_num)
 		goto out;
 
-	zbx_vector_uint64_create(&itemids_linked);
-	zbx_vector_uint64_create(&linked_llruleids);
-
-	db_get_item_prototypes(itemids, &itemids_linked, &linked_llruleids);
-	db_get_linked_items(itemids, "items i where", "i.master_itemid", &itemids_linked);
-
-	if (0 != itemids_linked.values_num)
+	if (SUCCEED != db_get_linked_items(itemids, audit_context_mode,
+			"item_discovery id,items i where id.itemid=i.itemid and", "id.parent_itemid"))
 	{
-		zbx_vector_uint64_append_array(itemids, itemids_linked.values, itemids_linked.values_num);
-		zbx_vector_uint64_clear(&itemids_linked);
-
-		zbx_vector_uint64_sort(itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_vector_uint64_uniq(itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		goto out;
 	}
 
-	/* recursively delete lld rule prototypes and discovered items/lld rules */
-	zbx_vector_uint64_append_array(&itemids_linked, linked_llruleids.values, linked_llruleids.values_num);
-	db_get_linked_items(itemids, "item_discovery i where", "i.parent_itemid", &itemids_linked);
-	if (0 != itemids_linked.values_num)
-		zbx_db_delete_items(&itemids_linked, audit_context_mode);
+	if (SUCCEED != db_get_linked_items(itemids, audit_context_mode, "items i where", "i.master_itemid"))
+		goto out;
 
-	zbx_vector_uint64_destroy(&linked_llruleids);
-	zbx_vector_uint64_destroy(&itemids_linked);
-
-	zbx_db_update_item_map_links(itemids);
-
-	zbx_audit_item_delete(audit_context_mode, itemids);
-
-	zbx_delete_lld_rule_host_prototypes(itemids, ZBX_AUDIT_LLD_CONTEXT);
-
+	sql = (char *)zbx_malloc(sql, sql_alloc);
 	zbx_vector_uint64_create(&profileids);
 
 	DBdelete_graphs_by_itemids(itemids, audit_context_mode);
 	DBdelete_triggers_by_itemids(itemids, audit_context_mode);
 
+	zbx_config_get_hk_mode(&history_mode, &trends_mode);
+
+	zbx_vector_str_create(&hk_history);
+
+	if (ZBX_HK_MODE_REGULAR == history_mode)
+	{
+		zbx_vector_str_append(&hk_history, "history");
+		zbx_vector_str_append(&hk_history, "history_str");
+		zbx_vector_str_append(&hk_history, "history_uint");
+		zbx_vector_str_append(&hk_history, "history_log");
+		zbx_vector_str_append(&hk_history, "history_text");
+		zbx_vector_str_append(&hk_history, "history_bin");
+	}
+
+	if (ZBX_HK_MODE_REGULAR == trends_mode)
+	{
+		zbx_vector_str_append(&hk_history, "trends");
+		zbx_vector_str_append(&hk_history, "trends_uint");
+	}
+
+	if (0 != hk_history.values_num)
+		DBadd_to_housekeeper(itemids, "itemid", (const char * const *)hk_history.values, hk_history.values_num);
+
+	zbx_vector_str_destroy(&hk_history);
+
+	/* add housekeeper task to delete problems associated with item, this allows old events to be deleted */
+	DBadd_to_housekeeper(itemids, "itemid", event_tables, ARRSIZE(event_tables));
+	DBadd_to_housekeeper(itemids, "lldruleid", event_tables, ARRSIZE(event_tables));
+
+	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	/* delete from profiles */
 	DBget_profiles_by_source_idxs_values(&profileids, "itemid", &profile_idx, 1, itemids);
 	if (0 != profileids.values_num)
-		zbx_db_execute_multiple_query("delete from profiles where", "profileid", &profileids);
+	{
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from profiles where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "profileid", profileids.values,
+				profileids.values_num);
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	}
 
-	zbx_db_execute_multiple_query("delete from item_tag where", "itemid", itemids);
-	zbx_db_execute_multiple_query("delete from item_preproc where", "itemid", itemids);
-	zbx_db_execute_multiple_query("delete from functions where", "itemid", itemids);
-	zbx_db_execute_multiple_query("update items set master_itemid=null where master_itemid is not null and",
-			"itemid", itemids);
-	zbx_db_execute_multiple_query("delete from item_discovery where", "lldruleid", itemids);
-	zbx_db_execute_multiple_query("delete from items where", "itemid", itemids);
+	/* delete from item tags */
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from item_tag where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
 
+	/* delete from item preprocessing */
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from item_preproc where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
+
+	/* delete from functions */
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from functions where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+	zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
+
+	/* delete from items */
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update items set master_itemid=null where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and master_itemid is not null;\n");
+
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from items where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", itemids->values, itemids->values_num);
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	zbx_db_execute("%s", sql);
 	zbx_vector_uint64_destroy(&profileids);
+
+	zbx_free(sql);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1720,7 +1586,9 @@ static void	DBdelete_httptests(const zbx_vector_uint64_t *httptestids, int audit
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "httptestid",
 			httptestids->values, httptestids->values_num);
 
-	zbx_db_select_uint64(sql, &itemids);
+	if (FAIL == zbx_audit_DBselect_delete_for_item(audit_context_mode, sql, &itemids))
+		goto clean;
+
 
 	sql_offset = 0;
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select httpstepid from httpstep where");
@@ -1729,6 +1597,8 @@ static void	DBdelete_httptests(const zbx_vector_uint64_t *httptestids, int audit
 	zbx_db_select_uint64(sql, &httpstepids);
 
 	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from httptest_field where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "httptestid",
 			httptestids->values, httptestids->values_num);
@@ -1754,6 +1624,8 @@ static void	DBdelete_httptests(const zbx_vector_uint64_t *httptestids, int audit
 			httpstepids.values, httpstepids.values_num);
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	zbx_db_execute("%s", sql);
 
 	zbx_db_delete_items(&itemids, audit_context_mode);
@@ -1763,7 +1635,7 @@ static void	DBdelete_httptests(const zbx_vector_uint64_t *httptestids, int audit
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "httptestid",
 			httptestids->values, httptestids->values_num);
 	zbx_db_execute("%s", sql);
-
+clean:
 	zbx_vector_uint64_destroy(&httpstepids);
 	zbx_vector_uint64_destroy(&itemids);
 	zbx_free(sql);
@@ -1812,18 +1684,6 @@ static void	DBgroup_prototypes_delete(const zbx_vector_uint64_t *del_group_proto
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
-static void	id_name_pair_vector_split(zbx_vector_id_name_pair_t *pairs, zbx_vector_uint64_t *hostids,
-		zbx_vector_str_t *hostnames)
-{
-	zbx_vector_id_name_pair_sort(pairs, id_name_pair_compare);
-
-	for (int i = 0; i < pairs->values_num; i++)
-	{
-		zbx_vector_uint64_append(hostids, pairs->values[i].id);
-		zbx_vector_str_append(hostnames, pairs->values[i].name);
-	}
-}
-
 /******************************************************************************
  *                                                                            *
  * Purpose: deletes host prototypes from database                             *
@@ -1834,24 +1694,18 @@ static void	id_name_pair_vector_split(zbx_vector_id_name_pair_t *pairs, zbx_vect
  *             audit_context_mode   - [IN]                                    *
  *                                                                            *
  ******************************************************************************/
-void	zbx_db_delete_host_prototypes(const zbx_vector_uint64_t *host_prototype_ids,
+static void	DBdelete_host_prototypes(const zbx_vector_uint64_t *host_prototype_ids,
 		const zbx_vector_str_t *host_prototype_names, int audit_context_mode)
 {
-	char				*sql = NULL;
-	size_t				sql_alloc = 0, sql_offset;
-	zbx_vector_uint64_t		hostids, group_prototype_ids;
-	zbx_vector_str_t		hostnames;
-	zbx_vector_id_name_pair_t	hosts, protos;
-	zbx_db_result_t			result;
-	zbx_db_row_t			row;
+	char			*sql = NULL;
+	size_t			sql_alloc = 0, sql_offset;
+	zbx_vector_uint64_t	hostids, group_prototype_ids;
+	zbx_vector_str_t	hostnames;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (0 == host_prototype_ids->values_num)
 		goto out;
-
-	zbx_vector_id_name_pair_create(&hosts);
-	zbx_vector_id_name_pair_create(&protos);
 
 	/* delete discovered hosts */
 
@@ -1860,42 +1714,16 @@ void	zbx_db_delete_host_prototypes(const zbx_vector_uint64_t *host_prototype_ids
 	zbx_vector_uint64_create(&group_prototype_ids);
 
 	sql_offset = 0;
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select hd.hostid,h.name,h.flags from host_discovery hd,hosts h"
-			" where hd.hostid=h.hostid and");
+	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select hd.hostid,h.name from host_discovery hd,hosts h "
+			"where hd.hostid=h.hostid and");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "parent_hostid",
 			host_prototype_ids->values, host_prototype_ids->values_num);
 
-	result = zbx_db_select("%s", sql);
+	if (FAIL == DBselect_ids_names(sql, &hostids, &hostnames))
+		goto clean;
 
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		zbx_id_name_pair_t	pair;
-
-		ZBX_STR2UINT64(pair.id, row[0]);
-		pair.name = zbx_strdup(NULL, row[1]);
-
-		if (0 == (atoi(row[2]) & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-			zbx_vector_id_name_pair_append(&hosts, pair);
-		else
-			zbx_vector_id_name_pair_append(&protos, pair);
-	}
-	zbx_db_free_result(result);
-
-	/* delete discovered host prototypes */
-	if (0 != protos.values_num)
-	{
-		id_name_pair_vector_split(&protos, &hostids, &hostnames);
-		zbx_db_delete_host_prototypes(&hostids, &hostnames, audit_context_mode);
-		zbx_vector_uint64_clear(&hostids);
-		zbx_vector_str_clear(&hostnames);
-	}
-
-	/* delete discovered hosts */
-	if (0 != hosts.values_num)
-	{
-		id_name_pair_vector_split(&hosts, &hostids, &hostnames);
+	if (0 != hostids.values_num)
 		zbx_db_delete_hosts(&hostids, &hostnames, audit_context_mode);
-	}
 
 	/* delete group prototypes */
 
@@ -1910,6 +1738,8 @@ void	zbx_db_delete_host_prototypes(const zbx_vector_uint64_t *host_prototype_ids
 	/* delete host prototypes */
 
 	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from host_tag where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hostid",
 			host_prototype_ids->values, host_prototype_ids->values_num);
@@ -1921,6 +1751,8 @@ void	zbx_db_delete_host_prototypes(const zbx_vector_uint64_t *host_prototype_ids
 			host_prototype_ids->values, host_prototype_ids->values_num);
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	zbx_db_execute("%s", sql);
 
 	for (int i = 0; i < host_prototype_ids->values_num; i++)
@@ -1928,19 +1760,11 @@ void	zbx_db_delete_host_prototypes(const zbx_vector_uint64_t *host_prototype_ids
 		zbx_audit_host_prototype_del(audit_context_mode, host_prototype_ids->values[i],
 				host_prototype_names->values[i]);
 	}
-
+clean:
 	zbx_vector_uint64_destroy(&group_prototype_ids);
 	zbx_vector_uint64_destroy(&hostids);
+	zbx_vector_str_clear_ext(&hostnames, zbx_str_free);
 	zbx_vector_str_destroy(&hostnames);
-
-	for (int i = 0; i < hosts.values_num; i++)
-		zbx_free(hosts.values[i].name);
-	zbx_vector_id_name_pair_destroy(&hosts);
-
-	for (int i = 0; i < protos.values_num; i++)
-		zbx_free(protos.values[i].name);
-	zbx_vector_id_name_pair_destroy(&protos);
-
 	zbx_free(sql);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -2007,40 +1831,26 @@ static void	DBdelete_template_graphs(zbx_uint64_t hostid, const zbx_vector_uint6
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
 	zbx_vector_uint64_t	graphids;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	zbx_vector_uint64_create(&graphids);
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select gi.graphid"
-			" from graphs_items gi,items i,items ti"
+			"select distinct gi.graphid,g.name,g.flags"
+			" from graphs_items gi,items i,items ti, graphs g"
 			" where gi.itemid=i.itemid"
 				" and i.templateid=ti.itemid"
+				" and g.graphid=gi.graphid"
 				" and i.hostid=" ZBX_FS_UI64
 				" and",
 			hostid);
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "ti.hostid", templateids->values,
+			templateids->values_num);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "ti.hostid", templateids);
+	zbx_audit_DBselect_delete_for_graph(audit_context_mode, sql, &graphids);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	graphid;
-
-		ZBX_STR2UINT64(graphid, row[0]);
-		zbx_vector_uint64_append(&graphids, graphid);
-	}
-	zbx_db_large_query_clear(&query);
-
-	if (0 != graphids.values_num)
-	{
-		zbx_vector_uint64_sort(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_vector_uint64_uniq(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-		DBdelete_graph_hierarchy(&graphids, audit_context_mode);
-	}
+	DBdelete_graph_hierarchy(&graphids, audit_context_mode);
 
 	zbx_vector_uint64_destroy(&graphids);
 	zbx_free(sql);
@@ -2066,41 +1876,26 @@ static void	DBdelete_template_triggers(zbx_uint64_t hostid, const zbx_vector_uin
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
 	zbx_vector_uint64_t	triggerids;
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	zbx_vector_uint64_create(&triggerids);
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select f.triggerid"
-			" from functions f,items i,items ti"
+			"select distinct f.triggerid,t.description,t.flags"
+			" from functions f,items i,items ti,triggers t"
 			" where f.itemid=i.itemid"
 				" and i.templateid=ti.itemid"
+				" and t.triggerid=f.triggerid"
 				" and i.hostid=" ZBX_FS_UI64
 				" and",
 			hostid);
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "ti.hostid", templateids->values,
+			templateids->values_num);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "ti.hostid", templateids);
+	zbx_audit_DBselect_delete_for_trigger(audit_context_mode, sql, &triggerids);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_uint64_t	triggerid;
-
-		ZBX_STR2UINT64(triggerid, row[0]);
-		zbx_vector_uint64_append(&triggerids, triggerid);
-	}
-	zbx_db_large_query_clear(&query);
-
-	if (0 < triggerids.values_num)
-	{
-		zbx_vector_uint64_sort(&triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_vector_uint64_uniq(&triggerids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-		DBdelete_trigger_hierarchy(&triggerids, audit_context_mode);
-	}
-
+	DBdelete_trigger_hierarchy(&triggerids, audit_context_mode);
 	zbx_vector_uint64_destroy(&triggerids);
 	zbx_free(sql);
 
@@ -2133,10 +1928,10 @@ static void	DBdelete_template_host_prototypes(zbx_uint64_t hostid, const zbx_vec
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 			"select hp.hostid,hp.name"
 			" from items hi,host_discovery hhd,hosts hp,host_discovery thd,items ti"
-			" where hi.itemid=hhd.lldruleid"
+			" where hi.itemid=hhd.parent_itemid"
 				" and hhd.hostid=hp.hostid"
 				" and hp.templateid=thd.hostid"
-				" and thd.lldruleid=ti.itemid"
+				" and thd.parent_itemid=ti.itemid"
 				" and hi.hostid=" ZBX_FS_UI64
 				" and",
 			hostid);
@@ -2144,7 +1939,7 @@ static void	DBdelete_template_host_prototypes(zbx_uint64_t hostid, const zbx_vec
 			templateids->values_num);
 	if (FAIL == DBselect_ids_names(sql, &host_prototype_ids, &host_prototype_names))
 		goto clean;
-	zbx_db_delete_host_prototypes(&host_prototype_ids, &host_prototype_names, audit_context_mode);
+	DBdelete_host_prototypes(&host_prototype_ids, &host_prototype_names, audit_context_mode);
 clean:
 	zbx_free(sql);
 
@@ -2188,9 +1983,11 @@ static void	DBdelete_template_items(zbx_uint64_t hostid, const zbx_vector_uint64
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "ti.hostid", templateids->values,
 			templateids->values_num);
 
-	zbx_db_select_uint64(sql, &itemids);
-	zbx_db_delete_items(&itemids, audit_context_mode);
+	if (FAIL == zbx_audit_DBselect_delete_for_item(audit_context_mode, sql, &itemids))
+		goto clean;
 
+	zbx_db_delete_items(&itemids, audit_context_mode);
+clean:
 	zbx_vector_uint64_destroy(&itemids);
 	zbx_free(sql);
 
@@ -2325,9 +2122,6 @@ int	zbx_db_delete_template_elements(zbx_uint64_t hostid, const char *hostname, z
 	zbx_db_execute("%s", sql);
 
 	zbx_free(sql);
-
-	if (SUCCEED != (res = zbx_db_delete_host_template_cache(hostid, del_templateids)))
-		*error = zbx_dsprintf(NULL, "failed to delete host tag cache for hostid: " ZBX_FS_UI64, hostid);
 clean:
 	zbx_vector_uint64_destroy(&templateids);
 
@@ -2396,8 +2190,7 @@ typedef struct
 	unsigned char	privprotocol;
 	unsigned char	version;
 	unsigned char	bulk;
-	char		*max_repetitions;
-	char		*retries;
+	int		max_repetitions;
 }
 zbx_interface_prototype_snmp_t;
 
@@ -2482,8 +2275,6 @@ static void	DBhost_interface_free(zbx_interfaces_prototype_t *interface)
 		zbx_free(interface->data.snmp->authpassphrase);
 		zbx_free(interface->data.snmp->privpassphrase);
 		zbx_free(interface->data.snmp->contextname);
-		zbx_free(interface->data.snmp->max_repetitions);
-		zbx_free(interface->data.snmp->retries);
 		zbx_free(interface->data.snmp);
 	}
 
@@ -2524,6 +2315,29 @@ static void	DBhost_prototypes_clean(zbx_vector_ptr_t *host_prototypes)
  * Comments: auxiliary function for DBcopy_template_host_prototypes()         *
  *                                                                            *
  ******************************************************************************/
+static int	DBis_regular_host(zbx_uint64_t hostid)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	int		ret = FAIL;
+
+	result = zbx_db_select("select flags from hosts where hostid=" ZBX_FS_UI64, hostid);
+
+	if (NULL != (row = zbx_db_fetch(result)))
+	{
+		if (0 == atoi(row[0]))
+			ret = SUCCEED;
+	}
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Comments: auxiliary function for DBcopy_template_host_prototypes()         *
+ *                                                                            *
+ ******************************************************************************/
 static void	DBhost_prototypes_make(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids,
 		zbx_vector_ptr_t *host_prototypes)
 {
@@ -2546,7 +2360,7 @@ static void	DBhost_prototypes_make(zbx_uint64_t hostid, zbx_vector_uint64_t *tem
 			" from items hi,items ti,host_discovery thd,hosts th"
 			" left join host_inventory hinv on hinv.hostid=th.hostid"
 			" where hi.templateid=ti.itemid"
-				" and ti.itemid=thd.lldruleid"
+				" and ti.itemid=thd.parent_itemid"
 				" and thd.hostid=th.hostid"
 				" and hi.hostid=" ZBX_FS_UI64
 				" and",
@@ -2610,7 +2424,7 @@ static void	DBhost_prototypes_make(zbx_uint64_t hostid, zbx_vector_uint64_t *tem
 					"h.templateid,hinv.inventory_mode"
 				" from items i,host_discovery hd,hosts h"
 				" left join host_inventory hinv on hinv.hostid=h.hostid"
-				" where i.itemid=hd.lldruleid"
+				" where i.itemid=hd.parent_itemid"
 					" and hd.hostid=h.hostid"
 					" and i.hostid=" ZBX_FS_UI64
 					" and",
@@ -3357,12 +3171,6 @@ static int	host_prototype_interfaces_compare(const zbx_interfaces_prototype_t *i
 
 		if (0 != strcmp(ifold->data.snmp->contextname, ifnew->data.snmp->contextname))
 			return FAIL;
-
-		if (0 != strcmp(ifold->data.snmp->max_repetitions, ifnew->data.snmp->max_repetitions))
-			return FAIL;
-
-		if (0 != strcmp(ifold->data.snmp->retries, ifnew->data.snmp->retries))
-			return FAIL;
 	}
 
 	return SUCCEED;
@@ -3417,6 +3225,7 @@ out:
 	zbx_vector_interfaces_clear_ext(old_interfaces, DBhost_interface_free);
 }
 
+
 /******************************************************************************
  *                                                                            *
  * Purpose: prepares interfaces to be added, updated or removed from DB       *
@@ -3458,7 +3267,7 @@ static void	DBhost_prototypes_interfaces_make(zbx_vector_ptr_t *host_prototypes,
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
 			"select hi.hostid,hi.main,hi.type,hi.useip,hi.ip,hi.dns,hi.port,s.version,s.bulk,s.community,"
 				"s.securityname,s.securitylevel,s.authpassphrase,s.privpassphrase,s.authprotocol,"
-				"s.privprotocol,s.contextname,s.max_repetitions, s.retries"
+				"s.privprotocol,s.contextname,s.max_repetitions"
 			" from interface hi"
 				" left join interface_snmp s"
 					" on hi.interfaceid=s.interfaceid"
@@ -3510,8 +3319,7 @@ static void	DBhost_prototypes_interfaces_make(zbx_vector_ptr_t *host_prototypes,
 			ZBX_STR2UCHAR(snmp->authprotocol, row[14]);
 			ZBX_STR2UCHAR(snmp->privprotocol, row[15]);
 			snmp->contextname = zbx_strdup(NULL, row[16]);
-			snmp->max_repetitions = zbx_strdup(NULL, row[17]);
-			snmp->retries = zbx_strdup(NULL, row[18]);
+			snmp->max_repetitions = atoi(row[17]);
 			interface->data.snmp = snmp;
 		}
 		else
@@ -3549,8 +3357,7 @@ static void	DBhost_prototypes_interfaces_make(zbx_vector_ptr_t *host_prototypes,
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
 				"select hi.interfaceid,hi.hostid,hi.main,hi.type,hi.useip,hi.ip,hi.dns,hi.port,"
 					"s.version,s.bulk,s.community,s.securityname,s.securitylevel,s.authpassphrase,"
-					"s.privpassphrase,s.authprotocol,s.privprotocol,s.contextname,"
-					"s.max_repetitions,s.retries"
+					"s.privpassphrase,s.authprotocol,s.privprotocol,s.contextname,s.max_repetitions"
 				" from interface hi"
 					" left join interface_snmp s"
 						" on hi.interfaceid=s.interfaceid"
@@ -3598,8 +3405,7 @@ static void	DBhost_prototypes_interfaces_make(zbx_vector_ptr_t *host_prototypes,
 				ZBX_STR2UCHAR(snmp->authprotocol, row[15]);
 				ZBX_STR2UCHAR(snmp->privprotocol, row[16]);
 				snmp->contextname = zbx_strdup(NULL, row[17]);
-				snmp->max_repetitions = zbx_strdup(NULL, row[18]);
-				snmp->retries = zbx_strdup(NULL, row[19]);
+				snmp->max_repetitions = atoi(row[18]);
 				interface->data.snmp = snmp;
 			}
 			else
@@ -3782,14 +3588,14 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 		zbx_db_insert_prepare(&db_insert, "hosts", "hostid", "host", "name", "status", "flags", "templateid",
 				"discover", "custom_interfaces", (char *)NULL);
 
-		zbx_db_insert_prepare(&db_insert_hdiscovery, "host_discovery", "hostid", "lldruleid",
-				(char *)NULL);
+		zbx_db_insert_prepare(&db_insert_hdiscovery, "host_discovery", "hostid", "parent_itemid", (char *)NULL);
 	}
 
 	if (new_hosts != host_prototypes->values_num || 0 != upd_group_prototypes || 0 != upd_hostmacros ||
 			0 != upd_tags.values_num)
 	{
 		sql1 = (char *)zbx_malloc(sql1, sql1_alloc);
+		zbx_db_begin_multiple_update(&sql1, &sql1_alloc, &sql1_offset);
 	}
 
 	if (0 != new_hosts_templates)
@@ -3799,6 +3605,7 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 			0 != del_interfaceids->values_num || 0 != del_inventory_modes_hostids.values_num)
 	{
 		sql2 = (char *)zbx_malloc(sql2, sql2_alloc);
+		zbx_db_begin_multiple_update(&sql2, &sql2_alloc, &sql2_offset);
 	}
 
 	if (0 != del_hosttemplateids->values_num)
@@ -3877,7 +3684,7 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 	{
 		zbx_db_insert_prepare(&db_insert_snmp, "interface_snmp", "interfaceid", "version", "bulk", "community",
 				"securityname", "securitylevel", "authpassphrase", "privpassphrase", "authprotocol",
-				"privprotocol", "contextname", "max_repetitions", "retries", (char *)NULL);
+				"privprotocol", "contextname", "max_repetitions", (char *)NULL);
 	}
 
 	if (0 != new_inventory_modes)
@@ -3904,9 +3711,6 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 
 			zbx_db_insert_add_values(&db_insert_hdiscovery, host_prototype->hostid, host_prototype->itemid);
 
-			zbx_audit_host_prototype_update_json_add_lldruleid(audit_context_mode,
-					host_prototype->hostid, host_prototype->itemid);
-
 			if (HOST_INVENTORY_DISABLED != host_prototype->inventory_mode)
 			{
 				zbx_db_insert_add_values(&db_insert_inventory_mode, host_prototype->hostid,
@@ -3916,7 +3720,7 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 			zbx_audit_host_prototype_update_json_add_details(audit_context_mode, host_prototype->hostid,
 					host_prototype->templateid, host_prototype->name, (int)host_prototype->status,
 					(int)host_prototype->discover, (int)host_prototype->custom_interfaces,
-					host_prototype->inventory_mode, host_prototype->host);
+					host_prototype->inventory_mode);
 		}
 		else
 		{
@@ -4053,12 +3857,11 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 						hostmacro->macro, hostmacro->value, hostmacro->description,
 						(int)hostmacro->type, (int)hostmacro->automatic);
 
-				zbx_audit_host_update_json_add_hostmacro(audit_context_mode,
-						host_prototype->hostid, ZBX_AUDIT_RESOURCE_HOST_PROTOTYPE,
-						new_hostmacroid, hostmacro->macro, (ZBX_MACRO_VALUE_SECRET ==
-						(int)hostmacro->type) ? ZBX_SECRET_MASK : hostmacro->value,
-						hostmacro->description, (int)hostmacro->type,
-						(int)hostmacro->automatic);
+				zbx_audit_host_prototype_update_json_add_hostmacro(audit_context_mode,
+						host_prototype->hostid, new_hostmacroid, hostmacro->macro,
+						(ZBX_MACRO_VALUE_SECRET == (int)hostmacro->type) ?
+						ZBX_SECRET_MASK : hostmacro->value, hostmacro->description,
+						(int)hostmacro->type, (int)hostmacro->automatic);
 				new_hostmacroid++;
 			}
 			else if (0 != (hostmacro->flags & ZBX_FLAG_HPMACRO_UPDATE))
@@ -4165,8 +3968,7 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 							(int)interface->data.snmp->authprotocol,
 							(int)interface->data.snmp->privprotocol,
 							interface->data.snmp->contextname,
-							interface->data.snmp->max_repetitions,
-							interface->data.snmp->retries);
+							interface->data.snmp->max_repetitions);
 
 					zbx_audit_host_prototype_update_json_add_snmp_interface(audit_context_mode,
 							host_prototype->hostid, interface->data.snmp->version,
@@ -4179,8 +3981,7 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 							interface->data.snmp->privprotocol,
 							interface->data.snmp->contextname,
 							interface->data.snmp->max_repetitions,
-							interface->interfaceid,
-							interface->data.snmp->retries);
+							interface->interfaceid);
 				}
 			}
 		}
@@ -4270,14 +4071,22 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
 	if (SUCCEED == res && (NULL != sql1 || new_hosts != host_prototypes->values_num || 0 != upd_group_prototypes ||
 			0 != upd_hostmacros || 0 != upd_inventory_modes))
 	{
-		(void)zbx_db_flush_overflowed_sql(sql1, sql1_offset);
+		zbx_db_end_multiple_update(&sql1, &sql1_alloc, &sql1_offset);
+
+		/* in ORACLE always present begin..end; */
+		if (16 < sql1_offset)
+			zbx_db_execute("%s", sql1);
 	}
 
 	if (SUCCEED == res && (NULL != sql2 || 0 != del_hosttemplateids->values_num ||
 			0 != del_hostmacroids->values_num || 0 != del_tagids.values_num ||
 			0 != del_interfaceids->values_num || 0 != del_inventory_modes_hostids.values_num))
 	{
-		(void)zbx_db_flush_overflowed_sql(sql2, sql2_offset);
+		zbx_db_end_multiple_update(&sql2, &sql2_alloc, &sql2_offset);
+
+		/* in ORACLE always present begin..end; */
+		if (16 < sql2_offset)
+			zbx_db_execute("%s", sql2);
 	}
 
 	zbx_free(sql1);
@@ -4303,12 +4112,16 @@ static void	DBhost_prototypes_save(const zbx_vector_ptr_t *host_prototypes,
  * Comments: auxiliary function for zbx_db_copy_template_elements()           *
  *                                                                            *
  ******************************************************************************/
-void	zbx_db_copy_template_host_prototypes(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids,
+static void	DBcopy_template_host_prototypes(zbx_uint64_t hostid, zbx_vector_uint64_t *templateids,
 		int audit_context_mode, zbx_db_insert_t *db_insert_htemplates)
 {
 	zbx_vector_ptr_t	host_prototypes;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
+
+	/* only regular hosts can have host prototypes */
+	if (SUCCEED != DBis_regular_host(hostid))
+		return;
 
 	zbx_vector_ptr_create(&host_prototypes);
 
@@ -5267,6 +5080,8 @@ static void	DBsave_httptests(zbx_uint64_t hostid, const zbx_vector_ptr_t *httpte
 				(char *)NULL);
 	}
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	for (i = 0; i < httptests->values_num; i++)
 	{
 		httptest = (httptest_t *)httptests->values[i];
@@ -5288,8 +5103,9 @@ static void	DBsave_httptests(zbx_uint64_t hostid, const zbx_vector_ptr_t *httpte
 			zbx_audit_httptest_update_json_add_data(audit_context_mode, httptest->httptestid,
 					httptest->templateid, httptest->name, httptest->delay, (int)httptest->status,
 					httptest->agent, (int)httptest->authentication, httptest->http_user,
-					httptest->http_proxy, httptest->retries, httptest->ssl_cert_file,
-					httptest->ssl_key_file, httptest->verify_peer, httptest->verify_host, hostid);
+					httptest->http_password, httptest->http_proxy, httptest->retries,
+					httptest->ssl_cert_file, httptest->ssl_key_file, httptest->ssl_key_password,
+					httptest->verify_peer, httptest->verify_host, hostid);
 
 			for (j = 0; j < httptest->httpsteps.values_num; j++)
 			{
@@ -5564,7 +5380,10 @@ static void	DBsave_httptests(zbx_uint64_t hostid, const zbx_vector_ptr_t *httpte
 		zbx_db_insert_clean(&db_insert_httag);
 	}
 
-	(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset)
+		zbx_db_execute("%s", sql);
 
 	zbx_free(sql);
 
@@ -5706,75 +5525,6 @@ static void	DBcopy_template_httptests(zbx_uint64_t hostid, const zbx_vector_uint
 
 /******************************************************************************
  *                                                                            *
- * Purpose: validate templates for linking by filtering out already linked    *
- *          ones and checking for potential conflicts                         *
- *                                                                            *
- * Parameters:                                                                *
- *    hostid          - [IN] host identifier                                  *
- *    lnk_templateids - [IN] vector of template IDs to link                   *
- *    error           - [OUT] error message                                   *
- *                                                                            *
- * Return value: SUCCEED - validation passed successfully                     *
- *               FAIL    - validation failed                                  *
- *                                                                            *
- ******************************************************************************/
-int	zbx_check_missing_host_templates(zbx_uint64_t hostid, zbx_vector_uint64_t *lnk_templateids, char **error)
-{
-	zbx_vector_uint64_t	templateids;
-	char			err[MAX_STRING_LEN];
-	int			ret = FAIL;
-
-	zbx_vector_uint64_create(&templateids);
-
-	get_templates_by_hostid(hostid, &templateids);
-
-	for (int i = 0; i < lnk_templateids->values_num; i++)
-	{
-		if (FAIL != zbx_vector_uint64_search(&templateids, lnk_templateids->values[i],
-				ZBX_DEFAULT_UINT64_COMPARE_FUNC))
-		{
-			/* template already linked */
-			zbx_vector_uint64_remove(lnk_templateids, i--);
-		}
-		else
-			zbx_vector_uint64_append(&templateids, lnk_templateids->values[i]);
-	}
-
-	/* all templates already linked */
-	if (0 == lnk_templateids->values_num)
-		goto success;
-
-	zbx_vector_uint64_sort(&templateids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-
-	if (SUCCEED != validate_linked_templates(&templateids, err, sizeof(err)))
-	{
-		char	*template_names = get_template_names(lnk_templateids);
-
-		*error = zbx_dsprintf(NULL, "%s to host \"%s\": %s", template_names, zbx_host_string(hostid), err);
-
-		zbx_free(template_names);
-		goto out;
-	}
-
-	if (SUCCEED != validate_host(hostid, lnk_templateids, err, sizeof(err)))
-	{
-		char	*template_names = get_template_names(lnk_templateids);
-
-		*error = zbx_dsprintf(NULL, "%s to host \"%s\": %s", template_names, zbx_host_string(hostid), err);
-
-		zbx_free(template_names);
-		goto out;
-	}
-success:
-	ret = SUCCEED;
-out:
-	zbx_vector_uint64_destroy(&templateids);
-
-	return ret;;
-}
-
-/******************************************************************************
- *                                                                            *
  * Purpose: copies elements from specified template                           *
  *                                                                            *
  * Parameters:                                                                *
@@ -5790,21 +5540,53 @@ out:
 int	zbx_db_copy_template_elements(zbx_uint64_t hostid, zbx_vector_uint64_t *lnk_templateids,
 		zbx_host_template_link_type link_type, int audit_context_mode, char **error)
 {
-	zbx_uint64_t	hosttemplateid;
-	int		i, res = SUCCEED;
-	zbx_db_insert_t	*db_insert_htemplates;
+	zbx_vector_uint64_t	templateids;
+	zbx_uint64_t		hosttemplateid;
+	int			i, res = SUCCEED;
+	char			*template_names, err[MAX_STRING_LEN];
+	zbx_db_insert_t		*db_insert_htemplates;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	if (SUCCEED != (res = zbx_check_missing_host_templates(hostid, lnk_templateids, error)))
-		goto clean;
+	zbx_vector_uint64_create(&templateids);
 
+	get_templates_by_hostid(hostid, &templateids);
+
+	for (i = 0; i < lnk_templateids->values_num; i++)
+	{
+		if (FAIL != zbx_vector_uint64_search(&templateids, lnk_templateids->values[i],
+				ZBX_DEFAULT_UINT64_COMPARE_FUNC))
+		{
+			/* template already linked */
+			zbx_vector_uint64_remove(lnk_templateids, i--);
+		}
+		else
+			zbx_vector_uint64_append(&templateids, lnk_templateids->values[i]);
+	}
+
+	/* all templates already linked */
 	if (0 == lnk_templateids->values_num)
 		goto clean;
 
-	if (FAIL == (res = zbx_db_copy_host_template_cache(hostid, lnk_templateids)))
+	zbx_vector_uint64_sort(&templateids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+
+	if (SUCCEED != (res = validate_linked_templates(&templateids, err, sizeof(err))))
 	{
-		*error = zbx_dsprintf(NULL, "failed to copy host tag cache for hostid: " ZBX_FS_UI64, hostid);
+		template_names = get_template_names(lnk_templateids);
+
+		*error = zbx_dsprintf(NULL, "%s to host \"%s\": %s", template_names, zbx_host_string(hostid), err);
+
+		zbx_free(template_names);
+		goto clean;
+	}
+
+	if (SUCCEED != (res = validate_host(hostid, lnk_templateids, err, sizeof(err))))
+	{
+		template_names = get_template_names(lnk_templateids);
+
+		*error = zbx_dsprintf(NULL, "%s to host \"%s\": %s", template_names, zbx_host_string(hostid), err);
+
+		zbx_free(template_names);
 		goto clean;
 	}
 
@@ -5826,7 +5608,7 @@ int	zbx_db_copy_template_elements(zbx_uint64_t hostid, zbx_vector_uint64_t *lnk_
 	}
 
 	DBcopy_template_items(hostid, lnk_templateids, audit_context_mode);
-	zbx_db_copy_template_host_prototypes(hostid, lnk_templateids, audit_context_mode, db_insert_htemplates);
+	DBcopy_template_host_prototypes(hostid, lnk_templateids, audit_context_mode, db_insert_htemplates);
 
 	zbx_db_insert_execute(db_insert_htemplates);
 	zbx_db_insert_clean(db_insert_htemplates);
@@ -5838,6 +5620,8 @@ int	zbx_db_copy_template_elements(zbx_uint64_t hostid, zbx_vector_uint64_t *lnk_
 		DBcopy_template_httptests(hostid, lnk_templateids, audit_context_mode);
 	}
 clean:
+	zbx_vector_uint64_destroy(&templateids);
+
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_result_string(res));
 
 	return res;
@@ -6045,7 +5829,7 @@ void	zbx_host_groups_remove(zbx_uint64_t hostid, zbx_vector_uint64_t *hostgroupi
  *             audit_context_mode - [IN]                                      *
  *                                                                            *
  ******************************************************************************/
-static void	db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector_str_t *hostnames,
+void	zbx_db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector_str_t *hostnames,
 		int audit_context_mode)
 {
 	int			i;
@@ -6086,7 +5870,9 @@ static void	db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector
 			" where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hostid", hostids->values, hostids->values_num);
 
-	zbx_db_select_uint64(sql, &itemids);
+	if (FAIL == zbx_audit_DBselect_delete_for_item(audit_context_mode, sql, &itemids))
+		goto clean;
+
 	zbx_db_delete_items(&itemids, audit_context_mode);
 
 	zbx_vector_uint64_destroy(&itemids);
@@ -6133,6 +5919,7 @@ static void	db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector
 	}
 
 	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	/* delete host from maps */
 	DBget_sysmapelements_by_element_type_ids(&selementids, SYSMAP_ELEMENT_TYPE_HOST, hostids);
@@ -6179,11 +5966,13 @@ static void	db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 	}
 
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	zbx_db_execute("%s", sql);
 
 	for (i = 0; i < hostids->values_num; i++)
 		zbx_audit_host_del(audit_context_mode, hostids->values[i], hostnames->values[i]);
-
+clean:
 	zbx_free(sql);
 
 	zbx_vector_uint64_destroy(&selementids);
@@ -6203,7 +5992,7 @@ out:
  *             audit_context_mode - [IN]                                      *
  *                                                                            *
  ******************************************************************************/
-void	zbx_db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector_str_t *hostnames,
+void	zbx_db_delete_hosts_with_prototypes(const zbx_vector_uint64_t *hostids, const zbx_vector_str_t *hostnames,
 		int audit_context_mode)
 {
 	zbx_vector_uint64_t	host_prototype_ids;
@@ -6217,21 +6006,19 @@ void	zbx_db_delete_hosts(const zbx_vector_uint64_t *hostids, const zbx_vector_st
 	zbx_vector_str_create(&host_prototype_names);
 
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-		"select hd.hostid,h.name"
-		" from items i,host_discovery hd, hosts h"
-		" where hd.hostid=h.hostid and i.itemid=hd.lldruleid"
-			" and");
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "i.hostid", hostids->values,
-			hostids->values_num);
+			"select hd.hostid,h.name"
+			" from items i,host_discovery hd, hosts h"
+			" where hd.hostid=h.hostid and i.itemid=hd.parent_itemid"
+				" and");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "i.hostid", hostids->values, hostids->values_num);
 
-	if (FAIL != DBselect_ids_names(sql, &host_prototype_ids, &host_prototype_names) &&
-			0 != host_prototype_ids.values_num)
-	{
-		zbx_db_delete_host_prototypes(&host_prototype_ids, &host_prototype_names, audit_context_mode);
-	}
+	if (FAIL == DBselect_ids_names(sql, &host_prototype_ids, &host_prototype_names))
+		goto clean;
 
-	db_delete_hosts(hostids, hostnames, audit_context_mode);
+	DBdelete_host_prototypes(&host_prototype_ids, &host_prototype_names, audit_context_mode);
 
+	zbx_db_delete_hosts(hostids, hostnames, audit_context_mode);
+clean:
 	zbx_free(sql);
 	zbx_vector_uint64_destroy(&host_prototype_ids);
 	zbx_vector_str_clear_ext(&host_prototype_names, zbx_str_free);
@@ -6364,7 +6151,8 @@ zbx_uint64_t	zbx_db_add_interface(zbx_uint64_t hostid, unsigned char type, unsig
 		}
 
 		tmp = strdup(row[4]);
-		zbx_dc_expand_user_and_func_macros(um_handle, &tmp, &hostid, 1, NULL);
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &hostid, NULL, NULL, NULL, NULL, NULL,
+					NULL, NULL, &tmp, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 		if (FAIL == zbx_is_ushort(tmp, &db_port) || db_port != port)
 		{
@@ -6437,19 +6225,18 @@ void	zbx_db_add_interface_snmp(const zbx_uint64_t interfaceid, const unsigned ch
 		const zbx_uint64_t hostid, int audit_context_mode)
 {
 	char			*community_esc, *securityname_esc, *authpassphrase_esc, *privpassphrase_esc,
-				*contextname_esc, *max_repetitions_esc, *retries_esc;
+				*contextname_esc;
 	unsigned char		db_version, db_bulk, db_securitylevel, db_authprotocol, db_privprotocol;
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
-	const zbx_db_table_t	*tbl;
-	const char		*max_repetitions = NULL, *retries = NULL;
+	static int		max_repetitions = 0;
 	int			break_loop = 0;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() interfaceid:" ZBX_FS_UI64, __func__, interfaceid);
 
 	result = zbx_db_select(
 			"select version,bulk,community,securityname,securitylevel,authpassphrase,privpassphrase,"
-			"authprotocol,privprotocol,contextname"
+			"authprotocol,privprotocol,contextname,max_repetitions"
 			" from interface_snmp"
 			" where interfaceid=" ZBX_FS_UI64,
 			interfaceid);
@@ -6508,16 +6295,18 @@ void	zbx_db_add_interface_snmp(const zbx_uint64_t interfaceid, const unsigned ch
 	privpassphrase_esc = zbx_db_dyn_escape_field("interface_snmp", "privpassphrase", privpassphrase);
 	contextname_esc = zbx_db_dyn_escape_field("interface_snmp", "contextname", contextname);
 
-	if (NULL == (tbl = zbx_db_get_table("interface_snmp")))
+	if (0 == max_repetitions)
 	{
-		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_exit(EXIT_FAILURE);
-	}
+		const zbx_db_table_t	*tbl;
 
-	max_repetitions = zbx_db_get_field(tbl, "max_repetitions")->default_value;
-	max_repetitions_esc = zbx_db_dyn_escape_field("interface_snmp", "max_repetitions", max_repetitions);
-	retries = zbx_db_get_field(tbl, "retries")->default_value;
-	retries_esc = zbx_db_dyn_escape_field("interface_snmp", "retries", retries);
+		if (NULL == (tbl = zbx_db_get_table("interface_snmp")))
+		{
+			THIS_SHOULD_NEVER_HAPPEN;
+			exit(EXIT_FAILURE);
+		}
+
+		max_repetitions = atoi(zbx_db_get_field(tbl, "max_repetitions")->default_value);
+	}
 
 	if (NULL == row)
 	{
@@ -6531,7 +6320,7 @@ void	zbx_db_add_interface_snmp(const zbx_uint64_t interfaceid, const unsigned ch
 
 		zbx_audit_host_update_json_add_snmp_interface(audit_context_mode, hostid, version, bulk, community_esc,
 				securityname_esc, securitylevel, authpassphrase_esc, privpassphrase_esc, authprotocol,
-				privprotocol, contextname_esc, max_repetitions_esc, interfaceid, retries_esc);
+				privprotocol, contextname_esc, max_repetitions, interfaceid);
 	}
 	else
 	{
@@ -6555,7 +6344,8 @@ void	zbx_db_add_interface_snmp(const zbx_uint64_t interfaceid, const unsigned ch
 		zbx_audit_host_update_json_update_snmp_interface(audit_context_mode, hostid, db_version, version,
 				db_bulk, bulk, row[2], community_esc, row[3], securityname_esc, db_securitylevel,
 				securitylevel, row[5], authpassphrase_esc, row[6], privpassphrase_esc, db_authprotocol,
-				authprotocol, db_privprotocol, privprotocol, row[9], contextname_esc, interfaceid);
+				authprotocol, db_privprotocol, privprotocol, row[9], contextname_esc,
+				max_repetitions, max_repetitions, interfaceid);
 	}
 
 	zbx_free(community_esc);
@@ -6563,8 +6353,6 @@ void	zbx_db_add_interface_snmp(const zbx_uint64_t interfaceid, const unsigned ch
 	zbx_free(authpassphrase_esc);
 	zbx_free(privpassphrase_esc);
 	zbx_free(contextname_esc);
-	zbx_free(max_repetitions_esc);
-	zbx_free(retries_esc);
 out:
 	zbx_db_free_result(result);
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -6586,26 +6374,9 @@ static void	DBdelete_groups_validate(zbx_vector_uint64_t *groupids)
 	zbx_vector_uint64_t	hostids;
 	zbx_uint64_t		groupid;
 	int			index;
-	uint64_t		discovery_groupid;
 
 	if (0 == groupids->values_num)
 		return;
-
-	if (NULL == (result = zbx_db_select("select value_hostgroupid from settings where name='discovery_groupid'")))
-	{
-		THIS_SHOULD_NEVER_HAPPEN;
-		return;
-	}
-
-	if (NULL == (row = zbx_db_fetch(result)))
-	{
-		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_db_free_result(result);
-		return;
-	}
-
-	ZBX_STR2UINT64(discovery_groupid, row[0]);
-	zbx_db_free_result(result);
 
 	zbx_vector_uint64_create(&hostids);
 
@@ -6632,25 +6403,25 @@ static void	DBdelete_groups_validate(zbx_vector_uint64_t *groupids)
 
 	sql_offset = 0;
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-			"select g.groupid,g.name"
-			" from hstgrp g"
+			"select g.groupid,g.name,c.discovery_groupid"
+			" from hstgrp g,config c"
 			" where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "g.groupid", groupids->values, groupids->values_num);
 	if (0 < hostids.values_num)
 	{
-		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-				" and (g.groupid=" ZBX_FS_UI64
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
+				" and (g.groupid=c.discovery_groupid"
 					" or exists ("
 						"select null"
 						" from hosts_groups hg"
 						" where g.groupid=hg.groupid"
-							" and", discovery_groupid);
+							" and");
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hg.hostid", hostids.values,
 				hostids.values_num);
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "))");
 	}
 	else
-		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " and g.groupid=" ZBX_FS_UI64, discovery_groupid);
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and g.groupid=c.discovery_groupid");
 
 	result = zbx_db_select("%s", sql);
 
@@ -6661,7 +6432,7 @@ static void	DBdelete_groups_validate(zbx_vector_uint64_t *groupids)
 		if (FAIL != (index = zbx_vector_uint64_bsearch(groupids, groupid, ZBX_DEFAULT_UINT64_COMPARE_FUNC)))
 			zbx_vector_uint64_remove(groupids, index);
 
-		if (0 == hostids.values_num || groupid == discovery_groupid)
+		if (0 == hostids.values_num || 0 == strcmp(row[0], row[2]))
 		{
 			zabbix_log(LOG_LEVEL_WARNING, "host group \"%s\" is used for network discovery"
 					" and cannot be deleted", row[1]);
@@ -6886,6 +6657,7 @@ void	zbx_db_delete_groups(zbx_vector_uint64_t *groupids)
 
 	if (0 == hgsets.values_num)
 	{
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 		goto skip_permissions;
 	}
 
@@ -7083,6 +6855,7 @@ void	zbx_db_delete_groups(zbx_vector_uint64_t *groupids)
 	/* update hosts to use new hgsets */
 
 	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	for (i = 0; i < hgsets.values_num; i ++)
 	{
@@ -7099,12 +6872,16 @@ void	zbx_db_delete_groups(zbx_vector_uint64_t *groupids)
 		ret = zbx_db_prepare_multiple_query(update, "hostid", &hgset->hostids, &sql, &sql_alloc, &sql_offset);
 	}
 
-	if (SUCCEED == ret)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	if (SUCCEED == ret && sql_offset > 16)	/* in ORACLE always present begin..end; */
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+		zbx_db_execute("%s", sql);
+	}
 
 	/* mark hgsets for complete removal by housekeeper by unlinking hgsets from hosts */
 
 	sql_offset = 0;
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from host_hgset where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hgsetid", hgsetids.values,
@@ -7129,7 +6906,6 @@ skip_permissions:
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 	}
 
-
 	/* delete opcommands */
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from opcommand_grp where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "groupid", groupids->values, groupids->values_num);
@@ -7144,6 +6920,8 @@ skip_permissions:
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from hstgrp where");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "groupid", groupids->values, groupids->values_num);
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
+
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	zbx_db_execute("%s", sql);
 
@@ -7241,46 +7019,4 @@ void	zbx_hgset_hash_calculate(zbx_vector_uint64_t *groupids, char *hash_str, siz
 
 	zbx_sha256_finish(&ctx, hash);
 	(void)zbx_bin2hex((const unsigned char *)hash, sizeof(hash), hash_str, hash_len);
-}
-
-
-/******************************************************************************
- *                                                                            *
- * Purpose: deletes host prototypes defined for specified LLD rules           *
- *                                                                            *
- * Parameters:                                                                *
- *             lldruleids    - [IN]                                      *
- *             audit_context_mode - [IN]                                      *
- *                                                                            *
- ******************************************************************************/
-void	zbx_delete_lld_rule_host_prototypes(zbx_vector_uint64_t *lldruleids, int audit_context_mode)
-{
-	char			*sql = NULL;
-	size_t			sql_alloc = 0, sql_offset = 0;
-	zbx_vector_uint64_t	host_prototype_ids;
-	zbx_vector_str_t	host_prototype_names;
-
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	zbx_vector_uint64_create(&host_prototype_ids);
-	zbx_vector_str_create(&host_prototype_names);
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-			"select h.hostid,h.name"
-			" from host_discovery hd,hosts h"
-			" where hd.hostid=h.hostid"
-				" and");
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hd.lldruleid", lldruleids->values,
-			lldruleids->values_num);
-	if (FAIL == DBselect_ids_names(sql, &host_prototype_ids, &host_prototype_names))
-		goto clean;
-	zbx_db_delete_host_prototypes(&host_prototype_ids, &host_prototype_names, audit_context_mode);
-clean:
-	zbx_free(sql);
-
-	zbx_vector_uint64_destroy(&host_prototype_ids);
-	zbx_vector_str_clear_ext(&host_prototype_names, zbx_str_free);
-	zbx_vector_str_destroy(&host_prototype_names);
-
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }

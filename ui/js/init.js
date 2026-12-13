@@ -56,12 +56,6 @@ document.addEventListener('click', e => {
 	}
 });
 
-document.addEventListener('mouseover', ({target}) => {
-	if (target.matches('label') && target.scrollWidth > target.clientWidth) {
-		target.title = target.textContent;
-	}
-});
-
 jQuery(function($) {
 
 	$.propHooks.disabled = {
@@ -123,6 +117,10 @@ jQuery(function($) {
 		var sections;
 
 		switch (data.type) {
+			case 'history':
+				sections = getMenuPopupHistory(data);
+				break;
+
 			case 'host':
 				sections = getMenuPopupHost(data, $obj);
 				break;
@@ -443,7 +441,9 @@ jQuery(function($) {
 		style.sheet.insertRule('.debug-output { display: ' + (visible ? 'block' : 'none') + '; }', 0);
 
 		if (preserve_state !== true) {
-			document.dispatchEvent(new CustomEvent('debug.click', {detail: {visible}}));
+			$.publish('debug.click', {
+				visible: visible
+			});
 		}
 
 		return false;

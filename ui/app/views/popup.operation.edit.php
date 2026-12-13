@@ -74,7 +74,7 @@ if (($data['eventsource'] == EVENT_SOURCE_TRIGGERS || $data['eventsource'] == EV
 		->setId('operation_esc_step_from');
 	$step_from->onChange($step_from->getAttribute('onchange').' if (this.value < 1) this.value = 1;');
 
-	$step_to = (new CNumericBox('operation[esc_step_to]', 0, 5, false, false, false))
+	$step_to = (new CNumericBox('operation[esc_step_to]', 0, 5, false, false))
 		->setAttribute('value', $operation['esc_step_to'] ?? 0)
 		->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH);
 
@@ -162,7 +162,7 @@ array_unshift($data['mediatype_options'], ['name' => _('All available'), 'mediat
 $mediatypes = [];
 foreach ($data['mediatype_options'] as $mediatype) {
 	$mediatypes[] = (new CSelectOption($mediatype['mediatypeid'], $mediatype['name']))
-		->addClass($mediatype['status'] == MEDIA_TYPE_STATUS_DISABLED ? ZBX_STYLE_COLOR_NEGATIVE : null);
+		->addClass($mediatype['status'] == MEDIA_TYPE_STATUS_DISABLED ? ZBX_STYLE_RED : null);
 }
 
 // Operation message media type row.
@@ -207,13 +207,12 @@ $form_grid->addItem([
 $form_grid->addItem([
 	(new CLabel(_('Subject'), 'operation-opmessage-subject'))->setId('operation-message-subject-label'),
 	(new CFormField(
-		(new CTextAreaFlexible('operation[opmessage][subject]'))
+		(new CTextBox('operation[opmessage][subject]'))
 			->setAttribute('value', $operation['opmessage']['default_msg'] == 1
 				? ''
 				: $operation['opmessage']['subject']
 			)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-			->setMaxlength(DB::getFieldLength('opmessage', 'subject'))
 			->setId('operation-opmessage-subject')
 	))->setId('operation-message-subject')
 ]);
@@ -352,15 +351,17 @@ $form_grid->addItem(
 			->addItem(
 				(new CRow([
 					(new CCol(
-						(new CTextAreaFlexible('operation[optag][#{row_index}][tag]', '#{tag}'))
+						(new CTextAreaFlexible('operation[optag][#{row_index}][tag]', '#{tag}',
+							['add_post_js' => false]
+						))
 							->setWidth(ZBX_TEXTAREA_TAG_WIDTH)
-							->setMaxlength(DB::getFieldLength('host_tag', 'tag'))
 							->setAttribute('placeholder', _('tag'))
 					))->addClass(ZBX_STYLE_TEXTAREA_FLEXIBLE_PARENT),
 					(new CCol(
-						(new CTextAreaFlexible('operation[optag][#{row_index}][value]', '#{value}'))
+						(new CTextAreaFlexible('operation[optag][#{row_index}][value]', '#{value}',
+							['add_post_js' => false]
+						))
 							->setWidth(ZBX_TEXTAREA_TAG_VALUE_WIDTH)
-							->setMaxlength(DB::getFieldLength('host_tag', 'value'))
 							->setAttribute('placeholder', _('value'))
 					))->addClass(ZBX_STYLE_TEXTAREA_FLEXIBLE_PARENT),
 					(new CCol(

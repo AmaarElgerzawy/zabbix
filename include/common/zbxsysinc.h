@@ -329,8 +329,16 @@
 #	include <sys/shm.h>
 #endif
 
+#ifdef HAVE_SYS_FILE_H
+#	include <sys/file.h>
+#endif
+
 #ifdef HAVE_MATH_H
 #	include <math.h>
+#endif
+
+#ifdef HAVE_PCRE_H
+#	include <pcre.h>
 #endif
 
 #ifdef HAVE_PCRE2_H
@@ -419,16 +427,6 @@
 
 #ifdef HAVE_LIBGEN_H
 #	include <libgen.h>
-#endif
-
-#ifdef HAVE_STDATOMIC_H
-#	if !defined(__cplusplus)
-#		include <stdatomic.h>
-#	endif
-#endif
-
-#ifdef HAVE_SETJMP_H
-#	include <setjmp.h>
 #endif
 
 #endif

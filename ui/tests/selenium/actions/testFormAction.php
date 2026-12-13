@@ -193,9 +193,6 @@ class testFormAction extends CLegacyWebTest {
 				['eventsource' => EVENT_SOURCE_DISCOVERY, 'new_condition_conditiontype' => 'Proxy']
 			],
 			[
-				['eventsource' => EVENT_SOURCE_DISCOVERY, 'new_condition_conditiontype' => 'Proxy group']
-			],
-			[
 				[
 					'eventsource' => EVENT_SOURCE_DISCOVERY,
 					'new_operation_operationtype' => 'Send message'
@@ -246,9 +243,6 @@ class testFormAction extends CLegacyWebTest {
 			],
 			[
 				['eventsource' => EVENT_SOURCE_AUTOREGISTRATION, 'new_condition_conditiontype' => 'Proxy']
-			],
-			[
-				['eventsource' => EVENT_SOURCE_AUTOREGISTRATION, 'new_condition_conditiontype' => 'Proxy group']
 			],
 			[
 				['eventsource' => EVENT_SOURCE_AUTOREGISTRATION, 'new_condition_conditiontype' => 'Host metadata']
@@ -329,9 +323,9 @@ class testFormAction extends CLegacyWebTest {
 		$this->zbxTestTextPresent(['Action', 'Operations']);
 
 		$this->zbxTestTextPresent('Name');
-		$this->zbxTestAssertElementPresentXpath('//div[@class="form-grid"]//z-textarea-flexible[@id="name"]');
-		$this->zbxTestAssertAttribute('//z-textarea-flexible[@id="name"]', 'maxlength', 255);
-		$this->zbxTestAssertAttribute('//z-textarea-flexible[@id="name"]', 'autofocus');
+		$this->zbxTestAssertElementPresentXpath('//div[@class="form-grid"]//input[@id="name"]');
+		$this->zbxTestAssertAttribute('//input[@id="name"]', 'maxlength', 255);
+		$this->zbxTestAssertAttribute('//input[@id="name"]', 'autofocus');
 
 		$this->zbxTestTextPresent('Enabled');
 		$this->zbxTestAssertElementPresentId('status');
@@ -342,14 +336,14 @@ class testFormAction extends CLegacyWebTest {
 			// Open Condition overlay dialog and fill first condition.
 			$this->zbxTestClickXpath('//button[text()="Add" and contains(@class, "condition-create")]');
 			$this->zbxTestLaunchOverlayDialog('New condition');
-			$this->zbxTestInputTypeByXpath('//z-textarea-flexible[@id="value"]', 'TEST1');
+			$this->zbxTestInputTypeByXpath('//textarea[@id="value"]', 'TEST1');
 			$this->query('xpath://div[@data-dialogueid="action-condition"]//button[text()="Add"]')->one()->click()->waitUntilNotVisible();
 			$this->zbxTestAssertVisibleXpath('//*[@id="conditionTable"]//tr[@data-row_index="0"]');
 
 			// Open Condition overlay dialog again and fill second condition.
 			$this->zbxTestClickXpath('//button[text()="Add" and contains(@class, "condition-create")]');
 			$this->zbxTestLaunchOverlayDialog('New condition');
-			$this->zbxTestInputTypeByXpath('//z-textarea-flexible[@id="value"]', 'TEST2');
+			$this->zbxTestInputTypeByXpath('//textarea[@id="value"]', 'TEST2');
 			$this->query('xpath://div[@data-dialogueid="action-condition"]//button[text()="Add"]')->one()->click()->waitUntilNotVisible();
 
 			// Wait until overlay is closed and value is added, so that Type of calculation dropdown is clickable.
@@ -409,7 +403,6 @@ class testFormAction extends CLegacyWebTest {
 			$this->zbxTestDropdownSelectWait('condition_type', $data['new_condition_conditiontype']);
 			COverlayDialogElement::find()->one()->waitUntilReady();
 		}
-
 		$this->query('id:condition-type')->waitUntilVisible()->one();
 		$new_condition_conditiontype = $this->zbxTestGetSelectedLabel('condition_type');
 
@@ -447,16 +440,14 @@ class testFormAction extends CLegacyWebTest {
 						'Discovery status',
 						'Uptime/Downtime',
 						'Received value',
-						'Proxy',
-						'Proxy group'
+						'Proxy'
 				]);
 				break;
 			case EVENT_SOURCE_AUTOREGISTRATION:
 				$this->zbxTestDropdownHasOptions('condition_type', [
 						'Host name',
 						'Proxy',
-						'Host metadata',
-						'Proxy group'
+						'Host metadata'
 				]);
 				break;
 			case EVENT_SOURCE_INTERNAL:
@@ -497,7 +488,6 @@ class testFormAction extends CLegacyWebTest {
 			case 'Discovery rule':
 			case 'Discovery check':
 			case 'Proxy':
-			case 'Proxy group':
 				$this->zbxTestTextPresent([
 					'equals',
 					'does not equal'
@@ -570,10 +560,10 @@ class testFormAction extends CLegacyWebTest {
 			case 'Host name':
 			case 'Host metadata':
 			case 'Service port':
-				$this->zbxTestAssertElementPresentXpath('//input[@id="value"] | //z-textarea-flexible[@id="value"]');
+				$this->zbxTestAssertElementPresentXpath('//input[@id="value"] | //textarea[@id="value"]');
 				break;
 			default:
-				$this->zbxTestAssertElementNotPresentXpath('//input[@id="value"] | //z-textarea-flexible[@id="value"]');
+				$this->zbxTestAssertElementNotPresentXpath('//input[@id="value"] | //textarea[@id="value"]');
 				break;
 		}
 
@@ -590,7 +580,7 @@ class testFormAction extends CLegacyWebTest {
 			case 'Host name':
 			case 'Host metadata':
 			case 'Service port':
-				$this->zbxTestAssertAttribute('//z-textarea-flexible[@id="value"] | //input[@id="value"]', 'maxlength', 255);
+				$this->zbxTestAssertAttribute('//textarea[@id="value"] | //input[@id="value"]', 'maxlength', 255);
 				break;
 			case 'Uptime/Downtime':
 				$this->zbxTestAssertAttribute('//input[@id="value"]', 'maxlength', 7);
@@ -631,7 +621,6 @@ class testFormAction extends CLegacyWebTest {
 			case 'Trigger':
 			case 'Discovery rule':
 			case 'Proxy':
-			case 'Proxy group':
 				$this->zbxTestAssertElementPresentXpath('//input[@placeholder="type here to search"]');
 				break;
 			default:
@@ -757,7 +746,7 @@ class testFormAction extends CLegacyWebTest {
 				$this->assertEquals('1h', $form->getField('Default operation step duration')->getValue());
 				$this->zbxTestAssertVisibleId('esc_period');
 				$this->zbxTestAssertAttribute('//input[@id=\'esc_period\']', 'maxlength', 255);
-				$this->assertEquals($operations_field->getHeadersText(), ['Steps', 'Details', 'Start in', 'Duration', 'Actions']);
+				$this->assertEquals($operations_field->getHeadersText(), ['Steps', 'Details', 'Start in', 'Duration', 'Action']);
 
 				$checkboxes = [
 					'Pause operations for suppressed problems' => 'id:pause_suppressed',
@@ -773,9 +762,9 @@ class testFormAction extends CLegacyWebTest {
 				}
 
 				$recovery_field = $form->getField('Recovery operations')->asTable();
-				$this->assertEquals($recovery_field->getHeadersText(), ['Details', 'Actions']);
+				$this->assertEquals($recovery_field->getHeadersText(), ['Details', 'Action']);
 				$update_field = $form->getField('Update operations')->asTable();
-				$this->assertEquals($update_field->getHeadersText(), ['Details', 'Actions']);
+				$this->assertEquals($update_field->getHeadersText(), ['Details', 'Action']);
 				break;
 
 			case EVENT_SOURCE_DISCOVERY:
@@ -791,9 +780,9 @@ class testFormAction extends CLegacyWebTest {
 				$this->zbxTestAssertVisibleId('esc_period');
 				$this->zbxTestAssertAttribute('//input[@id=\'esc_period\']', 'maxlength', 255);
 
-				$this->assertEquals($operations_field->getHeadersText(), ['Steps', 'Details', 'Start in', 'Duration', 'Actions']);
+				$this->assertEquals($operations_field->getHeadersText(), ['Steps', 'Details', 'Start in', 'Duration', 'Action']);
 				$recovery_field = $form->getField('Recovery operations')->asTable();
-				$this->assertEquals($recovery_field->getHeadersText(), ['Details', 'Actions']);
+				$this->assertEquals($recovery_field->getHeadersText(), ['Details', 'Action']);
 				$this->zbxTestTextNotPresent(['Pause operations for suppressed problems', 'Notify about canceled escalations',
 					'Update operations']
 				);
@@ -986,7 +975,7 @@ class testFormAction extends CLegacyWebTest {
 		}
 
 		if ($eventsource == EVENT_SOURCE_TRIGGERS && $new_operation_operationtype != null) {
-			$this->zbxTestTextPresent(['Conditions', 'Label', 'Name', 'Actions']);
+			$this->zbxTestTextPresent(['Conditions', 'Label', 'Name', 'Action']);
 
 			if ($add_opcondition == null) {
 				$this->zbxTestAssertVisibleXpath('//button[@class="js-add"]');
@@ -1061,7 +1050,6 @@ class testFormAction extends CLegacyWebTest {
 		$operation_field->query('button:Add')->one()->click();
 		COverlayDialogElement::find()->waitUntilReady()->one();
 		$operation_details = $this->query('id:popup-operation')->asForm()->one();
-
 		// Check available operation types depending on event source and the selected operation type.
 		$message_types = ($eventsource === EVENT_SOURCE_INTERNAL)
 			? ['Send message', 'Notify all involved']
@@ -1114,8 +1102,7 @@ class testFormAction extends CLegacyWebTest {
 
 		$this->page->login()->open('zabbix.php?action=action.list&eventsource='.$eventsource);
 		$this->zbxTestClickLinkTextWait($name);
-		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
-		$dialog->getFooter()->query('button:Update')->waitUntilClickable()->one()->click();
+		$this->zbxTestClickButtonText('Update');
 		$this->zbxTestCheckTitle('Configuration of actions');
 		$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Action updated');
 		$this->zbxTestCheckHeader($this->event_sources[$data['eventsource']]);
@@ -1130,7 +1117,6 @@ class testFormAction extends CLegacyWebTest {
 
 	public static function create() {
 		return [
-			// #0.
 			[
 				[
 					'expected' => ACTION_GOOD,
@@ -1168,7 +1154,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #1.
 			[
 				[
 					'expected' => ACTION_BAD,
@@ -1180,7 +1165,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #2.
 			[
 				[
 					'expected' => ACTION_GOOD,
@@ -1195,17 +1179,11 @@ class testFormAction extends CLegacyWebTest {
 							'Type' => CFormElement::RELOADABLE_FILL('Received value'),
 							'Operator' => 'does not contain',
 							'Value' => 'Received value'
-						],
-						[
-							'Type' => CFormElement::RELOADABLE_FILL('Proxy group'),
-							'Operator' => 'does not equal',
-							'Proxy group' => 'Proxy group \'&quot;&lt;s&gt; for Actions'
 						]
 					],
 					'expected conditions' => [
-						'A' => 'Proxy group does not equal Proxy group \'&quot;&lt;s&gt; for Actions',
-						'B' => 'Received value does not contain Received value',
-						'C' => 'Service type equals FTP'
+						'A' => 'Received value does not contain Received value',
+						'B' => 'Service type equals FTP'
 					],
 					'operations' => [
 						[
@@ -1218,7 +1196,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #3.
 			[
 				[
 					'expected' => ACTION_BAD,
@@ -1229,7 +1206,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #4.
 			[
 				[
 					'expected' => ACTION_GOOD,
@@ -1242,19 +1218,13 @@ class testFormAction extends CLegacyWebTest {
 						],
 						[
 							'Type' => CFormElement::RELOADABLE_FILL('Host metadata'),
-							'Operator' => 'does not contain',
+							'Operator'=> 'does not contain',
 							'Value' => 'Zabbix'
-						],
-						[
-							'Type' => CFormElement::RELOADABLE_FILL('Proxy group'),
-							'Operator' => 'does not equal',
-							'Proxy group' => 'Proxy group \'&quot;&lt;s&gt; for Actions'
 						]
 					],
 					'expected conditions' => [
 						'A' => 'Host name contains Zabbix',
-						'B' => 'Host metadata does not contain Zabbix',
-						'C' => 'Proxy group does not equal Proxy group \'&quot;&lt;s&gt; for Actions'
+						'B' => 'Host metadata does not contain Zabbix'
 					],
 					'operations' => [
 						[
@@ -1267,7 +1237,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #5.
 			[
 				[
 					'expected' => ACTION_BAD,
@@ -1278,7 +1247,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #6.
 			[
 				[
 					'expected' => ACTION_GOOD,
@@ -1311,7 +1279,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #7.
 			[
 				[
 					'expected' => ACTION_BAD,
@@ -1323,7 +1290,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #8.
 			[
 				[
 					'expected' => ACTION_GOOD,
@@ -1373,7 +1339,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #9.
 			[
 				[
 					'expected' => ACTION_BAD,
@@ -1385,7 +1350,6 @@ class testFormAction extends CLegacyWebTest {
 					]
 				]
 			],
-			// #10.
 			[
 				[
 					'expected' => ACTION_BAD,
@@ -1395,22 +1359,6 @@ class testFormAction extends CLegacyWebTest {
 					'error_title' => 'Cannot add action',
 					'errors' => [
 						'No operations defined for action "No operations action".'
-					]
-				]
-			],
-			// #11.
-			[
-				[
-					'eventsource' => EVENT_SOURCE_DISCOVERY,
-					'name' => 'Empty proxy group condition',
-					'conditions' => [
-						[
-							'Type' => CFormElement::RELOADABLE_FILL('Proxy group'),
-							'Operator' => 'equals'
-						]
-					],
-					'condition_error' => [
-						'Incorrect value for field "value": cannot be empty.'
 					]
 				]
 			]
@@ -1427,28 +1375,18 @@ class testFormAction extends CLegacyWebTest {
 		$this->zbxTestClickButtonText('Create action');
 		$this->assertEquals('New action', $this->query('tag:h4')->waitUntilVisible()->one()->getText());
 
-		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
+		$dialog = $this->query('class:overlay-dialogue-body')->asOverlayDialog()->one()->waitUntilReady();
 		$action_form = $dialog->asForm();
 		$action_form->getField('id:name')->fill($data['name']);
 
 		if (array_key_exists('conditions', $data)) {
 			foreach ($data['conditions'] as $condition) {
 				$action_form->query('xpath:.//table[@id="conditionTable"]//button[text()="Add"]')->one()->click();
-				$condition_dialog = COverlayDialogElement::find(1)->waitUntilReady()->one();
-				$condition_form = $condition_dialog->asForm();
+				COverlayDialogElement::find()->waitUntilReady()->one();
+				$condition_form = $this->query('id:popup.condition')->asForm()->one();
 				$condition_form->fill($condition);
 				$condition_form->submit();
-
-				// In case if condition form error is expected, check the error and move on to the next case.
-				if (array_key_exists('condition_error', $data)) {
-					$this->assertMessage(TEST_BAD, null, $data['condition_error']);
-					$condition_dialog->close();
-					$dialog->close();
-
-					return;
-				}
-
-				$condition_dialog->waitUntilNotVisible();
+				$condition_form->waitUntilNotVisible();
 			}
 		}
 
@@ -1615,7 +1553,6 @@ class testFormAction extends CLegacyWebTest {
 		$this->query('link:Zabbix servers')->one()->waitUntilClickable()->click();
 
 		$this->zbxTestClickLinkTextWait('Simple form test host');
-
 		// add target group Zabbix servers
 		$this->zbxTestClickButtonMultiselect('operation_opcommand_grp__groupid');
 		$this->zbxTestLaunchOverlayDialog('Host groups');
@@ -1678,13 +1615,13 @@ class testFormAction extends CLegacyWebTest {
 				'FROM actions a '.
 				'INNER JOIN conditions c ON c.actionid = a.actionid '.
 				'INNER JOIN operations o on o.actionid = c.actionid '.
-				'WHERE a.actionid='.zbx_dbstr($id).' ORDER BY o.operationid, c.conditionid';
+				'WHERE a.actionid='.zbx_dbstr($id).' ORDER BY o.operationid';
 
 		$original_hash = CDBHelper::getHash($sql);
 
 		$this->page->login()->open('zabbix.php?action=action.list&eventsource=4')->waitUntilReady();
 		$this->zbxTestClickXpath('//a[text()="Service action"]');
-		$this->zbxTestClickXpathWait('//div[@data-dialogueid="action.edit"]//button[text()="Clone"]');
+		$this->zbxTestClickXpathWait('//div[@data-dialogueid="action-edit"]//button[text()="Clone"]');
 		$dialog = $this->query('class:overlay-dialogue-body')->asOverlayDialog()->one()->waitUntilReady();
 		$form = $dialog->asForm();
 		$form->getField('id:name')->fill(self::SERVICE_ACTION.' Clone');

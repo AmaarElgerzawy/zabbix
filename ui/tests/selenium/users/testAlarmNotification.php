@@ -24,13 +24,13 @@ require_once __DIR__ . '/../../include/CWebTest.php';
 class testAlarmNotification extends CWebTest {
 
 	/**
-	 * Attach MessageBehavior, CDatatableBehavior to the test.
+	 * Attach MessageBehavior, CTableBehavior to the test.
 	 *
 	 * @return array
 	 */
 	public function getBehaviors() {
 		return [
-			CDatatableBehavior::class,
+			CTableBehavior::class,
 			CMessageBehavior::class
 		];
 	}
@@ -38,7 +38,7 @@ class testAlarmNotification extends CWebTest {
 	protected static $maintenanceid;
 	protected static $eventids;
 	protected static $hostid;
-	const DEFAULT_COLORPICKER = 'xpath:./following::z-color-picker';
+	const DEFAULT_COLORPICKER = 'xpath:./following::div[@class="color-picker"]';
 
 	/**
 	 * Trigger names.
@@ -447,6 +447,7 @@ class testAlarmNotification extends CWebTest {
 	 * Check that correct problems displayed in alarm notification overlay.
 	 *
 	 * @onAfter closeAndAcknowledgeEvents
+	 *
 	 * @dataProvider getDisplayedProblemsData
 	 */
 	public function testAlarmNotification_DisplayedProblems($data) {
@@ -458,7 +459,7 @@ class testAlarmNotification extends CWebTest {
 				self::$hostid[self::HOST_NAME])->waitUntilReady();
 
 		// Check that problems displayed in table.
-		$this->assertDatatableDataColumn($data['trigger_name'], 'Problem');
+		$this->assertTableDataColumn($data['trigger_name'], 'Problem');
 
 		// Find appeared Alarm notification overlay dialog and check triggered problems by trigger name.
 		$alarm_dialog = $this->getAlarmOverlay();
@@ -609,17 +610,16 @@ class testAlarmNotification extends CWebTest {
 	/**
 	 * Check notification display after changing user Frontend notification settings.
 	 *
+	 * @onBefore resetTriggerSeverities
+	 * @onAfter closeAndAcknowledgeEvents
 	 * @onAfter deleteEvents
 	 *
 	 * @dataProvider getNotificationSettingsData
 	 */
 	public function testAlarmNotification_NotificationSettings($data) {
-		// Delete old setting whatever it was.
-		DBexecute('DELETE FROM profiles WHERE source='.zbx_dbstr('triggers.severities').' AND userid=1');
-
 		// Set checked trigger severity in messaging settings.
-		$this->page->login()->open('zabbix.php?action=userprofile.notification.edit')->waitUntilReady();
-		$form = $this->query('id:userprofile-notification-form')->asForm()->one();
+		$this->page->login()->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
+		$form = $this->query('id:user-form')->asForm()->one();
 		$form->selectTab('Frontend notifications');
 		$form->fill($data['profile_setting']);
 		$form->submit();
@@ -644,7 +644,7 @@ class testAlarmNotification extends CWebTest {
 
 		// Check that problems displayed in table.
 		$triggered_problems = (array_key_exists('suppressed_problem', $data)) ? $data['suppressed_problem'] : self::ALL_TRIGGERS;
-		$this->assertDatatableDataColumn($triggered_problems, 'Problem');
+		$this->assertTableDataColumn($triggered_problems, 'Problem');
 
 		if ($data['trigger_name'] === '') {
 			$this->assertFalse($this->query('xpath://div[@class="overlay-dialogue notif ui-draggable"]')->one()->isDisplayed());
@@ -667,6 +667,21 @@ class testAlarmNotification extends CWebTest {
 	 */
 	protected function deleteEvents() {
 		DB::delete('events', ['eventid' => self::$eventids]);
+	}
+
+	/**
+	 * Update Frontend notifications settings, set all severities checkboxes => true.
+	 */
+	protected function resetTriggerSeverities() {
+		// Delete old setting whatever it was.
+		DBexecute('DELETE FROM profiles WHERE source='.zbx_dbstr('triggers.severities').' AND userid=1');
+
+		// Insert new row where value_str field means that all severities are checked.
+		DBexecute('INSERT INTO profiles (profileid, userid, idx, value_str, source, type)'.
+				' VALUES (9950, 1, '.zbx_dbstr('web.messages').', '.
+				zbx_dbstr('a:6:{i:0;s:1:"1";i:1;s:1:"1";i:2;s:1:"1";i:3;s:1:"1";i:4;s:1:"1";i:5;s:1:"1";}').', '.
+				zbx_dbstr('triggers.severities').', 3)'
+		);
 	}
 
 	/**

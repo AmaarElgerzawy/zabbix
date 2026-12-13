@@ -12,26 +12,21 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxcommon.h"
 #include "zbxnix.h"
-#include "zbxthreads.h"
-
-#include "fatal.h"
 #include "sigcommon.h"
-#include <setjmp.h>
 
-#if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
-#	include "zbxcomms.h"
-#endif
+#include "zbxcommon.h"
+#include "fatal.h"
+#include "zbxcomms.h"
+#include "zbxthreads.h"
 
 #define ZBX_EXIT_NONE		0
 #define ZBX_EXIT_SUCCESS	1
 #define ZBX_EXIT_FAILURE	2
 
-static int				sig_parent_pid = -1;
-static ZBX_THREAD_LOCAL sigjmp_buf	*sig_jmp_ret = NULL;
+static int	sig_parent_pid = -1;
 
-static pid_t	*child_pids = NULL;
+static const pid_t	*child_pids = NULL;
 static size_t		child_pid_count = 0;
 
 void	set_sig_parent_pid(int in)
@@ -42,27 +37,6 @@ void	set_sig_parent_pid(int in)
 int	get_sig_parent_pid(void)
 {
 	return sig_parent_pid;
-}
-
-int	zbx_init_thread_signal_handler(sigjmp_buf *jmp_ret)
-{
-	sigset_t	mask;
-	int		err;
-
-	sig_jmp_ret = jmp_ret;
-
-	sigemptyset(&mask);
-	sigaddset(&mask, SIGTERM);
-	sigaddset(&mask, SIGUSR1);
-	sigaddset(&mask, SIGUSR2);
-	sigaddset(&mask, SIGHUP);
-	sigaddset(&mask, SIGQUIT);
-	sigaddset(&mask, SIGINT);
-
-	if (0 != (err = pthread_sigmask(SIG_BLOCK, &mask, NULL)))
-		zabbix_log(LOG_LEVEL_WARNING, "cannot block signals: %s", zbx_strerror(err));
-
-	return SUCCEED;
 }
 
 typedef struct
@@ -76,7 +50,7 @@ typedef struct
 zbx_siginfo_t;
 
 static volatile sig_atomic_t	sig_exiting;
-static volatile sig_atomic_t	sig_exit_on_terminate_log = 1;
+static volatile sig_atomic_t	sig_exit_on_terminate = 1;
 static zbx_on_exit_t		zbx_on_exit_cb = NULL;
 static void 			*zbx_on_exit_args = NULL;
 
@@ -101,35 +75,14 @@ void	zbx_set_exiting_with_succeed(void)
 	sig_exiting = ZBX_EXIT_SUCCESS;
 }
 
-static int	zbx_is_running_default(void *args)
-{
-	ZBX_UNUSED(args);
-
-	return ZBX_EXIT_NONE == sig_exiting;
-}
-
-static ZBX_THREAD_LOCAL int	(*zbx_is_running_impl)(void *args) = zbx_is_running_default;
-static ZBX_THREAD_LOCAL void	*zbx_is_running_args = NULL;
-
 int	ZBX_IS_RUNNING(void)
 {
-	return zbx_is_running_impl(zbx_is_running_args);
-}
-
-void	zbx_set_is_running(int (*is_running_func)(void *args), void *args)
-{
-	zbx_is_running_impl = is_running_func;
-	zbx_is_running_args = args;
+	return ZBX_EXIT_NONE == sig_exiting;
 }
 
 int	ZBX_EXIT_STATUS(void)
 {
 	return ZBX_EXIT_SUCCESS == sig_exiting ? SUCCEED : FAIL;
-}
-
-int	ZBX_IS_NORMAL_EXIT(void)
-{
-	return ZBX_EXIT_FAILURE != sig_exiting ? SUCCEED : FAIL;
 }
 
 static void	log_fatal_signal(int sig, siginfo_t *siginfo, void *context)
@@ -147,7 +100,7 @@ static void	exit_with_failure(void)
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 	zbx_tls_free_on_signal();
 #endif
-	zbx_exit_immediate(EXIT_FAILURE);
+	_exit(EXIT_FAILURE);
 }
 
 /******************************************************************************
@@ -159,12 +112,6 @@ static void	fatal_signal_handler(int sig, siginfo_t *siginfo, void *context)
 {
 	log_fatal_signal(sig, siginfo, context);
 	zbx_log_fatal_info(context, ZBX_FATAL_LOG_FULL_INFO);
-
-	if (NULL != sig_jmp_ret)
-	{
-		zbx_set_exiting_with_fail();
-		siglongjmp(*sig_jmp_ret, 1);
-	}
 
 	exit_with_failure();
 }
@@ -270,12 +217,11 @@ static void	terminate_signal_handler(int sig, siginfo_t *siginfo, void *context)
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 			zbx_tls_free_on_signal();
 #endif
-			if (0 != sig_exit_on_terminate_log)
+			if (0 != sig_exit_on_terminate)
+			{
 				zbx_log_exit_signal();
-
-			/* shutdown during startup must be handled as exit with failure */
-			if (NULL != zbx_on_exit_cb)
-				zbx_on_exit_cb(FAIL, zbx_on_exit_args);
+				zbx_on_exit_cb(SUCCEED, zbx_on_exit_args);
+			}
 		}
 	}
 }
@@ -289,16 +235,7 @@ static void	child_signal_handler(int sig, siginfo_t *siginfo, void *context)
 {
 	SIG_CHECK_PARAMS(sig, siginfo, context);
 
-	pid_t	pid;
-	int	status;
-
-	if (0 < (pid = waitpid((pid_t)-1, &status, WNOHANG)))
-	{
-		if (FAIL == zbx_child_cleanup(pid, child_pids, child_pid_count))
-			return;
-	}
-
-	if (0 >= pid)
+	if (FAIL == zbx_is_child_pid(siginfo->si_pid, child_pids, child_pid_count))
 		return;
 
 	if (!SIG_PARENT_PROCESS)
@@ -306,10 +243,7 @@ static void	child_signal_handler(int sig, siginfo_t *siginfo, void *context)
 
 	if (ZBX_EXIT_NONE == sig_exiting)
 	{
-		if (0 == WIFEXITED(status) || 0 != WEXITSTATUS(status))
-			sig_exiting = ZBX_EXIT_FAILURE;
-		else
-			sig_exiting = ZBX_EXIT_SUCCESS;
+		sig_exiting = ZBX_EXIT_FAILURE;
 
 		if (-1 == siginfo_exit.sig)
 			set_siginfo_exit(sig, siginfo);
@@ -359,14 +293,23 @@ void	zbx_set_common_signal_handlers(zbx_on_exit_t zbx_on_exit_cb_arg)
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: make main process to exit on terminate signals                    *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_set_exit_on_terminate(void)
+{
+	sig_exit_on_terminate = 1;
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: make main process to set exit flag and continue to work on        *
  *          terminate signals                                                 *
  *                                                                            *
  ******************************************************************************/
-void	zbx_unset_exit_on_terminate(zbx_on_exit_t on_exit_cb)
+void	zbx_unset_exit_on_terminate(void)
 {
-	sig_exit_on_terminate_log = 0;
-	zbx_on_exit_cb = on_exit_cb;
+	sig_exit_on_terminate = 0;
 }
 
 /******************************************************************************
@@ -418,27 +361,6 @@ void 	zbx_set_metric_thread_signal_handler(void)
  * Purpose: block signals to avoid interruption                               *
  *                                                                            *
  ******************************************************************************/
-void	zbx_block_thread_signals(sigset_t *orig_mask)
-{
-	sigset_t	mask;
-
-	sigemptyset(&mask);
-	sigaddset(&mask, SIGTERM);
-	sigaddset(&mask, SIGUSR1);
-	sigaddset(&mask, SIGUSR2);
-	sigaddset(&mask, SIGHUP);
-	sigaddset(&mask, SIGQUIT);
-	sigaddset(&mask, SIGINT);
-
-	if (0 > zbx_sigmask(SIG_BLOCK, &mask, orig_mask))
-		zabbix_log(LOG_LEVEL_WARNING, "cannot set signal mask to block the signal");
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: block signals to avoid interruption                               *
- *                                                                            *
- ******************************************************************************/
 void	zbx_block_signals(sigset_t *orig_mask)
 {
 	sigset_t	mask;
@@ -470,9 +392,8 @@ void	zbx_set_on_exit_args(void *args)
 	zbx_on_exit_args = args;
 }
 
-void	zbx_set_child_pids(pid_t *pids, size_t pid_num)
+void	zbx_set_child_pids(const pid_t *pids, size_t pid_num)
 {
 	child_pids = pids;
 	child_pid_count = pid_num;
 }
-

@@ -15,12 +15,11 @@
 #include "zbxexpr.h"
 
 #include "zbxnum.h"
-#include "zbxstr.h"
 #include "zbx_expression_constants.h"
 
 int	zbx_is_strict_macro(const char *macro)
 {
-	const char	*strict_macros[] = {MVAR_HOST_IP, MVAR_HOST_DNS,
+	const char	*strict_macros[] = {MVAR_HOST_IP, MVAR_IPADDRESS, MVAR_HOST_DNS,
 			MVAR_HOST_CONN, MVAR_HOST_TARGET_DNS, MVAR_HOST_TARGET_CONN,
 			MVAR_HOST_TARGET_IP};
 
@@ -122,7 +121,7 @@ const char	*zbx_macro_in_list(const char *str, zbx_strloc_t strloc, const char *
  * Comments: allocates memory                                                 *
  *                                                                            *
  ******************************************************************************/
-char	*zbx_get_macro_from_func(const char *str, zbx_token_func_macro_t *fm, int *N_functionid)
+char	*zbx_get_macro_from_func(const char *str, const zbx_token_func_macro_t *fm, int *N_functionid)
 {
 	const char	*ptr_l = str + fm->macro.l, *ptr_r;
 	char		*ptr = NULL;

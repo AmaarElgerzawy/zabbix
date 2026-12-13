@@ -36,6 +36,7 @@ abstract class testFormPreprocessing extends CWebTest {
 	}
 
 	public $link;
+	public $ready_link;
 	public $success_message;
 	public $button;
 	public $fail_message;
@@ -1163,10 +1164,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Regular expression']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.',
-						'id:preprocessing_0_params_1' => 'Output: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1179,9 +1177,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Regular expression', 'parameter_2' => 'output']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1194,9 +1190,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Regular expression', 'parameter_1' => 'expression']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_1' => 'Output: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/2": cannot be empty.'
 				]
 			],
 			// Text - Replace.
@@ -1210,9 +1204,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Replace', 'parameter_2' => 'replacement']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Search string: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Structured data - XML XPath.
@@ -1226,9 +1218,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'XML XPath']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'XPath: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Structured data - JSONPath.
@@ -1242,9 +1232,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'JSONPath']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'JSON path: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// SNMP - SNMP walk value.
@@ -1258,9 +1246,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'SNMP walk value']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'OID: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// SNMP - SNMP walk to JSON.
@@ -1274,10 +1260,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'SNMP walk to JSON']
 					],
-					'inline_errors' => [
-						'name:preprocessing[0][params_set_snmp][0][name]' => 'Field name: This field cannot be empty.',
-						'name:preprocessing[0][params_set_snmp][0][oid_prefix]' => 'OID prefix: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1290,9 +1273,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'SNMP walk to JSON', 'parameter_table_1_2' => '1.3.6.1.2.1.1.1']
 					],
-					'inline_errors' => [
-						'name:preprocessing[0][params_set_snmp][0][name]' => 'Field name: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1305,9 +1286,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'SNMP walk to JSON', 'parameter_table_1_1' => 'test']
 					],
-					'inline_errors' => [
-						'name:preprocessing[0][params_set_snmp][0][oid_prefix]' => 'OID prefix: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/2": cannot be empty.'
 				]
 			],
 			// Custom scripts - JavaScript.
@@ -1321,9 +1300,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'JavaScript']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Script: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1363,9 +1340,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Does not match regular expression']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Validation - Check for error in JSON.
@@ -1379,9 +1354,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Check for error in JSON']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'JSON path: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Throttling - Discard unchanged with heartbeat.
@@ -1396,9 +1369,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '1'],
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '2']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Throttling" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist '.
+						'within the combinations of (type)=((19, 20)).'
 				]
 			],
 			[
@@ -1411,9 +1383,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1426,9 +1396,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => 'abc']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a time unit is expected.'
 				]
 			],
 			[
@@ -1441,9 +1409,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '3g!@#$%^&*()-=✨']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a time unit is expected.'
 				]
 			],
 			[
@@ -1456,9 +1422,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '1.5']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a time unit is expected.'
 				]
 			],
 			[
@@ -1471,9 +1435,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '1,5']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a time unit is expected.'
 				]
 			],
 			[
@@ -1486,9 +1448,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '-3']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": value must be one of 1-788400000.'
 				]
 			],
 			[
@@ -1501,9 +1461,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '0']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: Value must be between 1s and 788400000s (9125d).'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": value must be one of 1-788400000.'
 				]
 			],
 			[
@@ -1516,9 +1474,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '788400001']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Seconds: Value must be between 1s and 788400000s (9125d).'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": value must be one of 1-788400000.'
 				]
 			]
 		];
@@ -1544,9 +1500,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Trim']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'List of characters: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Text - Right trim.
@@ -1560,9 +1514,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Right trim']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'List of characters: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Text - Left trim.
@@ -1576,9 +1528,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Left trim']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'List of characters: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Arithmetic - Custom multiplier.
@@ -1592,9 +1542,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Custom multiplier']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Number: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			[
@@ -1607,9 +1555,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Custom multiplier', 'parameter_1' => 'abc']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Number: A floating point value is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			[
@@ -1622,9 +1568,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Custom multiplier', 'parameter_1' => '0,0']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Number: A floating point value is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			[
@@ -1637,9 +1581,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Custom multiplier', 'parameter_1' => '3.2e+12<$@✨']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Number: A floating point value is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			// Change - Simple change.
@@ -1654,9 +1596,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Simple change'],
 						['type' => 'Simple change']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Change" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((9, 10)).'
 				]
 			],
 			// Change - Change per second.
@@ -1671,9 +1612,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Change per second'],
 						['type' => 'Change per second']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Change" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((9, 10)).'
 				]
 			],
 			[
@@ -1687,9 +1627,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Simple change'],
 						['type' => 'Change per second']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Change" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((9, 10)).'
 				]
 			],
 			// Validation - In range.
@@ -1703,9 +1642,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'In range']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Min: At least one of "min" or "max" parameters should be specified.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params": cannot be empty.'
 				]
 			],
 			[
@@ -1718,10 +1655,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'In range', 'parameter_1' => 'abc', 'parameter_2' => 'def']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Min: A floating point value is expected.',
-						'id:preprocessing_0_params_1' => 'Max: A floating point value is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			[
@@ -1734,10 +1668,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'In range', 'parameter_1' => '1a!@#$%^&*()-=✨', 'parameter_2' => '2b!@#$%^&*()-=✨']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Min: A floating point value is expected.',
-						'id:preprocessing_0_params_1' => 'Max: A floating point value is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			[
@@ -1750,10 +1681,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'In range', 'parameter_1' => '1,5', 'parameter_2' => '-3,5']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Min: A floating point value is expected.',
-						'id:preprocessing_0_params_1' => 'Max: A floating point value is expected.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": a floating point value is expected.'
 				]
 			],
 			[
@@ -1781,9 +1709,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Matches regular expression']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Validation - Check for error in XML.
@@ -1797,9 +1723,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Check for error in XML']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'XPath: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			// Validation - Check for error using regular expression.
@@ -1813,10 +1737,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Check for error using regular expression']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.',
-						'id:preprocessing_0_params_1' => 'Output: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1829,9 +1750,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Check for error using regular expression', 'parameter_2' => 'test']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -1844,9 +1763,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Check for error using regular expression', 'parameter_1' => 'test']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_1' => 'Output: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/2": cannot be empty.'
 				]
 			],
 			// Validation - Check for not supported value.
@@ -1861,10 +1778,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Check for not supported value'],
 						['type' => 'Check for not supported value']
 					],
-					'inline_errors' => [
-						'name:preprocessing[1][params_0_not_supported]' => 'Preprocessing step with such Name and Parameters combination'.
-								' already exists.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": value (type, params)=(26, -1) already exists.'
 				]
 			],
 			// Throttling - Discard unchanged.
@@ -1879,9 +1793,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Discard unchanged'],
 						['type' => 'Discard unchanged']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Throttling" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((19, 20)).'
 				]
 			],
 			// Throttling - Discard unchanged with heartbeat.
@@ -1896,9 +1809,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '1'],
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Throttling" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((19, 20)).'
 				]
 			],
 			[
@@ -1912,9 +1824,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Discard unchanged'],
 						['type' => 'Discard unchanged with heartbeat', 'parameter_1' => '1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Throttling" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((19, 20)).'
 				]
 			]
 		]);
@@ -1936,9 +1847,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '1name_of_metric']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -1951,9 +1860,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{__name__=~"<regex>"}=1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -1966,9 +1873,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{__name__=~"<regex>"}>1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -1981,9 +1886,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{__name__=~"<regex>"}<1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -1996,9 +1899,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{__name__=~"<regex>"}!==1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2011,9 +1912,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{__name__=~"<regex>"}>=1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2026,9 +1925,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{__name__=~"<regex>"}=<1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2041,9 +1938,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => 'cpu_system{__name__="metric_name"}']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2056,9 +1951,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => 'cpu usage_system']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2072,9 +1965,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus to JSON', 'parameter_1' => 'cpu\\']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2088,9 +1979,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus to JSON', 'parameter_1' => '123']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2104,9 +1993,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus to JSON', 'parameter_1' => 'metric==1e|5']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2120,9 +2007,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{label="value\"}']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2136,9 +2021,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus to JSON', 'parameter_1' => 'cpu_usage_system_1'],
 						['type' => 'Prometheus to JSON', 'parameter_1' => 'cpu_usage_system_1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Prometheus" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((22, 23)).'
 				]
 			],
 			[
@@ -2150,7 +2034,8 @@ abstract class testFormPreprocessing extends CWebTest {
 					],
 					'preprocessing' => [
 						['type' => 'Prometheus to JSON', 'parameter_1' => '']
-					]
+					],
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2376,9 +2261,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'
 				]
 			],
 			[
@@ -2391,9 +2274,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => 'cpu usage_metric']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2406,9 +2287,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '1223']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2421,9 +2300,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '1name_of_metric']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2436,9 +2313,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '{__name__=~"<regex>"}=1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2451,9 +2326,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '{__name__=~"<regex>"}>1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2466,9 +2339,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '{__name__=~"<regex>"}<1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2481,9 +2352,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '{__name__=~"<regex>"}!==1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2496,9 +2365,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '{__name__=~"<regex>"}>=1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2511,9 +2378,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => '{__name__=~"<regex>"}=<1']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2526,9 +2391,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'preprocessing' => [
 						['type' => 'Prometheus pattern', 'parameter_1' => 'cpu_system{__name__="metric_name"}']
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2542,9 +2405,8 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus pattern', 'parameter_1' => 'cpu_usage_system'],
 						['type' => 'Prometheus pattern', 'parameter_1' => 'cpu_usage_system']
 					],
-					'inline_errors' => [
-						'id:preprocessing_1_type' => 'One "Prometheus" step allowed per item.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/2": only one object can exist within '.
+							'the combinations of (type)=((22, 23)).'
 				]
 			],
 			[
@@ -2562,9 +2424,7 @@ abstract class testFormPreprocessing extends CWebTest {
 							'parameter_3' => 'label name'
 						]
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_2' => 'Label: Invalid Prometheus label.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/3": invalid Prometheus label.'
 				]
 			],
 			[
@@ -2582,9 +2442,7 @@ abstract class testFormPreprocessing extends CWebTest {
 							'parameter_3' => '"label_name"'
 						]
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_2' => 'Label: Invalid Prometheus label.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/3": invalid Prometheus label.'
 				]
 			],
 			[
@@ -2602,9 +2460,7 @@ abstract class testFormPreprocessing extends CWebTest {
 							'parameter_3' => '<label_name>'
 						]
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_2' => 'Label: Invalid Prometheus label.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/3": invalid Prometheus label.'
 				]
 			],
 			[
@@ -2622,9 +2478,7 @@ abstract class testFormPreprocessing extends CWebTest {
 							'parameter_3' => '\0'
 						]
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_2' => 'Label: Invalid Prometheus label.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/3": invalid Prometheus label.'
 				]
 			],
 			[
@@ -2642,9 +2496,7 @@ abstract class testFormPreprocessing extends CWebTest {
 							'parameter_3' => '123'
 						]
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_2' => 'Label: Invalid Prometheus label.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/3": invalid Prometheus label.'
 				]
 			],
 			[
@@ -2658,9 +2510,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus pattern', 'parameter_1' => 'metric==1e|5']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2674,9 +2524,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus pattern', 'parameter_1' => '{label="value\"}']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2690,9 +2538,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus pattern', 'parameter_1' => '{label_name=!"name"}']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -2706,9 +2552,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						['type' => 'Prometheus pattern', 'parameter_1' => '{label_name~!"name"}']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			// Successful Prometheus pattern creation.
@@ -3060,14 +2904,18 @@ abstract class testFormPreprocessing extends CWebTest {
 	 * Add item and preprocessing steps.
 	 *
 	 * @param array   $data    data provider
+	 * @param boolean $lld     true if item is lld, false if item or item prototype
 	 *
 	 * @return CFormElement|CGridFormElement
+	 *
 	 */
-	protected function addItemWithPreprocessing($data) {
+	protected function addItemWithPreprocessing($data, $lld = false) {
 		$this->page->login()->open($this->link);
 		$this->query('button:'.$this->button)->waitUntilPresent()->one()->click();
 
-		$form = COverlayDialogElement::find()->one()->waitUntilready()->asForm();
+		$form = $lld
+			? $this->query('name:itemForm')->waitUntilPresent()->asForm()->one()
+			: COverlayDialogElement::find()->one()->waitUntilready()->asForm();
 
 		$form->fill($data['fields']);
 		$form->selectTab('Preprocessing');
@@ -3079,13 +2927,13 @@ abstract class testFormPreprocessing extends CWebTest {
 	/**
 	 * Check creating items, item prototypes or LLD rules with preprocessing steps.
 	 */
-	protected function checkCreate($data) {
+	protected function checkCreate($data, $lld = false) {
 		if ($data['expected'] === TEST_BAD) {
 			$sql_items = 'SELECT * FROM items ORDER BY itemid';
 			$old_hash = CDBHelper::getHash($sql_items);
 		}
 
-		$form = $this->addItemWithPreprocessing($data);
+		$form = $this->addItemWithPreprocessing($data, $lld);
 
 		// Take a screenshot to test draggable object position of preprocessing steps.
 		if (array_key_exists('screenshot', $data)) {
@@ -3103,27 +2951,29 @@ abstract class testFormPreprocessing extends CWebTest {
 			$this->assertMessage(TEST_GOOD, $this->success_message);
 
 			// Check result in frontend form.
-			$this->page->open($this->link)->waitUntilReady();
-			$this->query('link:'.$data['fields']['Name'])->one()->click();
+			$id = CDBHelper::getValue('SELECT itemid FROM items WHERE key_='.zbx_dbstr($data['fields']['Key']));
+
+			if ($lld == true) {
+				$this->page->open($this->ready_link.$id);
+			}
+			else {
+				$this->page->open($this->link)->waitUntilReady();
+				$this->query('link:'.$data['fields']['Name'])->one()->click();
+			}
 
 			$form->selectTab('Preprocessing')->waitUntilReady();
 			$this->assertPreprocessingSteps($data['preprocessing']);
 		}
 		else {
-			if (array_key_exists('inline_errors', $data)) {
-				$overlay = COverlayDialogElement::find(0)->waitUntilReady()->one();
-				$overlay->getFooter()->query('button:Add')->one()->waitUntilClassesNotPresent('is-loading');
-
-				$this->assertInlineError($form, $data['inline_errors']);
-			}
-			else {
-				$this->assertMessage(TEST_BAD, $this->fail_message, $data['error']);
-			}
+			$this->assertMessage(TEST_BAD, $this->fail_message, $data['error']);
 
 			// Check that DB hash is not changed.
 			$this->assertEquals($old_hash, CDBHelper::getHash($sql_items));
 		}
-		COverlayDialogElement::find()->one()->close();
+
+		if (!$lld) {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	/*
@@ -3249,8 +3099,8 @@ abstract class testFormPreprocessing extends CWebTest {
 	/**
 	 * Check spaces in preprocessing steps.
 	 */
-	protected function checkTrailingSpaces($data) {
-		$form = $this->addItemWithPreprocessing($data);
+	protected function checkTrailingSpaces($data, $lld = false) {
+		$form = $this->addItemWithPreprocessing($data, $lld);
 		$form->submit();
 		$this->page->waitUntilReady();
 		$this->assertMessage(TEST_GOOD, $this->success_message);
@@ -3271,13 +3121,22 @@ abstract class testFormPreprocessing extends CWebTest {
 		unset($options);
 
 		// Check result in frontend form.
-		$this->page->open($this->link)->waitUntilReady();
-		$this->query('link:'.$data['fields']['Name'])->one()->click();
+		$id = CDBHelper::getValue('SELECT itemid FROM items WHERE key_='.zbx_dbstr($data['fields']['Key']));
+
+		if ($lld == true) {
+			$this->page->open($this->ready_link.$id);
+		}
+		else {
+			$this->page->open($this->link)->waitUntilReady();
+			$this->query('link:'.$data['fields']['Name'])->one()->click();
+		}
 
 		$form->selectTab('Preprocessing');
 		$this->assertPreprocessingSteps($data['preprocessing']);
 
-		COverlayDialogElement::find()->one()->close();
+		if (!$lld) {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	/*
@@ -3444,8 +3303,8 @@ abstract class testFormPreprocessing extends CWebTest {
 	/**
 	 * Check "Custom on fail" fields and checkbox state.
 	 */
-	public function checkCustomOnFail($data) {
-		$form = $this->addItemWithPreprocessing($data);
+	public function checkCustomOnFail($data, $lld = null) {
+		$form = $this->addItemWithPreprocessing($data, $lld);
 		$steps = $this->getPreprocessingSteps();
 
 		foreach ($data['preprocessing'] as $i => $options) {
@@ -3467,8 +3326,13 @@ abstract class testFormPreprocessing extends CWebTest {
 		$itemid = CDBHelper::getValue('SELECT itemid FROM items WHERE key_='.zbx_dbstr($data['fields']['Key']));
 		$item_name = CDBHelper::getValue('SELECT name FROM items WHERE key_='.zbx_dbstr($data['fields']['Key']));
 
-		$this->page->open($this->link)->waitUntilReady();
-		$this->query('link:'.$item_name)->one()->click()->waitUntilReady();
+		if ($lld == true) {
+			$this->page->open($this->ready_link.$itemid);
+		}
+		else {
+			$this->page->open($this->link)->waitUntilReady();
+			$this->query('link:'.$item_name)->one()->click()->waitUntilReady();
+		}
 
 		$form->selectTab('Preprocessing');
 		$steps = $this->assertPreprocessingSteps($data['preprocessing']);
@@ -3510,7 +3374,9 @@ abstract class testFormPreprocessing extends CWebTest {
 			}
 		}
 
-		COverlayDialogElement::find()->one()->close();
+		if (!$lld) {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	public static function getCustomOnFailValidationData() {
@@ -3571,9 +3437,7 @@ abstract class testFormPreprocessing extends CWebTest {
 					'error_handler' => 'Set error to',
 					'error_handler_params' => ''
 				],
-				'inline_errors' => [
-					'id:preprocessing_1_error_handler_params' => 'Error message: This field cannot be empty.'
-				]
+				'error' => 'Invalid parameter "/1/preprocessing/1/error_handler_params": cannot be empty.'
 			],
 			[
 				'expected' => TEST_GOOD,
@@ -3776,9 +3640,9 @@ abstract class testFormPreprocessing extends CWebTest {
 	 * @param array		$data		data provider
 	 * @param string	$host_link	URL of host configuration
 	 */
-	protected function checkPreprocessingInheritance($data, $host_link) {
+	protected function checkPreprocessingInheritance($data, $host_link, $lld = false) {
 		// Create item on template.
-		$form = $this->addItemWithPreprocessing($data);
+		$form = $this->addItemWithPreprocessing($data, $lld);
 		$form->submit();
 		$this->page->waitUntilReady();
 		$this->assertMessage(TEST_GOOD, $this->success_message);
@@ -3826,7 +3690,9 @@ abstract class testFormPreprocessing extends CWebTest {
 			}
 		}
 
-		COverlayDialogElement::find()->one()->close();
+		if (!$lld) {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	/**
@@ -3846,8 +3712,7 @@ abstract class testFormPreprocessing extends CWebTest {
 		$this->page->login()->open($link)->waitUntilReady();
 
 		if ($item === 'Discovery rule') {
-			$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
-			$form = $dialog->asForm();
+			$form = $this->query('name:itemForm')->waitUntilPresent()->asForm()->one();
 		}
 		else {
 			$item_name = ($item === 'Item')
@@ -3870,8 +3735,13 @@ abstract class testFormPreprocessing extends CWebTest {
 		$form->selectTab($item);
 
 		// Clone item.
-		$dialog->getFooter()->query('button:Clone')->one()->click();
-		COverlayDialogElement::find()->waitUntilReady();
+		if ($item === 'Item' || $item === 'Item prototype') {
+			$dialog->getFooter()->query('button:Clone')->one()->click();
+			COverlayDialogElement::find()->one()->waitUntilReady();
+		}
+		else {
+			$form->query('button:Clone')->waitUntilPresent()->one()->click();
+		}
 
 		$form->invalidate();
 		$form->fill($cloned_values);
@@ -3881,20 +3751,24 @@ abstract class testFormPreprocessing extends CWebTest {
 		$message = ($item === 'Discovery rule') ? $item.' created' : $item.' added';
 		$this->assertMessage(TEST_GOOD, $message);
 
-		// Open cloned item and check preprocessing steps in saved form. LLD list requires to remove filtering by host.
+		// Open cloned item and check preprocessing steps in saved form.
+		$id = CDBHelper::getValue('SELECT itemid FROM items WHERE key_='.zbx_dbstr($cloned_values['Key']));
+
 		if ($item === 'Discovery rule') {
-			$filter = $this->query('name:zbx_filter')->one()->asForm();
-			$filter->getField('Hosts')->fill('');
-			$filter->submit();
-			$this->page->waitUntilReady();
+			$this->page->open($this->ready_link.$id);
+		}
+		else {
+			$this->page->open($link);
+			$this->query('link', $cloned_values['Name'])->one()->click();
 		}
 
-		$this->query('link', $cloned_values['Name'])->waitUntilCLickable()->one()->click();
 		$form->invalidate();
 		$this->assertEquals($cloned_values['Name'], $form->getField('Name')->getValue());
 		$this->checkPreprocessingSteps($form, $original_steps);
 
-		COverlayDialogElement::find()->one()->close();
+		if ($item === 'Item' || $item === 'Item prototype') {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	/**
@@ -3986,7 +3860,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						'parameters' => [
 							['placeholder' => 'OID', 'value' => '', 'maxlength' => 255],
 							[
-								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params_1]"]',
+								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params][1]"]',
 								'options' => ['Unchanged', 'UTF-8 from Hex-STRING', 'MAC from Hex-STRING', 'Integer from BITS'],
 								'value' => 'Unchanged'
 							]
@@ -3996,17 +3870,17 @@ abstract class testFormPreprocessing extends CWebTest {
 						'type' => 'SNMP walk to JSON',
 						'parameters' => [
 							[
-								'selector' => 'xpath:.//input[@name="preprocessing[0][params_set_snmp][0][name]"]',
+								'selector' => 'xpath:(.//input[@name="preprocessing[0][params][]"])[1]',
 								'placeholder' => 'Field name',
 								'maxlength' => 255
 							],
 							[
-								'selector' => 'xpath:.//input[@name="preprocessing[0][params_set_snmp][0][oid_prefix]"]',
+								'selector' => 'xpath:(.//input[@name="preprocessing[0][params][]"])[2]',
 								'placeholder' => 'OID prefix',
 								'maxlength' => 255
 							],
 							[
-								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params_set_snmp][0][format]"]',
+								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params][]"]',
 								'options' => ['Unchanged', 'UTF-8 from Hex-STRING', 'MAC from Hex-STRING', 'Integer from BITS'],
 								'value' => 'Unchanged'
 							]
@@ -4016,7 +3890,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						'type' => 'SNMP get value',
 						'parameters' => [
 							[
-								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params_0]"]',
+								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params][0]"]',
 								'options' => ['UTF-8 from Hex-STRING', 'MAC from Hex-STRING', 'Integer from BITS'],
 								'value' => 'UTF-8 from Hex-STRING'
 							]
@@ -4047,7 +3921,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						'type' => 'JavaScript',
 						'parameters' => [
 							[
-								'selector' => 'xpath:.//div[@class="multilineinput-control has-error"]/input[@type="text"]',
+								'selector' => 'xpath:.//div[@class="multilineinput-control"]/input[@type="text"]',
 								'placeholder' => 'script'
 							]
 						],
@@ -4095,7 +3969,7 @@ abstract class testFormPreprocessing extends CWebTest {
 						'type' => 'Check for not supported value',
 						'parameters' => [
 							[
-								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params_0_not_supported]"]',
+								'selector' => 'xpath:.//z-select[@name="preprocessing[0][params][0]"]',
 								'options' => ['any error', 'error matches', 'error does not match'],
 								'value' => 'any error'
 							]
@@ -4178,27 +4052,19 @@ abstract class testFormPreprocessing extends CWebTest {
 				->one(false)->isVisible(!$lld)
 		);
 
-		// Check hintbox content.
-		$form->getLabel('Preprocessing steps')->query('xpath:./button[@data-hintbox]')->one()->waitUntilClickable()->click();
-		$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->one()->waitUntilReady();
+		// Hint is present only for Items and Item prototypes.
+		if (!$lld) {
+			$form->getLabel('Preprocessing steps')->query('xpath:./button[@data-hintbox]')->one()->waitUntilClickable()->click();
+			$hint = $this->query('css:div.overlay-dialogue.wordbreak')->one()->waitUntilReady();
+			$this->assertEquals("Preprocessing is a transformation before saving the value to the database.".
+					" It is possible to define a sequence of preprocessing steps, and those are executed in the order they are set.".
+					"\n\nHowever, if \"Check for not supported value\" steps are configured, they are always placed and".
+					" executed first (with \"any error\" being the last of them).", $hint->getText()
+			);
+			$hint->query('xpath:.//button[@title="Close"]')->waitUntilClickable()->one()->click();
 
-		$expected_text = ($lld)
-			? 'Preprocessing is a transformation before saving the value to the database. It is possible to define a'.
-				' sequence of preprocessing steps, and those are executed in the order they are set.'
-			: "Preprocessing is a transformation before saving the value to the database.".
-				" It is possible to define a sequence of preprocessing steps, and those are executed in the order they".
-				" are set.\n\nHowever, if \"Check for not supported value\" steps are configured, they are always placed and".
-				" executed first (with \"any error\" being the last of them).";
-
-		$this->assertEquals($expected_text, $hint->getText());
-		$hint->query('xpath:.//button[@title="Close"]')->waitUntilClickable()->one()->click();
-
-		// Check 'Type of information' options.
-		if ($lld) {
-			$this->assertFalse($form->query('name:value_type_steps')->one(false)->isValid());
-		}
-		else {
-			$this->assertEquals(['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text', 'JSON'],
+			// Check 'Type of information' options.
+			$this->assertEquals(['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text'],
 					$form->query('name:value_type_steps')->asDropdown()->one()->getOptions()->asText()
 			);
 		}
@@ -4231,8 +4097,7 @@ abstract class testFormPreprocessing extends CWebTest {
 			if (array_key_exists('parameters', $step)) {
 				foreach ($step['parameters'] as $i => $parameter) {
 					$parameter['selector'] = CTestArrayHelper::get($parameter, 'selector',
-							'xpath:.//z-textarea-flexible[@id="preprocessing_0_params_'.$i.
-							'"]|.//input[@id="preprocessing_0_params_'.$i.'"]'
+							'xpath:.//input[@id="preprocessing_0_params_'.$i.'"]'
 					);
 					$field = $preprocessing_container->query($parameter['selector'])->waitUntilPresent()->one();
 
@@ -4251,9 +4116,7 @@ abstract class testFormPreprocessing extends CWebTest {
 				}
 			}
 			else {
-				$this->assertFalse($preprocessing_container->query('xpath:.//z-textarea-flexible'.
-						'[contains(@id, "preprocessing_0_params")]|.//input[contains(@id, "preprocessing_0_params")]')->exists()
-				);
+				$this->assertFalse($preprocessing_container->query('xpath:.//input[contains(@id, "preprocessing_0_params")]')->exists());
 			}
 		}
 

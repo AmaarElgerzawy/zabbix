@@ -19,9 +19,9 @@ require_once __DIR__.'/../common/testWidgets.php';
 /**
  * @dataSource AllItemValueTypes, ItemValueWidget, TopHostsWidget, MonitoringOverview, GlobalMacros
  *
- * @backup profiles
+ * @backup dashboard
  *
- * @onBefore prepareSparklineData, prepareData
+ * @onBefore prepareData
  */
 class testDashboardTopHostsWidget extends testWidgets {
 
@@ -42,12 +42,12 @@ class testDashboardTopHostsWidget extends testWidgets {
 
 	protected static $updated_name = 'Top hosts update';
 	protected static $aggregation_itemids;
-	protected static $sparkline_itemids;
 	protected static $top_hosts_itemids;
 	protected static $monitoring_overview_itemids;
 	protected static $dashboardids;
 	protected static $other_dashboardids;
 	protected static $dashboardid;
+
 	const DASHBOARD_UPDATE = 'top_host_update';
 	const DASHBOARD_CREATE = 'top_host_create';
 	const DASHBOARD_DELETE = 'top_host_delete';
@@ -81,28 +81,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 		])->waitUntilVisible()->one();
 	}
 
-	/**
-	 * Get Highlights table element with mapping set.
-	 *
-	 * @return CMultifieldTable
-	 */
-	protected function getHighlightsTable() {
-		return $this->query('id:highlights_table')->asMultifieldTable([
-			'mapping' => [
-				'' => [
-					'name' => 'color',
-					'selector' => 'class:color-picker',
-					'class' => 'CColorPickerElement'
-				],
-				'Regular expression' => [
-					'name' => 'regexp',
-					'selector' => 'xpath:./input',
-					'class' => 'CElement'
-				]
-			]
-		])->waitUntilVisible()->one();
-	}
-
 	public static function prepareData() {
 		self::$dashboardids = CDataHelper::get('TopHostsWidget.dashboardids');
 		self::$other_dashboardids = CDataHelper::get('ItemValueWidget.dashboardids');
@@ -113,51 +91,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 		// Add value to items for CheckTextItems test.
 		CDataHelper::addItemData(self::$monitoring_overview_itemids['1_item'], 1000);
 		CDataHelper::addItemData(self::$top_hosts_itemids['top_hosts_trap_text'], 'Text for text item');
-		CDataHelper::addItemData(self::$top_hosts_itemids['top_hosts_text2'],  '2.00');
 		CDataHelper::addItemData(self::$top_hosts_itemids['top_hosts_trap_log'], 'Logs for text item');
 		CDataHelper::addItemData(self::$top_hosts_itemids['top_hosts_trap_char'], 'characters_here');
-	}
-
-	public static function prepareSparklineData() {
-		CDataHelper::call('hostgroup.create', [
-			['name' => 'Host group for sparkline tests']
-		]);
-		$groupids = CDataHelper::getIds('name');
-
-		// Host and items for isolated sparkline check via screenshots.
-		CDataHelper::createHosts([
-			[
-				'host' => 'Host for sparkline screenshots',
-				'groups' => [['groupid' => $groupids['Host group for sparkline tests']]],
-				'interfaces' => [
-					[
-						'type' => INTERFACE_TYPE_AGENT,
-						'main' => INTERFACE_PRIMARY,
-						'useip' => INTERFACE_USE_IP,
-						'ip' => '127.1.9.8',
-						'dns' => '',
-						'port' => '10777'
-					]
-				],
-				'items' => [
-					[
-						'name' => 'Sparkline item - numeric (unsigned)',
-						'key_' => 'numeric_unsigned',
-						'type' => ITEM_TYPE_ZABBIX,
-						'value_type' => ITEM_VALUE_TYPE_UINT64,
-						'delay' => '30'
-					],
-					[
-						'name' => 'Sparkline item - numeric (float)',
-						'key_' => 'numeric_float',
-						'type' => ITEM_TYPE_ZABBIX,
-						'value_type' => ITEM_VALUE_TYPE_FLOAT,
-						'delay' => '30'
-					]
-				]
-			]
-		]);
-		self::$sparkline_itemids = CDataHelper::getIds('name');
 	}
 
 	public function prepareTopHostsDisplayData() {
@@ -235,6 +170,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 				'tags' => [['tag' => 'host', 'value' => 'B'], ['tag' => 'host', 'value' => 'C'], ['tag' => 'tag']]
 			]
 		]);
+
 		$hostids = CDataHelper::getIds('host');
 
 		$itemids = [];
@@ -263,6 +199,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 				]
 			]
 		]);
+
 		$maintenance_itemid = $response['itemids']['Host in maintenance:maintenance_trap'];
 		$maintenance_hostid = $response['hostids']['Host in maintenance'];
 
@@ -297,7 +234,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 		$this->assertEquals(['Type', 'Show header', 'Name', 'Refresh interval', 'Host groups', 'Hosts', 'Host tags',
 				'Show hosts in maintenance', 'Columns', 'Order by', 'Order', 'Host limit'], $form->getLabels()->asText()
 		);
-		$this->assertEquals(['Columns', 'Order by', 'Host limit'], $form->getRequiredLabels());
+		$form->getRequiredLabels(['Columns', 'Order by', 'Host limit']);
 
 		// Check default fields.
 		$fields = [
@@ -308,7 +245,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 			'id:evaltype' => ['value' => 'And/Or', 'labels' => ['And/Or', 'Or']],
 			'id:tags_0_tag' => ['value' => '', 'placeholder' => 'tag', 'maxlength' => 255],
 			'id:tags_0_operator' => ['value' => 'Contains', 'options' => ['Exists', 'Equals', 'Contains',
-				'Does not exist', 'Does not equal', 'Does not contain']
+					'Does not exist', 'Does not equal', 'Does not contain']
 			],
 			'id:tags_0_value' => ['value' => '', 'placeholder' => 'value', 'maxlength' => 255],
 			'Order' => ['value' => 'Top N', 'labels' => ['Top N', 'Bottom N']],
@@ -317,7 +254,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 		$this->checkFieldsAttributes($fields, $form);
 
 		// Check Columns table.
-		$this->assertEquals(['', 'Name', 'Data', 'Actions'], $form->getFieldContainer('Columns')->asTable()->getHeadersText());
+		$this->assertEquals(['', 'Name', 'Data', 'Action'], $form->getFieldContainer('Columns')->asTable()->getHeadersText());
 
 		// Check clickable buttons.
 		$dialog_buttons = [
@@ -333,77 +270,42 @@ class testDashboardTopHostsWidget extends testWidgets {
 		// Check Columns popup.
 		$form->getFieldContainer('Columns')->query('button:Add')->one()->waitUntilClickable()->click();
 		$column_dialog = COverlayDialogElement::find()->all()->last()->waitUntilReady();
-		$this->assertEquals('New column', $column_dialog->getTitle());
 		$column_form = $column_dialog->asForm();
-		$this->assertEquals(['Add', 'Cancel'], $column_dialog->getFooter()->query('button')->all()
-				->filter(CElementFilter::CLICKABLE)->asText()
-		);
-		$visible_labels = ['Name', 'Data', 'Item name', 'Base colour', 'Display item value as', 'Display', 'Thresholds',
-			'Decimal places', 'Advanced configuration'
-		];
-		$hidden_labels = ['Text', 'Sparkline', 'Min', 'Max', 'Highlights', 'Show thumbnail', 'History data',
-			'Aggregation function', 'Time period', 'Widget', 'From', 'To'
-		];
-		$this->assertEquals($visible_labels, array_values($column_form->getLabels()->filter(CElementFilter::VISIBLE)->asText()));
-		$this->assertEquals($hidden_labels, array_values($column_form->getLabels()->filter(CElementFilter::NOT_VISIBLE)->asText()));
 
-		$this->assertEquals(['Name', 'Item name'], $column_form->getRequiredLabels());
-		$column_form->fill(['Advanced configuration' => true]);
+		$this->assertEquals('New column', $column_dialog->getTitle());
+		$this->assertEquals(['Name', 'Data', 'Text', 'Item name', 'Display', 'Min', 'Max','Base colour', 'Thresholds',
+				'Decimal places', 'Aggregation function', 'Time period', 'Widget', 'From', 'To', 'History data'],
+				$column_form->getLabels()->asText()
+		);
+		$form->getRequiredLabels(['Name', 'Item name', 'Aggregation interval']);
 
 		$column_default_fields = [
 			'Name' => ['value' => '', 'maxlength' => 255],
 			'Data' => ['value' => 'Item value', 'options' => ['Item value', 'Host name', 'Text']],
-			'Text' => ['value' => '', 'placeholder' => 'Text, supports {INVENTORY.*}, {HOST.*} macros', 'maxlength' => 255,
-				'visible' => false, 'enabled' => false
+			'Text' => ['value' => '', 'placeholder' => 'Text, supports {INVENTORY.*}, {HOST.*} macros','maxlength' => 255,
+					'visible' => false, 'enabled' => false
 			],
 			'Item name' => ['value' => ''],
-			self::PATH_TO_COLOR_PICKER.'"base_color"]' => ['color' => ''],
-			'Display item value as' => ['value' => 'Numeric', 'labels' => ['Numeric', 'Text', 'Binary']],
-			'Display' => ['value' => 'As is', 'labels' => ['As is', 'Bar', 'Indicators', 'Sparkline']],
+			'Display' => ['value' => 'As is', 'labels' => ['As is', 'Bar', 'Indicators']],
 			'Min' => ['value' => '', 'placeholder' => 'calculated', 'maxlength' => 255, 'visible' => false, 'enabled' => false],
 			'Max' => ['value' => '', 'placeholder' => 'calculated', 'maxlength' => 255, 'visible' => false, 'enabled' => false],
-			'id:sparkline_width' => ['value' => 1, 'maxlength' => 2, 'visible' => false, 'enabled' => false],
-			'id:sparkline_fill' => ['value' => 3, 'maxlength' => 2, 'visible' => false, 'enabled' => false],
-			// TODO: remove input from the sparkline color picker path when DEV-4512 is fixed.
-			self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]/input' => ['value' => '42A5F5', 'visible' => false, 'enabled' => false],
-			'id:sparkline_time_period_data_source' => ['value' => 'Custom', 'labels' => ['Dashboard', 'Widget', 'Custom'],
-				'visible' => false, 'enabled' => false
-			],
-			'id:sparkline_time_period_reference' => ['value' => '', 'visible' => false, 'enabled' => false],
-			'id:sparkline_time_period_from' => ['value' => 'now-1h', 'placeholder' => 'YYYY-MM-DD hh:mm:ss', 'maxlength' => 255,
-				'visible' => false, 'enabled' => false
-			],
-			'id:sparkline_time_period_to' => ['value' => 'now', 'placeholder' => 'YYYY-MM-DD hh:mm:ss', 'maxlength' => 255,
-				'visible' => false, 'enabled' => false
-			],
-			'id:sparkline_history' => ['value' => 'Auto', 'labels' => ['Auto', 'History', 'Trends'], 'visible' => false,
-				'enabled' => false
-			],
+			'xpath:.//input[@id="base_color"]/..' => ['color' => ''],
 			'Thresholds' => ['visible' => true],
-			'Highlights' => ['visible' => false],
 			'Decimal places' => ['value' => 2, 'maxlength' => 2],
-			'Advanced configuration' => ['visible' => true, 'enabled' => true],
-			'History data' => ['value' => 'Auto', 'labels' => ['Auto', 'History', 'Trends']],
 			'Aggregation function' => ['value' => 'not used', 'options' => ['not used', 'min', 'max', 'avg', 'count', 'sum',
-				'first', 'last']
+					'first', 'last']
 			],
-			'Time period' => ['value' => 'Dashboard', 'labels' => ['Dashboard', 'Widget', 'Custom'], 'visible' => false,
-				'enabled' => false
-			],
+			'Time period' => ['value' => 'Dashboard', 'labels' => ['Dashboard', 'Widget', 'Custom'], 'visible' => false, 'enabled' => false],
 			'Widget' => ['value' => '', 'visible' => false, 'enabled' => false],
-			'id:time_period_from' => ['value' => 'now-1h', 'placeholder' => 'YYYY-MM-DD hh:mm:ss', 'maxlength' => 255,
-				'visible' => false, 'enabled' => false
-			],
-			'id:time_period_to' => ['value' => 'now', 'placeholder' => 'YYYY-MM-DD hh:mm:ss', 'maxlength' => 255,
-				'visible' => false, 'enabled' => false
-			],
-			'Show thumbnail' => ['value' => false, 'visible' => false, 'enabled' => false]
+			'id:time_period_from' => ['value' => 'now-1h', 'placeholder' => 'YYYY-MM-DD hh:mm:ss', 'maxlength' => 255, 'visible' => false, 'enabled' => false],
+			'id:time_period_to' => ['value' => 'now', 'placeholder' => 'YYYY-MM-DD hh:mm:ss', 'maxlength' => 255, 'visible' => false, 'enabled' => false],
+			'History data' => ['value' => 'Auto', 'labels' => ['Auto', 'History', 'Trends']]
 		];
 		$this->checkFieldsAttributes($column_default_fields, $column_form);
 
 		// Reassign new fields' values for comparing them in other 'Data' values.
-		foreach (['Aggregation function', 'Item name', 'Display item value as', 'Display', 'History data', 'Min', 'Max',
-			'Decimal places', 'Advanced configuration'] as $field) {
+		foreach (['Aggregation function', 'Item name', 'Display', 'History data', 'Min',
+				'Max', 'Decimal places', 'Thresholds' ] as $field) {
 			$column_default_fields[$field]['visible'] = false;
 			$column_default_fields[$field]['enabled'] = false;
 		}
@@ -411,168 +313,87 @@ class testDashboardTopHostsWidget extends testWidgets {
 		foreach (['Host name', 'Text'] as $data) {
 			$column_form->fill(['Data' => $data]);
 			$column_form->getField('Item name')->waitUntilNotVisible();
-			$required_fields = ($data === 'Host name') ? ['Name'] : ['Name', 'Text'];
 			$column_default_fields['Data']['value'] = ($data === 'Host name') ? 'Host name' : 'Text';
 			$column_default_fields['Text']['visible'] = $data === 'Text';
 			$column_default_fields['Text']['enabled'] = $data === 'Text';
-			$column_default_fields['Thresholds']['visible'] = false;
-			$column_default_fields['Thresholds']['enabled'] = true;
-			$column_default_fields['Advanced configuration']['visible'] = false;
-			$column_default_fields['Advanced configuration']['enabled'] = true;
 			$this->checkFieldsAttributes($column_default_fields, $column_form);
-			$this->assertEquals($required_fields, $column_form->getRequiredLabels());
 		}
 
 		$column_form->fill(['Data' => 'Item value']);
 		$column_form->getField('Item name')->waitUntilVisible();
 
-		// 'Sparkline' displayed fields when Display => Sparkline option is set.
-		$sparkline_fields = ['id:sparkline_width', 'id:sparkline_fill', self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]',
-			'id:sparkline_history', 'id:sparkline_time_period_data_source', 'id:sparkline_time_period_from',
-			'id:sparkline_time_period_to'
+		// Adding those fields new info icons appear.
+		$warning_visibility = [
+			'Aggregation function' => ['not used' => false, 'min' => true, 'max' => true, 'avg' => true, 'count' => false,
+					'sum' => true, 'first' => false, 'last' => false
+			],
+			'Display' => ['As is' => false, 'Bar' => true, 'Indicators' => true],
+			'History data' => ['Auto' => false, 'History' => false, 'Trends' => true]
 		];
 
-		// Check hidden fields dependency.
-		$fields_visibility = [
-			'Aggregation function' => ['min', 'max', 'avg', 'count', 'sum', 'first', 'last'],
-			'Display' => ['Bar', 'Indicators', 'Sparkline']
-		];
-		foreach ($fields_visibility as $field => $options) {
-			foreach ($options as $option) {
-				$column_form->fill([$field => $option]);
+		// Check warning and hintbox message, as well as Aggregation function, Min/Max and Thresholds fields visibility.
+		foreach ($warning_visibility as $warning_label => $options) {
+			if ($warning_label === 'History data' || $warning_label === 'Display') {
+				$hint_text = ($warning_label === 'History data')
+					? 'This setting applies only to numeric data. Non-numeric data will always be taken from history.'
+					: 'With this setting only numeric data will be displayed.';
+			}
+			else {
+				$hint_text = 'With this setting only numeric items will be displayed.';
+			}
 
-				if ($field === 'Aggregation function') {
+			$warning_button = $column_form->getLabel($warning_label)->query('xpath:.//button[@data-hintbox]')->one();
+
+			foreach ($options as $option => $visible) {
+				$column_form->fill([$warning_label => $option]);
+				$this->assertTrue($warning_button->isVisible($visible));
+
+				if ($visible) {
+					$warning_button->click();
+
+					// Check hintbox text.
+					$hint_dialog = $this->query('css:div.overlay-dialogue.wordbreak')->one()->waitUntilVisible();
+					$this->assertEquals($hint_text, $hint_dialog->getText());
+
+					// Close the hintbox.
+					$hint_dialog->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
+					$hint_dialog->waitUntilNotPresent();
+				}
+
+				if ($warning_label === 'Aggregation function' && $option !== 'not used') {
 					$this->assertTrue($column_form->getLabel('Time period')->isDisplayed());
 				}
 
-				if ($option === 'Bar' || $option === 'Indicators') {
-					foreach (['Min', 'Max'] as $bar_range) {
-						$this->assertTrue($column_form->getField($bar_range)->isDisplayed());
+				if ($warning_label === 'Display') {
+					foreach (['Min', 'Max'] as $field) {
+						$this->assertTrue($column_form->getField($field)->isVisible($visible));
 					}
 				}
-
-				if ($option === 'Sparkline') {
-					foreach ($sparkline_fields as $locator) {
-						$this->assertTrue($column_form->query($locator)->one()->isDisplayed());
-					}
-
-					foreach (['id:sparkline_width', 'id:sparkline_fill'] as $id) {
-						$this->assertRangeSliderParameters($column_form, $id, ['min' => '0', 'max' => '10', 'step' => '1']);
-					}
-
-				// Check that reference widget multiselect is not visible by default.
-				$this->assertFalse($column_form->query('id:sparkline_time_period_reference')->one()->isDisplayed());
-				}
 			}
 		}
 
-		// Check required fields and calendar element when Aggregation and Sparkline Custom/Widget time period is selected.
-		foreach (['Custom', 'Widget'] as $time_selector) {
-			$column_form->fill([
-				'Time period' => $time_selector,
-				'id:sparkline_time_period_data_source' => $time_selector
-			]);
+		// Check Thresholds table.
+		$thresholds_container = $column_form->getFieldContainer('Thresholds');
+		$this->assertEquals(['', 'Threshold', 'Action'], $thresholds_container->asTable()->getHeadersText());
+		$thresholds_icon = $column_form->getLabel('Thresholds')->query('xpath:.//button[@data-hintbox]')->one();
+		$this->assertTrue($thresholds_icon->isVisible());
+		$thresholds_container->query('button:Add')->one()->waitUntilClickable()->click();
 
-			if ($time_selector === 'Custom') {
-				foreach (['from', 'to'] as $element) {
-					$this->assertTrue($column_form->query('id', 'sparkline_time_period_'.$element.'_calendar')->one()
-							->isClickable()
-					);
+		$this->checkFieldsAttributes([
+				'xpath:.//input[@id="thresholds_0_color"]/..' => ['color' => 'FF465C'],
+				'id:thresholds_0_threshold' => ['value' => '', 'maxlength' => 255]
+				], $column_form
+		);
 
-					// Check that 'From' and 'To' are required fields.
-					$this->assertTrue($column_form->query('xpath:.//label[@for="sparkline_time_period_'.$element.'"]')->one()
-							->hasClass('form-label-asterisk')
-					);
-					$this->assertEquals(['Name', 'Item name', 'From', 'To'], $column_form->getRequiredLabels());
-				}
-			}
-			else {
-				foreach (['id:sparkline_time_period_from', 'id:sparkline_time_period_to', 'From', 'To'] as $locator) {
-					$this->assertFalse($column_form->getField($locator)->isDisplayed());
-				}
+		$this->assertEquals(2, $thresholds_container->query('button', ['Add', 'Remove'])->all()
+				->filter(CElementFilter::CLICKABLE)->count()
+		);
 
-				$this->assertEquals(['Name', 'Item name', 'Widget'], $column_form->getRequiredLabels());
-
-				// Check sparkline required field with selected widget time period.
-				$this->assertTrue($column_form->query('xpath:.//label[@for="sparkline_time_period_reference_ms"]')
-						->one()->hasClass('form-label-asterisk')
-				);
-			}
-		}
-
-		// Check hintbox message when "Aggregation function≠not used" and sparkline is selected.
-		$warning_visibility = [
-				'not used' => false,
-				'min' => true,
-				'max' => true,
-				'avg' => true,
-				'count' => true,
-				'sum' => true,
-				'first' => true,
-				'last' => true
-		];
-
-		foreach ($warning_visibility as $option => $visible) {
-			$column_form->fill(['Aggregation function' => $option]);
-			$warning_button = $column_form->getFieldContainer('Aggregation function')->query('xpath:.//button[@data-hintbox]')->one();
-			$this->assertTrue($warning_button->isVisible($visible));
-
-			if ($visible) {
-				$warning_button->click();
-
-				// Check hintbox text.
-				$hint_text = 'Aggregation function does not affect the sparkline.';
-				$hint_dialog = $this->query('xpath://div[contains(@class, "hintbox-static")]')->waitUntilVisible()->one();
-				$this->assertEquals($hint_text, $hint_dialog->getText());
-
-				// Close the hintbox.
-				$hint_dialog->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click()->waitUntilNotPresent();
-			}
-		}
-
-		// Check Display item value as and color Thresholds/Highlights tables dependency.
-		foreach (['Numeric', 'Text', 'Binary'] as $display) {
-			$column_form->fill(['Display item value as' => $display]);
-
-			if ($display === 'Binary') {
-				$this->assertTrue($column_form->getField('Show thumbnail')->isVisible());
-
-				foreach (['Display', 'Thresholds', 'Highlights', 'Decimal places'] as $label) {
-					$this->assertFalse($column_form->getField($label)->isVisible());
-				}
-			}
-			else {
-				$color_table = ($display === 'Numeric')
-					? [
-						'label' => 'Thresholds',
-						'header' => 'Threshold',
-						'color_selector' => self::PATH_TO_COLOR_PICKER.'"thresholds[0][color]"]',
-						'input_selector' => 'id:thresholds_0_threshold',
-						'color' => 'E65660'
-					]
-					: [
-						'label' => 'Highlights',
-						'header' => 'Regular expression',
-						'color_selector' => self::PATH_TO_COLOR_PICKER.'"highlights[0][color]"]',
-						'input_selector' => 'id:highlights_0_pattern',
-						'color' => 'FCCB1D'
-					];
-
-				$color_container = $column_form->getFieldContainer(($color_table['label']));
-				$this->assertEquals(['', $color_table['header'], ''], $color_container->asTable()->getHeadersText());
-				$color_container->query('button:Add')->one()->waitUntilClickable()->click();
-
-				$this->checkFieldsAttributes([
-						$color_table['color_selector'] => ['color' => $color_table['color']],
-						$color_table['input_selector'] => ['value' => '', 'maxlength' => 255]
-					], $column_form
-				);
-
-				$this->assertEquals(2, $color_container->query('button', ['Add', 'Remove'])->all()
-						->filter(CElementFilter::CLICKABLE)->count()
-				);
-			}
-		}
+		$thresholds_icon->click();
+		$hint_dialog = $this->query('css:div.overlay-dialogue.wordbreak	')->one()->waitUntilVisible();
+		$this->assertEquals('This setting applies only to numeric data.', $hint_dialog->getText());
+		$hint_dialog->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
+		$hint_dialog->waitUntilNotPresent();
 
 		$column_dialog->close();
 		$dialog->close();
@@ -580,513 +401,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 
 	public static function getCreateData() {
 		return [
-			// #0 Error message adding widget without any column.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Widget without columns'
-					],
-					'main_error' => [
-						'Invalid parameter "Columns": cannot be empty.',
-						'Invalid parameter "Order by": an integer is expected.'
-					]
-				]
-			],
-			// #1 error message adding widget without item column.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Widget without item column name'
-					],
-					'column_fields' => [
-						[
-							'Data' => 'Host name'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/name": cannot be empty.'
-					]
-				]
-			],
-			// #2 Add characters in host limit field.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Host limit error with item column',
-						'Host limit' => 'zzz'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory'
-						]
-					],
-					'main_error' => [
-						'Invalid parameter "Host limit": value must be one of 1-1000.'
-					]
-				]
-			],
-			// #3 Add incorrect value to host limit field without item column.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Host limit error without item column',
-						'Host limit' => '3333'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Host name'
-						]
-					],
-					'main_error' => [
-						'Invalid parameter "Host limit": value must be one of 1-1000.'
-					]
-				]
-			],
-			// #4 Check error adding text column without any value.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Error in empty text column'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Text'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/text": cannot be empty.'
-					]
-				]
-			],
-			// #5 Error when there is no item in item column.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Error without item in item column'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/item": cannot be empty.'
-					]
-				]
-			],
-			// #6 Error when time period "From" is below minimum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'min',
-							'Time period' => 'Custom',
-							'id:time_period_from' => 'now-58s'
-						]
-					],
-					'column_error' => [
-						'Minimum time period to display is 1 minute.'
-					]
-				]
-			],
-			// #7 Error when time period "From" is above maximum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Maximum time period in From field'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'max',
-							'Time period' => 'Custom',
-							'id:time_period_from' => 'now-2y-2s'
-						]
-					],
-					'column_error' => [
-						'Maximum time period to display is {days} days.'
-					],
-					'days_count' => true
-				]
-			],
-			// #8 Error when time period "To" is below minimum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'avg',
-							'Time period' => 'Custom',
-							'id:time_period_to' => 'now-59m-2s'
-						]
-					],
-					'column_error' => [
-						'Minimum time period to display is 1 minute.'
-					]
-				]
-			],
-			// #9 Error when time period between "From" and "To" fields is > 730 days (731 days in case of leap year).
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'count',
-							'Time period' => 'Custom',
-							'id:time_period_from' => 'now-3y-25h',
-							'id:time_period_to' => 'now-1y'
-						]
-					],
-					'column_error' => [
-						'Maximum time period to display is {days} days.'
-					],
-					'days_count' => true
-				]
-			],
-			// #10 Error when both time period selectors have invalid values.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Both time selectors have invalid values'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'sum',
-							'Time period' => 'Custom',
-							'id:time_period_from' => 'a',
-							'id:time_period_to' => 'b'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/From": a time is expected.',
-						'Invalid parameter "/1/To": a time is expected.'
-					]
-				]
-			],
-			// #11 Error when both time period selectors are empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Both time selectors have invalid values'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'first',
-							'Time period' => 'Custom',
-							'id:time_period_from' => '',
-							'id:time_period_to' => ''
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/From": cannot be empty.',
-						'Invalid parameter "/1/To": cannot be empty.'
-					]
-				]
-			],
-			// #12 Error when widget field is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Widget field is empty'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'last',
-							'Time period' => 'Widget'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/Widget": cannot be empty.'
-					]
-				]
-			],
-			/**
-			 * TODO: At the moment error handling is inconsistent for column fields. Uncomment or replace expected column
-			 *  error(s) after the DEV-3951 fix.
-			 */
-			// #13 Error when Sparkline time period "From" is below minimum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect Sparkline time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => 'now-58s'
-						]
-					],
-					'column_error' => [
-						'Minimum time period to display is 1 minute.'
-//						'Invalid parameter "/1/sparkline/time_period/from": minimum time period to display is 1 minute.'
-					]
-				]
-			],
-			// #14 Error when sparkline time period "From" is above maximum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect Sparkline time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => 'now-2y-2s'
-						]
-					],
-					'column_error' => [
-						'Maximum time period to display is {days} days.'
-//						'Invalid parameter "/1/sparkline/time_period/from": maximum time period to display is {days} days.'
-					],
-					'days_count' => true
-				]
-			],
-			// #15 Error when sparkline time period "To" is below minimum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect Sparkline time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_to' => 'now-59m-2s'
-						]
-					],
-					'column_error' => [
-						'Minimum time period to display is 1 minute.'
-//						'Invalid parameter "/1/sparkline/time_period/to": minimum time period to display is 1 minute.'
-					]
-				]
-			],
-			// #16 Error when sparkline time period between "From" and "To" fields is > 730 days (731 days in case of leap year).
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect Sparkline time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => 'now-3y-25h',
-							'id:sparkline_time_period_to' => 'now-1y'
-						]
-					],
-					'column_error' => [
-						'Maximum time period to display is {days} days.'
-//						'Invalid parameter "/1/sparkline/time_period/from": maximum time period to display is {days} days.'
-					],
-					'days_count' => true
-				]
-			],
-			// #17 Error when sparkline time period fields 'From' and 'To' are empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect Sparkline time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => '',
-							'id:sparkline_time_period_to' => ''
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "Time period/From": cannot be empty.',
-						'Invalid parameter "Time period/To": cannot be empty.'
-//						'Invalid parameter "/1/sparkline/time_period/from": cannot be empty.',
-//						'Invalid parameter "/1/sparkline/time_period/to": cannot be empty.'
-					]
-				]
-			],
-			// #18 Error when sparkline time period fields 'From' and 'To' with invalid value.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect Sparkline time period'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => '!',
-							'id:sparkline_time_period_to' => '@'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "Time period/From": a time is expected.',
-						'Invalid parameter "Time period/To": a time is expected.'
-//						'Invalid parameter "/1/sparkline/time_period/from": a time is expected.',
-//						'Invalid parameter "/1/sparkline/time_period/to": a time is expected.'
-					]
-				]
-			],
-			// #19 Error when sparkline widget field is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Widget field is empty'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_data_source' => 'Widget'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "Time period/Widget": cannot be empty.'
-//						'Invalid parameter "/1/sparkline/time_period/widget": cannot be empty.'
-					]
-				]
-			],
-			// #20 Error when incorrect min value added.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect min value'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Bar',
-							'Min' => 'zzz'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/min": a number is expected.'
-					]
-				]
-			],
-			// #21 Error when incorrect max value added.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Incorrect max value'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Bar',
-							'Max' => 'zzz'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/max": a number is expected.'
-					]
-				]
-			],
-			// #22 Error message when incorrect value added to threshold.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Error in item column second threshold color'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Thresholds' => [
-								[
-									'threshold' => 'zzz',
-									'color' => '4000FF'
-								]
-							]
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/thresholds/1/threshold": a number is expected.'
-					]
-				]
-			],
-			// #23 Minimum needed values to create and submit widget.
+			// #0 Minimum needed values to create and submit widget.
 			[
 				[
 					'main_fields' => [],
@@ -1099,7 +414,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #24 All fields filled for main form with all tags.
+			// #1 All fields filled for main form with all tags.
 			[
 				[
 					'main_fields' => [
@@ -1128,7 +443,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #25 Change order column for several items.
+			// #2 Change order column for several items.
 			[
 				[
 					'main_fields' => [
@@ -1149,7 +464,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #26 Several item columns with different Aggregation function and custom "From" time period.
+			// #3 Several item columns with different Aggregation function and custom "From" time period.
 			[
 				[
 					'main_fields' => [
@@ -1159,7 +474,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'min',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1m', // minimum time period to display is 1 minute.
@@ -1168,7 +482,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'max',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-20m',
@@ -1177,7 +490,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'avg',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-20h',
@@ -1186,7 +498,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'count',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-20d',
@@ -1195,7 +506,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'sum',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-20w',
@@ -1204,7 +514,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'first',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-20M',
@@ -1213,7 +522,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Name' => 'last',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-730d', // maximum time period to display is 730 days.
@@ -1223,7 +531,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'screenshot' => true
 				]
 			],
-			// #27 Several item columns with different display, custom "From" time period, min/max and history data.
+			// #4 Several item columns with different display, custom "From" time period, min/max and history data.
 			[
 				[
 					'main_fields' => [
@@ -1235,18 +543,16 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'As is',
-							'Advanced configuration' => true,
+							'History data' => 'History',
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom',
-							'id:time_period_to' => 'now-30m',
-							'History data' => 'History'
+							'id:time_period_to' => 'now-30m'
 						],
 						[
 							'Name' => 'Column_2',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'As is',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2h',
@@ -1258,65 +564,59 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Bar',
+							'History data' => 'Auto',
 							'Min' => '2',
-							'Max' => '',
-							'Advanced configuration' => true,
-							'History data' => 'Auto'
+							'Max' => ''
 						],
 						[
 							'Name' => 'Column_4',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Bar',
+							'History data' => 'History',
 							'Min' => '',
-							'Max' => '100',
-							'Advanced configuration' => true,
-							'History data' => 'History'
+							'Max' => '100'
 						],
 						[
 							'Name' => 'Column_5',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Bar',
+							'History data' => 'Trends',
 							'Min' => '50',
-							'Max' => '100',
-							'Advanced configuration' => true,
-							'History data' => 'Trends'
+							'Max' => '100'
 						],
 						[
 							'Name' => 'Column_6',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Indicators',
+							'History data' => 'Auto',
 							'Min' => '2',
-							'Max' => '',
-							'Advanced configuration' => true,
-							'History data' => 'Auto'
+							'Max' => ''
 						],
 						[
 							'Name' => 'Column_7',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Indicators',
+							'History data' => 'History',
 							'Min' => '',
-							'Max' => '100',
-							'Advanced configuration' => true,
-							'History data' => 'History'
+							'Max' => '100'
 						],
 						[
 							'Name' => 'Column_8',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Indicators',
+							'History data' => 'Trends',
 							'Min' => '50',
-							'Max' => '100',
-							'Advanced configuration' => true,
-							'History data' => 'Trends'
+							'Max' => '100'
 						]
 					]
 				]
 			],
-			// #28 Add column with different Base color.
+			// #5 Add column with different Base color.
 			[
 				[
 					'main_fields' => [
@@ -1332,85 +632,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #29 Add sparkline columns with custom configuration.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Sparkline columns with custom configuration'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Sparkline_0',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '😅',
-							'id:sparkline_fill' => '-1',
-							'id:sparkline_history' => 'Trends'
-						],
-						[
-							'Name' => 'Sparkline_1',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '0',
-							'id:sparkline_fill' => '10',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'BF00FF',
-							'id:sparkline_time_period_from' => 'now-33m-33s',
-							'id:sparkline_time_period_to' => 'now-32m-33s',
-							'id:sparkline_history' => 'Auto'
-						],
-						[
-							'Name' => 'Sparkline_2',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '10',
-							'id:sparkline_fill' => '0',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => '000000',
-							'id:sparkline_time_period_from' => 'now-2y',
-							'id:sparkline_time_period_to' => 'now-1y',
-							'id:sparkline_history' => 'History'
-						],
-						[
-							'Name' => 'Sparkline_3',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '0',
-							'id:sparkline_fill' => '0',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'FFBF00',
-							'id:sparkline_time_period_from' => 'now-2h',
-							'id:sparkline_time_period_to' => 'now-1h',
-							'id:sparkline_history' => 'Trends'
-						],
-						[
-							'Name' => 'Sparkline_4',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '10',
-							'id:sparkline_fill' => '10',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'BFFF00',
-							'id:sparkline_time_period_data_source' => 'Widget',
-							'xpath:.//div[@id="sparkline_time_period_reference"]/..' => 'Graph (classic) for time period '.
-								'check via widget'
-						],
-						[
-							'Name' => 'Sparkline_5',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '5',
-							'id:sparkline_fill' => '5',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => '558B2F',
-							'id:sparkline_time_period_data_source' => 'Dashboard'
-						]
-					],
-					'replace' => true
-				]
-			],
-			// #30 Add column with Threshold without color change.
+			// #6 Add column with Threshold without color change.
 			[
 				[
 					'main_fields' => [
@@ -1430,7 +652,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #31 Add several columns with Threshold without color change.
+			// #7 Add several columns with Threshold without color change.
 			[
 				[
 					'main_fields' => [
@@ -1456,7 +678,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #32 Add several columns with Threshold with color change and without color.
+			// #8 Add several columns with Threshold with color change and without color.
 			[
 				[
 					'main_fields' => [
@@ -1482,14 +704,14 @@ class testDashboardTopHostsWidget extends testWidgets {
 								],
 								[
 									'threshold' => '10000',
-									'color' => 'BBBBBB'
+									'color' => ''
 								]
 							]
 						]
 					]
 				]
 			],
-			// #33 Add Host name columns.
+			// #9 Add Host name columns.
 			[
 				[
 					'main_fields' => [
@@ -1513,7 +735,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #34 Add Text columns.
+			// #10 Add Text columns.
 			[
 				[
 					'main_fields' => [
@@ -1544,7 +766,540 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #35 Spaces in input fields.
+			// #11 Error message adding widget without any column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Widget without columns'
+					],
+					'main_error' => [
+						'Invalid parameter "Columns": cannot be empty.',
+						'Invalid parameter "Order by": an integer is expected.'
+					]
+				]
+			],
+			// #12 error message adding widget without item column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Widget without item column name'
+					],
+					'column_fields' => [
+						[
+							'Data' => 'Host name'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/name": cannot be empty.'
+					]
+				]
+			],
+			// #13 Add characters in host limit field.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Host limit error with item column',
+						'Host limit' => 'zzz'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory'
+						]
+					],
+					'main_error' => [
+						'Invalid parameter "Host limit": value must be one of 1-1000.'
+					]
+				]
+			],
+			// #14 Add incorrect value to host limit field without item column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Host limit error without item column',
+						'Host limit' => '3333'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Host name'
+						]
+					],
+					'main_error' => [
+						'Invalid parameter "Host limit": value must be one of 1-1000.'
+					]
+				]
+			],
+			// #15 Color error in host name column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Color error in Host name column'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Host name',
+							'Base colour' => '!@#$%^'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/base_color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #16 Check error adding text column without any value.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error in empty text column'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Text'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/text": cannot be empty.'
+					]
+				]
+			],
+			// #17 Color error in text column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error in text column color'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Text',
+							'Text' => 'Here is some text',
+							'Base colour' => '!@#$%^'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/base_color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #18 Error when there is no item in item column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error without item in item column'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1": the parameter "item" is missing.'
+					]
+				]
+			],
+			// #19 Error when time period "From" is below minimum time period.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Incorrect time period'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'min',
+							'Time period' => 'Custom',
+							'id:time_period_from' => 'now-58s'
+						]
+					],
+					'column_error' => [
+						'Minimum time period to display is 1 minute.'
+					]
+				]
+			],
+			// #20 Error when time period "From" is above maximum time period.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Maximum time period in From field'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'max',
+							'Time period' => 'Custom',
+							'id:time_period_from' => 'now-2y-2s'
+						]
+					],
+					'column_error' => [
+						'Maximum time period to display is {days} days.'
+					],
+					'days_count' => true
+				]
+			],
+			// #21 Error when time period "From" is empty.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'From field is empty'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'avg',
+							'Time period' => 'Custom',
+							'id:time_period_from' => ''
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/From": cannot be empty.'
+					]
+				]
+			],
+			// #22 Incorrect value in "From" field.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'From field is with incorrect value'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'count',
+							'Time period' => 'Custom',
+							'id:time_period_from' => 'a'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/From": a time is expected.'
+					]
+				]
+			],
+			// #23 Error when time period "To" is below minimum time period.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Incorrect time period'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'sum',
+							'Time period' => 'Custom',
+							'id:time_period_to' => 'now-59m-2s'
+						]
+					],
+					'column_error' => [
+						'Minimum time period to display is 1 minute.'
+					]
+				]
+			],
+			// #24 Error when time period between "From" and "To" fields is > 730 days (731 days in case of leap year).
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Incorrect time period'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'first',
+							'Time period' => 'Custom',
+							'id:time_period_from' => 'now-3y-25h',
+							'id:time_period_to' => 'now-1y'
+						]
+					],
+					'column_error' => [
+						'Maximum time period to display is {days} days.'
+					],
+					'days_count' => true
+				]
+			],
+			// #25 Error when time period "To" is empty.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'To field is empty'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'last',
+							'Time period' => 'Custom',
+							'id:time_period_to' => ''
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/To": cannot be empty.'
+					]
+				]
+			],
+			// #26 Incorrect value passed in "To" field.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'To field is with incorrect value'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'sum',
+							'Time period' => 'Custom',
+							'id:time_period_to' => 'b'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/To": a time is expected.'
+					]
+				]
+			],
+			// #27 Error when both time period selectors have invalid values.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Both time selectors have invalid values'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'sum',
+							'Time period' => 'Custom',
+							'id:time_period_from' => 'b',
+							'id:time_period_to' => 'b'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/From": a time is expected.',
+						'Invalid parameter "/1/To": a time is expected.'
+					]
+				]
+			],
+			// #28 Error when both time period selectors are empty.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Both time selectors have invalid values'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'sum',
+							'Time period' => 'Custom',
+							'id:time_period_from' => '',
+							'id:time_period_to' => ''
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/From": cannot be empty.',
+						'Invalid parameter "/1/To": cannot be empty.'
+					]
+				]
+			],
+			// #29 Error when widget field is empty.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Both time selectors have invalid values'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Aggregation function' => 'sum',
+							'Time period' => 'Widget'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/Widget": cannot be empty.'
+					]
+				]
+			],
+			// #30 Error when incorrect min value added.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Incorrect min value'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Display' => 'Bar',
+							'Min' => 'zzz'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/min": a number is expected.'
+					]
+				]
+			],
+			// #31 Error when incorrect max value added.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Incorrect max value'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Display' => 'Bar',
+							'Max' => 'zzz'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/max": a number is expected.'
+					]
+				]
+			],
+			// #32 Color error in item column.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error in item column color'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Base colour' => '!@#$%^'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/base_color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #33 Color error when incorrect hexadecimal added in first threshold.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error in item column threshold color'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Thresholds' => [
+								[
+									'threshold' => '1',
+									'color' => '!@#$%^'
+								]
+							]
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/thresholds/1/color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #34 Color error when incorrect hexadecimal added in second threshold.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error in item column second threshold color'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Thresholds' => [
+								[
+									'threshold' => '1',
+									'color' => '4000FF'
+								],
+								[
+									'threshold' => '2',
+									'color' => '!@#$%^'
+								]
+							]
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/thresholds/2/color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #35 Error message when incorrect value added to threshold.
+			[
+				[
+					'expected' => TEST_BAD,
+					'main_fields' => [
+						'Name' => 'Error in item column second threshold color'
+					],
+					'column_fields' => [
+						[
+							'Name' => 'test name',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Thresholds' => [
+								[
+									'threshold' => 'zzz',
+									'color' => '4000FF'
+								]
+							]
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/thresholds/1/threshold": a number is expected.'
+					]
+				]
+			],
+			// #36 Spaces in fields' values.
 			[
 				[
 					'trim' => true,
@@ -1568,10 +1323,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Base colour' => '0040FF'
 						],
 						[
-							'Name' => '     🦉Text column name with spaces 3     ',
+							'Name' => '     Text column name with spaces 3     ',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => '         now-2h         ',
@@ -1586,22 +1340,11 @@ class testDashboardTopHostsWidget extends testWidgets {
 								]
 							],
 							'History data' => 'Trends'
-						],
-						[
-							'Name' => '     Text column name with spaces 4🦉     ',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => ' 0',
-							'id:sparkline_fill' => ' 5',
-							'id:sparkline_time_period_from' => '         now-2m         ',
-							'id:sparkline_time_period_to' => '         now-1m         ',
-							'id:sparkline_history' => 'Trends'
 						]
 					]
 				]
 			],
-			// #36 User macros in input fields.
+			// #37 User macros in fields' values.
 			[
 				[
 					'main_fields' => [
@@ -1629,7 +1372,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #37 Global macros in input fields.
+			// #38 Global macros in fields' values.
 			[
 				[
 					'main_fields' => [
@@ -1653,64 +1396,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => '{HOST.IP}',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory'
-						]
-					]
-				]
-			],
-			// #38 Error message when empty highlight is passed.
-			[
-				[
-					'expected' => TEST_BAD,
-					'main_fields' => [
-						'Name' => 'Error in item column with empty highlight'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Test column name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display item value as' => 'Text',
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '']
-							]
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/highlights/1/pattern": cannot be empty.'
-					]
-				]
-			],
-			// #39 Successfully adding item with highlight.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Column with item highlight'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Test column name',
-							'Data' => 'Item value',
-							'Item name' => 'Item with type of information - Character',
-							'Highlights' => [
-								['color' => 'D1C4F6', 'regexp' => 'test_pattern']
-							]
-						]
-					]
-				]
-			],
-			// #40 Binary item in column.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Column with binary item.'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Test column with binary item',
-							'Data' => 'Item value',
-							'Item name' => 'Binary item',
-							'Display item value as' => 'Binary',
-							'Show thumbnail' => true
 						]
 					]
 				]
@@ -1743,8 +1428,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 		// Take a screenshot to test draggable object position of columns.
 		if (array_key_exists('screenshot', $data)) {
 			$this->page->removeFocus();
-			COverlayDialogElement::find()->waitUntilReady()->one();
-			$this->page->updateViewport();
 			$this->assertScreenshot($form->query('id:list_columns')->waitUntilPresent()->one(), 'Top hosts columns');
 		}
 
@@ -1755,12 +1438,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 		// Trim trailing and leading spaces in expected values before comparison.
 		if (CTestArrayHelper::get($data, 'trim', false)) {
 			$data = CTestArrayHelper::trim($data);
-		}
-
-		// Sparkline 'Width' and 'Fill' values are replaced by 0 when invalid data is passed.
-		if (array_key_exists('replace', $data)) {
-			$data['column_fields'][0]['id:sparkline_width'] = '0';
-			$data['column_fields'][0]['id:sparkline_fill'] = '0';
 		}
 
 		// Check error message in main widget form.
@@ -1811,7 +1488,31 @@ class testDashboardTopHostsWidget extends testWidgets {
 
 	public static function getUpdateData() {
 		return [
-			// #0 Incorrect min value.
+			// #0 Incorrect threshold color.
+			[
+				[
+					'expected' => TEST_BAD,
+					'column_fields' => [
+						[
+							'Name' => 'Incorrect threshold color',
+							'Data' => 'Item value',
+							'Item name' => 'Available memory',
+							'Thresholds' => [
+								[
+									'action' => USER_ACTION_UPDATE,
+									'index' => 0,
+									'threshold' => '100',
+									'color' => '#$@#$@'
+								]
+							]
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/thresholds/1/color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #1 Incorrect min value.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1820,7 +1521,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Indicators',
-							'Advanced configuration' => true,
 							'History data' => 'Trends',
 							'Min' => 'zzz'
 						]
@@ -1830,7 +1530,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #1 Incorrect max value.
+			// #2 Incorrect max value.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1839,7 +1539,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Indicators',
-							'Advanced configuration' => true,
 							'History data' => 'Trends',
 							'Max' => 'zzz'
 						]
@@ -1849,7 +1548,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #2 Error message when update Host limit incorrectly.
+			// #3 Error message when update Host limit incorrectly.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1861,14 +1560,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #3 Time period "From" is below minimum time period.
+			// #4 Time period "From" is below minimum time period.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-58s'
@@ -1879,14 +1577,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #4 Time period "From" is above maximum time period.
+			// #5 Time period "From" is above maximum time period.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2y-1s'
@@ -1898,14 +1595,47 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'days_count' => true
 				]
 			],
-			// #5 Error when time period "To" is below minimum time period.
+			// #6 Empty "From" field.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
+							'Aggregation function' => 'avg',
+							'Time period' => 'Custom',
+							'id:time_period_from' => ''
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/From": cannot be empty.'
+					]
+				]
+			],
+			// #7 Error when time period "From" is invalid.
+			[
+				[
+					'expected' => TEST_BAD,
+					'column_fields' => [
+						[
+							'Data' => 'Item value',
+							'Aggregation function' => 'count',
+							'Time period' => 'Custom',
+							'id:time_period_from' => 'a'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/From": a time is expected.'
+					]
+				]
+			],
+			// #8 Error when time period "To" is below minimum time period.
+			[
+				[
+					'expected' => TEST_BAD,
+					'column_fields' => [
+						[
+							'Data' => 'Item value',
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_to' => 'now-3542s'
@@ -1916,14 +1646,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #6 Error when time period between "From" and "To" fields is > 730 days (731 days in case of leap year).
+			// #9 Error when time period between "From" and "To" fields is > 730 days (731 days in case of leap year).
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-26M',
@@ -1936,14 +1665,47 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'days_count' => true
 				]
 			],
-			// #7 Error when both time period selectors have invalid values.
+			// #10 Error when time period "To" is empty.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
+							'Aggregation function' => 'sum',
+							'Time period' => 'Custom',
+							'id:time_period_to' => ''
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/To": cannot be empty.'
+					]
+				]
+			],
+			// #11 Error when time period "To" is invalid.
+			[
+				[
+					'expected' => TEST_BAD,
+					'column_fields' => [
+						[
+							'Data' => 'Item value',
+							'Aggregation function' => 'sum',
+							'Time period' => 'Custom',
+							'id:time_period_to' => 'b'
+						]
+					],
+					'column_error' => [
+						'Invalid parameter "/1/To": a time is expected.'
+					]
+				]
+			],
+			// #12 Error when both time period selectors have invalid values.
+			[
+				[
+					'expected' => TEST_BAD,
+					'column_fields' => [
+						[
+							'Data' => 'Item value',
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'a',
@@ -1956,14 +1718,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #8 Error when both time period selectors are empty.
+			// #13 Error when both time period selectors are empty.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => '',
@@ -1976,14 +1737,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #9 Error when widget field is empty.
+			// #14 Error when widget field is empty.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
 							'Data' => 'Item value',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Widget'
 						]
@@ -1993,7 +1753,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #10 No item error in column.
+			// #15 No item error in column.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2004,157 +1764,27 @@ class testDashboardTopHostsWidget extends testWidgets {
 						]
 					],
 					'column_error' => [
-						'Invalid parameter "/1/item": cannot be empty.'
+						'Invalid parameter "/1": the parameter "item" is missing.'
 					]
 				]
 			],
-			/**
-			 * TODO: At the moment error handling is inconsistent for column fields. Uncomment or replace expected column
-			 *  error(s) after the DEV-3951 fix.
-			 */
-			// #11 Error when Sparkline time period "From" is below minimum time period.
+			// #16 Incorrect base color.
 			[
 				[
 					'expected' => TEST_BAD,
 					'column_fields' => [
 						[
-							'Name' => 'test name',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => 'now-58s'
+							'Base colour' => '#$%$@@'
 						]
 					],
 					'column_error' => [
-						'Minimum time period to display is 1 minute.'
-//						'Invalid parameter "/1/sparkline/time_period/from": minimum time period to display is 1 minute.'
+						'Invalid parameter "/1/base_color": a hexadecimal colour code (6 symbols) is expected.'
 					]
 				]
 			],
-			// #12 Error when sparkline time period "From" is above maximum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => 'now-2y-2s'
-						]
-					],
-					'column_error' => [
-						'Maximum time period to display is {days} days.'
-//						'Invalid parameter "/1/sparkline/time_period/from": maximum time period to display is {days} days.'
-					],
-					'days_count' => true
-				]
-			],
-			// #13 Error when sparkline time period "To" is below minimum time period.
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_to' => 'now-59m-2s'
-						]
-					],
-					'column_error' => [
-						'Minimum time period to display is 1 minute.'
-//						'Invalid parameter "/1/sparkline/time_period/to": minimum time period to display is 1 minute.'
-					]
-				]
-			],
-			// #14 Error when sparkline time period between "From" and "To" fields is > 730 days (731 days in case of leap year).
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => 'now-3y-25h',
-							'id:sparkline_time_period_to' => 'now-1y'
-						]
-					],
-					'column_error' => [
-						'Maximum time period to display is {days} days.'
-//						'Invalid parameter "/1/sparkline/time_period/from": maximum time period to display is {days} days.'
-					],
-					'days_count' => true
-				]
-			],
-			// #15 Error when sparkline time period From/To are empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => '',
-							'id:sparkline_time_period_to' => ''
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "Time period/From": cannot be empty.',
-						'Invalid parameter "Time period/To": cannot be empty.'
-//						'Invalid parameter "/1/sparkline/time_period/from": cannot be empty.',
-//						'Invalid parameter "/1/sparkline/time_period/to": cannot be empty.'
-					]
-				]
-			],
-			// #16 Error when sparkline time period From/To with invalid value.
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => '!',
-							'id:sparkline_time_period_to' => '@'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "Time period/From": a time is expected.',
-						'Invalid parameter "Time period/To": a time is expected.'
-//						'Invalid parameter "/1/sparkline/time_period/from": a time is expected.',
-//						'Invalid parameter "/1/sparkline/time_period/to": a time is expected.'
-					]
-				]
-			],
-			// #17 Error when sparkline widget field is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'test name',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_data_source' => 'Widget'
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "Time period/Widget": cannot be empty.'
-//						'Invalid parameter "/1/sparkline/time_period/widget": cannot be empty.'
-					]
-				]
-			],
-			// #18 Update all main fields.
+			// #17 Update all main fields.
 			[
 				[
 					'main_fields' => [
@@ -2169,7 +1799,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #19 Update first item column to Text column and add some values.
+			// #18 Update first item column to Text column and add some values.
 			[
 				[
 					'main_fields' => [
@@ -2186,7 +1816,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #20 Update first column to Host name column and add some values.
+			// #19 Update first column to Host name column and add some values.
 			[
 				[
 					'main_fields' => [
@@ -2201,7 +1831,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #21 Update first column to Item column and check time From/To.
+			// #20 Update first column to Item column and check time From/To.
 			[
 				[
 					'main_fields' => [
@@ -2211,7 +1841,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-120s',
@@ -2220,7 +1849,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #22 Update time From/To.
+			// #21 Update time From/To.
 			[
 				[
 					'main_fields' => [
@@ -2230,7 +1859,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1w',
@@ -2239,7 +1867,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #23 Update time From/To (day before yesterday).
+			// #22 Update time From/To (day before yesterday).
 			[
 				[
 					'main_fields' => [
@@ -2249,7 +1877,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2d/d',
@@ -2258,7 +1885,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #24 Update time From/To.
+			// #23 Update time From/To.
 			[
 				[
 					'main_fields' => [
@@ -2268,7 +1895,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-3M',
@@ -2277,60 +1903,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #25 Update to sparkline fields.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Sparkline fields'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Sparkline_0',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '-1',
-							'id:sparkline_fill' => '',
-							'id:sparkline_history' => 'Auto'
-						],
-						[
-							'Name' => 'Sparkline_1',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '0',
-							'id:sparkline_fill' => '10',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => '000000',
-							'id:sparkline_time_period_from' => 'now-1w',
-							'id:sparkline_time_period_to' => 'now-1d'
-						],
-						[
-							'Name' => 'Sparkline_2',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '10',
-							'id:sparkline_fill' => '0',
-							'id:sparkline_time_period_data_source' => 'Widget',
-							'xpath:.//div[@id="sparkline_time_period_reference"]/..' => 'Graph (classic) for time period '.
-								'check via widget',
-							'id:sparkline_history' => 'Trends'
-						],
-						[
-							'Name' => 'Sparkline_3',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '10',
-							'id:sparkline_fill' => '10',
-							'id:sparkline_time_period_data_source' => 'Dashboard',
-							'id:sparkline_history' => 'History'
-						]
-					],
-					'replace' => true
-				]
-			],
-			// #26 Spaces in input fields.
+			// #24 Spaces in fields' values.
 			[
 				[
 					'trim' => true,
@@ -2349,9 +1922,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Base colour' => 'A5D6A7'
 						],
 						[
-							'Name' => '     🦉Text column name with spaces2      ',
+							'Name' => '     Text column name with spaces2      ',
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
+							'Aggregation function' => 'avg',
+							'Time period' => 'Custom',
+							'id:time_period_from' => '  now-2d/d  ',
+							'id:time_period_to' => '  now-2d/d  ',
 							'Display' => 'Bar',
 							'Min' => '         2       ',
 							'Max' => '         200     ',
@@ -2368,29 +1945,12 @@ class testDashboardTopHostsWidget extends testWidgets {
 									'threshold' => '    10      '
 								]
 							],
-							'Advanced configuration' => true,
-							'Aggregation function' => 'avg',
-							'Time period' => 'Custom',
-							'id:time_period_from' => '  now-2d/d  ',
-							'id:time_period_to' => '  now-2d/d  ',
 							'History data' => 'Trends'
-						],
-						[
-							'Name' => '     Text column name with spaces 3🦉     ',
-							'Data' => 'Item value',
-							'Item name' => 'Available memory',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => ' 0',
-							'id:sparkline_fill' => ' 5',
-							'id:sparkline_time_period_data_source' => 'Custom',
-							'id:sparkline_time_period_from' => '         now-2m         ',
-							'id:sparkline_time_period_to' => '         now-1m         ',
-							'id:sparkline_history' => 'Trends'
 						]
 					]
 				]
 			],
-			// #27 User macros in input fields.
+			// #25 User macros in fields' values.
 			[
 				[
 					'main_fields' => [
@@ -2413,7 +1973,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #28 Global macros in input fields.
+			// #26 Global macros in fields' values.
 			[
 				[
 					'main_fields' => [
@@ -2436,7 +1996,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					]
 				]
 			],
-			// #29 Update item column adding new values and fields.
+			// #27 Update item column adding new values and fields.
 			[
 				[
 					'main_fields' => [
@@ -2451,14 +2011,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Data' => 'Item value',
 							'Item name' => 'Available memory',
 							'Display' => 'Indicators',
+							'History data' => 'Trends',
 							'Min' => '50',
 							'Max' => '100',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-3d',
 							'id:time_period_to' => 'now-1d',
-							'History data' => 'Trends',
 							'Base colour' => '039BE5',
 							'Thresholds' => [
 								[
@@ -2483,62 +2042,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						['name' => '_', 'operator' => 'Does not exist'],
 						['name' => 'кириллица', 'value' => 'BcDa', 'operator' => 'Does not equal'],
 						['name' => 'aaa6 😅', 'value' => 'bbb6 😅', 'operator' => 'Does not contain']
-					]
-				]
-			],
-			// #30 Error message when empty highlight is passed.
-			[
-				[
-					'expected' => TEST_BAD,
-					'column_fields' => [
-						[
-							'Name' => 'Test column name',
-							'Data' => 'Item value',
-							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Text',
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '']
-							]
-						]
-					],
-					'column_error' => [
-						'Invalid parameter "/1/highlights/1/pattern": cannot be empty.'
-					]
-				]
-			],
-			// #31 Successful Highlights update.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Updated values with Highlights'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Test column name',
-							'Data' => 'Item value',
-							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Text',
-							'Highlights' => [
-								['color' => 'FFEB3B', 'regexp' => '(\W|^)test\zabbix(\W|$)']
-							]
-						]
-					]
-				]
-			],
-			// #32 Update to Binary item in column.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Column with binary item.'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'Test column with binary item',
-							'Data' => 'Item value',
-							'Item name' => 'Binary item',
-							'Display item value as' => 'Binary',
-							'Show thumbnail' => true
-						]
 					]
 				]
 			]
@@ -2578,12 +2081,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 		// Trim trailing and leading spaces in expected values before comparison.
 		if (CTestArrayHelper::get($data, 'trim', false)) {
 			$data = CTestArrayHelper::trim($data);
-		}
-
-		// Sparkline 'Width' and 'Fill' values are replaced by 0 when invalid data is passed.
-		if (array_key_exists('replace', $data)) {
-			$data['column_fields'][0]['id:sparkline_width'] = '0';
-			$data['column_fields'][0]['id:sparkline_fill'] = '0';
 		}
 
 		// Check error message in main widget form.
@@ -2765,8 +2262,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 				$table->getRow($row_number - 1)->getColumnData('Data', $table_name);
 
 				$form->query('xpath:(.//button[@name="edit"])['.$row_number.']')->one()->click();
-
-				$column_dialog = COverlayDialogElement::get('Update column')->waitUntilReady();
+				$column_form = COverlayDialogElement::find()->waitUntilReady()->asForm()->all()->last();
+				$form_header = $this->query('xpath://div[@class="overlay-dialogue modal modal-popup"]//h4')->one()->getText();
+				$this->assertEquals('Update column', $form_header);
 
 				// Check Thresholds values.
 				if (array_key_exists('Thresholds', $values)) {
@@ -2779,16 +2277,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 					unset($values['Thresholds']);
 				}
 
-				// Check Highlights values.
-				if (array_key_exists('Highlights', $values)) {
-					$this->getHighlightsTable()->checkValue($values['Highlights']);
-					unset($values['Highlights']);
-				}
-
-				// Advanced configuration in saved form is always false.
-				$values['Advanced configuration'] = false;
-				$column_dialog->asForm()->checkValue($values);
-				$column_dialog->close();
+				$column_form->checkValue($values);
+				$this->query('xpath:(//button[text()="Cancel"])[2]')->one()->click();
 
 				// Check next row in a column table.
 				if ($row_number < $row_amount) {
@@ -2812,8 +2302,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 			$column_count = 1;
 		}
 
-		$form = $this->query('id:widget-form')->one()->asForm();
-		foreach ($data['column_fields'] as $column) {
+		$form = $this->query('id:widget-dialogue-form')->one()->asForm();
+		foreach ($data['column_fields'] as $values) {
 			// Open the Column configuration add or column update dialog depending on the action type.
 			$selector = ($action === 'create') ? 'id:add' : 'xpath:(.//button[@name="edit"])['.$column_count.']';
 			$dialog_title = ($action === 'update') ? 'Update column' : 'New column';
@@ -2822,22 +2312,12 @@ class testDashboardTopHostsWidget extends testWidgets {
 			$column_form = $column_overlay->asForm();
 
 			// Fill Thresholds values.
-			if (array_key_exists('Thresholds', $column)) {
-				$this->getTreshholdTable()->fill($column['Thresholds']);
-				unset($column['Thresholds']);
+			if (array_key_exists('Thresholds', $values)) {
+				$this->getTreshholdTable()->fill($values['Thresholds']);
+				unset($values['Thresholds']);
 			}
 
-			// Fill Highlights values.
-			if (array_key_exists('Highlights', $column)) {
-				// To get Highlights table visible we need to fill other column fields first.
-				$highlights = $column['Highlights'];
-				unset($column['Highlights']);
-				$column_form->fill($column);
-				$this->getHighlightsTable()->fill($highlights);
-			}
-			else {
-				$column_form->fill($column);
-			}
+			$column_form->fill($values);
 
 			// waitUntilClickable is required because selecting an item in "Item name" briefly disables the submit button.
 			$column_overlay->getFooter()->query('button', ($action === 'update') ? 'Update' : 'Add')
@@ -2864,7 +2344,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 		}
 	}
 
-	public static function getScreenshotsData() {
+	public static function getBarScreenshotsData() {
 		return [
 			// #0 As is.
 			[
@@ -2978,11 +2458,11 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'screen_name' => 'indi_thre'
 				]
 			],
-			// #5 Combined Bar & Indicators.
+			// #5 All 5 types visually.
 			[
 				[
 					'main_fields' => [
-						'Name' => 'Bars & Indicators'
+						'Name' => 'All three'
 					],
 					'column_fields' => [
 						[
@@ -3044,302 +2524,18 @@ class testDashboardTopHostsWidget extends testWidgets {
 							]
 						]
 					],
-					'screen_name' => 'bar_and_indi'
-				]
-			],
-			// #6 Sparkline with no fluctuations and custom color.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'No fluctuations'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'BFFF00',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-7 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-7 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-7 days'))).' 13:00:00'
-						],
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-7 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline'
-				]
-			],
-			// #7 Sparkline with uptrend and custom color.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Uptrend'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'B2EBF2',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-15 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-15 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-15 days'))).' 13:00:00'
-						],
-						[
-							'value' => '0',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-15 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline_up'
-				]
-			],
-			// #8 Sparkline with downtrend and custom color.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Downtrend'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'EF5350',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-20 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-20 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '0',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-20 days'))).' 13:00:00'
-						],
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-20 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline_down'
-				]
-			],
-			// #9 'Fill' and 'Width' fields are equal 0.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Invisible sparkline'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							'id:sparkline_width' => '0',
-							'id:sparkline_fill' => '0',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-21 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-21 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '0',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-21 days'))).' 13:00:00'
-						],
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-21 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline_transparent'
-				]
-			],
-			// #10 Sparkline with fluctuation and default color.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'With fluctuation'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-25 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-25 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-25 days'))).' 13:00:00'
-						],
-						[
-							'value' => '5',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-25 days'))).' 12:30:00'
-						],
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-25 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline_fluctuation'
-				]
-			],
-			// #11 Sparkline with fluctuations and custom color.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'With fluctuations'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'FFBF00',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-28 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-28 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '10',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 13:00:00'
-						],
-						[
-							'value' => '15',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 12:50:00'
-						],
-						[
-							'value' => '2',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 12:40:00'
-						],
-						[
-							'value' => '7',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 12:30:00'
-						],
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 12:20:00'
-						],
-						[
-							'value' => '5',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 12:10:00'
-						],
-						[
-							'value' => '0',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-28 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline_fluctuation2'
-				]
-			],
-			// #12 Two sparkline columns.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Two sparkline columns'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'test column 1',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (unsigned)',
-							'Display' => 'Sparkline',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'BFFF00',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-30 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-30 days'))).' 13:00:00'
-						],
-						[
-							'Name' => 'test column 2',
-							'Data' => 'Item value',
-							'Item name' => 'Sparkline item - numeric (float)',
-							'Display' => 'Sparkline',
-							self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'FFBF00',
-							'id:sparkline_time_period_from' => (date('Y-m-d', strtotime('-30 days'))).' 12:00:00',
-							'id:sparkline_time_period_to' => (date('Y-m-d', strtotime('-30 days'))).' 13:00:00'
-						]
-					],
-					'item_data' => [
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-30 days'))).' 13:00:00'
-						],
-						[
-							'value' => '1',
-							'name' => 'Sparkline item - numeric (unsigned)',
-							'time' => (date('Y-m-d', strtotime('-30 days'))).' 12:00:00'
-						],
-						[
-							'value' => '1.11',
-							'name' => 'Sparkline item - numeric (float)',
-							'time' => (date('Y-m-d', strtotime('-30 days'))).' 13:00:00'
-						],
-						[
-							'value' => '5.55',
-							'name' => 'Sparkline item - numeric (float)',
-							'time' => (date('Y-m-d', strtotime('-30 days'))).' 12:30:00'
-						],
-						[
-							'value' => '2.22',
-							'name' => 'Sparkline item - numeric (float)',
-							'time' => (date('Y-m-d', strtotime('-30 days'))).' 12:00:00'
-						]
-					],
-					'screen_name' => 'sparkline_columns'
+					'screen_name' => 'all_types'
 				]
 			]
 		];
 	}
 
 	/**
-	 * Check widget bars, indicators and sparkline with screenshots.
+	 * Check widget bars with screenshots.
 	 *
-	 * @dataProvider getScreenshotsData
+	 * @dataProvider getBarScreenshotsData
 	 */
 	public function testDashboardTopHostsWidget_WidgetAppearance($data) {
-		if (array_key_exists('item_data', $data)) {
-			foreach ($data['item_data'] as $params) {
-				CDataHelper::addItemData(self::$sparkline_itemids[$params['name']], $params['value'], strtotime($params['time']));
-			}
-		}
-
 		$this->createTopHostsWidget($data, self::$dashboardids[self::DASHBOARD_SCREENSHOTS]);
 
 		// Check widget added and assert screenshots.
@@ -3376,8 +2572,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_text',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'History data' => 'Trends'
 						]
 					],
@@ -3395,7 +2589,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_text',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar'
 						]
 					],
@@ -3413,32 +2606,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_text',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #4 Text item, display sparkline - value not displayed.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Text display sparkline'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'column1',
-							'Data' => 'Item value',
-							'Item name' => 'top_hosts_trap_text',
-							'Display item value as' => 'Numeric',
-							'Display' => 'Sparkline'
-						]
-					],
-					'text' => "column1\nNo data found"
-				]
-			],
-			// #5 Text item, Aggregation function max - value not displayed.
+			// #4 Text item, Aggregation function max - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3449,15 +2623,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_text',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #6 Text item, Threshold - value is displayed ignoring thresholds.
+			// #5 Text item, Threshold - value is displayed ignoring thresholds.
 			[
 				[
 					'main_fields' => [
@@ -3468,7 +2640,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_text',
-							'Display item value as' => 'Numeric',
 							'Thresholds' => [
 								[
 									'threshold' => '10'
@@ -3479,7 +2650,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'text' => "column1\nText for text item"
 				]
 			],
-			// #7 Log item - value displayed.
+			// #6 Log item - value displayed.
 			[
 				[
 					'main_fields' => [
@@ -3495,7 +2666,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'text' => "column1\nLogs for text item"
 				]
 			],
-			// #8 Log item, history data Trends - value displayed.
+			// #7 Log item, history data Trends - value displayed.
 			[
 				[
 					'main_fields' => [
@@ -3506,15 +2677,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_log',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'History data' => 'Trends'
 						]
 					],
 					'text' => "column1\nLogs for text item"
 				]
 			],
-			// #9 Log item, display Bar - value not displayed.
+			// #8 Log item, display Bar - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3525,14 +2694,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #10 Log item, display Indicators - value not displayed.
+			// #9 Log item, display Indicators - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3543,32 +2711,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #11 Log item, display sparkline - value not displayed.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Log display sparkline'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'column1',
-							'Data' => 'Item value',
-							'Item name' => 'top_hosts_trap_log',
-							'Display item value as' => 'Numeric',
-							'Display' => 'Sparkline'
-						]
-					],
-					'text' => "column1\nNo data found"
-				]
-			],
-			// #12 Log item, Aggregation function max - value not displayed.
+			// #10 Log item, Aggregation function max - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3579,15 +2728,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_log',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #13 Log item, Threshold - value is displayed ignoring thresholds.
+			// #11 Log item, Threshold - value is displayed ignoring thresholds.
 			[
 				[
 					'main_fields' => [
@@ -3598,7 +2745,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_log',
-							'Display item value as' => 'Numeric',
 							'Thresholds' => [
 								[
 									'threshold' => '10'
@@ -3609,7 +2755,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'text' => "column1\nLogs for text item"
 				]
 			],
-			// #14 Char item - value displayed.
+			// #12 Char item - value displayed.
 			[
 				[
 					'main_fields' => [
@@ -3625,7 +2771,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'text' => "column1\ncharacters_here"
 				]
 			],
-			// #15 Char item, history data Trends - value displayed.
+			// #13 Char item, history data Trends - value displayed.
 			[
 				[
 					'main_fields' => [
@@ -3636,15 +2782,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_char',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'History data' => 'Trends'
 						]
 					],
 					'text' => "column1\ncharacters_here"
 				]
 			],
-			// #16 Char item, display Bar - value not displayed.
+			// #14 Char item, display Bar - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3655,14 +2799,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_char',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #17 Char item, display Indicators - value not displayed.
+			// #15 Char item, display Indicators - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3673,32 +2816,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_char',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #18 Char item, display sparkline - value not displayed.
-			[
-				[
-					'main_fields' => [
-						'Name' => 'Char display sparkline'
-					],
-					'column_fields' => [
-						[
-							'Name' => 'column1',
-							'Data' => 'Item value',
-							'Item name' => 'top_hosts_trap_char',
-							'Display item value as' => 'Numeric',
-							'Display' => 'Sparkline'
-						]
-					],
-					'text' => "column1\nNo data found"
-				]
-			],
-			// #19 Char item, Aggregation function max - value not displayed.
+			// #16 Char item, Aggregation function max - value not displayed.
 			[
 				[
 					'main_fields' => [
@@ -3709,15 +2833,13 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'column1',
 							'Data' => 'Item value',
 							'Item name' => 'top_hosts_trap_char',
-							'Advanced configuration' => true,
-							'Display item value as' => 'Numeric',
 							'Aggregation function' => 'max'
 						]
 					],
 					'text' => "column1\nNo data found"
 				]
 			],
-			// #20 Char item, Threshold - value is displayed ignoring thresholds.
+			// #17 Char item, Threshold - value is displayed ignoring thresholds.
 			[
 				[
 					'main_fields' => [
@@ -3789,7 +2911,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Custom" time period',
 									'Item name' => 'Available memory',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'min',
 									'Time period' => 'Custom'
 								]
@@ -3821,7 +2942,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Widget" time period',
 									'Item name' => 'Available memory',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'max',
 									'Time period' => 'Widget',
 									'Widget' => 'Graph widget with "Custom" time period'
@@ -3857,7 +2977,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Widget" time period',
 									'Item name' => 'Available memory',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'avg',
 									'Time period' => 'Widget',
 									'Widget' => 'Graph widget with "Custom" time period'
@@ -3865,7 +2984,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Custom" time period',
 									'Item name' => 'Available memory',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'count',
 									'Time period' => 'Custom'
 								]
@@ -3887,7 +3005,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Dashboard" time period',
 									'Item name' => 'Available memory in %',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'sum',
 									'Time period' => 'Dashboard'
 								]
@@ -3911,7 +3028,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Custom" time period',
 									'Item name' => 'Available memory in %',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'first',
 									'Time period' => 'Custom',
 									'id:time_period_from' => 'now-2y',
@@ -3951,7 +3067,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Custom" time period',
 									'Item name' => 'Available memory in %',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'first',
 									'Time period' => 'Custom',
 									'id:time_period_from' => 'now-2y',
@@ -3960,7 +3075,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Dashboard" time period',
 									'Item name' => 'Available memory in %',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'last',
 									'Time period' => 'Dashboard'
 								],
@@ -3971,7 +3085,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								[
 									'Name' => 'Column with "Widget" time period',
 									'Item name' => 'Available memory',
-									'Advanced configuration' => true,
 									'Aggregation function' => 'min',
 									'Time period' => 'Widget',
 									'Widget' => 'Graph widget with "Custom" time period'
@@ -4015,12 +3128,11 @@ class testDashboardTopHostsWidget extends testWidgets {
 
 		if (array_key_exists('zoom_filter', $data)) {
 			// Check that zoom filter tab link is valid.
-			$filter = CFilterElement::find()->one();
-			$this->assertTrue($filter->isExpanded(false));
+			$this->assertTrue($this->query('xpath:.//a[@href="#tab_1"]')->one()->isValid());
 
 			// Check zoom filter layout.
 			if (array_key_exists('filter_layout', $data)) {
-				$filter->open();
+				$filter = CFilterElement::find()->one();
 				$this->assertEquals('Last 1 hour', $filter->getSelectedTabName());
 				$this->assertEquals('Last 1 hour', $filter->query('link:Last 1 hour')->one()->getText());
 
@@ -4048,7 +3160,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 			}
 		}
 		else {
-			$this->assertFalse($this->query('xpath:.//a[@href="#tab_1"]')->one(false)->isVisible());
+			$this->assertFalse($this->query('xpath:.//a[@href="#tab_1"]')->one(false)->isValid());
 		}
 
 		// Clear particular dashboard for next test case.
@@ -4061,7 +3173,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 		);
 	}
 
-	public static function getThresholdHighlightsData() {
+	public static function getThresholdData() {
 		return [
 			// Numeric (unsigned) item without data.
 			[
@@ -4104,8 +3216,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (log) item without data and with aggregation function min',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Thresholds' => [
 								['color' => '7E57C2', 'threshold' => '0']
@@ -4123,8 +3233,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Character) item without data and with aggregation function max',
 							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Thresholds' => [
 								['color' => '7E57C2', 'threshold' => '1']
@@ -4142,8 +3250,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Text) item without data and with aggregation function avg',
 							'Item name' => 'Item with type of information - Text',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Thresholds' => [
 								['color' => '7E57C2', 'threshold' => '-1']
@@ -4161,8 +3267,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (log) item without data and with aggregation function sum',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Thresholds' => [
 								['color' => '7E57C2', 'threshold' => '0']
@@ -4173,32 +3277,16 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'opacity' => 'transparent'
 				]
 			],
-			// Non-numeric (Character) item with data and with matching Highlight.
+			// Non-numeric (Character) item without data and with aggregation function first.
 			[
 				[
 					'column_fields' => [
 						[
 							'Name' => 'Non-numeric (Character) item without data and with aggregation function first',
-							'Item name' => 'top_hosts_trap_char',
-							'Display item value as' => 'Text',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => 'char']
-							]
-						]
-					],
-					'expected_color' => '7E57C2'
-				]
-			],
-			// Non-numeric (Character) item with data and with unmatching Highlight.
-			[
-				[
-					'column_fields' => [
-						[
-							'Name' => 'Non-numeric (Character) item without data and with aggregation function first',
-							'Item name' => 'top_hosts_trap_char',
-							'Display item value as' => 'Text',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => 'test']
+							'Item name' => 'Item with type of information - Character',
+							'Aggregation function' => 'first',
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '-1']
 							]
 						]
 					],
@@ -4206,16 +3294,16 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'opacity' => 'transparent'
 				]
 			],
-			// Non-numeric (Text) item with data displayed as numeric.
+			// Non-numeric (Text) item without data and with aggregation function last.
 			[
 				[
 					'column_fields' => [
 						[
 							'Name' => 'Non-numeric (Text) item without data and with aggregation function last',
-							'Item name' => 'top_hosts_text2',
-							'Display item value as' => 'Numeric',
+							'Item name' => 'Item with type of information - Text',
+							'Aggregation function' => 'last',
 							'Thresholds' => [
-								['color' => '0288D1', 'threshold' => '2.00']
+								['color' => '7E57C2', 'threshold' => '0.00']
 							]
 						]
 					],
@@ -4230,8 +3318,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (log) item without data and with aggregation function not used',
 							'Item name' => 'Item with type of information - Log',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '0']
 							]
 						]
 					],
@@ -4246,10 +3334,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Log) item without data but with aggregation function count',
 							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '1']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '1']
 							]
 						]
 					],
@@ -4264,10 +3351,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Character) item without data but with aggregation function count',
 							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '1']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '1']
 							]
 						]
 					],
@@ -4282,10 +3368,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Text) item without data but with aggregation function count',
 							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '1']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '1']
 							]
 						]
 					],
@@ -4300,10 +3385,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (log) item without data but with aggregation function count and threshold that match 0',
 							'Item name' => 'Item with type of information - Log',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '0']
 							]
 						]
 					]
@@ -4316,10 +3400,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Character) item without data but with aggregation function count and threshold that match 0',
 							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '0']
 							]
 						]
 					]
@@ -4332,10 +3415,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Text) item without data but with aggregation function count and threshold that match 0',
 							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => '7E57C2', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => '7E57C2', 'threshold' => '0']
 							]
 						]
 					]
@@ -4383,7 +3465,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with thresholds and aggregation function count',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Thresholds' => [
 								['color' => 'AABBCC', 'threshold' => '1'],
@@ -4402,7 +3483,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with thresholds and aggregation function count',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Thresholds' => [
 								['color' => 'AABBCC', 'threshold' => '0.99'],
@@ -4420,11 +3500,10 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Thresholds and non-nmeric (Text) item',
 							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => 'DDAAFF', 'regexp' => '1'],
-								['color' => 'FFDDAA', 'regexp' => '2']
+							'Thresholds' => [
+								['color' => 'DDAAFF', 'threshold' => '1'],
+								['color' => 'FFDDAA', 'threshold' => '2']
 							]
 						]
 					],
@@ -4438,11 +3517,10 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Thresholds and non-nmeric (Log) item',
 							'Item name' => 'Item with type of information - Log',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => 'DDAAFF', 'regexp' => '1'],
-								['color' => 'FFDDAA', 'regexp' => '2']
+							'Thresholds' => [
+								['color' => 'DDAAFF', 'threshold' => '1'],
+								['color' => 'FFDDAA', 'threshold' => '2']
 							]
 						]
 					],
@@ -4456,11 +3534,10 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Thresholds and non-nmeric (Character) item',
 							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
-							'Highlights' => [
-								['color' => 'DDAAFF', 'regexp' => '1'],
-								['color' => 'FFDDAA', 'regexp' => '2']
+							'Thresholds' => [
+								['color' => 'DDAAFF', 'threshold' => '1'],
+								['color' => 'FFDDAA', 'threshold' => '2']
 							]
 						]
 					],
@@ -4475,7 +3552,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with threshold and aggregation function min',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Thresholds' => [
 								['color' => 'AABBCC', 'threshold' => '1'],
@@ -4495,7 +3571,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with threshold and aggregation function max',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Thresholds' => [
 								['color' => '7CB342', 'threshold' => '0.00'],
@@ -4515,7 +3590,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with threshold and aggregation function avg',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Thresholds' => [
 								['color' => '7CB342', 'threshold' => '1'],
@@ -4535,7 +3609,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with threshold and aggregation function sum',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Thresholds' => [
 								['color' => 'D32F2F', 'threshold' => '1.11'],
@@ -4555,7 +3628,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with threshold and aggregation function first',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Thresholds' => [
 								['color' => 'D32F2F', 'threshold' => '0'],
@@ -4575,7 +3647,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with threshold and aggregation function last',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Thresholds' => [
 								['color' => 'D32F2F', 'threshold' => '-1.00'],
@@ -4587,17 +3658,73 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'value' => '0'
 				]
 			],
-			// Non-numeric (Log) item with data and aggregation function last.
+			// Non-numeric (Log) item with data and aggregation function min.
 			[
 				[
 					'column_fields' => [
 						[
-							'Name' => 'Thresholds and non-nmeric (Log) item with aggregation function last',
+							'Name' => 'Thresholds and non-nmeric (Log) item with aggregation function min',
 							'Item name' => 'Item with type of information - Log',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'last',
-							'Highlights' => [
-								['color' => 'DDAAFF', 'regexp' => '0']
+							'Aggregation function' => 'min',
+							'Thresholds' => [
+								['color' => 'DDAAFF', 'threshold' => '0']
+							]
+						]
+					],
+					'value' => 'test',
+					'expected_color' => '000000',
+					'opacity' => 'transparent'
+				]
+			],
+			// Non-numeric (Character) item with data and aggregation function max.
+			[
+				[
+					'column_fields' => [
+						[
+							'Name' => 'Thresholds and non-nmeric (Character) item with aggregation function max',
+							'Item name' => 'Item with type of information - Character',
+							'Aggregation function' => 'max',
+							'Thresholds' => [
+								['color' => 'D32F2F', 'threshold' => '-1'],
+								['color' => '8BC34A', 'threshold' => '0']
+							]
+						]
+					],
+					'value' => 'test',
+					'expected_color' => '000000',
+					'opacity' => 'transparent'
+				]
+			],
+			// Non-numeric (Text) item with data and aggregation function avg.
+			[
+				[
+					'column_fields' => [
+						[
+							'Name' => 'Thresholds and non-nmeric (Text) item with aggregation function avg',
+							'Item name' => 'Item with type of information - Text',
+							'Aggregation function' => 'avg',
+							'Thresholds' => [
+								['color' => 'D1C4E9', 'threshold' => '1'],
+								['color' => '80CBC4', 'threshold' => '2']
+							]
+						]
+					],
+					'value' => 'test',
+					'expected_color' => '000000',
+					'opacity' => 'transparent'
+				]
+			],
+			// Non-numeric (Log) item with data and aggregation function sum.
+			[
+				[
+					'column_fields' => [
+						[
+							'Name' => 'Thresholds and non-nmeric (Log) item with aggregation function sum',
+							'Item name' => 'Item with type of information - Log',
+							'Aggregation function' => 'sum',
+							'Thresholds' => [
+								['color' => 'D1C4E9', 'threshold' => '1'],
+								['color' => '80CBC4', 'threshold' => '2']
 							]
 						]
 					],
@@ -4613,11 +3740,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Thresholds and non-nmeric (Character) item with aggregation function first',
 							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
-							'Highlights' => [
-								['color' => 'D32F2F', 'regexp' => '-1'],
-								['color' => '8BC34A', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => 'D1C4E9', 'threshold' => '0']
 							]
 						]
 					],
@@ -4633,69 +3758,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Thresholds and non-nmeric (Text) item with aggregation function last',
 							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '1'],
-								['color' => '80CBC4', 'regexp' => '2']
-							]
-						]
-					],
-					'value' => 'test',
-					'expected_color' => '000000',
-					'opacity' => 'transparent'
-				]
-			],
-			// Non-numeric (Log) item with data and aggregation function first.
-			[
-				[
-					'column_fields' => [
-						[
-							'Name' => 'Thresholds and non-nmeric (Log) item with aggregation function first',
-							'Item name' => 'Item with type of information - Log',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'first', //'sum' is not available for text elements, changed to 'first'
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '1'],
-								['color' => '80CBC4', 'regexp' => '2']
-							]
-						]
-					],
-					'value' => 'test',
-					'expected_color' => '000000',
-					'opacity' => 'transparent'
-				]
-			],
-			// Non-numeric (Character) item with data and aggregation function first.
-			[
-				[
-					'column_fields' => [
-						[
-							'Name' => 'Thresholds and non-nmeric (Character) item with aggregation function first',
-							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'first',
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '0']
-							]
-						]
-					],
-					'value' => 'test',
-					'expected_color' => '000000',
-					'opacity' => 'transparent'
-				]
-			],
-			// Non-numeric (Text) item with data and aggregation function last.
-			[
-				[
-					'column_fields' => [
-						[
-							'Name' => 'Thresholds and non-nmeric (Text) item with aggregation function last',
-							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
-							'Aggregation function' => 'last',
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => 'D1C4E9', 'threshold' => '0']
 							]
 						]
 					],
@@ -4711,8 +3776,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Thresholds and non-nmeric (Log) item with aggregation function not used',
 							'Item name' => 'Item with type of information - Log',
-							'Highlights' => [
-								['color' => 'D1C4E9', 'regexp' => '0']
+							'Thresholds' => [
+								['color' => 'D1C4E9', 'threshold' => '0']
 							]
 						]
 					],
@@ -4727,20 +3792,18 @@ class testDashboardTopHostsWidget extends testWidgets {
 	/**
 	 * @backup !history, !history_log, !history_str, !history_text, !history_uint
 	 *
-	 * @dataProvider getThresholdHighlightsData
+	 * @dataProvider getThresholdData
 	 */
-	public function testDashboardTopHostsWidget_ThresholdHighlightsColor($data) {
+	public function testDashboardTopHostsWidget_ThresholdColor($data) {
 		$time = strtotime('now');
 		$this->createTopHostsWidget($data, self::$other_dashboardids[self::DASHBOARD_THRESHOLD]);
 		$dashboard = CDashboardElement::find()->one();
 
-		foreach ($data['column_fields'] as $column) {
-			$colors = CTestArrayHelper::get($column, 'Thresholds') ? $column['Thresholds'] : $column['Highlights'];
-
-			foreach ($colors as $color_bar) {
+		foreach ($data['column_fields'] as $fields) {
+			foreach ($fields['Thresholds'] as $threshold) {
 				// Insert item data.
 				if (array_key_exists('value', $data)) {
-					CDataHelper::addItemData(self::$aggregation_itemids[$column['Item name']], $data['value'], $time);
+					CDataHelper::addItemData(self::$aggregation_itemids[$fields['Item name']], $data['value'], $time);
 
 					if (array_key_exists('numeric', $data)) {
 						$data['value']++;
@@ -4753,7 +3816,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 
 				$rgb = (array_key_exists('expected_color', $data))
 					? implode(', ', sscanf($data['expected_color'], "%02x%02x%02x"))
-					: implode(', ', sscanf($color_bar['color'], "%02x%02x%02x"));
+					: implode(', ', sscanf($threshold['color'], "%02x%02x%02x"));
 
 				$opacity = (array_key_exists('opacity', $data)) ? '0' : '1';
 				$this->assertEquals('rgba('.$rgb.', '.$opacity.')', $dashboard->getWidget(self::DEFAULT_WIDGET_NAME)
@@ -4777,14 +3840,12 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Min',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom'
 						],
 						[
 							'Name' => 'Max',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2h',
@@ -4793,7 +3854,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Avg',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-7d',
@@ -4802,7 +3862,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Avg 2',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-4d',
@@ -4811,7 +3870,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Count',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-5h-30m',
@@ -4820,7 +3878,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Sum',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-360m',
@@ -4829,7 +3886,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'First',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h-30m',
@@ -4838,7 +3894,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Last',
 							'Item name' => 'Value mapping',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h-20m-600s',
@@ -4956,7 +4011,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'Numeric (unsigned)',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
 							'Decimal places' => '9',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom'
 						],
@@ -4964,7 +4018,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Name' => 'Numeric (float)',
 							'Item name' => 'Item with type of information - numeric (float)',
 							'Decimal places' => '3',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-3h',
@@ -5019,7 +4072,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) with avg',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-30m',
@@ -5063,7 +4115,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Units should not appear',
 							'Item name' => 'Item with units',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h-20m-30s',
@@ -5097,7 +4148,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Units should appear',
 							'Item name' => 'Item with units',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h-20m-30s',
@@ -5131,7 +4181,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'First',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-30d',
@@ -5180,7 +4229,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Last',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Time period' => 'Custom',
 							'id:time_period_from' => '{date} 00:00:00',
@@ -5225,7 +4273,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Text) item with aggregation function count',
 							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2y-1M-2w-1d-10h-30m-20s',
@@ -5256,7 +4303,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					],
 					'result' => [
 						[
-							'Non-numeric (Text) item with aggregation function count' => '4'
+							'Non-numeric (Text) item with aggregation function count' => '4.00'
 						]
 					]
 				]
@@ -5268,10 +4315,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'no_data_found' => true,
 					'column_fields' => [
 						[
-							'Name' => 'Log item with aggregation function min',
+							'Name' => 'log item with aggregation function min',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min', // only numeric items will be displayed.
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2y',
@@ -5280,8 +4325,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Character item with aggregation function max',
 							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max', // only numeric items will be displayed.
 							'Time period' => 'Custom',
 							'id:time_period_from' => '2023-12-12 00:00:00',
@@ -5290,8 +4333,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Text item with aggregation function avg',
 							'Item name' => 'Item with type of information - Text',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg', // only numeric items will be displayed.
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1d',
@@ -5300,8 +4341,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Log item with aggregation function sum',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum', // only numeric items will be displayed.
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1d',
@@ -5350,7 +4389,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Character) item with aggregation function first',
 							'Item name' => 'Item with type of information - Character',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1d',
@@ -5389,7 +4427,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Non-numeric (Text) item with aggregation function last',
 							'Item name' => 'Item with type of information - Text',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1d',
@@ -5428,7 +4465,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with trends and aggregation function avg',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h',
@@ -5477,7 +4513,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with trends and aggregation function min',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2h',
@@ -5538,7 +4573,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with trends and aggregation function max',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-3h',
@@ -5587,7 +4621,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with trends and aggregation function count',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h',
@@ -5636,7 +4669,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with trends and aggregation function sum',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2d',
@@ -5685,7 +4717,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (unsigned) item with trends and aggregation function first',
 							'Item name' => 'Item with type of information - numeric (unsigned)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2w',
@@ -5734,7 +4765,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Numeric (float) item with trends and aggregation function last',
 							'Item name' => 'Item with type of information - numeric (float)',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1w',
@@ -5784,11 +4814,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Min',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2h',
@@ -5797,11 +4825,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Max',
 							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1w',
@@ -5810,11 +4836,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Avg',
 							'Item name' => 'Item with type of information - Text',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom',
 							'id:time_period_from' => '2023-12-12 00:00:00',
@@ -5823,11 +4847,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Sum',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1h-30m',
@@ -5836,11 +4858,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'First',
 							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-30m',
@@ -5849,11 +4869,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Last',
 							'Item name' => 'Item with type of information - Text',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2d',
@@ -5862,7 +4880,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Not used',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10'
@@ -5910,11 +4927,9 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Count Log',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-2h',
@@ -5923,7 +4938,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Count Character',
 							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
@@ -5931,7 +4945,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '0'],
 								['color' => 'BFFF00', 'threshold' => '0.5']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => 'now-1w',
@@ -5940,7 +4953,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Count Text',
 							'Item name' => 'Item with type of information - Text',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
@@ -5948,7 +4960,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '0'],
 								['color' => 'D1C4E9', 'threshold' => '1']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom',
 							'id:time_period_from' => '2023-12-12 00:00:00',
@@ -5983,17 +4994,14 @@ class testDashboardTopHostsWidget extends testWidgets {
 						[
 							'Name' => 'Count Log',
 							'Item name' => 'Item with type of information - Log',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count'
 						],
 						[
 							'Name' => 'Count Character',
 							'Item name' => 'Item with type of information - Character',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '-1',
 							'Max' => '1',
@@ -6001,13 +5009,11 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => 'BFFF00', 'threshold' => '0'],
 								['color' => '4000FF', 'threshold' => '1']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count'
 						],
 						[
 							'Name' => 'Count Text',
 							'Item name' => 'Item with type of information - Text',
-							'Display item value as' => 'Numeric',
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
@@ -6015,7 +5021,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '0'],
 								['color' => 'D1C4E9', 'threshold' => '1']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count'
 						]
 					],
@@ -6026,7 +5031,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 			[
 				[
 					'widget_name' => 'Display data for numeric items as bar indicators',
-					'no_data_found' => true,
 					'column_fields' => [
 						[
 							'Name' => 'Min',
@@ -6034,7 +5038,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min'
 						],
 						[
@@ -6043,7 +5046,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '-1',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max'
 						],
 						[
@@ -6052,7 +5054,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg'
 						],
 						[
@@ -6061,7 +5062,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum'
 						],
 						[
@@ -6070,7 +5070,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '1',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first'
 						],
 						[
@@ -6083,8 +5082,17 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '0'],
 								['color' => 'D1C4E9', 'threshold' => '1']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last'
+						]
+					],
+					'result' => [
+						[
+							'Min' => '',
+							'Max' => '',
+							'Avg' => '',
+							'Sum' => '',
+							'First' => '',
+							'Last' => ''
 						]
 					]
 				]
@@ -6103,7 +5111,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Thresholds' => [
 								['color' => 'FFF9C4', 'threshold' => '-1']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'min',
 							'Time period' => 'Custom'
 						],
@@ -6113,7 +5120,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Bar', // With this setting only numeric data will be displayed.
 							'Min' => '-1.00',
 							'Max' => '10.00',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'max',
 							'Time period' => 'Custom'
 						],
@@ -6123,7 +5129,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'avg',
 							'Time period' => 'Custom'
 						],
@@ -6137,7 +5142,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '1.00'],
 								['color' => 'D1C4E9', 'threshold' => '5.00']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'count',
 							'Time period' => 'Custom'
 						]
@@ -6178,7 +5182,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 							'Display' => 'Indicators', // With this setting only numeric data will be displayed.
 							'Min' => '0',
 							'Max' => '10',
-							'Advanced configuration' => true,
 							'Aggregation function' => 'sum'
 						],
 						[
@@ -6191,7 +5194,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '-1.11'],
 								['color' => 'D1C4E9', 'threshold' => '1.11']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'first'
 						],
 						[
@@ -6204,7 +5206,6 @@ class testDashboardTopHostsWidget extends testWidgets {
 								['color' => '4000FF', 'threshold' => '0'],
 								['color' => 'D1C4E9', 'threshold' => '1']
 							],
-							'Advanced configuration' => true,
 							'Aggregation function' => 'last'
 						]
 					],
@@ -6280,8 +5281,10 @@ class testDashboardTopHostsWidget extends testWidgets {
 	protected function createTopHostsWidget($data, $dashboardid, $widget_name = null) {
 		$this->page->login()->open('zabbix.php?action=dashboard.view&dashboardid='.$dashboardid);
 		$dashboard = CDashboardElement::find()->one();
-		$fields = array_key_exists('main_fields', $data) ? $data['main_fields'] : ['Name' => $widget_name];
-		$form = $this->openWidgetAndFill($dashboard, 'Top hosts', $fields);
+		if ($widget_name !== null) {
+			$data['main_fields'] = ['Name' => $widget_name];
+		}
+		$form = $this->openWidgetAndFill($dashboard, 'Top hosts', CTestArrayHelper::get($data, 'main_fields', []));
 
 		// Fill Tags.
 		if (array_key_exists('Tags', $data)) {
@@ -6351,8 +5354,8 @@ class testDashboardTopHostsWidget extends testWidgets {
 	 * Test function for assuring that binary items are not available in Top hosts widget.
 	 */
 	public function testDashboardTopHostsWidget_CheckAvailableItems() {
-		$this->checkAvailableItems('zabbix.php?action=dashboard.view&dashboardid='.
-				self::$dashboardids[self::DASHBOARD_CREATE], self::DEFAULT_WIDGET_NAME
+		$this->checkAvailableItems('zabbix.php?action=dashboard.view&dashboardid='
+				.self::$dashboardids[self::DASHBOARD_CREATE], self::DEFAULT_WIDGET_NAME
 		);
 	}
 
@@ -6410,7 +5413,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'headers' => ['Item']
 				]
 			],
-			// #2 Filtered so that widget shows No data.
+			// #2 Filtered so that widget shows empty lines.
 			[
 				[
 					'main_fields' => [
@@ -6425,7 +5428,10 @@ class testDashboardTopHostsWidget extends testWidgets {
 							]
 						]
 					],
-					'result' => [],
+					'result' => [
+						['Item2' => ''],
+						['Item2' => '']
+					],
 					'headers' => ['Item2']
 				]
 			],
@@ -6526,7 +5532,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 					'result' => [
 						[
 							'Host name' => 'HostB',
-							'Text: Macro in host' => 'HostB', // Resolved global macro.
+							'Text: Macro in host' => 'HostB',  // Resolved global macro.
 							'{#LLD_MACRO}' => '1.00',
 							'{HOST.HOST}' => '1.00',
 							'{$USERMACRO}' => '',
@@ -6656,7 +5662,7 @@ class testDashboardTopHostsWidget extends testWidgets {
 			foreach ($data['check_maintenance'] as $host => $hint_text) {
 				$this->query('xpath://td/a[text()='.CXPathHelper::escapeQuotes($host).
 						']/..//button[contains(@class,"wrench")]')->waitUntilClickable()->one()->click();
-				$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->waitUntilPresent();
+				$hint = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilPresent();
 				$this->assertEquals($hint_text, $hint->one()->getText());
 				$hint->one()->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
 				$hint->waitUntilNotPresent();

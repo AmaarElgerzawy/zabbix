@@ -17,18 +17,9 @@
 require_once __DIR__ . '/../../include/CWebTest.php';
 
 /**
- * @backup settings
+ * @backup config
  */
 class testFormAdministrationGeneralAutoregistration extends CWebTest {
-
-	/**
-	 * Attach MessageBehavior to the test.
-	 *
-	 * @return array
-	 */
-	public function getBehaviors() {
-		return [CMessageBehavior::class];
-	}
 
 	/**
 	 * Check the default state of page elements, when first time open Autoregistration.
@@ -90,7 +81,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'User' => 'Admin',
 						'Resource' => 'Autoregistration',
 						'Action' => 'Update',
-						'ID' => 0,
+						'ID' => 1,
 						'Details' => [
 							'Details',
 							'autoregistration.tls_accept: 1 => 2',
@@ -114,7 +105,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'User' => 'Admin',
 						'Resource' => 'Autoregistration',
 						'Action' => 'Update',
-						'ID' => 0,
+						'ID' => 1,
 						'Details' => ['autoregistration.tls_accept: 2 => 3']
 					]
 				]
@@ -129,7 +120,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'User' => 'Admin',
 						'Resource' => 'Autoregistration',
 						'Action' => 'Update',
-						'ID' => 0,
+						'ID' => 1,
 						'Details' => [
 							'Details',
 							'autoregistration.tls_accept: 3 => 1',
@@ -148,8 +139,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 
 	/**
 	 * @dataProvider getAuditReportData
-	 *
-	 * @backupOnce settings
+	 * @backupOnce config
 	 *
 	 * Check record on Audit report page, after updating autoregistration.
 	 */
@@ -206,7 +196,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 				[
 					'uncheck_all' => true,
 					'fields' => [],
-					'error' => ['id:tls_in_none' => 'At least one encryption level must be selected.']
+					'error' => 'Incorrect value "0" for "tls_accept" field.'
 				]
 			],
 			// Autoregistration with empty PSK values.
@@ -215,10 +205,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 					'fields' => [
 						'Encryption level' => 'PSK'
 					],
-					'error' => [
-						'PSK identity' => 'This field cannot be empty.',
-						'PSK' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/tls_psk_identity": cannot be empty.'
 				]
 			],
 			[
@@ -226,10 +213,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 					'fields' => [
 						'Encryption level' => ['No encryption', 'PSK']
 					],
-					'error' => [
-						'PSK identity' => 'This field cannot be empty.',
-						'PSK' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/tls_psk_identity": cannot be empty.'
 				]
 			],
 			[
@@ -238,7 +222,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'Encryption level' => 'PSK',
 						'PSK' => '21df83bf21bf0be663090bb8d4128558ab9b95fba66a6dbf834f8b91ae5e08ae'
 					],
-					'error' => ['PSK identity' => 'This field cannot be empty.']
+					'error' => 'Invalid parameter "/tls_psk_identity": cannot be empty.'
 				]
 			],
 			[
@@ -247,26 +231,27 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'Encryption level' => ['No encryption', 'PSK'],
 						'PSK' => '21df83bf21bf0be663090bb8d4128558ab9b95fba66a6dbf834f8b91ae5e08ae'
 					],
-					'error' => ['PSK identity' => 'This field cannot be empty.']
+					'error' => 'Invalid parameter "/tls_psk_identity": cannot be empty.'
 				]
 			],
-			[
-				[
-					'fields' => [
-						'Encryption level' => ['No encryption', 'PSK'],
-						'PSK identity' => ' ',
-						'PSK' => '21df83bf21bf0be663090bb8d4128558ab9b95fba66a6dbf834f8b91ae5e08ae'
-					],
-					'error' => ['PSK identity' => 'This field cannot be empty.']
-				]
-			],
+//			TODO: wait fix ZBX-16742
+//			[
+//				[
+//					'fields' => [
+//						'Encryption level' => ['No encryption', 'PSK'],
+//						'PSK identity' => ' ',
+//						'PSK' => '21df83bf21bf0be663090bb8d4128558ab9b95fba66a6dbf834f8b91ae5e08ae'
+//					],
+//					'error' => 'Invalid parameter "/tls_psk_identity": cannot be empty.'
+//				]
+//			],
 			[
 				[
 					'fields' => [
 						'Encryption level' => 'PSK',
 						'PSK identity' => 'PSK001'
 					],
-					'error' => ['PSK' => 'This field cannot be empty.']
+					'error' => 'Invalid parameter "/tls_psk": cannot be empty.'
 				]
 			],
 			[
@@ -275,7 +260,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'Encryption level' => ['No encryption', 'PSK'],
 						'PSK identity' => 'PSK001'
 					],
-					'error' => ['PSK' => 'This field cannot be empty.']
+					'error' => 'Invalid parameter "/tls_psk": cannot be empty.'
 				]
 			],
 			// Check PSK field validation.
@@ -286,7 +271,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'PSK identity' => 'PSK001',
 						'PSK' => 'a'
 					],
-					'error' => ['PSK' => 'PSK must be at least 32 characters long.']
+					'error' => 'Invalid parameter "/tls_psk": minimum length is 32 characters.'
 				]
 			],
 			[
@@ -296,7 +281,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 						'PSK identity' => 'PSK001',
 						'PSK' => '1234567891234567891234567891234Z'
 					],
-					'error' => ['PSK' => 'PSK must contain only hexadecimal characters.']
+					'error' => 'Invalid parameter "/tls_psk": an even number of hexadecimal characters is expected.'
 				]
 			]
 		];
@@ -304,7 +289,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 
 	/**
 	 * @dataProvider getAutoregistrationValidationData
-	 * @backupOnce settings
+	 * @backupOnce config
 	 *
 	 * Check autoregistration validation on first update.
 	 */
@@ -319,9 +304,9 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 	 * @param boolean $change  Change existing values of PSK.
 	 */
 	private function executeValidation($data, $change = false) {
-		$sql_settings = 'SELECT * FROM settings';
+		$sql_config = 'SELECT * FROM config';
 		$sql_autoreg = 'SELECT * FROM config_autoreg_tls';
-		$old_settings_hash = CDBHelper::getHash($sql_settings);
+		$old_config_hash = CDBHelper::getHash($sql_config);
 		$old_autoreg_hash = CDBHelper::getHash($sql_autoreg);
 
 		$this->page->login()->open('zabbix.php?action=autoreg.edit');
@@ -336,10 +321,12 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 		$form->submit();
 
 		// Check the result in frontend.
-		$this->assertInlineError($form, $data['error']);
-
+		$message = CMessageElement::find()->waitUntilVisible()->one();
+		$this->assertTrue($message->isBad());
+		$this->assertEquals('Cannot update configuration', $message->getTitle());
+		$this->assertTrue($message->hasLine($data['error']));
 		// Check that DB entries aren't changed.
-		$this->assertEquals($old_settings_hash, CDBHelper::getHash($sql_settings));
+		$this->assertEquals($old_config_hash, CDBHelper::getHash($sql_config));
 		$this->assertEquals($old_autoreg_hash, CDBHelper::getHash($sql_autoreg));
 	}
 
@@ -347,20 +334,23 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 	 * Successfully update autoregistration.
 	 */
 	private function executeUpdate($data) {
-		$tls_accept_sql = 'SELECT value_int FROM settings WHERE name=\'autoreg_tls_accept\'';
 		$this->page->login()->open('zabbix.php?action=autoreg.edit');
 		$form = $this->query('id:autoreg-form')->asForm()->one();
 
 		// Modify existing PSK values.
 		if (array_key_exists('change_psk', $data)) {
-			$form->query('button:Change PSK')->one()->click()->waitUntilNotVisible();
+			$form->query('button:Change PSK')->one()->click()->waitUntilStalled();
 			// Check that PSK values are empty.
 			$this->assertEquals('', $form->getField('PSK identity')->getValue());
 			$this->assertEquals('', $form->getField('PSK')->getValue());
 		}
 		$form->fill($data['fields']);
 		$form->submit();
-		$this->assertMessage(TEST_GOOD, 'Configuration updated');
+
+		$message = CMessageElement::find()->waitUntilVisible()->one();
+		$this->assertTrue($message->isGood());
+		$this->assertEquals('Configuration updated', $message->getTitle());
+
 		$form->invalidate();
 
 		// Check selected encryption level.
@@ -370,10 +360,10 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 		if (in_array('No encryption', $data['fields']['Encryption level']) && count($data['fields']['Encryption level']) === 1) {
 			$this->assertFalse($form->query('id:tls_psk_identity')->one()->isDisplayed());
 			$this->assertFalse($form->query('id:tls_psk')->one()->isDisplayed());
-			$this->assertFalse($form->query('button:Change PSK')->one()->isDisplayed());
+			$this->assertFalse($form->query('button:Change PSK')->one(false)->isValid());
 
 			// Check encryption level and empty PSK values in DB.
-			$this->assertEquals(HOST_ENCRYPTION_NONE, CDBHelper::getValue($tls_accept_sql));
+			$this->assertEquals(HOST_ENCRYPTION_NONE, CDBHelper::getValue('SELECT autoreg_tls_accept FROM config'));
 			$tls_bd = CDBHelper::getRow('SELECT * FROM config_autoreg_tls WHERE autoreg_tlsid=1');
 			$this->assertEquals('', $tls_bd['tls_psk_identity']);
 			$this->assertEquals('', $tls_bd['tls_psk']);
@@ -381,17 +371,17 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 		// Check the results, if selected PSK.
 		else {
 			$this->assertTrue($form->query('button:Change PSK')->one()->isDisplayed());
-			$this->assertFalse($form->query('id:tls_psk_identity')->one()->isDisplayed());
-			$this->assertFalse($form->query('id:tls_psk')->one()->isDisplayed());
+			$this->assertFalse($form->query('id:tls_psk_identity')->one(false)->isValid());
+			$this->assertFalse($form->query('id:tls_psk')->one(false)->isValid());
 
 			// Check encryption level in DB.
 			if (count($data['fields']['Encryption level']) === 1) {
 				// Only PSK was selected.
-				$this->assertEquals(HOST_ENCRYPTION_PSK, CDBHelper::getValue($tls_accept_sql));
+				$this->assertEquals(HOST_ENCRYPTION_PSK, CDBHelper::getValue('SELECT autoreg_tls_accept FROM config'));
 			}
 			else {
 				// PSK and "No encryption" levels were selected.
-				$this->assertEquals((HOST_ENCRYPTION_PSK|HOST_ENCRYPTION_NONE), CDBHelper::getValue($tls_accept_sql));
+				$this->assertEquals((HOST_ENCRYPTION_PSK|HOST_ENCRYPTION_NONE), CDBHelper::getValue('SELECT autoreg_tls_accept FROM config'));
 			}
 		}
 	}
@@ -431,7 +421,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 
 	/**
 	 * @dataProvider getAutoregistrationUpdateData
-	 * @backup settings
+	 * @backup config
 	 *
 	 * First time update Autoregistration data.
 	 */
@@ -469,7 +459,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 	/**
 	 * @dataProvider getAutoregistrationValidationData
 	 * @depends testFormAdministrationGeneralAutoregistration_AddPskEncryption
-	 * @backupOnce settings
+	 * @backupOnce config
 	 *
 	 * Check autoregistration validation, when change PSK values.
 	 */
@@ -523,7 +513,7 @@ class testFormAdministrationGeneralAutoregistration extends CWebTest {
 	/**
 	 * @dataProvider getAutoregistrationChangeData
 	 * @depends testFormAdministrationGeneralAutoregistration_AddPskEncryption
-	 * @backup settings
+	 * @backup config
 	 *
 	 * Change autoregistration data.
 	 */

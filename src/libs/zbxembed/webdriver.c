@@ -13,15 +13,14 @@
 **/
 
 #include "webdriver.h"
-#include "browser_perf.h"
+#include "zbxcommon.h"
 #include "zbxjson.h"
-
-#ifdef HAVE_LIBCURL
-
 #include "zbxstr.h"
 #include "zbxtime.h"
+#include "zbxtypes.h"
 #include "zbxcurl.h"
-#include "zbxnum.h"
+
+#ifdef HAVE_LIBCURL
 
 #define WEBDRIVER_INVALID_SESSIONID_ERROR	"invalid session id"
 #define WEBDRIVER_ELEMENT_ID			"element-6066-11e4-a52e-4f735466cecf"

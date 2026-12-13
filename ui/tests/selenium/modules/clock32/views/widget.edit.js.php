@@ -18,10 +18,10 @@ use Modules\Clock2\Widget;
 
 ?>
 
-window.widget_form = new class extends CWidgetForm {
+window.widget_clock_form = new class {
 
 	init() {
-		this._form = this.getForm();
+		this._form = document.getElementById('widget-dialogue-form');
 		this._time_type = document.getElementById('time_type');
 		this._clock_type = document.getElementById('clock_type');
 
@@ -29,8 +29,16 @@ window.widget_form = new class extends CWidgetForm {
 		this._show_time = document.getElementById('show_2');
 		this._show_tzone = document.getElementById('show_3');
 
+		for (const colorpicker of this._form.querySelectorAll('.<?= ZBX_STYLE_COLOR_PICKER ?> input')) {
+			$(colorpicker).colorpicker({
+				appendTo: '.overlay-dialogue-body',
+				use_default: true,
+				onUpdate: window.setIndicatorColor
+			});
+		}
+
 		this._time_type.addEventListener('change', () => {
-			this.reload();
+			ZABBIX.Dashboard.reloadWidgetProperties();
 			this.updateForm();
 		});
 
@@ -43,7 +51,6 @@ window.widget_form = new class extends CWidgetForm {
 		}
 
 		this.updateForm();
-		this.ready();
 	}
 
 	updateForm() {

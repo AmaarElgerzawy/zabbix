@@ -21,14 +21,11 @@
  * @var array $data
  */
 
-$form = new CWidgetFormView($data);
+$form = (new CWidgetFormView($data));
 
 $form
 	->addField(
 		new CWidgetFieldSelectView($data['fields']['time_type'])
-	)
-	->addField(
-		(new CWidgetFieldTimeZoneView($data['fields']['tzone_timezone']))->addRowClass('field-tzone-timezone')
 	)
 	->addField(
 		(new CWidgetFieldMultiSelectItemView($data['fields']['itemid']))
@@ -37,8 +34,7 @@ $form
 				ITEM_VALUE_TYPE_STR,
 				ITEM_VALUE_TYPE_LOG,
 				ITEM_VALUE_TYPE_UINT64,
-				ITEM_VALUE_TYPE_TEXT,
-				ITEM_VALUE_TYPE_JSON
+				ITEM_VALUE_TYPE_TEXT
 			])
 			->addRowClass('js-row-itemid')
 	)
@@ -65,7 +61,7 @@ $form
 			->addClass('js-fieldset-adv-conf')
 	)
 	->includeJsFile('widget.edit.js.php')
-	->initFormJs('widget_form.init();')
+	->addJavaScript('widget_clock_form.init();')
 	->show();
 
 function getDateFieldsGroupView(array $fields): CWidgetFieldsGroupView {
@@ -101,6 +97,9 @@ function getTimeZoneFieldsGroupView(array $fields): CWidgetFieldsGroupView {
 		)
 		->addField(
 			(new CWidgetFieldColorView($fields['tzone_color']))->addLabelClass('offset-3')
+		)
+		->addField(
+			(new CWidgetFieldTimeZoneView($fields['tzone_timezone']))->addRowClass('field-tzone-timezone')
 		)
 		->addField(
 			(new CWidgetFieldRadioButtonListView($fields['tzone_format']))->addRowClass('field-tzone-format')

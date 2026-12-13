@@ -17,79 +17,43 @@
 class CControllerTriggerUpdate extends CController {
 
 	protected function init(): void {
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
 	}
 
-	public static function getValidationRules(): array {
-		return ['object', 'fields' => [
-			'triggerid' => ['db triggers.triggerid', 'required'],
-			'name' => ['db triggers.description', 'required', 'not_empty'],
-			'event_name' => ['db triggers.event_name', 'use' => [CEventNameValidator::class]],
-			'opdata' => ['db triggers.opdata'],
-			'priority' => ['db triggers.priority', 'required', 'in' => [TRIGGER_SEVERITY_NOT_CLASSIFIED,
-				TRIGGER_SEVERITY_INFORMATION, TRIGGER_SEVERITY_WARNING, TRIGGER_SEVERITY_AVERAGE, TRIGGER_SEVERITY_HIGH,
-				TRIGGER_SEVERITY_DISASTER
-			]],
-			'expression' => ['string', 'required', 'not_empty',
-				'use' => [CTriggerExpressionParser::class, ['usermacros' => true, 'lldmacros' => false]]
-			],
-			'recovery_mode' => ['db triggers.recovery_mode', 'in' => [ZBX_RECOVERY_MODE_EXPRESSION,
-				ZBX_RECOVERY_MODE_RECOVERY_EXPRESSION, ZBX_RECOVERY_MODE_NONE
-			]],
-			'recovery_expression' => ['string', 'required', 'not_empty',
-				'use' => [CTriggerExpressionParser::class, ['usermacros' => true, 'lldmacros' => false]],
-				'when' => [
-					['recovery_mode', 'in' => [ZBX_RECOVERY_MODE_RECOVERY_EXPRESSION]]
-				]
-			],
-			'type' => ['db triggers.type', 'in' => [TRIGGER_MULT_EVENT_DISABLED, TRIGGER_MULT_EVENT_ENABLED]],
-			'correlation_mode' => ['db triggers.correlation_mode', 'in' => [ZBX_TRIGGER_CORRELATION_NONE,
-				ZBX_TRIGGER_CORRELATION_TAG
-			]],
-			'correlation_tag' => ['db triggers.correlation_tag', 'required', 'not_empty', 'when' => [
-				['correlation_mode', 'in' => [ZBX_TRIGGER_CORRELATION_TAG]]
-			]],
-			'manual_close' => ['db triggers.manual_close', 'in' => [ZBX_TRIGGER_MANUAL_CLOSE_NOT_ALLOWED,
-				ZBX_TRIGGER_MANUAL_CLOSE_ALLOWED
-			]],
-			'url_name' => ['db triggers.url_name'],
-			'url' => ['db triggers.url', 'use' => [CUrlValidator::class, [
-				'user_macro' => true,
-				'schemes' => CSettingsHelper::getAllowedUriSchemes()
-			]]],
-			'description' => ['db triggers.comments'],
-			'status' => ['db triggers.status', 'in' => [TRIGGER_STATUS_ENABLED, TRIGGER_STATUS_DISABLED]],
-			'tags' => ['objects', 'uniq' => ['tag', 'value'],
-				'messages' => ['uniq' => _('Tag name and value combination is not unique.')],
-				'fields' => [
-					'value' => ['db trigger_tag.value'],
-					'tag' => [
-						['db trigger_tag.tag'],
-						['db trigger_tag.tag', 'required', 'not_empty', 'when' => ['value', 'not_empty']]
-					]
-				]
-			],
-			'dependencies' => ['array', 'field' => ['db triggers.triggerid']],
-			'hostid' => ['db hosts.hostid'],
-			'context' => ['string', 'in' => ['host', 'template']]
-		]];
-	}
-
 	protected function checkInput(): bool {
-		$ret = $this->validateInput(self::getValidationRules());
+		$fields = [
+			'triggerid' =>				'fatal|required|db triggers.triggerid',
+			'name' =>					'required|db triggers.description|not_empty',
+			'event_name' =>				'db triggers.event_name',
+			'opdata' =>					'db triggers.opdata',
+			'priority' =>				'required|db triggers.priority|in 0,1,2,3,4,5',
+			'expression' =>				'required|string|not_empty',
+			'recovery_mode' =>			'db triggers.recovery_mode|in '.implode(',', [ZBX_RECOVERY_MODE_EXPRESSION, ZBX_RECOVERY_MODE_RECOVERY_EXPRESSION, ZBX_RECOVERY_MODE_NONE]),
+			'recovery_expression' =>	'string',
+			'type' =>					'db triggers.type|in 0,1',
+			'correlation_mode' =>		'db triggers.correlation_mode|in '.implode(',', [ZBX_TRIGGER_CORRELATION_NONE, ZBX_TRIGGER_CORRELATION_TAG]),
+			'correlation_tag' =>		'db triggers.correlation_tag',
+			'manual_close' =>			'db triggers.manual_close|in '.implode(',',[ZBX_TRIGGER_MANUAL_CLOSE_NOT_ALLOWED, ZBX_TRIGGER_MANUAL_CLOSE_ALLOWED]),
+			'url_name' =>				'required|db triggers.url_name',
+			'url' =>					'required|db triggers.url',
+			'description' =>			'required|db triggers.comments',
+			'status' =>					'db triggers.status|in '.TRIGGER_STATUS_ENABLED,
+			'tags' =>					'array',
+			'dependencies' =>			'array',
+			'hostid' =>					'db hosts.hostid',
+			'context' =>				'in '.implode(',', ['host', 'template'])
+		];
+
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$form_errors = $this->getValidationError();
-			$response = $form_errors
-				? ['form_errors' => $form_errors]
-				: ['error' => [
-					'title' => _('Cannot update trigger'),
-					'messages' => array_column(get_and_clear_messages(), 'message')
-				]];
-
 			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode($response)])
+				(new CControllerResponseData(['main_block' => json_encode([
+					'error' => [
+						'title' => _('Cannot update trigger'),
+						'messages' => array_column(get_and_clear_messages(), 'message')
+					]
+				])]))->disableView()
 			);
 		}
 
@@ -113,67 +77,40 @@ class CControllerTriggerUpdate extends CController {
 			'triggerids' => $this->getInput('triggerid')
 		]);
 
-		$db_trigger = $db_triggers ? reset($db_triggers) : [];
+		$db_trigger = $db_triggers ? reset($db_triggers) : null;
 
 		$trigger = [
 			'triggerid' => $this->getInput('triggerid')
 		];
 
-		if ($db_trigger) {
-			if ($db_trigger['flags'] == ZBX_FLAG_DISCOVERY_NORMAL) {
-				if ($db_trigger['templateid'] == 0) {
-					$trigger += [
-						'description' => $this->getInput('name'),
-						'event_name' => $this->getInput('event_name', ''),
-						'opdata' => $this->getInput('opdata', ''),
-						'expression' => $this->getInput('expression'),
-						'recovery_mode' => $this->getInput('recovery_mode', ZBX_RECOVERY_MODE_EXPRESSION),
-						'manual_close' => $this->getInput('manual_close', ZBX_TRIGGER_MANUAL_CLOSE_NOT_ALLOWED)
-					];
-
-					switch ($trigger['recovery_mode']) {
-						case ZBX_RECOVERY_MODE_RECOVERY_EXPRESSION:
-							$trigger['recovery_expression'] = $this->getInput('recovery_expression', '');
-						// break; is not missing here.
-						case ZBX_RECOVERY_MODE_EXPRESSION:
-							$trigger['correlation_mode'] = $this->getInput('correlation_mode', ZBX_TRIGGER_CORRELATION_NONE);
-
-							if ($trigger['correlation_mode'] == ZBX_TRIGGER_CORRELATION_TAG) {
-								$trigger['correlation_tag'] = $this->getInput('correlation_tag', '');
-							}
-							break;
-					}
-				}
-
+		if ($db_trigger && $db_trigger['flags'] == ZBX_FLAG_DISCOVERY_NORMAL) {
+			if ($db_trigger['templateid'] == 0) {
 				$trigger += [
-					'type' => $this->getInput('type', 0),
-					'dependencies' => zbx_toObject($this->getInput('dependencies', []), 'triggerid')
+					'description' => $this->getInput('name'),
+					'event_name' => $this->getInput('event_name', ''),
+					'opdata' => $this->getInput('opdata', ''),
+					'expression' => $this->getInput('expression'),
+					'recovery_mode' => $this->getInput('recovery_mode', ZBX_RECOVERY_MODE_EXPRESSION),
+					'manual_close' => $this->getInput('manual_close', ZBX_TRIGGER_MANUAL_CLOSE_NOT_ALLOWED)
 				];
 
-				foreach (['url', 'url_name'] as $element) {
-					$input_element = $this->getInput($element);
+				switch ($trigger['recovery_mode']) {
+					case ZBX_RECOVERY_MODE_RECOVERY_EXPRESSION:
+						$trigger['recovery_expression'] = $this->getInput('recovery_expression', '');
+						// break; is not missing here.
+					case ZBX_RECOVERY_MODE_EXPRESSION:
+						$trigger['correlation_mode'] = $this->getInput('correlation_mode', ZBX_TRIGGER_CORRELATION_NONE);
 
-					if ($db_trigger[$element] !== $input_element) {
-						$trigger[$element] = $input_element;
-					}
-				}
-
-				$priority = $this->getInput('priority');
-
-				if ($db_trigger['priority'] != $priority) {
-					$trigger['priority'] = $priority;
-				}
-
-				$description = $this->getInput('description');
-
-				if ($db_trigger['comments'] !== $description) {
-					$trigger['comments'] = $description;
+						if ($trigger['correlation_mode'] == ZBX_TRIGGER_CORRELATION_TAG) {
+							$trigger['correlation_tag'] = $this->getInput('correlation_tag', '');
+						}
+						break;
 				}
 			}
 
 			$tags = $this->getInput('tags', []);
 
-			// Unset empty, discovered by LLD and inherited tags.
+			// Unset empty and inherited tags.
 			foreach ($tags as $key => $tag) {
 				if ($tag['tag'] === '' && $tag['value'] === '') {
 					unset($tags[$key]);
@@ -181,12 +118,34 @@ class CControllerTriggerUpdate extends CController {
 				elseif (array_key_exists('type', $tag) && !($tag['type'] & ZBX_PROPERTY_OWN)) {
 					unset($tags[$key]);
 				}
-				elseif (array_key_exists('automatic', $tag) && $tag['automatic'] == ZBX_TAG_AUTOMATIC) {
-					unset($tags[$key]);
-				}
 				else {
-					unset($tags[$key]['type'], $tags[$key]['automatic']);
+					unset($tags[$key]['type']);
 				}
+			}
+
+			$trigger += [
+				'type' => $this->getInput('type', 0),
+				'dependencies' => zbx_toObject($this->getInput('dependencies', []), 'triggerid')
+			];
+
+			foreach (['url', 'url_name'] as $element) {
+				$input_element = $this->getInput($element);
+
+				if ($db_trigger[$element] !== $input_element) {
+					$trigger[$element] = $input_element;
+				}
+			}
+
+			$priority = $this->getInput('priority');
+
+			if ($db_trigger['priority'] != $priority) {
+				$trigger['priority'] = $priority;
+			}
+
+			$description = $this->getInput('description');
+
+			if ($db_trigger['comments'] !== $description) {
+				$trigger['comments'] = $description;
 			}
 
 			CArrayHelper::sort($db_trigger['tags'], ['tag', 'value']);
@@ -195,12 +154,12 @@ class CControllerTriggerUpdate extends CController {
 			if (array_values($db_trigger['tags']) !== array_values($tags)) {
 				$trigger['tags'] = $tags;
 			}
+		}
 
-			$status = $this->hasInput('status') ? TRIGGER_STATUS_ENABLED : TRIGGER_STATUS_DISABLED;
+		$status = $this->hasInput('status') ? TRIGGER_STATUS_ENABLED : TRIGGER_STATUS_DISABLED;
 
-			if ($db_trigger['status'] != $status) {
-				$trigger['status'] = $status;
-			}
+		if ($db_trigger['status'] != $status) {
+			$trigger['status'] = $status;
 		}
 
 		$result = (bool) API::Trigger()->update($trigger);

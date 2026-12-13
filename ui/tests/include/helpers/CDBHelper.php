@@ -269,8 +269,12 @@ class CDBHelper {
 		$suffix = '_tmp'.count(self::$backups);
 
 		if ($DB['TYPE'] === ZBX_DB_POSTGRESQL) {
-			if (self::$db_extension === null) {
-				self::$db_extension = self::getValue('SELECT value_str FROM settings WHERE name=\'db_extension\'');
+			if (self::$db_extension == null) {
+				$res = DBfetch(DBselect('SELECT db_extension FROM config'));
+
+				if ($res) {
+					self::$db_extension = $res['db_extension'];
+				}
 			}
 
 			if ($DB['PASSWORD'] !== '') {
@@ -291,7 +295,7 @@ class CDBHelper {
 			$cmd .= ' --username='.$DB['USER'].' --format=d --jobs=9 --dbname='.$DB['DATABASE'];
 			$cmd .= ' --table='.implode(' --table=', $tables).' --file='.$file;
 
-			if (self::$db_extension === ZBX_DB_EXTENSION_TIMESCALEDB) {
+			if (self::$db_extension  == ZBX_DB_EXTENSION_TIMESCALEDB) {
 				$cmd .= ' 2>/dev/null';
 			}
 
@@ -368,7 +372,7 @@ class CDBHelper {
 			$cmd .= ' --username='.$DB['USER'].' --format=d --jobs=1 --clean --dbname='.$DB['DATABASE'];
 			$cmd .= ' '.$file;
 
-			if (self::$db_extension === ZBX_DB_EXTENSION_TIMESCALEDB) {
+			if (self::$db_extension  == ZBX_DB_EXTENSION_TIMESCALEDB) {
 				$cmd_tdb = 'psql --username='.$DB['USER'].$server.$port.' --dbname='.$DB['DATABASE'].' --command="SELECT timescaledb_pre_restore();"; ';
 				$cmd_tdb .= $cmd .' 2>/dev/null; ';
 				$cmd_tdb .= 'psql --username='.$DB['USER'].$server.$port.' --dbname='.$DB['DATABASE'].' --command="SELECT timescaledb_post_restore();" ';
@@ -494,44 +498,43 @@ class CDBHelper {
 		return implode(',', $result);
 	}
 
-	// Unused method. It was commented out due to the removal of DB::replace() in ZBXNEXT-10076.
-//	/**
-//	 * Add host groups to user group with these rights.
-//	 *
-//	 * @param string  $usergroup_name    user group name
-//	 * @param string  $hostgroup_name    host group name
-//	 * @param integer $permission        PERM_READ_WRITE / PERM_READ / PERM_DENY / PERM_NONE
-//	 * @param boolean $subgroups         include host subgroups (true) or not (false)
-//	 */
-//	public static function setHostGroupPermissions($usergroup_name, $hostgroup_name, $permission, $subgroups = false) {
-//		$usergroup = DB::find('usrgrp', ['name' => $usergroup_name]);
-//		$hostgroups = DB::find('hstgrp', ['name' => $hostgroup_name]);
-//
-//		if ($usergroup && $hostgroups) {
-//			$usergroup = $usergroup[0];
-//
-//			if ($subgroups) {
-//				$hostgroups = array_merge($hostgroups, DBfetchArray(DBselect(
-//					'SELECT * FROM hstgrp WHERE name LIKE '.zbx_dbstr($hostgroups[0]['name'].'/%')
-//				)));
-//			}
-//
-//			$rights_old = DB::find('rights', [
-//				'groupid' => $usergroup['usrgrpid'],
-//				'id' => array_column($hostgroups, 'groupid')
-//			]);
-//
-//			$rights_new = [];
-//			foreach ($hostgroups as $hostgroup) {
-//				$rights_new[] = [
-//					'groupid' => $usergroup['usrgrpid'],
-//					'permission' => $permission,
-//					'id' => $hostgroup['groupid']
-//				];
-//			}
-//			DB::replace('rights', $rights_old, $rights_new);
-//		}
-//	}
+	/**
+	 * Add host groups to user group with these rights.
+	 *
+	 * @param string  $usergroup_name    user group name
+	 * @param string  $hostgroup_name    host group name
+	 * @param integer $permission        PERM_READ_WRITE / PERM_READ / PERM_DENY / PERM_NONE
+	 * @param boolean $subgroups         include host subgroups (true) or not (false)
+	 */
+	public static function setHostGroupPermissions($usergroup_name, $hostgroup_name, $permission, $subgroups = false) {
+		$usergroup = DB::find('usrgrp', ['name' => $usergroup_name]);
+		$hostgroups = DB::find('hstgrp', ['name' => $hostgroup_name]);
+
+		if ($usergroup && $hostgroups) {
+			$usergroup = $usergroup[0];
+
+			if ($subgroups) {
+				$hostgroups = array_merge($hostgroups, DBfetchArray(DBselect(
+					'SELECT * FROM hstgrp WHERE name LIKE '.zbx_dbstr($hostgroups[0]['name'].'/%')
+				)));
+			}
+
+			$rights_old = DB::find('rights', [
+				'groupid' => $usergroup['usrgrpid'],
+				'id' => array_column($hostgroups, 'groupid')
+			]);
+
+			$rights_new = [];
+			foreach ($hostgroups as $hostgroup) {
+				$rights_new[] = [
+					'groupid' => $usergroup['usrgrpid'],
+					'permission' => $permission,
+					'id' => $hostgroup['groupid']
+				];
+			}
+			DB::replace('rights', $rights_old, $rights_new);
+		}
+	}
 
 	/**
 	 * Create problem or resolved events of trigger.
@@ -583,7 +586,7 @@ class CDBHelper {
 
 					if ($value == TRIGGER_VALUE_TRUE) {
 						DB::insert('problem', [$fields], false);
-						DB::update('trigger_rtdata', [
+						DB::update('triggers', [
 							'values' => [
 								'value' => TRIGGER_VALUE_TRUE,
 								'lastchange' => CTestArrayHelper::get($event_fields, 'clock', $time)
@@ -599,7 +602,7 @@ class CDBHelper {
 						));
 
 						if ($problems) {
-							DB::update('trigger_rtdata', [
+							DB::update('triggers', [
 								'values' => [
 									'value' => TRIGGER_VALUE_FALSE,
 									'lastchange' => CTestArrayHelper::get($event_fields, 'clock', $time)

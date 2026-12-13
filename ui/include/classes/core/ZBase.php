@@ -186,7 +186,6 @@ class ZBase {
 				$this->loadConfigFile();
 				$this->initVault();
 				$this->initDB();
-				$this->initHistoryManager();
 				$this->setServerAddress();
 				$this->authenticateUser();
 
@@ -195,7 +194,8 @@ class ZBase {
 				$this->initComponents();
 				$this->initModuleManager();
 
-				$router = CRouter::getInstance();
+				/** @var CRouter $router */
+				$router = $this->component_registry->get('router');
 				$router->addActions($this->module_manager->getActions());
 
 				$validator = new CNewValidator(['action' => $action_name], ['action' => 'fatal|required|string']);
@@ -225,14 +225,13 @@ class ZBase {
 
 				CProfiler::getInstance()->start();
 
-				$this->processRequest();
+				$this->processRequest($router);
 				break;
 
 			case self::EXEC_MODE_API:
 				$this->loadConfigFile();
 				$this->initVault();
 				$this->initDB();
-				$this->initHistoryManager();
 				$this->setServerAddress();
 				$this->initLocales('en_us');
 				break;
@@ -247,37 +246,25 @@ class ZBase {
 					$this->initComponents();
 				}
 				catch (ConfigFileException $e) {
-					switch ($e->getCode()) {
-						case CConfigFile::CONFIG_VAULT_ERROR:
-							echo (new CView('general.warning', [
-								'header' => _('Vault connection failed.'),
-								'messages' => [$e->getMessage()],
-								'theme' => ZBX_DEFAULT_THEME
-							]))->getOutput();
+					if ($e->getCode() == CConfigFile::CONFIG_VAULT_ERROR) {
+						echo (new CView('general.warning', [
+							'header' => _('Vault connection failed.'),
+							'messages' => [$e->getMessage()],
+							'theme' => ZBX_DEFAULT_THEME
+						]))->getOutput();
 
-							session_write_close();
-							exit;
+						session_write_close();
+						exit;
+					}
+					else {
+						$session = new CCookieSession();
+						$sessionid = $session->extractSessionId() ?: CEncryptHelper::generateKey();
 
-						case CConfigFile::CONFIG_ERROR:
-							echo (new CView('general.warning', [
-								'header' => 'Configuration file error',
-								'messages' => [$e->getMessage()],
-								'theme' => ZBX_DEFAULT_THEME
-							]))->getOutput();
+						if (!$session->session_start($sessionid)) {
+							throw new Exception(_('Session initialization error.'));
+						}
 
-							session_write_close();
-							exit;
-
-						default:
-							$session = new CCookieSession();
-							$sessionid = $session->extractSessionId() ?: CEncryptHelper::generateKey();
-
-							if (!$session->session_start($sessionid)) {
-								throw new Exception(_('Session initialization error.'));
-							}
-
-							CSessionHelper::set('sessionid', $sessionid);
-							break;
+						CSessionHelper::set('sessionid', $sessionid);
 					}
 				}
 				break;
@@ -321,7 +308,6 @@ class ZBase {
 			$this->root_dir.'/include/classes/api/helpers',
 			$this->root_dir.'/include/classes/api/item_types',
 			$this->root_dir.'/include/classes/api/managers',
-			$this->root_dir.'/include/classes/api/managers/history',
 			$this->root_dir.'/include/classes/api/clients',
 			$this->root_dir.'/include/classes/api/wrappers',
 			$this->root_dir.'/include/classes/core',
@@ -387,10 +373,7 @@ class ZBase {
 	public static function getThemes() {
 		return [
 			'blue-theme' => _('Blue'),
-			'blue-classic-theme' => _('Blue (classic)'),
 			'dark-theme' => _('Dark'),
-			'dark-blue-theme' => _('Dark blue'),
-			'dark-classic-theme' => _('Dark (classic)'),
 			'hc-light' => _('High-contrast light'),
 			'hc-dark' => _('High-contrast dark')
 		];
@@ -398,13 +381,9 @@ class ZBase {
 
 	public static function getColorScheme(string $theme): string {
 		return match ($theme) {
-			'dark-theme', 'dark-blue-theme', 'hc-dark', 'dark-classic-theme' => ZBX_COLOR_SCHEME_DARK,
+			'dark-theme', 'hc-dark' => ZBX_COLOR_SCHEME_DARK,
 			default => ZBX_COLOR_SCHEME_LIGHT
 		};
-	}
-
-	public static function getConfig(): array {
-		return self::getInstance()->config;
 	}
 
 	/**
@@ -431,7 +410,6 @@ class ZBase {
 		$config = new CConfigFile($configFile);
 
 		$this->config = $config->load();
-		$this->component_registry->config = $config;
 	}
 
 	/**
@@ -463,8 +441,7 @@ class ZBase {
 			case CVaultHashiCorp::NAME:
 				$this->vault = new CVaultHashiCorp($this->config['DB']['VAULT_URL'],
 					$this->config['DB']['VAULT_PREFIX'], $this->config['DB']['VAULT_DB_PATH'],
-					$this->config['DB']['VAULT_TOKEN'], $this->config['DB']['VAULT_APP_ROLE_ID'],
-					$this->config['DB']['VAULT_APP_SECRET_ID']
+					$this->config['DB']['VAULT_TOKEN']
 				);
 				break;
 		}
@@ -518,42 +495,6 @@ class ZBase {
 	}
 
 	/**
-	 * Initialize HistoryManager instance.
-	 */
-	protected function initHistoryManager(): void {
-		global $HISTORY_PROVIDERS;
-
-		$storages = CSettingsHelper::getDbVersionStatus();
-		$history_manager = Manager::History();
-		$value_type_ttl = [];
-
-		foreach ($storages as $storage) {
-			if (!array_key_exists('provider', $storage)) {
-				if (array_key_exists('history_pk', $storage) && $storage['history_pk'] == 1) {
-					$history_manager->setPrimaryKeysEnabled();
-				}
-
-				continue;
-			}
-
-			if (!array_key_exists('value_types', $storage)) {
-				continue;
-			}
-
-			foreach ($storage['value_types'] as $storage_value_type) {
-				if (!array_key_exists('ttl', $storage_value_type)) {
-					continue;
-				}
-
-				$value_type = array_search($storage_value_type['type'], CConfigFile::VALUE_TYPE_CONFIG_NAME);
-				$value_type_ttl[$value_type] = $storage_value_type['ttl'];
-			}
-		}
-
-		$history_manager->setStorageProviders($HISTORY_PROVIDERS, $value_type_ttl);
-	}
-
-	/**
 	 * Initialize translations, set up translated date and time constants.
 	 *
 	 * @param string|null $language  Locale variant prefix like en_US, ru_RU etc.
@@ -601,20 +542,9 @@ class ZBase {
 	 */
 	protected function authenticateUser(): void {
 		$session = new CEncryptedCookieSession();
-		$sessionid = $session->extractSessionId() ?: '';
 
-		API::getWrapper()->auth = [
-			'type' => CJsonRpc::AUTH_TYPE_COOKIE,
-			'auth' => $sessionid
-		];
-
-		if (!CWebUser::checkAuthentication($sessionid)) {
+		if (!CWebUser::checkAuthentication($session->extractSessionId() ?: '')) {
 			CWebUser::setDefault();
-
-			API::getWrapper()->auth = [
-				'type' => CJsonRpc::AUTH_TYPE_COOKIE,
-				'auth' => CWebUser::$data['sessionid']
-			];
 		}
 
 		$this->initLocales(CWebUser::$data['lang']);
@@ -628,6 +558,12 @@ class ZBase {
 			CSessionHelper::set('sessionid', CWebUser::$data['sessionid']);
 		}
 
+		// Set the authentication token for the API.
+		API::getWrapper()->auth = [
+			'type' => CJsonRpc::AUTH_TYPE_COOKIE,
+			'auth' => CWebUser::$data['sessionid']
+		];
+
 		if (CWebUser::isAutologinEnabled()) {
 			$session->lifetime = time() + SEC_PER_MONTH;
 		}
@@ -638,10 +574,10 @@ class ZBase {
 
 	/**
 	 * Process request and generate response.
+	 *
+	 * @param CRouter $router  CRouter class instance.
 	 */
-	private function processRequest(): void {
-		$router = CRouter::getInstance();
-
+	private function processRequest(CRouter $router): void {
 		$action_name = $router->getAction();
 		$action_class = $router->getController();
 
@@ -705,24 +641,41 @@ class ZBase {
 			$action->run();
 
 			if (!($action instanceof CLegacyAction)) {
-				$this->processResponseFinal($action);
+				$this->processResponseFinal($router, $action);
 			}
 		}
 		catch (CAccessDeniedException $e) {
-			$this->denyPageAccess();
+			$this->denyPageAccess($router);
 		}
 		catch (Exception $e) {
-			self::terminateWithError($e->getMessage());
+			self::terminateWithError($router, $e->getMessage());
 		}
 	}
 
-	private function processResponseFinal(CAction $action): void {
-		$router = CRouter::getInstance();
+	private function processResponseFinal(CRouter $router, CAction $action): void {
 		$response = $action->getResponse();
 
 		// Controller returned redirect to another page?
 		if ($response instanceof CControllerResponseRedirect) {
+			header('Content-Type: text/html; charset=UTF-8');
+
 			filter_messages();
+
+			$response->redirect();
+		}
+		// Controller returned fatal error?
+		elseif ($response instanceof CControllerResponseFatal) {
+			header('Content-Type: text/html; charset=UTF-8');
+
+			filter_messages();
+
+			CMessageHelper::addError('Controller: '.$router->getAction());
+			ksort($_REQUEST);
+			foreach ($_REQUEST as $key => $value) {
+				if ($key !== CSRF_TOKEN_NAME) {
+					CMessageHelper::addError(is_scalar($value) ? $key.': '.$value : $key.': '.gettype($value));
+				}
+			}
 
 			$response->redirect();
 		}
@@ -734,29 +687,34 @@ class ZBase {
 
 			$layout_data_defaults = [
 				'page' => [
-					'title' => $response->getTitle()
-				],
-				'file' => [
-					'name' => $response->getFileName(),
-					'mime_type' => $response->getFileMimeType()
+					'title' => $response->getTitle(),
+					'file' => $response->getFileName()
 				],
 				'controller' => [
 					'action' => $router->getAction()
 				],
 				'main_block' => '',
-				'side_block' => null,
 				'javascript' => [
 					'files' => []
 				],
 				'stylesheet' => [
 					'files' => []
 				],
-				'web_layout_mode' => ZBX_LAYOUT_NORMAL,
-				'config' => [
+				'web_layout_mode' => ZBX_LAYOUT_NORMAL
+			];
+
+			try {
+				$layout_data_defaults['config'] = [
 					'server_check_interval' => CSettingsHelper::get(CSettingsHelper::SERVER_CHECK_INTERVAL),
 					'x_frame_options' => CSettingsHelper::get(CSettingsHelper::X_FRAME_OPTIONS)
-				]
-			];
+				];
+			}
+			catch (Throwable $e) {
+				$layout_data_defaults['config'] = [
+					'server_check_interval' => DB::getDefault('config', 'server_check_interval'),
+					'x_frame_options' => DB::getDefault('config', 'x_frame_options')
+				];
+			}
 
 			if ($router->getView() !== null && $response->isViewEnabled()) {
 				$this->view = new CView($router->getView(), $response->getData());
@@ -769,7 +727,6 @@ class ZBase {
 
 				$layout_data = array_replace($layout_data_defaults, [
 					'main_block' => $this->view->getOutput(),
-					'side_block' => $this->view->getSideDrawer(),
 					'javascript' => [
 						'files' => $this->view->getJsFiles()
 					],
@@ -790,7 +747,7 @@ class ZBase {
 		exit();
 	}
 
-	private static function denyPageAccess(): void {
+	private static function denyPageAccess(CRouter $router): void {
 		$request_url = (new CUrl(array_key_exists('request', $_REQUEST) ? $_REQUEST['request'] : ''))
 			->removeArgument(CSRF_TOKEN_NAME)
 			->toString();
@@ -840,10 +797,10 @@ class ZBase {
 				->onClick('document.location = this.dataset.homeUrl;');
 		}
 
-		switch (CRouter::getInstance()->getLayout()) {
-			case ZBX_LAYOUT_JSON:
-			case ZBX_LAYOUT_WIDGET:
-				echo (new CView(ZBX_LAYOUT_JSON, [
+		switch ($router->getLayout()) {
+			case 'layout.json':
+			case 'layout.widget':
+				echo (new CView('layout.json', [
 					'main_block' => json_encode([
 						'error' => [
 							'title' => $view['header'],
@@ -862,31 +819,31 @@ class ZBase {
 		exit();
 	}
 
-	private static function terminateWithError(string $error): void {
-		switch (CRouter::getInstance()->getLayout()) {
-			case ZBX_LAYOUT_JSON:
-			case ZBX_LAYOUT_WIDGET:
-				$layout = ZBX_LAYOUT_JSON;
+	private static function terminateWithError(CRouter $router, string $error): void {
+		switch ($router->getLayout()) {
+			case 'layout.json':
+			case 'layout.widget':
+				$layout = 'layout.json';
 				break;
 
 			case null:
 				if ((array_key_exists('CONTENT_TYPE', $_SERVER) && $_SERVER['CONTENT_TYPE'] === 'application/json')
 						|| (array_key_exists('HTTP_X_REQUESTED_WITH', $_SERVER)
 							&& strcasecmp($_SERVER['HTTP_X_REQUESTED_WITH'], 'XMLHttpRequest') == 0)) {
-					$layout = ZBX_LAYOUT_JSON;
+					$layout = 'layout.json';
 				}
 				else {
-					$layout = null;
+					$layout = 'general.warning';
 				}
 				break;
 
 			default:
-				$layout = null;
+				$layout = 'general.warning';
 		}
 
 		switch ($layout) {
-			case ZBX_LAYOUT_JSON:
-				echo (new CView(ZBX_LAYOUT_JSON, [
+			case 'layout.json':
+				echo (new CView('layout.json', [
 					'main_block' => json_encode([
 						'error' => [
 							'title' => $error
@@ -924,6 +881,8 @@ class ZBase {
 	 * Initialize menu for main navigation. Register instance as component with 'menu.main' key.
 	 */
 	private function initComponents(): void {
+		$this->component_registry->register('router', new CRouter());
+
 		if (CWebUser::isLoggedIn()) {
 			$this->component_registry->register('menu.main', CMenuHelper::getMainMenu());
 			$this->component_registry->register('menu.user', CMenuHelper::getUserMenu());

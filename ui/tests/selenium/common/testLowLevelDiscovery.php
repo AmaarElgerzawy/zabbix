@@ -49,24 +49,21 @@ class testLowLevelDiscovery extends CWebTest {
 			? static::$templateid.'&context=template'
 			: static::$empty_hostid.'&context=host';
 
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 		$this->query('button:Create discovery rule')->waitUntilClickable()->one()->click();
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$form = $dialog->asForm();
-		$this->assertEquals('New discovery rule', $dialog->getTitle());
+		$form = $this->query('id:host-discovery-form')->asForm()->waitUntilVisible()->one();
+		$this->page->assertHeader('Discovery rules');
 		$this->page->assertTitle('Configuration of discovery rules');
 		$this->assertEquals(['Discovery rule', 'Preprocessing', 'LLD macros', 'Filters', 'Overrides'], $form->getTabs());
 
 		// Check form footer buttons clickability.
-		$footer = $dialog->getFooter();
-		foreach (['Add', 'Test', 'Cancel'] as $button) {
-			$this->assertTrue($footer->query('button', $button)->one()->isClickable());
+		foreach (['id:add', 'button:Test', 'button:Cancel'] as $button) {
+			$this->assertTrue($form->query($button)->one()->isClickable());
 		}
 
 		// Check the whole form required labels.
 		$required_labels = ['Name', 'Key', 'URL', 'Script', 'Script', 'Master item', 'Host interface', 'SNMP OID', 'JMX endpoint',
-				'Public key file', 'Private key file', 'Executed script', 'SQL query', 'Aggregated columns',
-				'Update interval', 'Time shift', 'Lookback limit', 'Granularity', 'Timeout',
+				'Public key file', 'Private key file', 'Executed script', 'SQL query', 'Update interval', 'Timeout',
 				'Delete lost resources', 'Disable lost resources'
 		];
 
@@ -84,7 +81,7 @@ class testLowLevelDiscovery extends CWebTest {
 			'Name' => ['maxlength' => 255],
 			'Type' => ['value' => 'Zabbix agent', 'options' => ['Zabbix agent', 'Zabbix agent (active)', 'Simple check',
 				'SNMP agent', 'Zabbix internal', 'Zabbix trapper', 'External check', 'Database monitor', 'HTTP agent',
-				'IPMI agent', 'SSH agent', 'TELNET agent', 'JMX agent', 'Dependent item', 'Script', 'Browser', 'Telemetry query']
+				'IPMI agent', 'SSH agent', 'TELNET agent', 'JMX agent', 'Dependent item', 'Script', 'Browser']
 			],
 			'Key' => ['maxlength' => 2048],
 			'URL' => ['maxlength' => 2048],
@@ -136,7 +133,7 @@ class testLowLevelDiscovery extends CWebTest {
 			'id:lifetime_type' => ['labels' => ['Never', 'Immediately', 'After'], 'value' => 'After'],
 			'id:enabled_lifetime_type' => ['labels' => ['Never', 'Immediately', 'After'], 'value' => 'Immediately'],
 			'Enable trapping' => ['value' => false],
-			'id:trapper_hosts' => ['value' => '{$TRAPPER.ALLOWED_HOSTS}', 'maxlength' => 255],
+			'id:trapper_hosts' => ['maxlength' => 255],
 			'Description' => ['value' => '', 'maxlength' => 65535],
 			'Enabled' => ['value' => true],
 
@@ -149,12 +146,12 @@ class testLowLevelDiscovery extends CWebTest {
 			'id:lld_macro_paths_0_path' => ['placeholder' => '$.path.to.node', 'maxlength' => 255],
 
 			// Filters tab.
-			'Filters' => ['value' => [['macro' => '']]],
-			'id:filters_conditions_0_macro' => ['placeholder' => '{#MACRO}', 'maxlength' => 64],
-			'name:filters_conditions[0][operator]' => ['options' => ['matches', 'does not match', 'exists', 'does not exist'],
+			'Filters' => ['value' => [['macro' => '', 'operator' => 'matches']]],
+			'id:conditions_0_macro' => ['placeholder' => '{#MACRO}', 'maxlength' => 64],
+			'name:conditions[0][operator]' => ['options' => ['matches', 'does not match', 'exists', 'does not exist'],
 				'value' => 'matches'
 			],
-			'id:filters_conditions_0_value' => ['placeholder' => 'regular expression', 'maxlength' => 255],
+			'id:conditions_0_value' => ['placeholder' => 'regular expression', 'maxlength' => 255],
 
 			// Overrides tab.
 			'Overrides' => ['value' => []]
@@ -162,9 +159,6 @@ class testLowLevelDiscovery extends CWebTest {
 
 		if (static::$context === 'template') {
 			unset($fields['Host interface']);
-
-			// LLD rule type "Nested" is available only on LLD rules in templates and discovered hosts.
-			array_splice($fields['Type']['options'], -1, 0, ['Nested']);
 		}
 
 		$this->checkFieldsParameters($fields);
@@ -216,26 +210,26 @@ class testLowLevelDiscovery extends CWebTest {
 
 				case 'Filters':
 					$filters_container = $form->getFieldContainer('Filters');
-					$this->assertTrue($form->query('id:filters_conditions')->one()->isVisible());
+					$this->assertTrue($form->query('id:conditions')->one()->isVisible());
 					$this->assertEquals(2, $filters_container->query('button', ['Add', 'Remove'])->all()
 							->filter(new CElementFilter(CElementFilter::CLICKABLE))->count()
 					);
-					$filter_table = $filters_container->query('id:filters_conditions')->asTable()->one();
-					$this->assertEquals(['Label', 'Macro', '', 'Regular expression', ''],
+					$filter_table = $filters_container->query('id:conditions')->asTable()->one();
+					$this->assertEquals(['Label', 'Macro', '', 'Regular expression', 'Action'],
 							$filter_table->getHeadersText()
 					);
-					$this->assertFalse($filters_container->query('id:filters_evaltype')->exists());
+					$this->assertFalse($filters_container->query('id:evaltype')->exists());
 					$filters_container->query('button:Add')->waitUntilClickable()->one()->click();
-					$evaluation_type = $form->getField('id:filters_evaltype');
-					$form->checkValue(['id:filters_evaltype' => 'And/Or']);
+					$evaluation_type = $form->getField('id:evaltype');
+					$form->checkValue(['id:evaltype' => 'And/Or']);
 					$evaluation_type->fill('Custom expression');
 
 					$filter_fields = [
-						'id:filters_evaltype' => ['value' => 'Custom expression', 'options' => ['And/Or', 'And', 'Or', 'Custom expression']],
-						'id:filters_formula' => ['value' => '', 'placeholder' => 'A or (B and C) ...', 'maxlength' => 255],
-						'id:filters_conditions_0_macro' => ['value' => '', 'placeholder' => '{#MACRO}', 'maxlength' => 64],
-						'id:filters_conditions_0_value' => ['value' => '', 'placeholder' => 'regular expression', 'maxlength' => 255],
-						'name:filters_conditions[0][operator]' => [
+						'id:evaltype' => ['value' => 'Custom expression', 'options' => ['And/Or', 'And', 'Or', 'Custom expression']],
+						'id:formula' => ['value' => '', 'placeholder' => 'A or (B and C) ...', 'maxlength' => 255],
+						'id:conditions_0_macro' => ['value' => '', 'placeholder' => '{#MACRO}', 'maxlength' => 64],
+						'id:conditions_0_value' => ['value' => '', 'placeholder' => 'regular expression', 'maxlength' => 255],
+						'name:conditions[0][operator]' => [
 							'value' => 'matches',
 							'options' => ['matches', 'does not match', 'exists', 'does not exist']
 						]
@@ -253,10 +247,12 @@ class testLowLevelDiscovery extends CWebTest {
 					];
 					foreach ($calculation_types as $type => $formula) {
 						$evaluation_type->fill($type);
-						$this->assertEquals($formula, $form->query('class:js-expression')->one()->getText());
+						$this->assertEquals($formula, $form->query('xpath:.//div[@class="cell expression-cell"]')
+								->one()->getText()
+						);
 					}
 
-					foreach ([0 => 'A', 2 => 'B'] as $i => $letter) {
+					foreach (['A', 'B'] as $i => $letter) {
 						$this->assertEquals($letter, $filter_table->getRow($i)->query('tag:span')->one()->getText());
 					}
 					break;
@@ -270,8 +266,6 @@ class testLowLevelDiscovery extends CWebTest {
 					break;
 			}
 		}
-
-		$dialog->close();
 	}
 
 	public static function getTypeDependingData() {
@@ -339,7 +333,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'fields' => ['URL', 'Query fields', 'Request type', 'Request body type', 'Request body', 'Headers',
 							'Required status codes', 'Follow redirects', 'Retrieve mode', 'HTTP proxy', 'HTTP authentication',
 							'SSL verify peer', 'SSL verify host', 'SSL certificate file', 'SSL key file', 'SSL key password',
-							'Host interface', 'Update interval', 'Custom intervals', 'Timeout', 'Enable trapping', 'Convert to JSON'
+							'Host interface', 'Update interval', 'Custom intervals', 'Timeout', 'Enable trapping'
 					]
 				]
 			],
@@ -409,10 +403,9 @@ class testLowLevelDiscovery extends CWebTest {
 			? static::$templateid.'&context=template'
 			: static::$empty_hostid.'&context=host';
 
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 		$this->query('button:Create discovery rule')->waitUntilClickable()->one()->click();
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$form = $dialog->asForm();
+		$form = $this->query('id:host-discovery-form')->asForm()->waitUntilVisible()->one();
 
 		// Check visible fields depending on LLD type.
 		$permanent_fields = ['Name', 'Type', 'Key', 'Delete lost resources', 'Disable lost resources', 'Description', 'Enabled'];
@@ -467,7 +460,7 @@ class testLowLevelDiscovery extends CWebTest {
 			case 'IPMI agent':
 				if (static::$context === 'host') {
 					// Check red interface info message.
-					$this->assertTrue($form->query('xpath:.//span[@class="error" and text()="No interface found"]')
+					$this->assertTrue($form->query('xpath:.//span[@class="red" and text()="No interface found"]')
 							->one()->isVisible()
 					);
 				}
@@ -532,7 +525,7 @@ class testLowLevelDiscovery extends CWebTest {
 				$timeout_array = [
 					'Global' => [
 						'id:inherited_timeout' => ['enabled' => false, 'visible' => true],
-						'id:timeout' => ['enabled' => true, 'visible' => false]
+						'id:timeout' => ['enabled' => false, 'visible' => false]
 					],
 					'Override' => [
 						'id:inherited_timeout' => ['enabled' => false, 'visible' => false],
@@ -592,10 +585,9 @@ class testLowLevelDiscovery extends CWebTest {
 				// User/password and public/private keys fields dependency on "Authentication method".
 				$key_fields = [
 					'id:username' => ['enabled' => true, 'visible' => true],
-					'id:password' => ['enabled' => false, 'visible' => false],
+					'id:password' => ['enabled' => true, 'visible' => true],
 					'id:publickey' => ['enabled' => true, 'visible' => true],
-					'id:privatekey' => ['enabled' => true, 'visible' => true],
-					'id:passphrase' => ['enabled' => true, 'visible' => true]
+					'id:privatekey' => ['enabled' => true, 'visible' => true]
 				];
 				$this->checkFieldsDependency($form, ['Authentication method' => 'Public key'], $key_fields);
 
@@ -603,8 +595,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'id:username' => ['enabled' => true, 'visible' => true],
 					'id:password' => ['enabled' => true, 'visible' => true],
 					'id:publickey' => ['enabled' => false, 'visible' => false],
-					'id:privatekey' => ['enabled' => false, 'visible' => false],
-					'id:passphrase' => ['enabled' => false, 'visible' => false]
+					'id:privatekey' => ['enabled' => false, 'visible' => false]
 				];
 				$this->checkFieldsDependency($form, ['Authentication method' => 'Password'], $password_fields);
 				break;
@@ -633,9 +624,8 @@ class testLowLevelDiscovery extends CWebTest {
 			? static::$templateid.'&context=template'
 			: static::$hostid.'&context=host';
 
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 		$this->query('link', self::SIMPLE_UPDATE_CLONE_LLD)->waitUntilClickable()->one()->click();
-		COverlayDialogElement::find()->waitUntilReady();
 		$this->query('button:Update')->waitUntilClickable()->one()->click();
 		$this->assertMessage(TEST_GOOD, 'Discovery rule updated');
 		$this->page->assertTitle('Configuration of discovery rules');
@@ -662,11 +652,12 @@ class testLowLevelDiscovery extends CWebTest {
 						'id:custom_timeout' => 'Override',
 						'id:timeout' => ''
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Key' => 'This field cannot be empty.',
-						'Update interval' => 'This field cannot be empty.',
-						'id:timeout' => 'This field cannot be empty.'
+					'error' => 'Page received incorrect data',
+					'error_details' => [
+						'Incorrect value for field "Name": cannot be empty.',
+						'Incorrect value for field "Key": cannot be empty.',
+						'Field "Update interval" is not correct: a time unit is expected',
+						'Field "Timeout" is not correct: a time unit is expected'
 					]
 				]
 			],
@@ -675,13 +666,13 @@ class testLowLevelDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Macro in key',
+						'Name' => 'Update interval validation',
 						'Type' => 'Zabbix agent',
-						'Key' => '{$MACRO}'
+						'Key' => 'test',
+						'Update interval' => '1M'
 					],
-					'inline_errors' => [
-						'Key' => 'Incorrect syntax near "{$MACRO}".'
-					]
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Field "Update interval" is not correct: a time unit is expected'
 				]
 			],
 			// #2.
@@ -689,16 +680,40 @@ class testLowLevelDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => '🙂Symbols in key',
+						'Name' => 'Macro in key',
 						'Type' => 'Zabbix agent',
-						'Key' => '🙂🙃み け め 𒁥'
+						'Key' => '{$MACRO}'
 					],
-					'inline_errors' => [
-						'Key' => 'Incorrect syntax near "🙂🙃み け め 𒁥".'
-					]
+					'error_details' => 'Invalid parameter "/1/key_": incorrect syntax near "{$MACRO}".'
 				]
 			],
 			// #3.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => '🙂 in key',
+						'Type' => 'Zabbix agent',
+						'Key' => '🙂🙃み け め 𒁥'
+					],
+					'error_details' => 'Invalid parameter "/1/key_": incorrect syntax near "🙂🙃み け め 𒁥".'
+				]
+			],
+			// #4.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Update interval validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'Update interval' => '{#LLD}'
+					],
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Field "Update interval" is not correct: a time unit is expected'
+				]
+			],
+			// #5.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -708,42 +723,7 @@ class testLowLevelDiscovery extends CWebTest {
 						'Key' => 'test',
 						'Update interval' => 0
 					],
-					'inline_errors' => [
-						'Update interval' => 'This field cannot be set to "0" without defining custom intervals.'
-					],
-					'submit' => true
-				]
-			],
-			// #4.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Scheduling interval validation',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test1',
-						'id:delay_flex_0_type' => 'Scheduling',
-						'id:delay_flex_0_schedule' => 1
-					],
-					'inline_errors' => [
-						'id:delay_flex_0_schedule' => 'Interval: Invalid interval.'
-					]
-				]
-			],
-			// #5.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Scheduling interval validation',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test1',
-						'id:delay_flex_0_type' => 'Scheduling',
-						'id:delay_flex_0_schedule' => 'qd1-5h9-18'
-					],
-					'inline_errors' => [
-						'id:delay_flex_0_schedule' => 'Interval: Invalid interval.'
-					]
+					'error_details' => 'Invalid parameter "/1/delay": cannot be equal to zero without custom intervals.'
 				]
 			],
 			// #6.
@@ -751,15 +731,12 @@ class testLowLevelDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Scheduling interval validation',
+						'Name' => 'Update intervals validation',
 						'Type' => 'Zabbix agent',
-						'Key' => 'test1',
-						'id:delay_flex_0_type' => 'Scheduling',
-						'id:delay_flex_0_schedule' => 'wd1-8h9-18'
+						'Key' => 'test',
+						'Update interval' => 86401
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_schedule' => 'Interval: Invalid interval.'
-					]
+					'error_details' => 'Invalid parameter "/1/delay": value must be one of 0-86400.'
 				]
 			],
 			// #7.
@@ -771,14 +748,54 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'Zabbix agent',
 						'Key' => 'test1',
 						'id:delay_flex_0_type' => 'Scheduling',
-						'id:delay_flex_0_schedule' => 'wd1-5h9-25'
+						'id:delay_flex_0_schedule' => 1
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_schedule' => 'Interval: Invalid interval.'
-					]
+					'error_details' => 'Invalid interval "1".'
 				]
 			],
 			// #8.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Scheduling interval validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test1',
+						'id:delay_flex_0_type' => 'Scheduling',
+						'id:delay_flex_0_schedule' => 'qd1-5h9-18'
+					],
+					'error_details' => 'Invalid interval "qd1-5h9-18".'
+				]
+			],
+			// #9.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Scheduling interval validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test1',
+						'id:delay_flex_0_type' => 'Scheduling',
+						'id:delay_flex_0_schedule' => 'wd1-8h9-18'
+					],
+					'error_details' => 'Invalid interval "wd1-8h9-18".'
+				]
+			],
+			// #10.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Scheduling interval validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test1',
+						'id:delay_flex_0_type' => 'Scheduling',
+						'id:delay_flex_0_schedule' => 'wd1-5h9-25'
+					],
+					'error_details' => 'Invalid interval "wd1-5h9-25".'
+				]
+			],
+			// #11.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -793,7 +810,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'error_details' => 'Invalid parameter "/1/delay": update interval "4w" is longer than period "1-7,00:00-24:00".'
 				]
 			],
-			// #9.
+			// #12.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -802,15 +819,13 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'Zabbix agent',
 						'Key' => 'test1',
 						'id:delay_flex_0_type' => 'Flexible',
-						'id:delay_flex_0_period' => '1-8,00:00-24:00',
-						'id:delay_flex_0_delay' => '60s'
+						'id:delay_flex_0_delay' => '60s',
+						'id:delay_flex_0_period' => '1-8,00:00-24:00'
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_period' => 'Period: Invalid period.'
-					]
+					'error_details' => 'Invalid interval "1-8,00:00-24:00".'
 				]
 			],
-			// #10.
+			// #13.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -819,15 +834,55 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'Zabbix agent',
 						'Key' => 'test1',
 						'id:delay_flex_0_type' => 'Flexible',
-						'id:delay_flex_0_period' => '1-7,00:00-24:00',
-						'id:delay_flex_0_delay' => '1M'
+						'id:delay_flex_0_delay' => '1M',
+						'id:delay_flex_0_period' => '1-8,00:00-24:00'
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_delay' => 'Interval: Invalid interval.'
-					]
+					'error_details' => 'Invalid interval "1M".'
 				]
 			],
-			// #11.
+			// #14.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Timeout validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:custom_timeout' => 'Override',
+						'id:timeout' => 0
+					],
+					'error_details' => 'Invalid parameter "/1/timeout": value must be one of 1-600.'
+				]
+			],
+			// #15.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Timeout validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:custom_timeout' => 'Override',
+						'id:timeout' => 601
+					],
+					'error_details' => 'Invalid parameter "/1/timeout": value must be one of 1-600.'
+				]
+			],
+			// #16.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Timeout validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:custom_timeout' => 'Override',
+						'id:timeout' => 9999999999
+					],
+					'error_details' => 'Invalid parameter "/1/timeout": a number is too large.'
+				]
+			],
+			// #17.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -838,135 +893,8 @@ class testLowLevelDiscovery extends CWebTest {
 						'id:custom_timeout' => 'Override',
 						'id:timeout' => 'text'
 					],
-					'inline_errors' => [
-						'id:timeout' => 'A time unit is expected.'
-					]
-				]
-			],
-			// #12.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Lifetime fields validation',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test1',
-						'id:lifetime_type' => 'After',
-						'id:lifetime' => '',
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => ''
-					],
-					'inline_errors' => [
-						'id:lifetime' => 'This field cannot be empty.',
-						'id:enabled_lifetime' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #13.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Wrong suffix validation',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test2',
-						'Update interval' => '1M',
-						'id:lifetime_type' => 'After',
-						'id:lifetime' => '1M',
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => '1M'
-					],
-					'inline_errors' => [
-						'Update interval' => 'A time unit is expected.',
-						'id:lifetime' => 'A time unit is expected.',
-						'id:enabled_lifetime' => 'A time unit is expected.'
-					]
-				]
-			],
-			// #14.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'unsupported LLD macro in fields validation',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test',
-						'Update interval' => '{#LLD}',
-						'id:lifetime_type' => 'After',
-						'id:lifetime' => '{#LLD}',
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => '{#LLDMACRO}'
-					],
-					'inline_errors' => [
-						'Update interval' => 'A time unit is expected.',
-						'id:lifetime' => 'A time unit is expected.',
-						'id:enabled_lifetime' => 'A time unit is expected.'
-					]
-				]
-			],
-			// #15.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Lifetime fields validation - below minimum',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test',
-						'id:lifetime_type' => 'After',
-						'id:lifetime' => '1m',
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => '1m'
-					],
-					'inline_errors' => [
-						'id:lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:enabled_lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-					]
-				]
-			],
-			// #16.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Multiple fields - below minimum no suffix',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test',
-						'id:custom_timeout' => 'Override',
-						'id:timeout' => 0,
-						'id:lifetime_type' => 'After',
-						'id:lifetime' => 3599,
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => 3599
-					],
-					'inline_errors' => [
-						'id:timeout' => 'Value must be between 1s and 600s (10m).',
-						'id:lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:enabled_lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-					]
-				]
-			],
-			// #17.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Multiple fields - above maximum no suffix',
-						'Type' => 'Zabbix agent',
-						'Key' => 'test',
-						'id:custom_timeout' => 'Override',
-						'id:timeout' => 601,
-						'Update interval' => 86401,
-						'id:lifetime_type' => 'After',
-						'id:lifetime' => 788400001,
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => 788400001
-					],
-					'inline_errors' => [
-						'Update interval' => 'Value must be between 0 and 86400s (1d).',
-						'id:timeout' => 'Value must be between 1s and 600s (10m).',
-						'id:lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:enabled_lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-					]
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Field "Timeout" is not correct: a time unit is expected'
 				]
 			],
 			// #18.
@@ -974,18 +902,13 @@ class testLowLevelDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Lifetime fields - above maximum with suffix',
+						'Name' => 'Lifetime fields validation 1',
 						'Type' => 'Zabbix agent',
-						'Key' => 'test',
+						'Key' => 'test1',
 						'id:lifetime_type' => 'After',
-						'id:lifetime' => '9126d',
-						'id:enabled_lifetime_type' => 'After',
-						'id:enabled_lifetime' => '9126d'
+						'id:lifetime' => ''
 					],
-					'inline_errors' => [
-						'id:lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:enabled_lifetime' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-					]
+					'error_details' => 'Invalid parameter "/1/lifetime": cannot be empty.'
 				]
 			],
 			// #19.
@@ -993,7 +916,196 @@ class testLowLevelDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Lifetime fields - disable larger than delete',
+						'Name' => 'Lifetime fields validation 2',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test2',
+						'id:lifetime_type' => 'After',
+						'id:lifetime' => '1M'
+					],
+					'error_details' => 'Invalid parameter "/1/lifetime": a time unit is expected.'
+				]
+			],
+			// #20.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'After',
+						'id:lifetime' => '{#LLD}'
+					],
+					'error_details' => 'Invalid parameter "/1/lifetime": a time unit is expected.'
+				]
+			],
+			// #21.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'After',
+						'id:lifetime' => 1
+					],
+					'error_details' => 'Invalid parameter "/1/lifetime": value must be one of 0, 3600-788400000.'
+				]
+			],
+			// #22.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'After',
+						'id:lifetime' => 3599
+					],
+					'error_details' => 'Invalid parameter "/1/lifetime": value must be one of 0, 3600-788400000.'
+				]
+			],
+			// #23.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'After',
+						'id:lifetime' => 788400001
+					],
+					'error_details' => 'Invalid parameter "/1/lifetime": value must be one of 0, 3600-788400000.'
+				]
+			],
+			// #24.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'After',
+						'id:lifetime' => 999999999999
+					],
+					'error_details' => 'Invalid parameter "/1/lifetime": a number is too large.'
+				]
+			],
+			// #25.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => ''
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": cannot be empty.'
+				]
+			],
+			// #26.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => '1M'
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": a time unit is expected.'
+				]
+			],
+			// #27.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => '{#LLDMACRO}'
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": a time unit is expected.'
+				]
+			],
+			// #28.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => 1
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": value must be one of 0, 3600-788400000.'
+				]
+			],
+			// #29.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => 3599
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": value must be one of 0, 3600-788400000.'
+				]
+			],
+			// #30.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => 788400001
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": value must be one of 0, 3600-788400000.'
+				]
+			],
+			// #31.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
+						'Type' => 'Zabbix agent',
+						'Key' => 'test',
+						'id:lifetime_type' => 'Never',
+						'id:enabled_lifetime_type' => 'After',
+						'id:enabled_lifetime' => 999999999999
+					],
+					'error_details' => 'Invalid parameter "/1/enabled_lifetime": a number is too large.'
+				]
+			],
+			// #32.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Lifetime fields validation',
 						'Type' => 'Zabbix agent',
 						'Key' => 'test',
 						'id:lifetime_type' => 'After',
@@ -1001,11 +1113,11 @@ class testLowLevelDiscovery extends CWebTest {
 						'id:enabled_lifetime_type' => 'After',
 						'id:enabled_lifetime' => '1d'
 					],
-					'error_details' => 'Invalid parameter "/1/enabled_lifetime": cannot be greater than or equal to the'.
-							' value of parameter "/1/lifetime".'
+					'error_details' => 'Incorrect value for field "Disable lost resources":'.
+						' cannot be greater than or equal to the value of field "Delete lost resources".'
 				]
 			],
-			// #20.
+			// #33.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1015,12 +1127,11 @@ class testLowLevelDiscovery extends CWebTest {
 						'Key' => 'snmp.test',
 						'SNMP OID' => ''
 					],
-					'inline_errors' => [
-						'SNMP OID' => 'This field cannot be empty.'
-					]
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Incorrect value for field "SNMP OID": cannot be empty.'
 				]
 			],
-			// #21.
+			// #34.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1030,12 +1141,24 @@ class testLowLevelDiscovery extends CWebTest {
 						'Key' => 'test[1]',
 						'Allowed hosts' => '::ffff:127.0.0.1'
 					],
-					'inline_errors' => [
-						'Allowed hosts' => 'Incorrect address starting from ".0.0.1".'
-					]
+					'error_details' => 'Invalid parameter "/1/trapper_hosts": incorrect address starting from ".0.0.1".'
 				]
 			],
-			// #22.
+			// #35.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Database monitor',
+						'Type' => 'Database monitor',
+						'Key' => 'db.check',
+						'SQL query' => ''
+					],
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Incorrect value for field "SQL query": cannot be empty.'
+				]
+			],
+			// #36.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1043,15 +1166,12 @@ class testLowLevelDiscovery extends CWebTest {
 						'Name' => 'Database monitor',
 						'Type' => 'Database monitor',
 						'Key' => 'db.odbc.select[<unique short description>,<dsn>,<connection string>]',
-						'SQL query' => ''
+						'SQL query' => 'test'
 					],
-					'inline_errors' => [
-						'Key' => 'Check the key, please. Default example was passed.',
-						'SQL query' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Check the key, please. Default example was passed.'
 				]
 			],
-			// #23.
+			// #37.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1059,23 +1179,58 @@ class testLowLevelDiscovery extends CWebTest {
 						'Name' => 'HTTP check',
 						'Type' => 'HTTP agent',
 						'Key' => 'http.check',
-						'URL' => '',
+						'URL' => ''
+					],
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Incorrect value for field "URL": cannot be empty.'
+				]
+			],
+			// #38.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'HTTP check',
+						'Type' => 'HTTP agent',
+						'Key' => 'http.check',
+						'URL' => 'test',
 						'name:query_fields[0][name]' => '',
-						'name:query_fields[0][value]' => 'test',
+						'name:query_fields[0][value]' => 'test'
+					],
+					'error_details' => 'Invalid parameter "/1/query_fields/1/name": cannot be empty.'
+				]
+			],
+			// #39.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'HTTP check',
+						'Type' => 'HTTP agent',
+						'Key' => 'http.check',
+						'URL' => 'test',
 						'name:headers[0][name]' => '',
-						'name:headers[0][value]' => 'test',
+						'name:headers[0][value]' => 'test'
+					],
+					'error_details' => 'Invalid parameter "/1/headers/1/name": cannot be empty.'
+				]
+			],
+			// #40.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'HTTP LLD simple 2',
+						'Type' => 'HTTP agent',
+						'Key' => 'http_check[2]',
+						'URL' => 'www.test.com/search',
 						'Request body type' => 'JSON data',
 						'Request body' => ''
 					],
-					'inline_errors' => [
-						'URL' => 'This field cannot be empty.',
-						'name:query_fields[0][name]' => 'This field cannot be empty.',
-						'name:headers[0][name]' => 'This field cannot be empty.',
-						'Request body' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/posts": cannot be empty.'
 				]
 			],
-			// #24.
+			// #41.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1088,12 +1243,26 @@ class testLowLevelDiscovery extends CWebTest {
 						'Request body type' => 'XML data',
 						'Request body' => ''
 					],
-					'inline_errors' => [
-						'Request body' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/posts": cannot be empty.'
 				]
 			],
-			// #25.
+			// #42.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'HTTP check',
+						'Type' => 'HTTP agent',
+						'Key' => 'http.check',
+						'URL' => 'test',
+						'Request type' => 'PUT',
+						'Request body type' => 'XML data',
+						'Request body' => 'test'
+					],
+					'error_details' => 'Invalid parameter "/1/posts": (4) Start tag expected, '<' not found [Line: 1 | Column: 1].'
+				]
+			],
+			// #43.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1105,12 +1274,10 @@ class testLowLevelDiscovery extends CWebTest {
 						'Enable trapping' => true,
 						'Allowed hosts' => '::ffff:127.0.0.1'
 					],
-					'inline_errors' => [
-						'Allowed hosts' => 'Incorrect address starting from ".0.0.1".'
-					]
+					'error_details' => 'Invalid parameter "/1/trapper_hosts": incorrect address starting from ".0.0.1".'
 				]
 			],
-			// #26.
+			// #44.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1120,30 +1287,42 @@ class testLowLevelDiscovery extends CWebTest {
 						'Key' => 'ipmi_check[]',
 						'IPMI sensor' => ''
 					],
-					'inline_errors' => [
-						'IPMI sensor' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/ipmi_sensor": cannot be empty.'
 				]
 			],
-			// #27.
+			// #45.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Name' => 'SSH agent LLD',
 						'Type' => 'SSH agent',
-						'Key' => 'ssh.run[<unique short description>,<ip>,<port>,<encoding>,<ssh options>,<subsystem>]',
+						'Key' => 'ssh_check[]',
 						'User name' => '',
 						'Executed script' => ''
 					],
-					'inline_errors' => [
-						'Key' => 'Check the key, please. Default example was passed.',
-						'User name' => 'This field cannot be empty.',
-						'Executed script' => 'This field cannot be empty.'
+					'error' => 'Page received incorrect data',
+					'error_details' => [
+						'Incorrect value for field "User name": cannot be empty.',
+						'Incorrect value for field "Executed script": cannot be empty.'
 					]
 				]
 			],
-			// #28.
+			// #46.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'SSH agent LLD',
+						'Type' => 'SSH agent',
+						'Key' => 'ssh.run[<unique short description>,<ip>,<port>,<encoding>,<ssh options>]',
+						'User name' => 'test_user',
+						'Executed script' => 'test_script'
+					],
+					'error_details' => 'Check the key, please. Default example was passed.'
+				]
+			],
+			// #47.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1154,31 +1333,14 @@ class testLowLevelDiscovery extends CWebTest {
 						'User name' => '',
 						'Executed script' => ''
 					],
-					'inline_errors' => [
-						'User name' => 'This field cannot be empty.',
-						'Executed script' => 'This field cannot be empty.'
+					'error' => 'Page received incorrect data',
+					'error_details' => [
+						'Incorrect value for field "User name": cannot be empty.',
+						'Incorrect value for field "Executed script": cannot be empty.'
 					]
 				]
 			],
-			// #29.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'JMX agent LLD - empty fields',
-						'Type' => 'JMX agent',
-						'Key' => 'jmx_check[]',
-						'JMX endpoint' => '',
-						'User name' => 'user',
-						'Password' => ''
-					],
-					'inline_errors' => [
-						'JMX endpoint' => 'This field cannot be empty.',
-						'Password' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #30.
+			// #48.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1186,16 +1348,15 @@ class testLowLevelDiscovery extends CWebTest {
 						'Name' => 'JMX agent LLD empty',
 						'Type' => 'JMX agent',
 						'Key' => 'jmx_check[]',
-						'JMX endpoint' => 'endpoint',
+						'JMX endpoint' => '',
 						'User name' => '',
-						'Password' => 'password'
+						'Password' => ''
 					],
-					'inline_errors' => [
-						'Password' => 'Both username and password should be either present or empty.'
-					]
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Incorrect value for field "jmx_endpoint": cannot be empty.'
 				]
 			],
-			// #31.
+			// #49.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1205,31 +1366,71 @@ class testLowLevelDiscovery extends CWebTest {
 						'Key' => 'dependent_check[]',
 						'Master item' => ''
 					],
-					'inline_errors' => [
-						'Master item' => 'This field cannot be empty.'
-					]
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Field "Master item" is mandatory.'
 				]
 			],
-			// #32.
+			// #50.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Empty script and parameter name',
+						'Name' => 'JMX agent',
+						'Type' => 'JMX agent',
+						'Key' => 'jmx_check[]',
+						'User name' => 'Test',
+						'Password' => '',
+						'JMX endpoint' => 'test'
+					],
+					'error_details' => 'Invalid parameter "/1": both username and password should be either present or empty.'
+				]
+			],
+			// #51.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'JMX agent',
+						'Type' => 'JMX agent',
+						'Key' => 'jmx_check[]',
+						'User name' => '',
+						'Password' => 'Test',
+						'JMX endpoint' => 'test'
+					],
+					'error_details' => 'Invalid parameter "/1": both username and password should be either present or empty.'
+				]
+			],
+			// #52.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Empty script',
 						'Type' => 'Script',
 						'Key' => 'script_check[3]',
-						'Script' => ''
+						'Script' => ""
+					],
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Incorrect value for field "Script": cannot be empty.'
+				]
+			],
+			// #53.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Empty script',
+						'Type' => 'Script',
+						'Key' => 'script_check[4]',
+						'Script' => 'wait(2000).then(() => goToPage());'
 					],
 					'Parameters' => [
 						['Name' => '', 'Value' => 'value_1']
 					],
-					'inline_errors' => [
-						'id:script' => 'This field cannot be empty.',
-						'name:parameters[0][name]' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/parameters/1/name": cannot be empty.'
 				]
 			],
-			// #33.
+			// #54.
 			[
 				[
 					'fields' => [
@@ -1239,7 +1440,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #34.
+			// #55.
 			[
 				[
 					'fields' => [
@@ -1260,7 +1461,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #35.
+			// #56.
 			[
 				[
 					'fields' => [
@@ -1275,7 +1476,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #36.
+			// #57.
 			[
 				[
 					'fields' => [
@@ -1294,7 +1495,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #37.
+			// #58.
 			[
 				[
 					'fields' => [
@@ -1310,7 +1511,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #38.
+			// #59.
 			[
 				[
 					'fields' => [
@@ -1322,7 +1523,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #39.
+			// #60.
 			[
 				[
 					'fields' => [
@@ -1333,7 +1534,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #40.
+			// #61.
 			[
 				[
 					'fields' => [
@@ -1344,7 +1545,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #41.
+			// #62.
 			[
 				[
 					'fields' => [
@@ -1354,7 +1555,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #42.
+			// #63.
 			[
 				[
 					'fields' => [
@@ -1367,7 +1568,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #43.
+			// #64.
 			[
 				[
 					'fields' => [
@@ -1377,7 +1578,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #44.
+			// #65.
 			[
 				[
 					'fields' => [
@@ -1389,7 +1590,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #45.
+			// #66.
 			[
 				[
 					'fields' => [
@@ -1400,7 +1601,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #46.
+			// #67.
 			[
 				[
 					'fields' => [
@@ -1413,7 +1614,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #47.
+			// #68.
 			[
 				[
 					'fields' => [
@@ -1426,7 +1627,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #48.
+			// #69.
 			[
 				[
 					'fields' => [
@@ -1451,7 +1652,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #49.
+			// #70.
 			[
 				[
 					'fields' => [
@@ -1472,10 +1673,12 @@ class testLowLevelDiscovery extends CWebTest {
 						'HTTP proxy' => '      {$MACRO}           ',
 						'HTTP authentication' => 'Basic',
 						'id:http_username' => '         {$MACRO}        ',
+						'id:http_password' => '        {$MACRO}        ',
 						'SSL verify peer' => false,
 						'SSL verify host' => false,
 						'SSL certificate file' => '        {$MACRO}      ',
 						'SSL key file' => '       {$MACRO}          ',
+						'SSL key password' => '              {$MACRO}       ',
 						'Update interval' => '      {$MACRO}      ',
 						'id:custom_timeout' => 'Override',
 						'id:timeout' => '       {$MACRO}      ',
@@ -1494,7 +1697,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #50.
+			// #71.
 			[
 				[
 					'fields' => [
@@ -1520,7 +1723,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #51.
+			// #72.
 			[
 				[
 					'fields' => [
@@ -1538,15 +1741,15 @@ class testLowLevelDiscovery extends CWebTest {
 						'HTTP proxy' => '{HOST.HOST}',
 						'HTTP authentication' => 'Kerberos',
 						'id:http_username' => '{#LLD_MACRO}',
-						'id:http_password' => '    {?EXPRESSION}    ',
+						'id:http_password' => '{?EXPRESSION}',
 						'SSL certificate file' => '{#LLD_MACRO}',
 						'SSL key file' => '{#LLD_MACRO}',
-						'SSL key password' => '    {#LLD_MACRO}    ',
+						'SSL key password' => '{#LLD_MACRO}',
 						'Description' => '{?EXPRESSION}'
 					]
 				]
 			],
-			// #52.
+			// #73.
 			[
 				[
 					'fields' => [
@@ -1558,7 +1761,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #53.
+			// #74.
 			[
 				[
 					'fields' => [
@@ -1571,7 +1774,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #54.
+			// #75.
 			[
 				[
 					'fields' => [
@@ -1579,13 +1782,13 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'SSH agent',
 						'Key' => 'ssh_check[🙂🙃み け め 𒁥]       ',
 						'User name' => '         🙂🙃み け め 𒁥        ',
-						'Password' => '🙂🙃み け め 𒁥',
+						'Password' => '       🙂🙃み け め 𒁥       ',
 						'Executed script' => '        🙂🙃み け め 𒁥         '
 					],
 					'trim' => true
 				]
 			],
-			// #55.
+			// #76.
 			[
 				[
 					'fields' => [
@@ -1593,12 +1796,12 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'SSH agent',
 						'Key' => 'ssh_check[2]',
 						'User name' => '{$MACRO}',
-						'Password' => '    {$MACRO}    ',
+						'Password' => '{$MACRO}',
 						'Executed script' => '{$MACRO}'
 					]
 				]
 			],
-			// #56.
+			// #77.
 			[
 				[
 					'fields' => [
@@ -1606,13 +1809,13 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'TELNET agent',
 						'Key' => 'telnet_check[{$MACRO}]',
 						'User name' => '  {$MACRO}     ',
-						'Password' => '{$MACRO}',
+						'Password' => '   {$MACRO}       ',
 						'Executed script' => '      {$MACRO}  🙂🙃み け め 𒁥     '
 					],
 					'trim' => true
 				]
 			],
-			// #57.
+			// #78.
 			[
 				[
 					'fields' => [
@@ -1627,7 +1830,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #58.
+			// #79.
 			[
 				[
 					'fields' => [
@@ -1638,7 +1841,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #59.
+			// #80.
 			[
 				[
 					'fields' => [
@@ -1654,7 +1857,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #60.
+			// #81.
 			[
 				[
 					'fields' => [
@@ -1662,8 +1865,8 @@ class testLowLevelDiscovery extends CWebTest {
 						'Type' => 'Script',
 						'Key' => 'script_check[2]',
 						'Script' => "const = 'Hello World!';".
-								"\nlet favePhrase = const;".
-								"\nnconsole.log(favePhrase);"
+								"\r\nlet favePhrase = const;".
+								"\r\nnconsole.log(favePhrase);"
 					],
 					'Parameters' => [
 						['Name' => 'param_1', 'Value' => 'value_1'],
@@ -1672,7 +1875,7 @@ class testLowLevelDiscovery extends CWebTest {
 				]
 			],
 			// LLD Macros tab.
-			// #61.
+			// #82.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1687,7 +1890,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'error_details' => 'Invalid parameter "/1/lld_macro_paths/1/path": cannot be empty.'
 				]
 			],
-			// #62.
+			// #83.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1699,12 +1902,10 @@ class testLowLevelDiscovery extends CWebTest {
 					'LLD macros' => [
 						['LLD macro' => '{MACRO}', 'JSONPath' => '$.path']
 					],
-					'inline_errors' => [
-						'id:lld_macro_paths_0_lld_macro' => 'Expected LLD macro format is "{#MACRO}".'
-					]
+					'error_details' => 'Invalid parameter "/1/lld_macro_paths/1/lld_macro": a low-level discovery macro is expected.'
 				]
 			],
-			// #63.
+			// #84.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1716,12 +1917,10 @@ class testLowLevelDiscovery extends CWebTest {
 					'LLD macros' => [
 						['LLD macro' => '{#МАКРО}', 'JSONPath' => '$.path']
 					],
-					'inline_errors' => [
-						'id:lld_macro_paths_0_lld_macro' => 'Expected LLD macro format is "{#MACRO}".'
-					]
+					'error_details' => 'Invalid parameter "/1/lld_macro_paths/1/lld_macro": a low-level discovery macro is expected.'
 				]
 			],
-			// #64.
+			// #85.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1733,12 +1932,10 @@ class testLowLevelDiscovery extends CWebTest {
 					'LLD macros' => [
 						['LLD macro' => '{#MACRO!@$%^&*()_+|?}', 'JSONPath' => '$.path']
 					],
-					'inline_errors' => [
-						'id:lld_macro_paths_0_lld_macro' => 'Expected LLD macro format is "{#MACRO}".'
-					]
+					'error_details' => 'Invalid parameter "/1/lld_macro_paths/1/lld_macro": a low-level discovery macro is expected.'
 				]
 			],
-			// #65.
+			// #86.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1750,12 +1947,10 @@ class testLowLevelDiscovery extends CWebTest {
 					'LLD macros' => [
 						['LLD macro' => '', 'JSONPath' => '$.path']
 					],
-					'inline_errors' => [
-						'id:lld_macro_paths_0_lld_macro' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/lld_macro_paths/1/lld_macro": cannot be empty.'
 				]
 			],
-			// #66.
+			// #87.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1767,12 +1962,10 @@ class testLowLevelDiscovery extends CWebTest {
 					'LLD macros' => [
 						['LLD macro' => '{$MACRO:A}', 'JSONPath' => '$.path']
 					],
-					'inline_errors' => [
-						'id:lld_macro_paths_0_lld_macro' => 'Expected LLD macro format is "{#MACRO}".'
-					]
+					'error_details' => 'Invalid parameter "/1/lld_macro_paths/1/lld_macro": a low-level discovery macro is expected.'
 				]
 			],
-			// #67.
+			// #88.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1785,12 +1978,10 @@ class testLowLevelDiscovery extends CWebTest {
 						['LLD macro' => '{#MACRO}', 'JSONPath' => '$.path.a'],
 						['LLD macro' => '{#MACRO}', 'JSONPath' => '$.path.2']
 					],
-					'inline_errors' => [
-						'id:lld_macro_paths_1_lld_macro' => 'Entry "lld_macro={#MACRO}" is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/lld_macro_paths/2": value (lld_macro)=({#MACRO}) already exists.'
 				]
 			],
-			// #68.
+			// #89.
 			[
 				[
 					'fields' => [
@@ -1805,7 +1996,7 @@ class testLowLevelDiscovery extends CWebTest {
 				]
 			],
 			// Filters tab.
-			// #69.
+			// #90.
 			[
 				[
 					'fields' => [
@@ -1820,7 +2011,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #70.
+			// #91.
 			[
 				[
 					'fields' => [
@@ -1835,7 +2026,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #71.
+			// #92.
 			[
 				[
 					'fields' => [
@@ -1852,7 +2043,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #72.
+			// #93.
 			[
 				[
 					'fields' => [
@@ -1869,7 +2060,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #73.
+			// #94.
 			[
 				[
 					'fields' => [
@@ -1886,7 +2077,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #74.
+			// #95.
 			[
 				[
 					'fields' => [
@@ -1905,7 +2096,7 @@ class testLowLevelDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #75.
+			// #96.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1919,12 +2110,10 @@ class testLowLevelDiscovery extends CWebTest {
 							['Macro' => '{TEST_MACRO}', 'operator' => 'does not match', 'Regular expression' => 'Test expression']
 						]
 					],
-					'inline_errors' => [
-						'id:filters_conditions_0_macro' => 'Expected LLD macro format is "{#MACRO}".'
-					]
+					'error_details' => 'Invalid parameter "/1/filter/conditions/1/macro": a low-level discovery macro is expected.'
 				]
 			],
-			// #76.
+			// #97.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1941,12 +2130,10 @@ class testLowLevelDiscovery extends CWebTest {
 							['Macro' => '{#TEST_MACRO2}', 'operator' => 'exists']
 						]
 					],
-					'inline_errors' => [
-						'id:filters_formula' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/filter/formula": cannot be empty.'
 				]
 			],
-			// #77.
+			// #98.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1966,7 +2153,7 @@ class testLowLevelDiscovery extends CWebTest {
 					'error_details' => 'Invalid parameter "/1/filter/formula": missing filter condition "F".'
 				]
 			],
-			// #78.
+			// #99.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1988,7 +2175,7 @@ class testLowLevelDiscovery extends CWebTest {
 						' defined in the formula.'
 				]
 			],
-			// #79.
+			// #100.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2005,12 +2192,10 @@ class testLowLevelDiscovery extends CWebTest {
 							['Macro' => '{#TEST_MACRO2}', 'operator' => 'does not match', 'Regular expression' => 'Test expression 2']
 						]
 					],
-					'inline_errors' => [
-						'id:filters_formula' => 'Incorrect syntax near "Wrong formula".'
-					]
+					'error_details' => 'Invalid parameter "/1/filter/formula": incorrect syntax near "Wrong formula".'
 				]
 			],
-			// #80.
+			// #101.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2027,12 +2212,10 @@ class testLowLevelDiscovery extends CWebTest {
 							['Macro' => '{#TEST_MACRO2}', 'operator' => 'does not match', 'Regular expression' => 'Test expression 2']
 						]
 					],
-					'inline_errors' => [
-						'id:filters_formula' => 'Incorrect syntax near "Not B".'
-					]
+					'error_details' => 'Invalid parameter "/1/filter/formula": incorrect syntax near "Not B"'
 				]
 			],
-			// #81.
+			// #102.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2049,12 +2232,10 @@ class testLowLevelDiscovery extends CWebTest {
 							['Macro' => '{#TEST_MACRO2}', 'operator' => 'does not exist']
 						]
 					],
-					'inline_errors' => [
-						'id:filters_formula' => 'Incorrect syntax near " A and not B".'
-					]
+					'error_details' => 'Invalid parameter "/1/filter/formula": incorrect syntax near " A and not B".'
 				]
 			],
-			// #82.
+			// #103.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2071,31 +2252,40 @@ class testLowLevelDiscovery extends CWebTest {
 							['Macro' => '{#TEST_MACRO2}', 'operator' => 'matches', 'Regular expression' => 'Test expression 2']
 						]
 					],
-					'inline_errors' => [
-						'id:filters_formula' => 'Incorrect syntax near " not B".'
-					]
+					'error_details' => 'Invalid parameter "/1/filter/formula": incorrect syntax near " not B".'
 				]
 			],
-			// #83.
+			// #104.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Empty script an parameter name in Browser item',
+						'Name' => 'Empty script in Browser item',
 						'Type' => 'Browser',
 						'Key' => 'browser_check[2]',
 						'Script' => ''
 					],
+					'error' => 'Page received incorrect data',
+					'error_details' => 'Incorrect value for field "Script": cannot be empty.'
+				]
+			],
+			// #105.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Empty parameters in Browser item',
+						'Type' => 'Browser',
+						'Key' => 'browser_check[2]',
+						'Script' => 'test script'
+					],
 					'Parameters' => [
 						['Name' => '', 'Value' => 'value_1']
 					],
-					'inline_errors' => [
-						'id:browser_script' => 'This field cannot be empty.',
-						'name:parameters[0][name]' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/parameters/1/name": cannot be empty.'
 				]
 			],
-			// #84.
+			// #106.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2109,12 +2299,10 @@ class testLowLevelDiscovery extends CWebTest {
 						['Name' => 'test_name', 'Value' => 'value_1'],
 						['Name' => 'test_name', 'Value' => 'value_2']
 					],
-					'inline_errors' => [
-						'name:parameters[1][name]' => 'Entry "name=test_name" is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/parameters/2": value (name)=(test_name) already exists.'
 				]
 			],
-			// #85.
+			// #107.
 			[
 				[
 					'fields' => [
@@ -2153,11 +2341,10 @@ class testLowLevelDiscovery extends CWebTest {
 			? static::$templateid.'&context=template'
 			: static::$interfaces_hostid.'&context=host';
 
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 		$this->query($update ? 'link:'.static::$update_lld : 'button:Create discovery rule')->waitUntilClickable()
 				->one()->click();
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$form = $dialog->asForm();
+		$form = $this->query('id:host-discovery-form')->asForm()->waitUntilVisible()->one();
 
 		if (static::$context === 'template') {
 			unset($data['fields']['Host interface']);
@@ -2194,7 +2381,7 @@ class testLowLevelDiscovery extends CWebTest {
 
 		// Fill Headers.
 		if (array_key_exists('Headers', $data)) {
-			$this->fillComplexFields($data['Headers'], $form, 'Headers', 'z-textarea-flexible');
+			$this->fillComplexFields($data['Headers'], $form, 'Headers', 'input');
 		}
 
 		// Fill Parameters.
@@ -2205,19 +2392,19 @@ class testLowLevelDiscovery extends CWebTest {
 		// Fill LLD macros tab.
 		if (array_key_exists('LLD macros', $data)) {
 			$form->selectTab('LLD macros');
-			$this->fillComplexFields($data['LLD macros'], $form, 'LLD macros', 'z-textarea-flexible');
+			$this->fillComplexFields($data['LLD macros'], $form, 'LLD macros', 'textarea');
 		}
 
 		// Fill Filters tab.
 		if (array_key_exists('Filters', $data)) {
 			$form->selectTab('Filters');
-			$this->fillComplexFields($data['Filters']['filters'], $form, 'Filters', 'z-textarea-flexible');
+			$this->fillComplexFields($data['Filters']['filters'], $form, 'Filters', 'input');
 
 			if (array_key_exists('calculation', $data['Filters'])) {
-				$form->fill(['id:filters_evaltype' => $data['Filters']['calculation']]);
+				$form->fill(['id:evaltype' => $data['Filters']['calculation']]);
 
 				if (array_key_exists('formula', $data['Filters'])) {
-					$form->fill(['id:filters_formula' => $data['Filters']['formula']]);
+					$form->fill(['id:formula' => $data['Filters']['formula']]);
 				}
 			}
 		}
@@ -2225,29 +2412,14 @@ class testLowLevelDiscovery extends CWebTest {
 		$form->submit();
 
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			if (array_key_exists('inline_errors', $data)) {
-				if (CTestArrayHelper::get($data, 'submit')) {
-					$form->submit();
-				}
-				else {
-					$this->page->removeFocus();
-				}
-				$this->assertInlineError($form, $data['inline_errors']);
-			}
-			else {
-				$dialog->waitUntilReady();
-				$this->assertMessage(TEST_BAD, CTestArrayHelper::get($data, 'error',
-						($update ? 'Cannot update discovery rule' : 'Cannot add discovery rule')), $data['error_details']
-				);
-			}
+			$this->assertMessage(TEST_BAD, CTestArrayHelper::get($data, 'error',
+					($update ? 'Cannot update discovery rule' : 'Cannot add discovery rule')), $data['error_details']
+			);
 
 			// Check that DB hash is not changed.
 			$this->assertEquals($old_hash, CDBHelper::getHash(self::SQL));
-
-			$dialog->close();
 		}
 		else {
-			$dialog->ensureNotPresent();
 			$this->assertMessage(TEST_GOOD, $update ? 'Discovery rule updated' : 'Discovery rule created');
 
 			// Remove leading and trailing spaces from data for assertion.
@@ -2267,7 +2439,6 @@ class testLowLevelDiscovery extends CWebTest {
 			));
 
 			$this->query('link', $data['fields']['Name'])->waitUntilClickable()->one()->click();
-			COverlayDialogElement::find()->waitUntilReady();
 			$form->invalidate();
 
 			// Check parsed query fields.
@@ -2318,7 +2489,7 @@ class testLowLevelDiscovery extends CWebTest {
 
 			// Check Headers.
 			if (array_key_exists('Headers', $data)) {
-				$this->checkComplexFields($data['Headers'], $form, 'Headers', 'z-textarea-flexible');
+				$this->checkComplexFields($data['Headers'], $form, 'Headers', 'input');
 			}
 
 			// Check Parameters.
@@ -2329,24 +2500,22 @@ class testLowLevelDiscovery extends CWebTest {
 			// Check LLD macros.
 			if (array_key_exists('LLD macros', $data)) {
 				$form->selectTab('LLD macros');
-				$this->checkComplexFields($data['LLD macros'], $form, 'LLD macros', 'z-textarea-flexible');
+				$this->checkComplexFields($data['LLD macros'], $form, 'LLD macros', 'textarea');
 			}
 
 			// Check LLD Filters.
 			if (array_key_exists('Filters', $data)) {
 				$form->selectTab('Filters');
-				$this->checkComplexFields($data['Filters']['filters'], $form, 'Filters', 'z-textarea-flexible');
+				$this->checkComplexFields($data['Filters']['filters'], $form, 'Filters', 'input');
 
 				if (array_key_exists('calculation', $data['Filters'])) {
-					$form->checkValue(['id:filters_evaltype' => $data['Filters']['calculation']]);
+					$form->checkValue(['id:evaltype' => $data['Filters']['calculation']]);
 
 					if (array_key_exists('formula', $data['Filters'])) {
-						$form->checkValue(['id:filters_formula' => $data['Filters']['formula']]);
+						$form->checkValue(['id:formula' => $data['Filters']['formula']]);
 					}
 				}
 			}
-
-			$dialog->close();
 		}
 	}
 
@@ -2414,9 +2583,9 @@ class testLowLevelDiscovery extends CWebTest {
 						'id:lld_macro_paths_0_lld_macro' => '{#MACRO}',
 						'id:lld_macro_paths_0_path' => '$.path',
 						// Filters tab.
-						'id:filters_conditions_0_macro' => '{#MACRO}',
-						'name:filters_conditions[0][operator]' => 'does not match',
-						'id:filters_conditions_0_value' => 'expression'
+						'id:conditions_0_macro' => '{#MACRO}',
+						'name:conditions[0][operator]' => 'does not match',
+						'id:conditions_0_value' => 'expression'
 					],
 					'Overrides' => [
 						'Name' => 'Override',
@@ -2486,9 +2655,9 @@ class testLowLevelDiscovery extends CWebTest {
 						'id:lld_macro_paths_0_lld_macro' => '{#CLONED_MACRO}',
 						'id:lld_macro_paths_0_path' => '$.cloned.path.a',
 						// Filters tab.
-						'id:filters_conditions_0_macro' => '{#CLONED_FILTER_MACRO}',
-						'name:filters_conditions[0][operator]' => 'matches',
-						'id:filters_conditions_0_value' => 'cloned_expression'
+						'id:conditions_0_macro' => '{#CLONED_FILTER_MACRO}',
+						'name:conditions[0][operator]' => 'matches',
+						'id:conditions_0_value' => 'cloned_expression'
 					]
 				]
 			]
@@ -2511,14 +2680,13 @@ class testLowLevelDiscovery extends CWebTest {
 
 		$host_name = (static::$context === 'template') ? 'Template with LLD' : 'Host for LLD form test';
 		$original_key = 'simple_update_clone_key';
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 		$this->query('link', self::SIMPLE_UPDATE_CLONE_LLD)->waitUntilClickable()->one()->click();
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$dialog->query('button:Clone')->waitUntilClickable()->one()->click();
-		$dialog->waitUntilReady()->invalidate();
-		$form = $dialog->asForm();
-		$this->assertEquals(['Add', 'Test', 'Cancel'], $dialog->getFooter()->query('tag:button')->all()
-				->filter(CElementFilter::CLICKABLE)->asText()
+		$form = $this->query('id:host-discovery-form')->asForm()->waitUntilVisible()->one();
+		$form->query('button:Clone')->waitUntilClickable()->one()->click()->waitUntilNotVisible();
+		$form->invalidate();
+		$this->assertEquals(['Add', 'Test', 'Cancel'], $form->query('xpath:.//div[@class="form-actions"]/button')
+				->waitUntilVisible()->all()->filter(CElementFilter::CLICKABLE)->asText()
 		);
 
 		if (CTestArrayHelper::get($data, 'fields')) {
@@ -2540,13 +2708,13 @@ class testLowLevelDiscovery extends CWebTest {
 		// Change LLD macros.
 		if (array_key_exists('LLD macros', $data)) {
 			$form->selectTab('LLD macros');
-			$this->fillComplexFields($data['LLD macros'], $form, 'LLD macros', 'z-textarea-flexible');
+			$this->fillComplexFields($data['LLD macros'], $form, 'LLD macros', 'textarea');
 		}
 
 		// Change Filters.
 		if (array_key_exists('Filters', $data)) {
 			$form->selectTab('Filters');
-			$this->fillComplexFields($data['Filters'], $form, 'Filters', 'z-textarea-flexible');
+			$this->fillComplexFields($data['Filters'], $form, 'Filters', 'input');
 		}
 
 		// Change Overrides.
@@ -2562,7 +2730,6 @@ class testLowLevelDiscovery extends CWebTest {
 		$form->submit();
 
 		if ($data['expected'] === TEST_GOOD) {
-			$dialog->ensureNotPresent();
 			$this->assertMessage(TEST_GOOD, 'Discovery rule created');
 
 			// Check that LLD created on the right host.
@@ -2574,8 +2741,6 @@ class testLowLevelDiscovery extends CWebTest {
 			// Open created new LLD form.
 			$this->query('class:list-table')->asTable()->one()->findRow('Key', $data['fields']['Key'])
 					->getColumn('Name')->query('tag:a')->waitUntilClickable()->one()->click();
-			$dialog->invalidate();
-			$dialog->waitUntilReady();
 			$form->invalidate();
 			$form->checkValue($data['expected_fields']);
 
@@ -2591,8 +2756,6 @@ class testLowLevelDiscovery extends CWebTest {
 				$override_dialog_form->waitUntilNotVisible();
 			}
 
-			$dialog->close();
-
 			// Check that original LLD remained in DB.
 			$this->assertEquals(1, CDBHelper::getCount(
 				'SELECT * FROM items'.
@@ -2602,8 +2765,9 @@ class testLowLevelDiscovery extends CWebTest {
 		}
 		else {
 			$this->assertEquals($old_hash, CDBHelper::getHash(self::SQL));
-			$this->assertInlineError($form, ['Key' => 'This object already exists.']);
-			$dialog->close();
+			$this->assertMessage(TEST_BAD, 'Cannot add discovery rule', 'An LLD rule with key "'.$original_key.'"'.
+					' already exists on the '.static::$context.' "'.$host_name.'".'
+			);
 		}
 	}
 
@@ -2628,29 +2792,28 @@ class testLowLevelDiscovery extends CWebTest {
 
 		$old_hash = CDBHelper::getHash(self::SQL);
 		$lld_name = 'LLD for cancel scenario';
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 
 		if ($data['action'] === 'Add') {
 			$this->query('button:Create discovery rule')->waitUntilClickable()->one()->click();
 		}
 		else {
 			$this->query('link', $lld_name)->waitUntilClickable()->one()->click();
-		}
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
 
-		if ($data['action'] === 'Clone') {
-			$dialog->query('button:Clone')->waitUntilClickable()->one()->click();
-		}
+			if ($data['action'] === 'Clone') {
+				$this->query('button:Clone')->waitUntilClickable()->one()->click();
+			}
 
-		if ($data['action'] === 'Delete') {
-			$dialog->query('button:Delete')->waitUntilClickable()->one()->click();
-			$this->assertTrue($this->page->isAlertPresent());
-			$this->assertEquals('Delete discovery rule?', $this->page->getAlertText());
-			$this->page->dismissAlert();
+			if ($data['action'] === 'Delete') {
+				$this->query('button:Delete')->waitUntilClickable()->one()->click();
+				$this->assertTrue($this->page->isAlertPresent());
+				$this->assertEquals('Delete discovery rule?', $this->page->getAlertText());
+				$this->page->dismissAlert();
+			}
 		}
 
 		if ($data['action'] !== 'Delete') {
-			$form = $dialog->asForm();
+			$form = $this->query('id:host-discovery-form')->asForm()->waitUntilVisible()->one();
 
 			$fields = [
 				'lld_fields' => [
@@ -2681,9 +2844,9 @@ class testLowLevelDiscovery extends CWebTest {
 					'id:lld_macro_paths_0_path' => '$.new.path.to.node'
 				],
 				'filters_fields' => [
-					'id:filters_conditions_0_macro' => '{#NEW_FILTERMACRO}',
-					'name:filters_conditions[0][operator]' => 'does not match',
-					'id:filters_conditions_0_value' => 'new value'
+					'id:conditions_0_macro' => '{#NEW_FILTERMACRO}',
+					'name:conditions[0][operator]' => 'does not match',
+					'id:conditions_0_value' => 'new value'
 				],
 				'overrides_fields' => [
 					'filters' => [
@@ -2730,7 +2893,7 @@ class testLowLevelDiscovery extends CWebTest {
 			$override_dialog_form = COverlayDialogElement::get('Override')->asForm();
 			$override_dialog_form->fill($fields['overrides_fields']['filters']);
 			$override_dialog_form->getFieldContainer('Operations')->query('button:Add')->waitUntilClickable()->one()->click();
-			$operation_dialog_form = COverlayDialogElement::find(2)->waitUntilReady()->asForm()->one();
+			$operation_dialog_form = COverlayDialogElement::find()->all()->last()->asForm()->waitUntilReady();
 			$operation_dialog_form->fill($fields['overrides_fields']['operations']);
 			$operation_dialog_form->submit();
 			$operation_dialog_form->waitUntilNotVisible();
@@ -2739,7 +2902,6 @@ class testLowLevelDiscovery extends CWebTest {
 		}
 
 		$this->query('button:Cancel')->waitUntilClickable()->one()->click();
-		$dialog->ensureNotPresent();
 		$this->page->waitUntilReady();
 		$this->assertTrue($this->query('link', $lld_name)->one()->isVisible());
 		$this->assertEquals($old_hash, CDBHelper::getHash(self::SQL));
@@ -2753,18 +2915,15 @@ class testLowLevelDiscovery extends CWebTest {
 			? static::$templateid.'&context=template'
 			: static::$hostid.'&context=host';
 
-		$this->page->login()->open('zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$url);
+		$this->page->login()->open('host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$url);
 		$lld_name = 'LLD for delete scenario';
 		$this->query('link', $lld_name)->waitUntilClickable()->one()->click();
-
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$dialog->query('button:Delete')->waitUntilClickable()->one()->click();
+		$this->query('button:Delete')->waitUntilClickable()->one()->click();
 
 		// Check alert.
 		$this->assertTrue($this->page->isAlertPresent());
 		$this->assertEquals('Delete discovery rule?', $this->page->getAlertText());
 		$this->page->acceptAlert();
-		$dialog->ensureNotPresent();
 		$this->assertMessage(TEST_GOOD, 'Discovery rule deleted');
 
 		// Check DB.
@@ -2787,7 +2946,7 @@ class testLowLevelDiscovery extends CWebTest {
 	 * @param array $fields_array    given fields
 	 */
 	protected function checkFieldsParameters($fields_array) {
-		$form = $this->query('id:lldrule-form')->asForm()->waitUntilVisible()->one();
+		$form = $this->query('id:host-discovery-form')->asForm()->waitUntilVisible()->one();
 
 		foreach ($fields_array as $id => $parameters) {
 			$error_output = 'Failed field: '.$id;
@@ -2824,8 +2983,8 @@ class testLowLevelDiscovery extends CWebTest {
 
 		foreach ($dependant_array as $label => $status) {
 			$dependant_field = $form->getField($label);
-			$this->assertTrue($dependant_field->isVisible($status['visible']), 'Wrong "'.$label.'" visibility.');
-			$this->assertTrue($dependant_field->isEnabled($status['enabled']), 'Wrong "'.$label.'" state.');
+			$this->assertTrue($dependant_field->isVisible($status['visible']));
+			$this->assertTrue($dependant_field->isEnabled($status['enabled']));
 		}
 	}
 
@@ -2835,7 +2994,7 @@ class testLowLevelDiscovery extends CWebTest {
 	 * @param array        $data       given array of fields
 	 * @param CFormElement $form       LLD edit form
 	 * @param string       $label      container's label
-	 * @param string       $locator    field's locator input or z-textarea-flexible
+	 * @param string       $locator    field's locator input or textarea
 	 */
 	protected function fillComplexFields($data, $form, $label, $locator) {
 		$table = $form->getField($label);
@@ -2846,7 +3005,7 @@ class testLowLevelDiscovery extends CWebTest {
 
 			foreach ($data_row as $column => $value) {
 				if ($column === 'operator') {
-					$form->fill(['name:filters_conditions['.$i.'][operator]' => $value]);
+					$form->fill(['name:conditions['.$i.'][operator]' => $value]);
 				}
 				else {
 					$table_row->getColumn($column)->query('tag', $locator)->one()->fill($value);
@@ -2865,7 +3024,7 @@ class testLowLevelDiscovery extends CWebTest {
 	 * @param array        $data       given array of fields
 	 * @param CFormElement $form       LLD edit form
 	 * @param string       $label      container's label
-	 * @param string       $locator    field's locator input or z-textarea-flexible
+	 * @param string       $locator    field's locator input or textarea
 	 */
 	protected function checkComplexFields($data, $form, $label, $locator) {
 		$table = $form->getField($label);
@@ -2875,7 +3034,7 @@ class testLowLevelDiscovery extends CWebTest {
 
 			foreach ($data_row as $column => $value) {
 				if ($column === 'operator') {
-					$form->checkValue(['name:filters_conditions['.$i.'][operator]' => $value]);
+					$form->checkValue(['name:conditions['.$i.'][operator]' => $value]);
 				}
 				else {
 					$this->assertEquals($value, $row->getColumn($column)->query('tag', $locator)->one()->getValue());

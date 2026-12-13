@@ -2696,7 +2696,8 @@ class testServices extends CAPITest {
 					'tags' => null
 				],
 				'expected' => [
-					'error' => null
+					'error' => 'Invalid parameter "/tags": an array is expected.',
+					'result' => []
 				]
 			],
 			[
@@ -2775,7 +2776,8 @@ class testServices extends CAPITest {
 					'tags' => ['tag' => 'foo']
 				],
 				'expected' => [
-					'error' => null
+					'error' => 'Invalid parameter "/tags/1": an array is expected.',
+					'result' => []
 				]
 			],
 			[
@@ -3002,7 +3004,8 @@ class testServices extends CAPITest {
 					'problem_tags' => null
 				],
 				'expected' => [
-					'error' => null
+					'error' => 'Invalid parameter "/problem_tags": an array is expected.',
+					'result' => []
 				]
 			],
 			[
@@ -3081,7 +3084,8 @@ class testServices extends CAPITest {
 					'problem_tags' => ['tag' => 'foo']
 				],
 				'expected' => [
-					'error' => null
+					'error' => 'Invalid parameter "/problem_tags/1": an array is expected.',
+					'result' => []
 				]
 			],
 			[
@@ -4261,11 +4265,11 @@ class testServices extends CAPITest {
 	public function testServices_Get(array $request, array $expected): void {
 		$response = $this->call('service.get', $request, $expected['error']);
 
-		if ($expected['error'] !== null || !array_key_exists('result', $expected)) {
+		if ($expected['error'] !== null) {
 			return;
 		}
 
-		$this->assertEquals($expected['result'], $response['result']);
+		$this->assertEquals($response['result'], $expected['result']);
 	}
 
 	public static function service_update_data_invalid(): array {

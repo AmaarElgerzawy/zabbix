@@ -19,6 +19,18 @@
  * @var array $data
  */
 
+$this->addJsFile('class.dashboard.js');
+$this->addJsFile('class.dashboard.page.js');
+$this->addJsFile('class.dashboard.widget.placeholder.js');
+$this->addJsFile('class.form.fieldset.collapsible.js');
+$this->addJsFile('class.widgets-data.js');
+$this->addJsFile('class.widget-base.js');
+$this->addJsFile('class.widget.js');
+$this->addJsFile('class.widget.inaccessible.js');
+$this->addJsFile('class.widget.iterator.js');
+$this->addJsFile('class.widget.misconfigured.js');
+$this->addJsFile('class.widget.paste-placeholder.js');
+
 if (array_key_exists('error', $data)) {
 	show_error_message($data['error']);
 }
@@ -33,13 +45,19 @@ if (array_key_exists('no_data', $data)) {
 	return;
 }
 
+$this->addJsFile('class.calendar.js');
+$this->addJsFile('class.csvggraph.js');
+$this->addJsFile('class.svg.canvas.js');
+$this->addJsFile('class.svg.map.js');
 $this->addJsFile('d3.js');
 $this->addJsFile('flickerfreescreen.js');
 $this->addJsFile('gtlc.js');
+$this->addJsFile('items.js');
 $this->addJsFile('layout.mode.js');
 $this->addJsFile('leaflet.js');
 $this->addJsFile('leaflet.markercluster.js');
 $this->addJsFile('class.geomaps.js');
+$this->addJsFile('multilineinput.js');
 
 $this->includeJsFile('monitoring.host.dashboard.view.js.php');
 
@@ -71,10 +89,17 @@ $html_page = (new CHtmlPage())
 				)
 				->addItem(
 					(new CSimpleButton())
-						->addClass($data['start_slideshow'] ? ZBX_ICON_PAUSE : ZBX_ICON_PLAY)
+						->addClass(ZBX_ICON_PAUSE)
 						->addClass(ZBX_STYLE_BTN_DASHBOARD_KIOSKMODE_TOGGLE_SLIDESHOW)
-						->setTitle($data['start_slideshow'] ? _s('Stop slideshow') : _s('Start slideshow'))
-						->addClass($data['start_slideshow'] ? 'slideshow-state-started' : 'slideshow-state-stopped')
+						->setTitle(($data['dashboard']['dashboardid'] !== null && $data['dashboard']['auto_start'] == 1)
+							? _s('Stop slideshow')
+							: _s('Start slideshow')
+						)
+						->addClass(
+							($data['dashboard']['dashboardid'] !== null && $data['dashboard']['auto_start'] == 1)
+								? 'slideshow-state-started'
+								: 'slideshow-state-stopped'
+						)
 				)
 				->addItem(
 					(new CSimpleButton())
@@ -166,7 +191,9 @@ if (count($data['dashboard']['pages']) > 1
 								->addClass(ZBX_STYLE_BTN_DASHBOARD_TOGGLE_SLIDESHOW)
 								->addClass(ZBX_STYLE_BTN_ALT)
 								->addClass(
-									$data['start_slideshow'] ? 'slideshow-state-started' : 'slideshow-state-stopped'
+									($data['dashboard']['dashboardid'] !== null && $data['dashboard']['auto_start'] == 1)
+										? 'slideshow-state-started'
+										: 'slideshow-state-stopped'
 								)
 						])
 				)
@@ -193,7 +220,6 @@ else {
 		'dashboard' => $data['dashboard'],
 		'widget_defaults' => $data['widget_defaults'],
 		'configuration_hash' => $data['configuration_hash'],
-		'start_slideshow' => $data['start_slideshow'],
 		'broadcast_requirements' => $data['broadcast_requirements'],
 		'dashboard_host' => $data['dashboard_host'],
 		'dashboard_time_period' => $data['dashboard_time_period'],

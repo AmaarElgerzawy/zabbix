@@ -133,7 +133,7 @@ class CControllerServiceListEditRefresh extends CControllerServiceListGeneral {
 				->setArgument('filter_set', 1);
 		}
 
-		$data['return_url'] = (clone $paging_curl)
+		$data['back_url'] = (clone $paging_curl)
 			->setArgument('action', 'service.list.edit')
 			->setArgument('page', $this->hasInput('page') ? $this->getInput('page') : null)
 			->getUrl();
@@ -156,8 +156,7 @@ class CControllerServiceListEditRefresh extends CControllerServiceListGeneral {
 
 		self::extendProblemEvents($data['services']);
 
-		$data['tags'] =
-			CTagHelper::getTagsHtml($data['services'], ZBX_TAG_OBJECT_SERVICE, ['filter_tags' => $filter['tags']]);
+		$data['tags'] = makeTags($data['services'], true, 'serviceid', ZBX_TAG_COUNT_DEFAULT, $filter['tags']);
 
 		$response = new CControllerResponseData($data);
 		$response->setTitle(_('Services'));

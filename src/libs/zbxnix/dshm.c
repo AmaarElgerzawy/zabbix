@@ -14,7 +14,7 @@
 
 #include "zbxnix.h"
 
-#include "zbxmutexs.h"
+#include "zbxcommon.h"
 
 /******************************************************************************
  *                                                                            *

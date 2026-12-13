@@ -88,25 +88,20 @@ class Maps {
 						'selementid' => 1,
 						'elementtype' => SYSMAP_ELEMENT_TYPE_IMAGE,
 						'iconid_off' => 7,
-						'label' => '',
-						'label_location' => MAP_LABEL_LOC_TOP,
-						'x' => 113,
-						'y' => 113,
-						'use_iconmap' => 0,
-						'zindex' => 0
+						'label' => 'Test phone icon',
+						'x' => 151,
+						'y' => 101
 					],
 					// Map (Cloud symbol small).
 					[
 						'selementid' => 2,
 						'elementtype' => SYSMAP_ELEMENT_TYPE_MAP,
 						'iconid_off' => 3,
-						'label' => '',
-						'x' => 551,
-						'y' => 112,
-						'use_iconmap' => 0,
+						'label' => 'Map element (Local network)',
+						'x' => 401,
+						'y' => 101,
 						'elements' => [['sysmapid' => 1]],
-						'urls' => [['name' => 'Zabbix home', 'url' => 'http://www.zabbix.com']],
-						'zindex' => 1
+						'urls' => [['name' => 'Zabbix home', 'url' => 'http://www.zabbix.com']]
 					],
 					// Trigger (Crypto-router symbol big).
 					[
@@ -114,11 +109,10 @@ class Maps {
 						'elementtype' => SYSMAP_ELEMENT_TYPE_TRIGGER,
 						'iconid_off' => 15,
 						'label' => 'Trigger element (CPU load)',
-						'x' => 77,
-						'y' => 327,
+						'x' => 101,
+						'y' => 301,
 						'elements' => [['triggerid' => $map_links_triggerid]],
-						'urls' => [['name' => 'blog.zabbix.com', 'url' => 'https://blog.zabbix.com/']],
-						'zindex' => 2
+						'urls' => [['name' => 'blog.zabbix.com', 'url' => 'https://blog.zabbix.com/']]
 					],
 					// Host group (Cloud symbol big).
 					[
@@ -126,22 +120,19 @@ class Maps {
 						'elementtype' => SYSMAP_ELEMENT_TYPE_HOST_GROUP,
 						'iconid_off' => 1,
 						'label' => 'Host group element (Linux servers)',
-						'x' => 311,
-						'y' => 341,
-						'elements' => [['groupid' => 4]], // Zabbix servers.
-						'zindex' => 3
+						'x' => 301,
+						'y' => 351,
+						'elements' => [['groupid' => 4]] // Zabbix servers.
 					],
-					// Host (House symbol).
+					// Host (Disk array symbol).
 					[
 						'selementid' => 5,
 						'elementtype' => SYSMAP_ELEMENT_TYPE_HOST,
-						'iconid_off' => 34,
+						'iconid_off' => 19,
 						'label' => 'Host element (Zabbix Server)',
-						'x' => 546,
-						'y' => 343,
-						'use_iconmap' => 0,
-						'elements' => [['hostid' => $result['hostids']['Host for map with links']]],
-						'zindex' => 4
+						'x' => 501,
+						'y' => 301,
+						'elements' => [['hostid' => $result['hostids']['Host for map with links']]]
 					]
 				],
 				'shapes' => [
@@ -163,10 +154,10 @@ class Maps {
 					// Green dashed border rectangle.
 					[
 						'type' => SYSMAP_SHAPE_TYPE_RECTANGLE,
-						'x' => 76,
-						'y' => 63,
-						'width' => 198,
-						'height' => 123,
+						'x' => 113,
+						'y' => 82,
+						'width' => 124,
+						'height' => 86,
 						'text' => '',
 						'border_type' => SYSMAP_SHAPE_BORDER_TYPE_DASHED,
 						'border_width' => 5,
@@ -176,10 +167,10 @@ class Maps {
 					// Pink ellipse.
 					[
 						'type' => SYSMAP_SHAPE_TYPE_ELLIPSE,
-						'x' => 478,
-						'y' => 93,
-						'width' => 296,
-						'height' => 166,
+						'x' => 426,
+						'y' => 258,
+						'width' => 200,
+						'height' => 136,
 						'text' => '',
 						'border_width' => 2,
 						'background_color' => 'FFCCCC',
@@ -242,19 +233,16 @@ class Maps {
 						'elements' => [['hostid' => $result['hostids']['Host for map for form testing']]],
 						'elementtype' => SYSMAP_ELEMENT_TYPE_HOST,
 						'iconid_off' => 186,
-						'x' => 60,
-						'y' => 69,
-						'use_iconmap' => 0,
-						'zindex' => 0
+						'x' => 139,
+						'y' => 27
 					],
 					// Image.
 					[
 						'selementid' => 7,
 						'elementtype' => SYSMAP_ELEMENT_TYPE_IMAGE,
 						'iconid_off' => 6,
-						'x' => 300,
-						'y' => 15,
-						'zindex' => 1
+						'x' => 250,
+						'y' => 350
 					],
 					// Trigger.
 					[
@@ -262,9 +250,8 @@ class Maps {
 						'elementtype' => SYSMAP_ELEMENT_TYPE_TRIGGER,
 						'iconid_off' => 146,
 						'elements' => [['triggerid' => $map_form_triggerid]],
-						'x' => 240,
-						'y' => 227,
-						'zindex' => 2
+						'x' => 350,
+						'y' => 200
 					]
 				],
 				'links' => [
@@ -288,8 +275,7 @@ class Maps {
 						'elementtype' => SYSMAP_ELEMENT_TYPE_HOST,
 						'iconid_off' => 186,
 						'x' => 139,
-						'y' => 69,
-						'zindex' => 0
+						'y' => 27
 					],
 					// Host 2.
 					[
@@ -297,9 +283,8 @@ class Maps {
 						'elements' => [['hostid' => $result['hostids']['Host_2']]],
 						'elementtype' => SYSMAP_ELEMENT_TYPE_HOST,
 						'iconid_off' => 151,
-						'x' => 339,
-						'y' => 27,
-						'zindex' => 1
+						'x' => 89,
+						'y' => 377
 					],
 					// Image.
 					[
@@ -307,8 +292,7 @@ class Maps {
 						'elementtype' => SYSMAP_ELEMENT_TYPE_IMAGE,
 						'iconid_off' => 6,
 						'x' => 250,
-						'y' => 350,
-						'zindex' => 2
+						'y' => 350
 					]
 				],
 				'links' => [

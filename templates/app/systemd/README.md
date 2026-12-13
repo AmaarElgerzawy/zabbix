@@ -7,7 +7,7 @@ This template is designed for the effortless deployment of Systemd monitoring by
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -16,7 +16,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -40,8 +40,6 @@ This template has been tested on:
 |{$SYSTEMD.ACTIVESTATE.SERVICE.NOT_MATCHES}|<p>Filter of systemd service units by active state.</p>|`^inactive$`|
 |{$SYSTEMD.UNITFILESTATE.SERVICE.MATCHES}|<p>Filter of systemd service units by unit file state.</p>|`^enabled$`|
 |{$SYSTEMD.UNITFILESTATE.SERVICE.NOT_MATCHES}|<p>Filter of systemd service units by unit file state.</p>|`CHANGE_IF_NEEDED`|
-|{$SYSTEMD.SERVICETYPE.SERVICE.MATCHES}|<p>Filter of systemd service units by service type.</p>|`.+`|
-|{$SYSTEMD.SERVICETYPE.SERVICE.NOT_MATCHES}|<p>Filter of systemd service units by service type.</p>|`CHANGE_IF_NEEDED`|
 
 ### LLD rule Service units discovery
 

@@ -15,80 +15,13 @@
 
 
 require_once dirname(__FILE__).'/../include/CAPITest.php';
-require_once dirname(__FILE__).'/../../include/classes/parsers/CParser.php';
-require_once dirname(__FILE__).'/../../include/classes/parsers/CConditionFormulaParser.php';
+require_once dirname(__FILE__).'/../../include/classes/parsers/CConditionFormula.php';
 require_once dirname(__FILE__).'/../../include/classes/helpers/CConditionHelper.php';
-require_once __DIR__.'/../../include/classes/api/item_types/CItemType.php';
-require_once __DIR__.'/../../include/classes/api/item_types/CItemTypeTelemetryQuery.php';
 
 /**
- * @onBefore prepareTestData
- * @onAfter  cleanTestData
  * @backup items
  */
 class testDiscoveryRule extends CAPITest {
-
-	public static function prepareTestData() {
-		CTestDataHelper::createObjects([
-			'template_groups' => [
-				['name' => 'lld_telemetry_query_template_group']
-			],
-			'host_groups' => [
-				['name' => 'lld_telemetry_query_host_group']
-			],
-			'templates' => [
-				[
-					'host' => 'lld_telemetry_query_template',
-					'groups' => ['groupid' => ':template_group:lld_telemetry_query_template_group'],
-					'lld_rules' => [
-						[
-							'name' => 'template telemetry query lld',
-							'key_' => 'template_lld_telemetry_query',
-							'type' => ITEM_TYPE_TELEMETRY_QUERY,
-							'delay' => '1m',
-							'query' => [
-								'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-								'columns' => [],
-								'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-								'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-							]
-						]
-					]
-				]
-			],
-			'hosts' => [
-				[
-					'host' => 'lld_telemetry_query_host',
-					'groups' => ['groupid' => ':host_group:lld_telemetry_query_host_group'],
-					'templates' => ['templateid' => ':template:lld_telemetry_query_template'],
-					'lld_rules' => [
-						[
-							'name' => 'telemetry query lld',
-							'key_' => 'lld_telemetry_query',
-							'type' => ITEM_TYPE_TELEMETRY_QUERY,
-							'delay' => '1m',
-							'query' => [
-								'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-								'columns' => [],
-								'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-								'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-							]
-						],
-						[
-							'name' => 'trapper lld',
-							'key_' => 'lld_trapper',
-							'type' => ITEM_TYPE_TRAPPER
-						]
-					]
-				]
-			]
-		]);
-	}
-
-	public static function cleanTestData() {
-		CTestDataHelper::cleanUp();
-	}
-
 	public static function discoveryrule_create_data_invalid() {
 		return [
 			'Test invalid permissions to host' => [
@@ -168,7 +101,7 @@ class testDiscoveryRule extends CAPITest {
 					ITEM_TYPE_ZABBIX, ITEM_TYPE_TRAPPER, ITEM_TYPE_SIMPLE, ITEM_TYPE_INTERNAL, ITEM_TYPE_ZABBIX_ACTIVE,
 					ITEM_TYPE_EXTERNAL, ITEM_TYPE_DB_MONITOR, ITEM_TYPE_IPMI, ITEM_TYPE_SSH, ITEM_TYPE_TELNET,
 					ITEM_TYPE_JMX, ITEM_TYPE_DEPENDENT, ITEM_TYPE_HTTPAGENT, ITEM_TYPE_SNMP, ITEM_TYPE_SCRIPT,
-					ITEM_TYPE_BROWSER, ITEM_TYPE_NESTED, ITEM_TYPE_TELEMETRY_QUERY
+					ITEM_TYPE_BROWSER
 				]).'.'
 			],
 			'Test invalid lifetime_type value' => [
@@ -192,7 +125,7 @@ class testDiscoveryRule extends CAPITest {
 					'lifetime_type' => ZBX_LLD_DELETE_IMMEDIATELY,
 					'lifetime' => '14d'
 				],
-				'expected_error' => 'Invalid parameter "/1/lifetime": value must be "0".'
+				'expected_error' => 'Invalid parameter "/1/lifetime": value must be 0.'
 			],
 			'Test invalid lifetime value' => [
 				'discoveryrule' => [
@@ -264,7 +197,7 @@ class testDiscoveryRule extends CAPITest {
 					'enabled_lifetime_type' => ZBX_LLD_DISABLE_NEVER,
 					'enabled_lifetime' => '24h'
 				],
-				'expected_error' => 'Invalid parameter "/1/enabled_lifetime": value must be "0".'
+				'expected_error' => 'Invalid parameter "/1/enabled_lifetime": value must be 0.'
 			],
 			'Test invalid enabled_lifetime parameter with disable immediately' => [
 				'discoveryrule' => [
@@ -276,7 +209,7 @@ class testDiscoveryRule extends CAPITest {
 					'enabled_lifetime_type' => ZBX_LLD_DISABLE_IMMEDIATELY,
 					'enabled_lifetime' => '24h'
 				],
-				'expected_error' => 'Invalid parameter "/1/enabled_lifetime": value must be "0".'
+				'expected_error' => 'Invalid parameter "/1/enabled_lifetime": value must be 0.'
 			],
 			'Test invalid lifetime and enabled_lifetime values' => [
 				'discoveryrule' => [
@@ -296,228 +229,6 @@ class testDiscoveryRule extends CAPITest {
 		];
 
 		// TODO: add other properties, multiple rules, duplicates etc.
-	}
-
-	public static function dataInvalidDiscoveryRuleTelemetryQuery_Create() {
-		$discoveryrule = [
-			'name' => 'API LLD rule telemetry query',
-			'key_' => 'api_lld_rule_telemetry_query',
-			'type' => ITEM_TYPE_TELEMETRY_QUERY,
-			'hostid' => '50009',
-			'delay' => '30s'
-		];
-		$query = [
-			'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-			'columns' => [],
-			'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-			'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-		];
-
-		yield 'Telemetry query "granularity" cannot be empty' => [
-			[
-				'granularity' => '',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/granularity": cannot be empty.'
-		];
-
-		yield 'Telemetry query "granularity" less than allowed' => [
-			[
-				'granularity' => '0',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/granularity": value must be one of 1-86400.'
-		];
-
-		yield 'Telemetry query "granularity" greater than allowed' => [
-			[
-				'granularity' => '86401s',
-				'lookback_limit' => '3d',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/granularity": value must be one of 1-86400.'
-		];
-
-		yield 'Telemetry query "granularity" do not support LLD macro' => [
-			[
-				'granularity' => '{#MACRO}',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/granularity": a time unit is expected.'
-		];
-
-		yield 'Telemetry query "granularity" cannot be greater than lookback_limit' => [
-			[
-				'granularity' => '30s',
-				'lookback_limit' => '10s',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".'
-		];
-
-		yield 'Telemetry query "granularity" is not supported for non telemetry query type' => [
-			[
-				'type' => ITEM_TYPE_TRAPPER,
-				'delay' => '0',
-				'granularity' => '30s'
-			] + $discoveryrule,
-			'Invalid parameter "/1/granularity": value must be "15s".'
-		];
-
-		yield 'Telemetry query "lookback_limit" less than allowed' => [
-			[
-				'lookback_limit' => '0',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/lookback_limit": value must be one of 1-259200.'
-		];
-
-		yield 'Telemetry query "lookback_limit" greater than allowed' => [
-			[
-				'lookback_limit' => '259201s',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/lookback_limit": value must be one of 1-259200.'
-		];
-
-		yield 'Telemetry query "lookback_limit" do not support LLD macro' => [
-			[
-				'lookback_limit' => '{#MACRO}',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/lookback_limit": a time unit is expected.'
-		];
-
-		yield 'Telemetry query "lookback_limit" for non telemetry query type' => [
-			[
-				'type' => ITEM_TYPE_TRAPPER,
-				'delay' => '0',
-				'lookback_limit' => '30s'
-			] + $discoveryrule,
-			'Invalid parameter "/1/lookback_limit": value must be "10m".'
-		];
-
-		yield 'Telemetry query "query" is required' => [
-			$discoveryrule,
-			'Invalid parameter "/1": the parameter "query" is missing.'
-		];
-
-		yield 'Telemetry query "query.signal_type" unsupported value' => [
-			[
-				'query' => ['signal_type' => 3] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/signal_type": value must be one of '.implode(', ', [
-				CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES, CItemTypeTelemetryQuery::SIGNAL_TYPE_METRICS,
-				CItemTypeTelemetryQuery::SIGNAL_TYPE_LOGS
-			]).'.'
-		];
-
-		yield 'Telemetry query "query.signal_type" metrics require "query.metric_point_type"' => [
-			[
-				'query' => ['signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_METRICS] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query": the parameter "metric_point_type" is missing.'
-		];
-
-		yield 'Telemetry query "query.aggregated_columns" cannot be empty' => [
-			[
-				'query' => ['aggregated_columns' => []] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/aggregated_columns": cannot be empty.'
-		];
-
-		yield 'Telemetry query "query.aggregated_columns[].alias" cannot be "clock"' => [
-			[
-				'query' => [
-					'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'clock']]
-				] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/aggregated_columns/1/alias": value must not be "clock".'
-		];
-
-		yield 'Telemetry query "query.columns" column' => [
-			[
-				'query' => ['columns' => [['column' => 'Body']]] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/columns/1/column": value must be one of "'.
-				implode('", "', CItemTypeTelemetryQuery::TRACES_COLUMNS_COLUMN).'".'
-		];
-
-		yield 'Telemetry query "query.filter" is required' => [
-			[
-				'query' => array_diff_key($query, ['filter' => ''])
-			] + $discoveryrule,
-			'Invalid parameter "/1/query": the parameter "filter" is missing.'
-		];
-
-		yield 'Telemetry query "query" should be empty for non telemetry query type' => [
-			[
-				'type' => ITEM_TYPE_TRAPPER,
-				'delay' => '0',
-				'query' => $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query": should be empty.'
-		];
-
-		yield 'Telemetry query "query.filter.formula" is required for custom expression' => [
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a', 'formulaid' => 'A']
-						]
-					]
-				] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/filter": the parameter "formula" is missing.'
-		];
-
-		yield 'Telemetry query "query.filter.conditions[].formulaid" is required for custom expression' => [
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'formula' => 'A',
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a']
-						]
-					]
-				] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/filter/conditions/1": the parameter "formulaid" is missing.'
-		];
-
-		yield 'Telemetry query "query.filter.formula" has more conditions than "query.filter.conditions"' => [
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'formula' => 'A or B',
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a', 'formulaid' => 'A']
-						]
-					]
-				] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/filter/conditions": incorrect number of conditions.'
-		];
-
-		yield 'Telemetry query "query.filter.conditions[].formulaid" is not used in "query.filter.formula"' => [
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'formula' => 'A or B',
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a', 'formulaid' => 'A'],
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'c', 'formulaid' => 'C']
-						]
-					]
-				] + $query
-			] + $discoveryrule,
-			'Invalid parameter "/1/query/filter/conditions/2/formulaid": an identifier is not defined in the formula.'
-		];
 	}
 
 	public static function discoveryrule_create_data_valid() {
@@ -712,220 +423,15 @@ class testDiscoveryRule extends CAPITest {
 					'enabled_lifetime_type' => ZBX_LLD_DISABLE_NEVER
 				],
 				'expected_error' => null
-			],
-			'Test trapper item without trapper_hosts' => [
-				'discoveryrule' => [
-					'name' => 'Trapper allow traps empty',
-					'key_' => 'trapper_item_0',
-					'hostid' => '50009',
-					'type' => ITEM_TYPE_TRAPPER,
-					'delay' => '0'
-				],
-				'expected_error' => null
-			],
-			'Test trapper item with empty hosts' => [
-				'discoveryrule' => [
-					'name' => 'Trapper allow traps empty',
-					'key_' => 'trapper_item_1',
-					'hostid' => '50009',
-					'type' => ITEM_TYPE_TRAPPER,
-					'delay' => '0',
-					'trapper_hosts' => ''
-				],
-				'expected_error' => null
-			],
-			'Test trapper item with trapper_hosts' => [
-				'discoveryrule' => [
-					'name' => 'Trapper allow traps hosts',
-					'key_' => 'trapper_item_2',
-					'hostid' => '50009',
-					'type' => ITEM_TYPE_TRAPPER,
-					'trapper_hosts' => 'localhost',
-					'delay' => '0'
-				],
-				'expected_error' => null
-			],
-			'Test HTTP agent with empty hosts' => [
-				'discoveryrule' => [
-					'name' => 'HTTP agent allow traps 1',
-					'key_' => 'http_allow_1',
-					'hostid' => '50009',
-					'type' => ITEM_TYPE_HTTPAGENT,
-					'url' => 'localhost',
-					'delay' => '30s',
-					'allow_traps' => HTTPCHECK_ALLOW_TRAPS_ON
-				],
-				'expected_error' => null
-			],
-			'Test HTTP agent allow_traps 0' => [
-				'discoveryrule' => [
-					'name' => 'HTTP agent allow traps 0',
-					'key_' => 'http_allow_2',
-					'hostid' => '50009',
-					'type' => ITEM_TYPE_HTTPAGENT,
-					'url' => 'localhost',
-					'delay' => '30s'
-				],
-				'expected_error' => null
 			]
 		] + $item_type_tests;
 
 		// TODO: add other properties, multiple rules, duplicates etc.
 	}
 
-	public static function dataValidDiscoveryRuleTelemetryQuery_Create() {
-		$discoveryrule = [
-			'name' => 'API LLD rule telemetry query',
-			'hostid' => '50009',
-			'type' => ITEM_TYPE_TELEMETRY_QUERY,
-			'delay' => '30s'
-		];
-		$query = [
-			'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-			'columns' => [],
-			'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-			'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-		];
-
-		yield 'Telemetry query with default "time_shift", "lookback_limit" and "granularity"' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_1',
-				'query' => $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query with minimal "time_shift", "lookback_limit" and "granularity"' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_2',
-				'time_shift' => '0',
-				'lookback_limit' => '1s',
-				'granularity' => '1s',
-				'query' => $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query with maximal "time_shift", "lookback_limit" and "granularity"' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_3',
-				'time_shift' => '1d',
-				'lookback_limit' => '3d',
-				'granularity' => '1d',
-				'query' => $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query "granularity" equal to "lookback_limit"' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_4',
-				'lookback_limit' => '5m',
-				'granularity' => '300',
-				'query' => $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query user macro in "time_shift", "lookback_limit" and "granularity"' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_5',
-				'time_shift' => '{$MACRO}',
-				'lookback_limit' => '{$MACRO}',
-				'granularity' => '{$MACRO}',
-				'query' => $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query user macro in "granularity" greater than "lookback_limit"' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_6',
-				'lookback_limit' => '1s',
-				'granularity' => '{$MACRO}',
-				'query' => $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query "query.signal_type" logs' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_7',
-				'query' => [
-					'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_LOGS,
-					'columns' => [['column' => 'ServiceName'], ['column' => 'LogAttributes', 'attribute_key' => 'key']],
-					'aggregated_columns' => [['column' => 'SeverityNumber', 'function' => AGGREGATE_MAX, 'alias' => 'max']]
-				] + $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query "query.signal_type" metrics' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_8',
-				'query' => [
-					'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_METRICS,
-					'metric_point_type' => CItemTypeTelemetryQuery::METRICS_POINT_GAUGE,
-					'columns' => [['column' => 'MetricName']],
-					'aggregated_columns' => [['column' => 'Value', 'function' => AGGREGATE_AVG, 'alias' => 'avg']]
-				] + $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query "query.aggregated_columns" with count and percentile functions' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_9',
-				'query' => [
-					'aggregated_columns' => [
-						['function' => AGGREGATE_COUNT, 'alias' => 'count'],
-						['column' => 'Duration', 'function' => AGGREGATE_PERCENTILE, 'parameters' => [99.9999], 'alias' => 'p99']
-					]
-				] + $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query "query.filter" with "and/or" conditions' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_10',
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_AND_OR,
-						'conditions' => [
-							['column' => 'ServiceName', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'api'],
-							['column' => 'SpanName', 'operator' => CONDITION_OPERATOR_LIKE, 'value' => 'GET'],
-							['column' => 'SpanAttributes', 'attribute_key' => 'http.method', 'operator' => CONDITION_OPERATOR_EXISTS]
-						]
-					]
-				] + $query
-			] + $discoveryrule,
-			null
-		];
-
-		yield 'Telemetry query "query.filter" with custom expression' => [
-			[
-				'key_' => 'lld_rule_telemetry_query_11',
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'formula' => 'A or B',
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a', 'formulaid' => 'A'],
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_NOT_EQUAL, 'value' => 'b', 'formulaid' => 'B']
-						]
-					]
-				] + $query
-			] + $discoveryrule,
-			null
-		];
-	}
-
 	/**
 	 * @dataProvider discoveryrule_create_data_invalid
-	 * @dataProvider dataInvalidDiscoveryRuleTelemetryQuery_Create
 	 * @dataProvider discoveryrule_create_data_valid
-	 * @dataProvider dataValidDiscoveryRuleTelemetryQuery_Create
 	 */
 	public function testDiscoveryRule_Create(array $discoveryrules, $expected_error) {
 		$result = $this->call('discoveryrule.create', $discoveryrules, $expected_error);
@@ -942,7 +448,7 @@ class testDiscoveryRule extends CAPITest {
 		if ($expected_error === null) {
 			foreach ($result['result']['itemids'] as $num => $id) {
 				$db_discoveryrule = CDBHelper::getRow(
-					'SELECT i.hostid,i.name,i.key_,i.type,i.delay,i.trapper_hosts'.
+					'SELECT i.hostid,i.name,i.key_,i.type,i.delay'.
 					' FROM items i'.
 					' WHERE i.itemid='.zbx_dbstr($id)
 				);
@@ -950,27 +456,11 @@ class testDiscoveryRule extends CAPITest {
 				if ($discoveryrules[$num]['type'] === ITEM_TYPE_ZABBIX_ACTIVE && substr($discoveryrules[$num]['key_'], 0, 8) === 'mqtt.get') {
 					$discoveryrules[$num]['delay'] = CTestArrayHelper::get($discoveryrules[$num], 'delay', '0');
 				}
-
-				if ($discoveryrules[$num]['type'] === ITEM_TYPE_TRAPPER || (
-						$discoveryrules[$num]['type'] === ITEM_TYPE_HTTPAGENT
-						&& array_key_exists('allow_traps', $discoveryrules[$num])
-						&& $discoveryrules[$num]['allow_traps'] == HTTPCHECK_ALLOW_TRAPS_ON
-					)
-				) {
-					if (!array_key_exists('trapper_hosts', $discoveryrules[$num])) {
-						$discoveryrules[$num]['trapper_hosts'] = '{$TRAPPER.ALLOWED_HOSTS}';
-					}
-				}
-
 				$this->assertSame($db_discoveryrule['hostid'], $discoveryrules[$num]['hostid']);
 				$this->assertSame($db_discoveryrule['name'], $discoveryrules[$num]['name']);
 				$this->assertSame($db_discoveryrule['key_'], $discoveryrules[$num]['key_']);
 				$this->assertSame($db_discoveryrule['type'], strval($discoveryrules[$num]['type']));
 				$this->assertSame($db_discoveryrule['delay'], $discoveryrules[$num]['delay']);
-
-				if (array_key_exists('trapper_hosts', $discoveryrules[$num])) {
-					$this->assertSame($db_discoveryrule['trapper_hosts'], strval($discoveryrules[$num]['trapper_hosts']));
-				}
 			}
 		}
 
@@ -3261,6 +2751,341 @@ class testDiscoveryRule extends CAPITest {
 		}
 	}
 
+	public static function discoveryrule_copy_data_invalid() {
+		return [
+			'Test no discoveryids given when copying LLD rule' => [
+				'params' => [
+					'hostids' => ['50009']
+				],
+				'expected_error' => 'No discovery rule IDs given.'
+			],
+			'Test empty discoveryids when copying LLD rule' => [
+				'params' => [
+					'discoveryids' => '',
+					'hostids' => ['50009']
+				],
+				'expected_error' => 'No discovery rule IDs given.'
+			],
+			'Test incorrect discoveryids type when copying LLD rule' => [
+				'params' => [
+					'discoveryids' => [],
+					'hostids' => ['50009']
+				],
+				'expected_error' => 'No discovery rule IDs given.'
+			],
+			'Test no hostids given when copying LLD rule' => [
+				'params' => [
+					'discoveryids' => ['110006']
+				],
+				'expected_error' => 'No host IDs given.'
+			],
+			'Test empty hostids when copying LLD rule' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => ''
+				],
+				'expected_error' => 'No host IDs given.'
+			],
+			'Test incorrect hostids type when copying LLD rule' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => []
+				],
+				'expected_error' => 'No host IDs given.'
+			],
+			'Test copying on same host or when destination host already has that key' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => ['50009']
+				],
+				'expected_error' => 'An LLD rule with key "apilldrule1" already exists on the host "API Host".'
+			],
+			'Test copying on non-existing host' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => ['1']
+				],
+				'expected_error' => 'No permissions to referred object or it does not exist!'
+			],
+			'Test copying a non-existing LLD rule' => [
+				'params' => [
+					'discoveryids' => ['1'],
+					'hostids' => ['50012']
+				],
+				'expected_error' => 'No permissions to referred object or it does not exist!'
+			],
+			'Test copying LLD rule to a template' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => ['50010']
+				],
+				'expected_error' => 'Cannot find host interface on "API Template" for item key "apilldrule1".'
+			],
+			'Test duplicate hosts in request' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => ['50012', '50012']
+				],
+				'expected_error' => 'An LLD rule with key "apilldrule1" already exists on the host "API Host for read permissions".'
+			],
+			'Test duplicate LLD rules in request' => [
+				'params' => [
+					'discoveryids' => ['110006', '110006'],
+					'hostids' => ['50012']
+				],
+				'expected_error' => 'No permissions to referred object or it does not exist!'
+				// TODO: Error is very strange and API should be checked for bugs.
+			],
+			'Test LLD dependent on master which does not exists on destination host.' => [
+				'params' => [
+					// test.discovery.rule.1:dependent.lld.3
+					'discoveryids' => ['2605'],
+					// test.discovery.rule.2
+					'hostids' => ['1018']
+				],
+				'expected_error' => 'Discovery rule "dependent.lld.3" cannot be copied without its master item.'
+			],
+			'Test LLD dependent on master having max dependency levels.' => [
+				'params' => [
+					// test.discovery.rule.1:dependent.lld.1
+					'discoveryids' => ['2601'],
+					// test.discovery.rule.2
+					'hostids' => ['1018']
+				],
+				'expected_error' => 'Cannot set dependency for LLD rule with key "dependent.lld.1" on the master item with key "item.1.1.1.1" on the host "test.discovery.rule.host.2": allowed count of dependency levels would be exceeded.'
+			]
+		];
+	}
+
+	public static function discoveryrule_copy_data_valid() {
+		return [
+			'Test successful LLD rule copy to two hosts' => [
+				'params' => [
+					'discoveryids' => ['110006'],
+					'hostids' => ['50012', '50013']
+				],
+				'expected_error' => null
+			],
+			'Test copy LLD dependent to host having master item with same key_' => [
+				'params' => [
+					// test.discovery.rule.1:dependent.lld.2
+					'discoveryids' => ['2603'],
+					// test.discovery.rule.2
+					'hostids' => ['1018']
+				],
+				'expected_error' => null
+			]
+		];
+	}
+
+	/**
+	 * @dataProvider discoveryrule_copy_data_invalid
+	 * @dataProvider discoveryrule_copy_data_valid
+	 */
+	public function testDiscoveryRule_Copy($params, $expected_error) {
+		$result = $this->call('discoveryrule.copy', $params, $expected_error);
+
+		if ($expected_error === null) {
+			$this->assertTrue($result['result']);
+
+			/*
+			 * NOTE: Metadata like lastlogsize, mtime should not be copied. Fields like hostid, itemid are unset, since
+			 * they will differ on target hosts.
+			 */
+
+			$lld_ruleids = [];
+
+			// Get all discovery rule fields.
+			$src_items = CDBHelper::getAll(
+				'SELECT i.itemid,i.type,i.snmp_oid,i.hostid,i.name,i.key_,i.delay,i.status,i.value_type,'.
+					'i.trapper_hosts,i.units,i.logtimefmt,i.valuemapid,i.params,i.ipmi_sensor,i.authtype,i.username,'.
+					'i.password,i.publickey,i.privatekey,i.flags,i.description,i.inventory_link,i.lifetime,'.
+					'i.lifetime_type,i.enabled_lifetime,i.enabled_lifetime_type,i.jmx_endpoint,i.url,i.query_fields,'.
+					'i.timeout,i.posts,i.status_codes,i.follow_redirects,i.post_type,i.http_proxy,i.headers,'.
+					'i.retrieve_mode,i.request_method,i.ssl_cert_file,i.ssl_key_file,i.ssl_key_password,i.verify_peer,'.
+					'i.verify_host,i.allow_traps'.
+				' FROM items i'.
+				' WHERE '.dbConditionId('i.itemid', $params['discoveryids'])
+			);
+			$src_items = array_column($src_items, null, 'itemid');
+
+			foreach ($src_items as $src_item) {
+				$lld_ruleids[$src_item['hostid']][$src_item['key_']] = $src_item['itemid'];
+			}
+
+			$dest_items = CDBHelper::getAll(
+				'SELECT dest.itemid,dest.type,dest.snmp_oid,dest.hostid,dest.name,dest.key_,dest.delay,dest.status,'.
+					'dest.value_type,dest.trapper_hosts,dest.units,dest.logtimefmt,dest.valuemapid,dest.params,'.
+					'dest.ipmi_sensor,dest.authtype,dest.username,dest.password,dest.publickey,dest.privatekey,'.
+					'dest.flags,dest.description,dest.inventory_link,dest.lifetime,dest.lifetime_type,'.
+					'dest.enabled_lifetime,dest.enabled_lifetime_type,dest.jmx_endpoint,dest.url,dest.query_fields,'.
+					'dest.timeout,dest.posts,dest.status_codes,dest.follow_redirects,dest.post_type,dest.http_proxy,'.
+					'dest.headers,dest.retrieve_mode,dest.request_method,dest.ssl_cert_file,dest.ssl_key_file,'.
+					'dest.ssl_key_password,dest.verify_peer,dest.verify_host,dest.allow_traps'.
+				' FROM items dest,items src'.
+				' WHERE '.dbConditionId('src.itemid', $params['discoveryids']).
+					' AND dest.key_=src.key_'.
+					' AND '.dbConditionId('dest.hostid', $params['hostids'])
+			);
+			$dest_items = array_column($dest_items, null, 'itemid');
+
+			foreach ($dest_items as $dest_item) {
+				$lld_ruleids[$dest_item['hostid']][$dest_item['key_']] = $dest_item['itemid'];
+			}
+
+			foreach ($params['discoveryids'] as $src_itemid) {
+				$this->assertArrayHasKey($src_itemid, $src_items, 'Source LLD rule should be retrieved.');
+
+				$src_item = $src_items[$src_itemid];
+				unset($src_item['itemid'], $src_item['hostid']);
+
+				foreach ($params['hostids'] as $dest_hostid) {
+					$this->assertArrayHasKey($dest_hostid, $lld_ruleids, 'Destination host exists in LLD rule copies.');
+					$this->assertArrayHasKey($src_item['key_'], $lld_ruleids[$dest_hostid],
+						'Destination host has item with matching key.'
+					);
+
+					$dest_itemid = $lld_ruleids[$dest_hostid][$src_item['key_']];
+					$dest_item = $dest_items[$dest_itemid];
+					unset($dest_item['itemid'], $dest_item['hostid']);
+
+					$this->assertSame($src_item, $dest_item, 'LLD and copy on host should match.');
+				}
+			}
+		}
+	}
+
+	public static function discoveryrule_lld_macro_paths_copy_data_valid() {
+		return [
+			'Test successful LLD rule with macro paths copy to two hosts' => [
+				'params' => [
+					'discoveryids' => ['110012'],
+					'hostids' => ['50012', '50013']
+				],
+				'expected_error' => null
+			]
+		];
+	}
+
+	/**
+	 * @dataProvider discoveryrule_copy_data_invalid
+	 * @dataProvider discoveryrule_lld_macro_paths_copy_data_valid
+	 */
+	public function testDiscoveryRuleLLDMacroPaths_Copy($params, $expected_error) {
+		$result = $this->call('discoveryrule.copy', $params, $expected_error);
+
+		if ($expected_error === null) {
+			$this->assertTrue($result['result']);
+
+			// Get discovery rule and LLD macro path fields.
+			$src_lld_macro_paths = CDBHelper::getAll(
+				'SELECT lmp.lld_macro,lmp.path,i.key_'.
+				' FROM lld_macro_path lmp,items i'.
+				' WHERE i.itemid=lmp.itemid'.
+					' AND '.dbConditionId('i.itemid', $params['discoveryids'])
+			);
+
+			$src = [];
+			foreach ($src_lld_macro_paths as $src_lld_macro_path) {
+				$src[$src_lld_macro_path['key_']][] = $src_lld_macro_path;
+			}
+
+			// Find same items on destination hosts.
+			foreach ($params['discoveryids'] as $itemid) {
+				$dst_lld_macro_paths = CDBHelper::getAll(
+					'SELECT lmp.lld_macro,lmp.path,src.key_,src.hostid'.
+					' FROM lld_macro_path lmp,items src,items dest'.
+					' WHERE dest.itemid='.zbx_dbstr($itemid).
+						' AND src.key_=dest.key_'.
+						' AND lmp.itemid=dest.itemid'.
+						' AND '.dbConditionInt('src.hostid', $params['hostids'])
+				);
+
+				$dst = [];
+				foreach ($dst_lld_macro_paths as $dst_lld_macro_path) {
+					$dst[$dst_lld_macro_path['hostid']][$dst_lld_macro_path['key_']][] = $dst_lld_macro_path;
+				}
+
+				foreach ($dst as $discoveryrules) {
+					foreach ($discoveryrules as $key => $lld_macro_paths) {
+						foreach ($lld_macro_paths as &$lld_macro_path) {
+							unset($lld_macro_path['hostid']);
+						}
+						unset($lld_macro_path);
+
+						$this->assertSame($src[$key], $lld_macro_paths);
+					}
+				}
+			}
+		}
+	}
+
+	public static function discoveryrule_preprocessing_copy_data_valid() {
+		return [
+			'Test successful LLD rule with preprocessing copy to two hosts' => [
+				'params' => [
+					'discoveryids' => ['110013'],
+					'hostids' => ['50012', '50013']
+				],
+				'expected_error' => null
+			]
+		];
+	}
+
+	/**
+	 * @dataProvider discoveryrule_copy_data_invalid
+	 * @dataProvider discoveryrule_preprocessing_copy_data_valid
+	 */
+	public function testDiscoveryRulePreprocessing_Copy($params, $expected_error) {
+		$result = $this->call('discoveryrule.copy', $params, $expected_error);
+
+		if ($expected_error === null) {
+			$this->assertTrue($result['result']);
+
+			// Get discovery rule and pre-processing fields.
+			$src_preprocessing = CDBHelper::getAll(
+				'SELECT ip.step,ip.type,ip.params,ip.error_handler,ip.error_handler_params,i.key_'.
+				' FROM item_preproc ip,items i'.
+				' WHERE i.itemid=ip.itemid'.
+					' AND '.dbConditionId('i.itemid', $params['discoveryids'])
+			);
+
+			$src = [];
+			foreach ($src_preprocessing as $src_preproc_step) {
+				$src[$src_preproc_step['key_']][$src_preproc_step['step']] = $src_preproc_step;
+			}
+
+			// Find same items on destination hosts.
+			foreach ($params['discoveryids'] as $itemid) {
+				$dst_preprocessing = CDBHelper::getAll(
+					'SELECT ip.step,ip.type,ip.params,ip.error_handler,ip.error_handler_params,src.key_,src.hostid'.
+					' FROM item_preproc ip,items src,items dest'.
+					' WHERE dest.itemid='.zbx_dbstr($itemid).
+						' AND src.key_=dest.key_'.
+						' AND ip.itemid=dest.itemid'.
+						' AND '.dbConditionInt('src.hostid', $params['hostids'])
+				);
+
+				$dst = [];
+				foreach ($dst_preprocessing as $dst_preproc_step) {
+					$dst[$dst_preproc_step['hostid']][$dst_preproc_step['key_']][$dst_preproc_step['step']] =
+						$dst_preproc_step;
+				}
+
+				foreach ($dst as $discoveryrules) {
+					foreach ($discoveryrules as $key => $preprocessing) {
+						foreach ($preprocessing as &$preprocessing_step) {
+							unset($preprocessing_step['hostid']);
+						}
+						unset($preprocessing_step);
+
+						$this->assertSame($src[$key], $preprocessing);
+					}
+				}
+			}
+		}
+	}
+
 	public static function discoveryrule_preprocessing_delete_data() {
 		return [
 			'Test successful delete of LLD rule and preprocessing data' => [
@@ -3789,13 +3614,13 @@ class testDiscoveryRule extends CAPITest {
 							'step' => 1,
 							'operations' => [
 								[
-									'operationobject' => OPERATION_OBJECT_LLD_RULE_PROTOTYPE + 1
+									'operationobject' => 4
 								]
 							]
 						]
 					])
 				],
-				'expected_error' => 'Invalid parameter "/1/overrides/1/operations/1/operationobject": value must be one of '.implode(', ', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE, OPERATION_OBJECT_LLD_RULE_PROTOTYPE]).'.'
+				'expected_error' => 'Invalid parameter "/1/overrides/1/operations/1/operationobject": value must be one of '.implode(', ', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE]).'.'
 			],
 			'Test /1/overrides/1/operations/1/operator type is validated.' => [
 				'discoveryrules' => [
@@ -5693,6 +5518,76 @@ class testDiscoveryRule extends CAPITest {
 		}
 	}
 
+	public function testDiscoveryRuleOverrides_Copy() {
+		$itemid = '133764';
+		$hostids = ['90020', '90021'];
+
+		$result = $this->call('discoveryrule.copy', [
+			'discoveryids' => [$itemid],
+			'hostids' => $hostids
+		]);
+
+		$this->assertTrue($result['result']);
+
+		$result = $this->call('discoveryrule.get', [
+			'output' => [],
+			'selectOverrides' => 'extend',
+			'itemids' => $itemid
+		]);
+
+		$expected_overrides = $result['result'][0]['overrides'];
+		CTestArrayHelper::usort($expected_overrides, ['step']);
+
+		foreach ($expected_overrides as &$override) {
+			CTestArrayHelper::usort($override['filter']['conditions'], ['formulaid']);
+			CTestArrayHelper::usort($override['operations'], ['operationobject', 'operator', 'value']);
+
+			foreach ($override['operations'] as &$operation) {
+				if (array_key_exists('optag', $operation)) {
+					CTestArrayHelper::usort($operation['optag'], ['tag']);
+				}
+				if (array_key_exists('optemplate', $operation)) {
+					CTestArrayHelper::usort($operation['optemplate'], ['templateid']);
+				}
+			}
+			unset($operation);
+		}
+		unset($override);
+
+		$db_lld_ruleids = array_column(CDBHelper::getAll(
+			'SELECT itemid FROM items WHERE flags=1 AND '.dbConditionId('hostid', $hostids).' ORDER BY itemid'
+		), 'itemid');
+		$this->assertSame(count($db_lld_ruleids), count($hostids));
+
+		$result = $this->call('discoveryrule.get', [
+			'output' => [],
+			'selectOverrides' => 'extend',
+			'itemids' => $db_lld_ruleids
+		]);
+
+		foreach ($result['result'] as $lld_rule) {
+			CTestArrayHelper::usort($lld_rule['overrides'], ['step']);
+
+			foreach ($lld_rule['overrides'] as &$override) {
+				CTestArrayHelper::usort($override['filter']['conditions'], ['formulaid']);
+				CTestArrayHelper::usort($override['operations'], ['operationobject', 'operator', 'value']);
+
+				foreach ($override['operations'] as &$operation) {
+					if (array_key_exists('optag', $operation)) {
+						CTestArrayHelper::usort($operation['optag'], ['tag']);
+					}
+					if (array_key_exists('optemplate', $operation)) {
+						CTestArrayHelper::usort($operation['optemplate'], ['templateid']);
+					}
+				}
+				unset($operation);
+			}
+			unset($override);
+
+			$this->assertSame($expected_overrides, $lld_rule['overrides']);
+		}
+	}
+
 	public static function discoveryrule_overrides_get_data_valid() {
 		$itemid = '133763';
 
@@ -6246,424 +6141,6 @@ class testDiscoveryRule extends CAPITest {
 				$this->assertLLDOverride($db_lld_overrides[$override_num], $override);
 			}
 		}
-	}
-
-	public static function dataInvalidDiscoveryRuleTelemetryQuery_Update() {
-		$query = [
-			'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-			'columns' => [],
-			'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-			'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-		];
-
-		yield 'Telemetry query "granularity" cannot be empty' => [
-			['granularity' => ''],
-			[],
-			'Invalid parameter "/1/granularity": cannot be empty.'
-		];
-
-		yield 'Telemetry query "granularity" less than allowed' => [
-			['granularity' => '0'],
-			[],
-			'Invalid parameter "/1/granularity": value must be one of 1-86400.'
-		];
-
-		yield 'Telemetry query "granularity" greater than allowed' => [
-			['granularity' => '86401s', 'lookback_limit' => '3d'],
-			[],
-			'Invalid parameter "/1/granularity": value must be one of 1-86400.'
-		];
-
-		yield 'Telemetry query "granularity" do not support LLD macro' => [
-			['granularity' => '{#MACRO}'],
-			[],
-			'Invalid parameter "/1/granularity": a time unit is expected.'
-		];
-
-		yield 'Telemetry query "granularity" cannot be greater than "lookback_limit"' => [
-			['granularity' => '30s', 'lookback_limit' => '10s'],
-			[],
-			'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".'
-		];
-
-		yield 'Telemetry query "granularity" cannot be greater than "lookback_limit" stored in database' => [
-			['granularity' => '1h'],
-			[],
-			'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".'
-		];
-
-		yield 'Telemetry query "granularity" is not supported for non telemetry query type' => [
-			['itemid' => ':lld_rule:lld_trapper', 'granularity' => '30s'],
-			[],
-			'Invalid parameter "/1/granularity": value must be "15s".'
-		];
-
-		yield 'Telemetry query "lookback_limit" cannot be empty' => [
-			['lookback_limit' => ''],
-			[],
-			'Invalid parameter "/1/lookback_limit": cannot be empty.'
-		];
-
-		yield 'Telemetry query "lookback_limit" less than allowed' => [
-			['lookback_limit' => '0'],
-			[],
-			'Invalid parameter "/1/lookback_limit": value must be one of 1-259200.'
-		];
-
-		yield 'Telemetry query "lookback_limit" greater than allowed' => [
-			['lookback_limit' => '259201s'],
-			[],
-			'Invalid parameter "/1/lookback_limit": value must be one of 1-259200.'
-		];
-
-		yield 'Telemetry query "lookback_limit" do not support LLD macro' => [
-			['lookback_limit' => '{#MACRO}'],
-			[],
-			'Invalid parameter "/1/lookback_limit": a time unit is expected.'
-		];
-
-		yield 'Telemetry query "lookback_limit" less than "granularity" stored in database' => [
-			['lookback_limit' => '1s'],
-			[],
-			'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".'
-		];
-
-		yield 'Telemetry query "lookback_limit" is not supported for non telemetry query type' => [
-			['itemid' => ':lld_rule:lld_trapper', 'lookback_limit' => '30s'],
-			[],
-			'Invalid parameter "/1/lookback_limit": value must be "10m".'
-		];
-
-		yield 'Telemetry query "query.signal_type" is required' => [
-			['query' => []],
-			[],
-			'Invalid parameter "/1/query": the parameter "signal_type" is missing.'
-		];
-
-		yield 'Telemetry query "query" unexpected parameter' => [
-			['query' => $query + ['unexpected' => '']],
-			[],
-			'Invalid parameter "/1/query": unexpected parameter "unexpected".'
-		];
-
-		yield 'Telemetry query "query.aggregated_columns" cannot be empty' => [
-			['query' => ['aggregated_columns' => []] + $query],
-			[],
-			'Invalid parameter "/1/query/aggregated_columns": cannot be empty.'
-		];
-
-		yield 'Telemetry query "query.aggregated_columns[].alias" cannot be "clock"' => [
-			[
-				'query' => [
-					'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'clock']]
-				] + $query
-			],
-			[],
-			'Invalid parameter "/1/query/aggregated_columns/1/alias": value must not be "clock".'
-		];
-
-		yield 'Telemetry query "query.filter.conditions[].formulaid" is not used in "query.filter.formula"' => [
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'formula' => 'A or B',
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a', 'formulaid' => 'A'],
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'c', 'formulaid' => 'C']
-						]
-					]
-				] + $query
-			],
-			[],
-			'Invalid parameter "/1/query/filter/conditions/2/formulaid": an identifier is not defined in the formula.'
-		];
-
-		yield 'Telemetry query "query" is required on type change' => [
-			['itemid' => ':lld_rule:lld_trapper', 'type' => ITEM_TYPE_TELEMETRY_QUERY, 'delay' => '1m'],
-			[],
-			'Invalid parameter "/1": the parameter "query" is missing.'
-		];
-
-		yield 'Telemetry query "query" should be empty for non telemetry query type' => [
-			['itemid' => ':lld_rule:lld_trapper', 'query' => $query],
-			[],
-			'Invalid parameter "/1/query": should be empty.'
-		];
-	}
-
-	public static function dataValidDiscoveryRuleTelemetryQuery_Update() {
-		$query = [
-			'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-			'columns' => [],
-			'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-			'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-		];
-		$expected_query = [
-			'signal_type' => '0',
-			'metric_point_type' => '0',
-			'columns' => [],
-			'aggregated_columns' => [
-				['column' => 'Timestamp', 'function' => '1', 'alias' => 'Timestamp', 'parameters' => []]
-			],
-			'filter' => [
-				'evaltype' => '0',
-				'formula' => '',
-				'conditions' => [],
-				'eval_formula' => ''
-			]
-		];
-
-		yield 'Telemetry query with maximal "time_shift", "lookback_limit" and "granularity"' => [
-			['time_shift' => '1d', 'lookback_limit' => '3d', 'granularity' => '1d'],
-			['time_shift' => '1d', 'lookback_limit' => '3d', 'granularity' => '1d'],
-			null
-		];
-
-		yield 'Telemetry query "granularity" equal to "lookback_limit"' => [
-			['lookback_limit' => '5m', 'granularity' => '300'],
-			['time_shift' => '1d', 'lookback_limit' => '5m', 'granularity' => '300'],
-			null
-		];
-
-		yield 'Telemetry query user macro in "time_shift", "lookback_limit" and "granularity"' => [
-			['time_shift' => '{$MACRO}', 'lookback_limit' => '{$MACRO}', 'granularity' => '{$MACRO}'],
-			['time_shift' => '{$MACRO}', 'lookback_limit' => '{$MACRO}', 'granularity' => '{$MACRO}'],
-			null
-		];
-
-		yield 'Telemetry query "granularity" with user macro in "lookback_limit" stored in database' => [
-			['granularity' => '1d'],
-			['time_shift' => '{$MACRO}', 'lookback_limit' => '{$MACRO}', 'granularity' => '1d'],
-			null
-		];
-
-		yield 'Telemetry query with minimal "time_shift"' => [
-			['time_shift' => '0'],
-			['time_shift' => '0', 'lookback_limit' => '{$MACRO}', 'granularity' => '1d'],
-			null
-		];
-
-		yield 'Telemetry query "query.signal_type" metrics' => [
-			[
-				'query' => [
-					'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_METRICS,
-					'metric_point_type' => CItemTypeTelemetryQuery::METRICS_POINT_GAUGE,
-					'columns' => [['column' => 'MetricName']],
-					'aggregated_columns' => [['column' => 'Value', 'function' => AGGREGATE_AVG, 'alias' => 'avg']]
-				] + $query
-			],
-			[
-				'query' => [
-					'signal_type' => '1',
-					'metric_point_type' => '1',
-					'columns' => [['column' => 'MetricName', 'attribute_key' => '']],
-					'aggregated_columns' => [
-						['column' => 'Value', 'function' => '3', 'alias' => 'avg', 'parameters' => []]
-					]
-				] + $expected_query
-			],
-			null
-		];
-
-		yield 'Telemetry query "query.filter" with custom expression' => [
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => CONDITION_EVAL_TYPE_EXPRESSION,
-						'formula' => 'A or B',
-						'conditions' => [
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => 'a', 'formulaid' => 'A'],
-							['column' => 'TraceId', 'operator' => CONDITION_OPERATOR_NOT_EQUAL, 'value' => 'b', 'formulaid' => 'B']
-						]
-					]
-				] + $query
-			],
-			[
-				'query' => [
-					'filter' => [
-						'evaltype' => '3',
-						'formula' => 'A or B',
-						'conditions' => [
-							['column' => 'TraceId', 'attribute_key' => '', 'operator' => '0', 'value' => 'a', 'formulaid' => 'A'],
-							['column' => 'TraceId', 'attribute_key' => '', 'operator' => '1', 'value' => 'b', 'formulaid' => 'B']
-						],
-						'eval_formula' => 'A or B'
-					]
-				] + $expected_query
-			],
-			null
-		];
-
-		yield 'Telemetry query type change from trapper' => [
-			[
-				'itemid' => ':lld_rule:lld_trapper',
-				'type' => ITEM_TYPE_TELEMETRY_QUERY,
-				'delay' => '1m',
-				'lookback_limit' => '1h',
-				'granularity' => '1m',
-				'query' => $query
-			],
-			[
-				'type' => '24',
-				'delay' => '1m',
-				'time_shift' => '15s',
-				'lookback_limit' => '1h',
-				'granularity' => '1m',
-				'query' => $expected_query
-			],
-			null
-		];
-	}
-
-	/**
-	 * @dataProvider dataInvalidDiscoveryRuleTelemetryQuery_Update
-	 * @dataProvider dataValidDiscoveryRuleTelemetryQuery_Update
-	 */
-	public function testDiscoveryRuleTelemetryQuery_Update(array $discoveryrule, array $expected, ?string $error) {
-		$discoveryrule += ['itemid' => ':lld_rule:lld_telemetry_query'];
-		$discoveryrule['itemid'] = CTestDataHelper::getConvertedValueReference($discoveryrule['itemid']);
-
-		$this->call('discoveryrule.update', $discoveryrule, $error);
-
-		if ($error !== null) {
-			return;
-		}
-
-		$result = $this->call('discoveryrule.get', [
-			'output' => array_keys($expected),
-			'itemids' => $discoveryrule['itemid']
-		]);
-
-		$this->assertEquals([$expected], array_map(
-			static fn(array $lld_rule) => array_intersect_key($lld_rule, $expected),
-			$result['result']
-		));
-	}
-
-	public static function dataInvalidInheritDiscoveryRuleTelemetryQuery_Update() {
-		$discoveryrule = [
-			'itemid' => ':lld_rule:template_lld_telemetry_query:host:lld_telemetry_query_host'
-		];
-
-		yield 'Telemetry query inherited "granularity" cannot be greater than "lookback_limit" stored in database' => [
-			['granularity' => '1h'] + $discoveryrule,
-			[],
-			'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".'
-		];
-
-		yield 'Telemetry query inherited "lookback_limit" cannot be less than "granularity" stored in database' => [
-			['lookback_limit' => '1s'] + $discoveryrule,
-			[],
-			'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".'
-		];
-
-		yield 'Telemetry query inherited "query" cannot be updated' => [
-			[
-				'query' => [
-					'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-					'columns' => [],
-					'aggregated_columns' => [['column' => 'Timestamp', 'function' => AGGREGATE_MIN, 'alias' => 'Timestamp']],
-					'filter' => ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => []]
-				]
-			] + $discoveryrule,
-			[],
-			'Invalid parameter "/1": cannot update readonly parameter "query" of inherited object.'
-		];
-	}
-
-	public static function dataValidInheritDiscoveryRuleTelemetryQuery_Update() {
-		$discoveryrule = [
-			'itemid' => ':lld_rule:template_lld_telemetry_query:host:lld_telemetry_query_host'
-		];
-
-		yield 'Telemetry query inherited "granularity" not greater than "lookback_limit" stored in database' => [
-			['granularity' => '5m'] + $discoveryrule,
-			['lookback_limit' => '10m', 'granularity' => '5m'],
-			null
-		];
-
-		yield 'Telemetry query inherited "lookback_limit" not less than "granularity" stored in database' => [
-			['lookback_limit' => '5m'] + $discoveryrule,
-			['lookback_limit' => '5m', 'granularity' => '5m'],
-			null
-		];
-
-		yield 'Telemetry query inherited user macro in "time_shift", "lookback_limit" and "granularity"' => [
-			['time_shift' => '{$MACRO}', 'lookback_limit' => '{$MACRO}', 'granularity' => '{$MACRO}'] + $discoveryrule,
-			['time_shift' => '{$MACRO}', 'lookback_limit' => '{$MACRO}', 'granularity' => '{$MACRO}'],
-			null
-		];
-	}
-
-	/**
-	 * @dataProvider dataInvalidInheritDiscoveryRuleTelemetryQuery_Update
-	 * @dataProvider dataValidInheritDiscoveryRuleTelemetryQuery_Update
-	 */
-	public function testInheritDiscoveryRuleTelemetryQuery_Update(array $discoveryrule, array $expected,
-			?string $error) {
-		CTestDataHelper::convertLldRuleReferences($discoveryrule);
-
-		$this->call('discoveryrule.update', $discoveryrule, $error);
-
-		if ($error !== null) {
-			return;
-		}
-
-		['result' => $result] = $this->call('discoveryrule.get', [
-			'output' => array_keys($expected),
-			'itemids' => $discoveryrule['itemid']
-		]);
-
-		$this->assertEquals($expected, array_intersect_key(reset($result), $expected));
-	}
-
-	/**
-	 * Template discovery rule update must fail when combined with "granularity" or "lookback_limit" overridden on host level
-	 * the result value of "granularity" becomes greater than "lookback_limit".
-	 */
-	public function testInheritValidationDiscoveryRuleTelemetryQuery_Update() {
-		$ruleid = CTestDataHelper::getConvertedValueReference(':lld_rule:template_lld_telemetry_query');
-		$inherited_ruleid = CTestDataHelper::getConvertedValueReference(
-			':lld_rule:template_lld_telemetry_query:host:lld_telemetry_query_host'
-		);
-
-		$this->call('discoveryrule.update', [
-			'itemid' => $ruleid,
-			'lookback_limit' => '10m',
-			'granularity' => '1m'
-		]);
-
-		$this->call('discoveryrule.update', [
-			'itemid' => $inherited_ruleid,
-			'granularity' => '5m'
-		]);
-
-		$this->call('discoveryrule.update', [
-			'itemid' => $ruleid,
-			'lookback_limit' => '2m'
-		], 'Cannot update inherited discovery rule with key "template_lld_telemetry_query" on host "lld_telemetry_query_host" because granularity cannot be greater than lookback limit.');
-
-		$this->call('discoveryrule.update', [
-			'itemid' => $inherited_ruleid,
-			'lookback_limit' => '5m'
-		]);
-
-		$this->call('discoveryrule.update', [
-			'itemid' => $inherited_ruleid,
-			'granularity' => '10m'
-		], 'Invalid parameter "/1/granularity": cannot be greater than the value of parameter "/1/lookback_limit".');
-
-		['result' => $actual] = $this->call('discoveryrule.get', [
-			'output' => ['lookback_limit', 'granularity'],
-			'itemids' => [$ruleid, $inherited_ruleid],
-			'preservekeys' => true
-		]);
-
-		$this->assertEquals([
-			$ruleid => ['itemid' => $ruleid, 'lookback_limit' => '10m', 'granularity' => '1m'],
-			$inherited_ruleid => ['itemid' => $inherited_ruleid, 'lookback_limit' => '5m', 'granularity' => '5m']
-		], $actual, '');
 	}
 
 	// TODO: add more tests to check other related discovery rule properties and perform more tests on templates and templated objects.

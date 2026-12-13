@@ -19,7 +19,7 @@ require_once __DIR__.'/../common/testTimeoutsDisplay.php';
 /**
  * @onBefore prepareTimeoutsData
  *
- * @backup settings, hosts, proxy
+ * @backup config, hosts, proxy
  *
  * TODO: remove ignoreBrowserErrors after DEV-4233
  * @ignoreBrowserErrors
@@ -135,7 +135,7 @@ class testTimeoutsHosts extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsHosts_CheckDiscoveryMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for timeouts check'];
 		$this->checkGlobal('global_macros', $link, 'Create discovery rule');
 	}
@@ -153,7 +153,7 @@ class testTimeoutsHosts extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsHosts_CheckDiscoveryCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for timeouts check'];
 		$this->checkGlobal('global_custom', $link, 'Create discovery rule');
 	}
@@ -171,7 +171,7 @@ class testTimeoutsHosts extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsHosts_CheckDiscoveryDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for timeouts check'];
 		$this->checkGlobal('global_default', $link, 'Create discovery rule');
 	}
@@ -189,7 +189,7 @@ class testTimeoutsHosts extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsHosts_CheckDiscoveryProxyDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for timeouts check with proxy'];
 		$this->checkGlobal('global_default', $link, 'Create discovery rule', true);
 	}
@@ -207,7 +207,7 @@ class testTimeoutsHosts extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsHosts_CheckDiscoveryProxyMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for timeouts check with proxy'];
 		$this->checkGlobal('proxy_macros', $link, 'Create discovery rule', true);
 	}
@@ -225,7 +225,7 @@ class testTimeoutsHosts extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsHosts_CheckDiscoveryProxyCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for timeouts check with proxy'];
 		$this->checkGlobal('proxy_custom', $link, 'Create discovery rule', true);
 	}

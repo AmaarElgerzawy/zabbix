@@ -13,8 +13,6 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-use Facebook\WebDriver\Exception\TimeoutException;
-
 require_once __DIR__.'/../../include/CBehavior.php';
 
 /**
@@ -37,21 +35,21 @@ class CPreprocessingBehavior extends CBehavior {
 			],
 			[
 				'name'		=> 'parameter_1',
-				'selector'	=> 'xpath:.//z-textarea-flexible[contains(@id, "_params_0")]|.//input[contains(@id, "_params_0")]|'.
-						'.//div[contains(@id, "_params_0")]|.//z-select[contains(@name, "params_0")]',
+				'selector'	=> 'xpath:.//input[contains(@id, "_params_0")]|.//div[contains(@id, "_params_0")]|'.
+						'.//z-select[contains(@name, "[params][0]")]',
 				'detect'	=> true,
 				'value'		=> ['getValue']
 			],
 			[
 				'name'		=> 'parameter_2',
-				'selector'	=> 'xpath:.//z-textarea-flexible[contains(@id, "_params_1")]|.//input[contains(@id, "_params_1")]|'.
-						'.//z-select[contains(@name, "params_1")]|.//z-textarea-flexible[contains(@name, "params_1")]',
+				'selector'	=> 'xpath:.//input[contains(@id, "_params_1")]|.//z-select[contains(@name, "[params][1]")]|'.
+						'.//input[contains(@name, "[params][1]")]',
 				'detect'	=> true,
 				'value'		=> ['getValue']
 			],
 			[
 				'name'		=> 'parameter_3',
-				'selector'	=> 'xpath:.//z-textarea-flexible[contains(@id, "_params_2")]|.//input[contains(@id, "_params_2")]',
+				'selector'	=> 'xpath:.//input[contains(@id, "_params_2")]',
 				'detect'	=> true,
 				'value'		=> ['getValue']
 			],
@@ -69,7 +67,7 @@ class CPreprocessingBehavior extends CBehavior {
 			],
 			[
 				'name'		=> 'error_handler_params',
-				'selector'	=> 'xpath:.//z-textarea-flexible[contains(@id, "_error_handler_params")]',
+				'selector'	=> 'xpath:.//input[contains(@id, "_error_handler_params")]',
 				'value'		=> ['getValue']
 			],
 			[
@@ -130,15 +128,6 @@ class CPreprocessingBehavior extends CBehavior {
 		foreach ($steps as $i => $options) {
 			if (!$mass_update || $i !== 0)  {
 				$add->click();
-
-				// TODO: sometimes inline validation error appears at the same time, and the click on Add doesn't pass.
-				try {
-					$this->test->query('xpath://li[contains(@class, "preprocessing-list-item")]['.$rows.']')
-						->waitUntilPresent()->one();
-				}
-				catch (TimeoutException $e) {
-					$add->click();
-				}
 			}
 
 			$container = $this->test->query('xpath://li[contains(@class, "preprocessing-list-item")]['.$rows.']')
@@ -205,7 +194,7 @@ class CPreprocessingBehavior extends CBehavior {
 				}
 
 				if (!$control['element']->isValid()) {
-					$this->test->fail('Field "'.$field['name'].'" is not present.');
+					$this->fail('Field "'.$field['name'].'" is not present.');
 				}
 
 				$value = call_user_func_array([$control['element'], $field['value'][0]],

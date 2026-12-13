@@ -17,29 +17,24 @@ package kernel
 import (
 	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/plugin"
+	"golang.zabbix.com/sdk/std"
 	"golang.zabbix.com/sdk/zbxerr"
 )
 
-const (
-	pidMaxPath  = "/proc/sys/kernel/pid_max"
-	fileMaxPath = "/proc/sys/fs/file-max"
-	fileNrPath  = "/proc/sys/fs/file-nr"
+var (
+	impl  Plugin
+	stdOs std.Os
 )
 
 // Plugin -
 type Plugin struct {
 	plugin.Base
-
-	pidMaxPath  string
-	fileMaxPath string
-	fileNrPath  string
 }
 
 func init() {
-	impl := &Plugin{}
-
+	stdOs = std.NewOs()
 	err := plugin.RegisterMetrics(
-		impl, "Kernel",
+		&impl, "Kernel",
 		"kernel.maxproc", "Returns maximum number of processes supported by OS.",
 		"kernel.maxfiles", "Returns maximum number of opened files supported by OS.",
 		"kernel.openfiles", "Returns number of currently open file descriptors.",
@@ -47,21 +42,17 @@ func init() {
 	if err != nil {
 		panic(errs.Wrap(err, "failed to register metrics"))
 	}
-
-	impl.pidMaxPath = pidMaxPath
-	impl.fileMaxPath = fileMaxPath
-	impl.fileNrPath = fileNrPath
 }
 
-// Export implements plugin.Configurator interface.
-func (p *Plugin) Export(key string, params []string, _ plugin.ContextProvider) (any, error) {
+// Export -
+func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider) (result interface{}, err error) {
 	if len(params) > 0 {
 		return nil, zbxerr.ErrorTooManyParameters
 	}
 
 	switch key {
 	case "kernel.maxproc", "kernel.maxfiles", "kernel.openfiles":
-		return p.gatherData(key)
+		return getFirstNum(key)
 	default:
 		/* SHOULD_NEVER_HAPPEN */
 		return 0, plugin.UnsupportedMetricError

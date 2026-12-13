@@ -12,62 +12,11 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include <fcntl.h>
-#include <stdlib.h>
-
-#if defined(_WINDOWS) || defined(__MINGW32__)
-#	include <stddef.h>
-#endif
-
 #include "zbxcommon.h"
-#include "zbxtypes.h"
-#include "zbxtypes_ext.h"
 
-#if defined(_WINDOWS) || defined(__MINGW32__)
-#	include "zbxstr.h"
-#endif
+#include "zbxstr.h"
 
 static ZBX_THREAD_LOCAL volatile sig_atomic_t	zbx_timed_out;	/* 0 - no timeout occurred, 1 - SIGALRM took place */
-
-#if !defined(_WINDOWS) && !defined(__MINGW32__)
-
-static ZBX_THREAD_LOCAL void	(*zbx_exit_impl)(int) = exit;
-static ZBX_THREAD_LOCAL void	(*zbx_exit_immediate_impl)(int) = _exit;
-static ZBX_THREAD_LOCAL zbx_atomic_uint32_t	*zbx_exit_num;
-
-void	zbx_set_exit(zbx_exit_cb_t exit_cb, zbx_atomic_uint32_t *exit_num)
-{
-	zbx_exit_impl = exit_cb;
-	zbx_exit_num = exit_num;
-}
-
-void	zbx_set_exit_immediate(zbx_exit_cb_t exit_cb)
-{
-	zbx_exit_immediate_impl = exit_cb;
-}
-
-void	zbx_exit(int ret)
-{
-	zbx_exit_impl(ret);
-	abort();
-}
-
-void	zbx_exit_immediate(int ret)
-{
-	zbx_exit_immediate_impl(ret);
-	abort();
-}
-
-void	zbx_exit_from_thread(int ret)
-{
-#if defined(HAVE_STDATOMIC_H)
-	if (NULL != zbx_exit_num)
-		atomic_fetch_add(zbx_exit_num, 1);
-#endif
-	pthread_exit((void *)(zbx_int64_t)ret);
-}
-
-#endif
 
 #if defined(_WINDOWS) || defined(__MINGW32__)
 
@@ -123,123 +72,119 @@ const char	*get_program_name(const char *path)
 
 /******************************************************************************
  *                                                                            *
- * Purpose: checks result of calloc()                                         *
+ * Purpose: allocates nmemb * size bytes of memory and fills it with zeros    *
  *                                                                            *
- * Return value: returns a pointer to newly allocated memory or terminates    *
- *               program if out of memory                                     *
+ * Return value: returns a pointer to the newly allocated memory              *
  *                                                                            *
  ******************************************************************************/
-void	*zbx_calloc2(const char *filename, int line, void *old, size_t nmemb, size_t size, void *new_ptr)
+void	*zbx_calloc2(const char *filename, int line, void *old, size_t nmemb, size_t size)
 {
+	int	max_attempts;
+	void	*ptr = NULL;
+
 	/* old pointer must be NULL */
 	if (NULL != old)
 	{
-		zabbix_log(LOG_LEVEL_CRIT,
-				"[file:%s,line:%d] zbx_calloc: allocating already allocated memory. "
+		zabbix_log(LOG_LEVEL_CRIT, "[file:%s,line:%d] zbx_calloc: allocating already allocated memory. "
 				"Please report this to Zabbix developers.",
 				filename, line);
 	}
 
-	if (0 == nmemb || 0 == size)
-	{
-		zabbix_log(LOG_LEVEL_DEBUG,
-				"[file:%s,line:%d] zbx_calloc: "
-				"allocating " ZBX_FS_SIZE_T " memory objects of size " ZBX_FS_SIZE_T ". "
-				"Please report this to Zabbix developers.",
-				filename, line, (zbx_fs_size_t)nmemb, (zbx_fs_size_t)size);
-	}
+	for (
+		max_attempts = 10, nmemb = MAX(nmemb, 1), size = MAX(size, 1);
+		0 < max_attempts && NULL == ptr;
+		ptr = calloc(nmemb, size), max_attempts--
+	);
 
-	if (NULL != new_ptr)
-		return new_ptr;
+	if (NULL != ptr)
+		return ptr;
 
-	zabbix_log(LOG_LEVEL_CRIT,
-			"[file:%s,line:%d] zbx_calloc: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
+	zabbix_log(LOG_LEVEL_CRIT, "[file:%s,line:%d] zbx_calloc: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
 			filename, line, (zbx_fs_size_t)size);
 
-	zbx_exit(EXIT_FAILURE);
+	exit(EXIT_FAILURE);
 }
 
 /******************************************************************************
  *                                                                            *
- * Purpose: checks result of malloc()                                         *
+ * Purpose: allocates size bytes of memory                                    *
  *                                                                            *
- * Return value: returns a pointer to newly allocated memory or terminates    *
- *               program if out of memory                                     *
+ * Return value: returns a pointer to the newly allocated memory              *
  *                                                                            *
  ******************************************************************************/
-void	*zbx_malloc2(const char *filename, int line, void *old, size_t size, void *new_ptr)
+void	*zbx_malloc2(const char *filename, int line, void *old, size_t size)
 {
+	int	max_attempts;
+	void	*ptr = NULL;
+
 	/* old pointer must be NULL */
 	if (NULL != old)
 	{
-		zabbix_log(LOG_LEVEL_CRIT,
-				"[file:%s,line:%d] zbx_malloc: allocating already allocated memory. "
+		zabbix_log(LOG_LEVEL_CRIT, "[file:%s,line:%d] zbx_malloc: allocating already allocated memory. "
 				"Please report this to Zabbix developers.",
 				filename, line);
 	}
 
-	if (0 == size)
-	{
-		zabbix_log(LOG_LEVEL_DEBUG,
-				"[file:%s,line:%d] zbx_malloc: allocating 0 bytes. "
-				"Please report this to Zabbix developers.",
-				filename, line);
-	}
+	for (
+		max_attempts = 10, size = MAX(size, 1);
+		0 < max_attempts && NULL == ptr;
+		ptr = malloc(size), max_attempts--
+	);
 
-	if (NULL != new_ptr)
-		return new_ptr;
+	if (NULL != ptr)
+		return ptr;
 
-	zabbix_log(LOG_LEVEL_CRIT,
-			"[file:%s,line:%d] zbx_malloc: out of memory. "
-			"Requested " ZBX_FS_SIZE_T " byte(s).",
+	zabbix_log(LOG_LEVEL_CRIT, "[file:%s,line:%d] zbx_malloc: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
 			filename, line, (zbx_fs_size_t)size);
 
-	zbx_exit(EXIT_FAILURE);
+	exit(EXIT_FAILURE);
 }
 
 /******************************************************************************
  *                                                                            *
- * Purpose: checks result of realloc()                                        *
+ * Purpose: changes the size of the memory block pointed to by old            *
+ *          to size bytes                                                     *
  *                                                                            *
- * Return value: returns a pointer to reallocated memory or terminates        *
- *               program if out of memory                                     *
+ * Return value: returns a pointer to the newly allocated memory              *
  *                                                                            *
  ******************************************************************************/
-void	*zbx_realloc2(const char *filename, int line, size_t size, void *new_ptr)
+void	*zbx_realloc2(const char *filename, int line, void *old, size_t size)
 {
-	if (0 == size)
-	{
-		zabbix_log(LOG_LEVEL_DEBUG,
-				"[file:%s,line:%d] zbx_realloc: reallocating to 0 bytes. "
-				"Please report this to Zabbix developers.",
-				filename, line);
-	}
+	int	max_attempts;
+	void	*ptr = NULL;
 
-	if (NULL != new_ptr)
-		return new_ptr;
+	for (
+		max_attempts = 10, size = MAX(size, 1);
+		0 < max_attempts && NULL == ptr;
+		ptr = realloc(old, size), max_attempts--
+	);
 
-	zabbix_log(LOG_LEVEL_CRIT,
-			"[file:%s,line:%d] zbx_realloc: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
+	if (NULL != ptr)
+		return ptr;
+
+	zabbix_log(LOG_LEVEL_CRIT, "[file:%s,line:%d] zbx_realloc: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
 			filename, line, (zbx_fs_size_t)size);
 
-	zbx_exit(EXIT_FAILURE);
+	exit(EXIT_FAILURE);
 }
 
 char	*zbx_strdup2(const char *filename, int line, char *old, const char *str)
 {
+	int	retry;
 	char	*ptr = NULL;
 
 	zbx_free(old);
 
-	ptr = strdup(str);
+	for (retry = 10; 0 < retry && NULL == ptr; ptr = strdup(str), retry--)
+		;
+
 	if (NULL != ptr)
 		return ptr;
 
-	zabbix_log(LOG_LEVEL_CRIT,
-			"[file:%s,line:%d] zbx_strdup: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
+	zabbix_log(LOG_LEVEL_CRIT, "[file:%s,line:%d] zbx_strdup: out of memory. Requested " ZBX_FS_SIZE_T " bytes.",
 			filename, line, (zbx_fs_size_t)(strlen(str) + 1));
 
-	zbx_exit(EXIT_FAILURE);
+	exit(EXIT_FAILURE);
 }
 
 /****************************************************************************************

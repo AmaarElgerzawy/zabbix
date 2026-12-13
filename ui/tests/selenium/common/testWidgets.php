@@ -32,7 +32,6 @@ class testWidgets extends CWebTest {
 	const MACRO_URL_ENCODE_VALUE = 'h://test.com/macro?functions=urlencode&urld=a🎸';
 	const MACRO_URL_DECODE = '{$MACRO.URL.DECODE}';
 	const MACRO_URL_DECODE_VALUE = 'h%3A%2F%2Ftest.com%2Fmacro%3Ffunctions%3Durlencode%26urld%3Da%F0%9F%8E%B8';
-	const PATH_TO_COLOR_PICKER = 'xpath:.//z-color-picker[@color-field-name=';
 
 	protected static $dashboardid;
 
@@ -66,15 +65,14 @@ class testWidgets extends CWebTest {
 		$select_dialog = $widget_dialog;
 
 		// Item types expected in items table. For the most cases these are all items except of Binary and dependent.
-		$item_types = (in_array($widget, ['Item navigator', 'Item history', 'Honeycomb', 'Top hosts']))
+		$item_types = (in_array($widget, ['Item navigator', 'Item history', 'Honeycomb']))
 			? ['Binary item', 'Character item', 'Float item', 'Log item', 'Text item', 'Unsigned item', 'Unsigned_dependent item']
 			: ['Character item', 'Float item', 'Log item', 'Text item', 'Unsigned item', 'Unsigned_dependent item'];
 
 		switch ($widget) {
 			case 'Top hosts':
 			case 'Item history':
-				$container = ($widget === 'Top hosts') ? 'Columns' : 'Items';
-				$widget_form->getFieldContainer($container)->query('button:Add')->one()->waitUntilClickable()->click();
+				$widget_form->getFieldContainer('Columns')->query('button:Add')->one()->waitUntilClickable()->click();
 				$column_dialog = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 				$select_dialog = $column_dialog;
 				break;
@@ -323,35 +321,5 @@ class testWidgets extends CWebTest {
 		}
 
 		return $db_values;
-	}
-
-	/**
-	 * Assert range input attributes.
-	 *
-	 * @param CFormElement $form               parent form
-	 * @param string       $field              id or label of the range input
-	 * @param array        $expected_values    the attribute values expected
-	 */
-	public function assertRangeSliderParameters($form, $field, $expected_values) {
-		$path = (COverlayDialogElement::find()->one()->asForm()->getField('Type')->getText() == 'Pie chart')
-			? 'xpath:.//'
-			: 'xpath://div/';
-		$range = $form->getField($field)->query($path.'input[@type="range"]')->one();
-
-		foreach ($expected_values as $attribute => $expected_value) {
-			$this->assertEquals($expected_value, $range->getAttribute($attribute));
-		}
-	}
-
-	/**
-	 * Verify that it is not possible to submit color-picker dialog with invalid color and exit this scenario.
-	 *
-	 * @param array             $data         data provider
-	 */
-	public function checkColorPickerState($data) {
-		if (CTestArrayHelper::get($data, 'invalid_color')) {
-			$this->assertTrue(CColorPickerElement::isSubmitable(false));
-			CColorPickerElement::close();
-		}
 	}
 }

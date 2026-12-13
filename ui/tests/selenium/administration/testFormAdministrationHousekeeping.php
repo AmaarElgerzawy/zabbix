@@ -17,7 +17,7 @@
 require_once __DIR__.'/../common/testFormAdministrationGeneral.php';
 
 /**
- * @backup settings
+ * @backup config
  */
 class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 
@@ -36,7 +36,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 		'id:hk_services' => '365d',
 		// User sessions.
 		'id:hk_sessions_mode' => true,
-		'id:hk_sessions' => '31d',
+		'id:hk_sessions' => '365d',
 		// History.
 		'id:hk_history_mode' => true,
 		'id:hk_history_global' => false,
@@ -56,7 +56,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 		'hk_services_mode' => 1,
 		'hk_services' => '365d',
 		'hk_sessions_mode' => 1,
-		'hk_sessions' => '31d',
+		'hk_sessions' => '365d',
 		'hk_history_mode' => 1,
 		'hk_history_global' => 0,
 		'hk_history' => '31d',
@@ -163,7 +163,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 	 */
 	public function getCheckFormData() {
 		return [
-			// #0 Unchecked checkboxes.
+			// Unchecked checkboxes.
 			[
 				[
 					'fields' => [
@@ -191,7 +191,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #1 Valid zero values without 's'.
+			// Valid zero values without 's'.
 			[
 				[
 					'fields' => [
@@ -210,7 +210,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #2 Valid zero values with 's'.
+			// Valid zero values with 's'.
 			[
 				[
 					'fields' => [
@@ -229,7 +229,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #3 Valid zero values in minutes.
+			// Valid zero values in minutes.
 			[
 				[
 					'fields' => [
@@ -248,7 +248,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #4 Valid zero values in hours.
+			// Valid zero values in hours.
 			[
 				[
 					'fields' => [
@@ -267,7 +267,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #5 Valid zero values in days.
+			// Valid zero values in days.
 			[
 				[
 					'fields' => [
@@ -286,7 +286,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #6 Valid zero values in weeks.
+			// Valid zero values in weeks.
 			[
 				[
 					'fields' => [
@@ -305,14 +305,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #7 Minimal valid values in seconds without 's'.
+			// Minimal valid values in seconds without 's'.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '86400',
-						'id:hk_events_service' => '86400',
 						'id:hk_events_internal' => '86400',
 						'id:hk_events_discovery' => '86400',
 						'id:hk_events_autoreg' => '86400',
@@ -334,7 +333,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => 86400,
-						'hk_events_service' => 86400,
 						'hk_events_internal' => 86400,
 						'hk_events_discovery' => 86400,
 						'hk_events_autoreg' => 86400,
@@ -351,14 +349,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #8 Minimal valid values in seconds with 's'.
+			// Minimal valid values in seconds with 's'.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '86400s',
-						'id:hk_events_service' => '86400s',
 						'id:hk_events_internal' => '86400s',
 						'id:hk_events_discovery' => '86400s',
 						'id:hk_events_autoreg' => '86400s',
@@ -378,7 +375,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '86400s',
-						'hk_events_service' => '86400s',
 						'hk_events_internal' => '86400s',
 						'hk_events_discovery' => '86400s',
 						'hk_events_autoreg' => '86400s',
@@ -393,14 +389,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #9 Minimal valid values in minutes.
+			// Minimal valid values in minutes.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '1440m',
-						'id:hk_events_service' => '1440m',
 						'id:hk_events_internal' => '1440m',
 						'id:hk_events_discovery' => '1440m',
 						'id:hk_events_autoreg' => '1440m',
@@ -420,7 +415,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '1440m',
-						'hk_events_service' => '1440m',
 						'hk_events_internal' => '1440m',
 						'hk_events_discovery' => '1440m',
 						'hk_events_autoreg' => '1440m',
@@ -435,14 +429,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #10 Minimal valid values in hours.
+			// Minimal valid values in hours.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '24h',
-						'id:hk_events_service' => '24h',
 						'id:hk_events_internal' => '24h',
 						'id:hk_events_discovery' => '24h',
 						'id:hk_events_autoreg' => '24h',
@@ -462,7 +455,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '24h',
-						'hk_events_service' => '24h',
 						'hk_events_internal' => '24h',
 						'hk_events_discovery' => '24h',
 						'hk_events_autoreg' => '24h',
@@ -477,14 +469,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #11 Minimal valid values in days.
+			// Minimal valid values in days.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '1d',
-						'id:hk_events_service' => '1d',
 						'id:hk_events_internal' => '1d',
 						'id:hk_events_discovery' => '1d',
 						'id:hk_events_autoreg' => '1d',
@@ -501,7 +492,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '1d',
-						'hk_events_service' => '1d',
 						'hk_events_internal' => '1d',
 						'hk_events_discovery' => '1d',
 						'hk_events_autoreg' => '1d',
@@ -514,14 +504,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #12 Maximal valid values in seconds without 's'.
+			// Maximal valid values in seconds without 's'.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '788400000',
-						'id:hk_events_service' => '788400000',
 						'id:hk_events_internal' => '788400000',
 						'id:hk_events_discovery' => '788400000',
 						'id:hk_events_autoreg' => '788400000',
@@ -541,7 +530,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => 788400000,
-						'hk_events_service' => 788400000,
 						'hk_events_internal' => 788400000,
 						'hk_events_discovery' => 788400000,
 						'hk_events_autoreg' => 788400000,
@@ -556,14 +544,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #13 Maximal valid values in seconds with 's'.
+			// Maximal valid values in seconds with 's'.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '788400000s',
-						'id:hk_events_service' => '788400000s',
 						'id:hk_events_internal' => '788400000s',
 						'id:hk_events_discovery' => '788400000s',
 						'id:hk_events_autoreg' => '788400000s',
@@ -583,7 +570,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '788400000s',
-						'hk_events_service' => '788400000s',
 						'hk_events_internal' => '788400000s',
 						'hk_events_discovery' => '788400000s',
 						'hk_events_autoreg' => '788400000s',
@@ -598,14 +584,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #14 Maximal valid values in minutes.
+			// Maximal valid values in minutes.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '13140000m',
-						'id:hk_events_service' => '13140000m',
 						'id:hk_events_internal' => '13140000m',
 						'id:hk_events_discovery' => '13140000m',
 						'id:hk_events_autoreg' => '13140000m',
@@ -625,7 +610,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '13140000m',
-						'hk_events_service' => '13140000m',
 						'hk_events_internal' => '13140000m',
 						'hk_events_discovery' => '13140000m',
 						'hk_events_autoreg' => '13140000m',
@@ -640,14 +624,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #15 Maximal valid values in hours.
+			// Maximal valid values in hours.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '219000h',
-						'id:hk_events_service' => '219000h',
 						'id:hk_events_internal' => '219000h',
 						'id:hk_events_discovery' => '219000h',
 						'id:hk_events_autoreg' => '219000h',
@@ -667,7 +650,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '219000h',
-						'hk_events_service' => '219000h',
 						'hk_events_internal' => '219000h',
 						'hk_events_discovery' => '219000h',
 						'hk_events_autoreg' => '219000h',
@@ -682,14 +664,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #16 Maximal valid values in days.
+			// Maximal valid values in days.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '9125d',
-						'id:hk_events_service' => '9125d',
 						'id:hk_events_internal' => '9125d',
 						'id:hk_events_discovery' => '9125d',
 						'id:hk_events_autoreg' => '9125d',
@@ -709,7 +690,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '9125d',
-						'hk_events_service' => '9125d',
 						'hk_events_internal' => '9125d',
 						'hk_events_discovery' => '9125d',
 						'hk_events_autoreg' => '9125d',
@@ -724,14 +704,13 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #17 Maximal valid values in weeks.
+			// Maximal valid values in weeks.
 			[
 				[
 					'fields' => [
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '1303w',
-						'id:hk_events_service' => '1303w',
 						'id:hk_events_internal' => '1303w',
 						'id:hk_events_discovery' => '1303w',
 						'id:hk_events_autoreg' => '1303w',
@@ -751,7 +730,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					'db' => [
 						'hk_events_mode' => 1,
 						'hk_events_trigger' => '1303w',
-						'hk_events_service' => '1303w',
 						'hk_events_internal' => '1303w',
 						'hk_events_discovery' => '1303w',
 						'hk_events_autoreg' => '1303w',
@@ -766,7 +744,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 					]
 				]
 			],
-			// #18 Invalid zero values without 's'.
+			// Invalid zero values without 's'.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -774,7 +752,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0',
-						'id:hk_events_service' => '0',
 						'id:hk_events_internal' => '0',
 						'id:hk_events_discovery' => '0',
 						'id:hk_events_autoreg' => '0',
@@ -785,18 +762,17 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_sessions_mode' => true,
 						'id:hk_sessions' => '0'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #19 Invalid zero values with 's'.
+			// Invalid zero values with 's'.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -804,7 +780,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0s',
-						'id:hk_events_service' => '0s',
 						'id:hk_events_internal' => '0s',
 						'id:hk_events_discovery' => '0s',
 						'id:hk_events_autoreg' => '0s',
@@ -815,18 +790,17 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_sessions_mode' => true,
 						'id:hk_sessions' => '0s'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #20 Invalid zero values in minutes.
+			// Invalid zero values in minutes.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -834,7 +808,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0m',
-						'id:hk_events_service' => '0m',
 						'id:hk_events_internal' => '0m',
 						'id:hk_events_discovery' => '0m',
 						'id:hk_events_autoreg' => '0m',
@@ -845,18 +818,17 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_sessions_mode' => true,
 						'id:hk_sessions' => '0m'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #21 Invalid zero values in hours.
+			// Invalid zero values in hours.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -864,7 +836,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0h',
-						'id:hk_events_service' => '0h',
 						'id:hk_events_internal' => '0h',
 						'id:hk_events_discovery' => '0h',
 						'id:hk_events_autoreg' => '0h',
@@ -875,18 +846,17 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_sessions_mode' => true,
 						'id:hk_sessions' => '0h'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #22 Invalid zero values in days.
+			// Invalid zero values in days.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -894,7 +864,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0d',
-						'id:hk_events_service' => '0d',
 						'id:hk_events_internal' => '0d',
 						'id:hk_events_discovery' => '0d',
 						'id:hk_events_autoreg' => '0d',
@@ -905,18 +874,17 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_sessions_mode' => true,
 						'id:hk_sessions' => '0d'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #23 Invalid zero values in weeks.
+			// Invalid zero values in weeks.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -924,7 +892,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0w',
-						'id:hk_events_service' => '0w',
 						'id:hk_events_internal' => '0w',
 						'id:hk_events_discovery' => '0w',
 						'id:hk_events_autoreg' => '0w',
@@ -935,18 +902,17 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_sessions_mode' => true,
 						'id:hk_sessions' => '0w'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #24 Invalid zero values in Months (Months are not supported).
+			// Invalid zero values in Months (Months are not supported).
 			[
 				[
 					'expected' => TEST_BAD,
@@ -954,7 +920,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0M',
-						'id:hk_events_service' => '0M',
 						'id:hk_events_internal' => '0M',
 						'id:hk_events_discovery' => '0M',
 						'id:hk_events_autoreg' => '0M',
@@ -971,20 +936,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '0M'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #25 Invalid zero values in years (years are not supported).
+			// Invalid zero values in years (years are not supported).
 			[
 				[
 					'expected' => TEST_BAD,
@@ -992,7 +956,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '0y',
-						'id:hk_events_service' => '0y',
 						'id:hk_events_internal' => '0y',
 						'id:hk_events_discovery' => '0y',
 						'id:hk_events_autoreg' => '0y',
@@ -1009,20 +972,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '0y'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #26 Minimal invalid values in seconds with 's'.
+			// Minimal invalid values in seconds with 's'.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1030,7 +992,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '86399s',
-						'id:hk_events_service' => '86399s',
 						'id:hk_events_internal' => '86399s',
 						'id:hk_events_discovery' => '86399s',
 						'id:hk_events_autoreg' => '86399s',
@@ -1047,20 +1008,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '86399s'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #27 Minimal invalid values in seconds without 's'.
+			// Minimal invalid values in seconds without 's'.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1068,7 +1028,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '86399',
-						'id:hk_events_service' => '86399',
 						'id:hk_events_internal' => '86399',
 						'id:hk_events_discovery' => '86399',
 						'id:hk_events_autoreg' => '86399',
@@ -1085,20 +1044,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '86399'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #28 Minimal invalid values in minutes.
+			// Minimal invalid values in minutes.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1106,7 +1064,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '1439m',
-						'id:hk_events_service' => '1439m',
 						'id:hk_events_internal' => '1439m',
 						'id:hk_events_discovery' => '1439m',
 						'id:hk_events_autoreg' => '1439m',
@@ -1123,20 +1080,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '1439m'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #29 Minimal invalid values in hours.
+			// Minimal invalid values in hours.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1144,7 +1100,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '23h',
-						'id:hk_events_service' => '23h',
 						'id:hk_events_internal' => '23h',
 						'id:hk_events_discovery' => '23h',
 						'id:hk_events_autoreg' => '23h',
@@ -1158,19 +1113,18 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '23h'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #30 Maximal invalid values.
+			// Maximal invalid values.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1178,7 +1132,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '99999999999999999999999999999999',
-						'id:hk_events_service' => '99999999999999999999999999999999',
 						'id:hk_events_internal' => '99999999999999999999999999999999',
 						'id:hk_events_discovery' => '99999999999999999999999999999999',
 						'id:hk_events_autoreg' => '99999999999999999999999999999999',
@@ -1195,20 +1148,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '99999999999999999999999999999999'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #31 Maximal invalid values in seconds with 's'.
+			// Maximal invalid values in seconds with 's'.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1216,7 +1168,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '788400001s',
-						'id:hk_events_service' => '788400001s',
 						'id:hk_events_internal' => '788400001s',
 						'id:hk_events_discovery' => '788400001s',
 						'id:hk_events_autoreg' => '788400001s',
@@ -1233,20 +1184,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '788400001s'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #32 Maximal invalid values in seconds without 's'.
+			// Maximal invalid values in seconds without 's'.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1254,7 +1204,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '788400001',
-						'id:hk_events_service' => '788400001',
 						'id:hk_events_internal' => '788400001',
 						'id:hk_events_discovery' => '788400001',
 						'id:hk_events_autoreg' => '788400001',
@@ -1271,20 +1220,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '788400001'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #33 Maximal invalid values in minutes.
+			// Maximal invalid values in minutes.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1292,7 +1240,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '13140001m',
-						'id:hk_events_service' => '13140001m',
 						'id:hk_events_internal' => '13140001m',
 						'id:hk_events_discovery' => '13140001m',
 						'id:hk_events_autoreg' => '13140001m',
@@ -1309,20 +1256,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '13140001m'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #34 Maximal invalid values in hours.
+			// Maximal invalid values in hours.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1330,7 +1276,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '219001h',
-						'id:hk_events_service' => '219001h',
 						'id:hk_events_internal' => '219001h',
 						'id:hk_events_discovery' => '219001h',
 						'id:hk_events_autoreg' => '219001h',
@@ -1347,20 +1292,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '219001h'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #35 Maximal invalid values in days.
+			// Maximal invalid values in days.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1368,7 +1312,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '9126d',
-						'id:hk_events_service' => '9126d',
 						'id:hk_events_internal' => '9126d',
 						'id:hk_events_discovery' => '9126d',
 						'id:hk_events_autoreg' => '9126d',
@@ -1385,20 +1328,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '9126d'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #36 Maximal invalid values in weeks.
+			// Maximal invalid values in weeks.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1406,7 +1348,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '1304w',
-						'id:hk_events_service' => '1304w',
 						'id:hk_events_internal' => '1304w',
 						'id:hk_events_discovery' => '1304w',
 						'id:hk_events_autoreg' => '1304w',
@@ -1423,20 +1364,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '1304w'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_service' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_internal' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_discovery' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_events_autoreg' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_services' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_sessions' => 'Value must be between 86400s (1d) and 788400000s (9125d).',
-						'id:hk_history' => 'Value must be between 3600s (1h) and 788400000s (9125d).',
-						'id:hk_trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'details' => [
+						'Incorrect value for field "hk_trends": value must be one of 0, 86400-788400000.',
+						'Incorrect value for field "hk_history": value must be one of 0, 3600-788400000.',
+						'Incorrect value for field "hk_sessions": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_services": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_autoreg": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_discovery": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_internal": value must be one of 86400-788400000.',
+						'Incorrect value for field "hk_events_trigger": value must be one of 86400-788400000.'
 					]
 				]
 			],
-			// #37 Invalid values in Months (Months are not supported).
+			// Invalid values in Months (Months are not supported).
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1444,7 +1384,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '301M',
-						'id:hk_events_service' => '301M',
 						'id:hk_events_internal' => '301M',
 						'id:hk_events_discovery' => '301M',
 						'id:hk_events_autoreg' => '301M',
@@ -1461,20 +1400,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '301M'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #38 Invalid values in years (years are not supported).
+			// Invalid values in years (years are not supported).
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1482,7 +1420,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '26y',
-						'id:hk_events_service' => '26y',
 						'id:hk_events_internal' => '26y',
 						'id:hk_events_discovery' => '26y',
 						'id:hk_events_autoreg' => '26y',
@@ -1499,20 +1436,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '26y'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #39 Invalid string values.
+			// Invalid string values.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1520,7 +1456,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => 'text',
-						'id:hk_events_service' => 'text',
 						'id:hk_events_internal' => 'text',
 						'id:hk_events_discovery' => 'text',
 						'id:hk_events_autoreg' => 'text',
@@ -1537,20 +1472,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => 'text'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #40 Invalid special symbol values.
+			// Invalid special symbol values.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1558,7 +1492,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '!@#$%^&*()_+',
-						'id:hk_events_service' => '!@#$%^&*()_+',
 						'id:hk_events_internal' => '!@#$%^&*()_+',
 						'id:hk_events_discovery' => '!@#$%^&*()_+',
 						'id:hk_events_autoreg' => '!@#$%^&*()_+',
@@ -1575,20 +1508,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '!@#$%^&*()_+'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #41 Invalid empty values.
+			// Invalid empty values.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1596,7 +1528,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '',
-						'id:hk_events_service' => '',
 						'id:hk_events_internal' => '',
 						'id:hk_events_discovery' => '',
 						'id:hk_events_autoreg' => '',
@@ -1613,20 +1544,19 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => ''
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'This field cannot be empty.',
-						'id:hk_events_service' => 'This field cannot be empty.',
-						'id:hk_events_internal' => 'This field cannot be empty.',
-						'id:hk_events_discovery' => 'This field cannot be empty.',
-						'id:hk_events_autoreg' => 'This field cannot be empty.',
-						'id:hk_services' => 'This field cannot be empty.',
-						'id:hk_sessions' => 'This field cannot be empty.',
-						'id:hk_history' => 'This field cannot be empty.',
-						'id:hk_trends' => 'This field cannot be empty.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			],
-			// #42 Invalid negative values.
+			// Invalid negative values.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1634,7 +1564,6 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						// Events and alerts.
 						'id:hk_events_mode' => true,
 						'id:hk_events_trigger' => '-1',
-						'id:hk_events_service' => '-1',
 						'id:hk_events_internal' => '-1',
 						'id:hk_events_discovery' => '-1',
 						'id:hk_events_autoreg' => '-1',
@@ -1651,16 +1580,15 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 						'id:hk_trends_global' => true,
 						'id:hk_trends' => '-1'
 					],
-					'inline_errors' => [
-						'id:hk_events_trigger' => 'A time unit is expected.',
-						'id:hk_events_service' => 'A time unit is expected.',
-						'id:hk_events_internal' => 'A time unit is expected.',
-						'id:hk_events_discovery' => 'A time unit is expected.',
-						'id:hk_events_autoreg' => 'A time unit is expected.',
-						'id:hk_services' => 'A time unit is expected.',
-						'id:hk_sessions' => 'A time unit is expected.',
-						'id:hk_history' => 'A time unit is expected.',
-						'id:hk_trends' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "hk_trends": a time unit is expected.',
+						'Incorrect value for field "hk_history": a time unit is expected.',
+						'Incorrect value for field "hk_sessions": a time unit is expected.',
+						'Incorrect value for field "hk_services": a time unit is expected.',
+						'Incorrect value for field "hk_events_autoreg": a time unit is expected.',
+						'Incorrect value for field "hk_events_discovery": a time unit is expected.',
+						'Incorrect value for field "hk_events_internal": a time unit is expected.',
+						'Incorrect value for field "hk_events_trigger": a time unit is expected.'
 					]
 				]
 			]
@@ -1669,7 +1597,7 @@ class testFormAdministrationHousekeeping extends testFormAdministrationGeneral {
 
 	/**
 	 * Backup in needed because of DEV-1673, and can be removed after bug is fixed.
-	 * @backup settings
+	 * @backup config
 	 *
 	 * @dataProvider getCheckFormData
 	 */

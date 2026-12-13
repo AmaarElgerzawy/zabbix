@@ -14,14 +14,12 @@
 
 #include "lld_manager.h"
 
-#include "lld_protocol.h"
-
-#include "zbxtimekeeper.h"
 #include "zbxalgo.h"
 #include "zbxnix.h"
 #include "zbxself.h"
 #include "zbxlog.h"
 #include "zbxipcservice.h"
+#include "lld_protocol.h"
 #include "zbxstr.h"
 #include "zbxtime.h"
 #include "zbx_rtc_constants.h"
@@ -188,7 +186,7 @@ static zbx_lld_worker_t	*lld_get_worker_by_client(zbx_lld_manager_t *manager, zb
 	if (NULL == worker)
 	{
 		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	return *worker;
@@ -223,12 +221,12 @@ static void	lld_register_worker(zbx_lld_manager_t *manager, zbx_ipc_client_t *cl
 		if (manager->next_worker_index == manager->workers.values_num)
 		{
 			THIS_SHOULD_NEVER_HAPPEN;
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		worker = manager->workers.values[manager->next_worker_index++];
 		worker->client = client;
-		zbx_ipc_client_addref(worker->client);
+		zbx_ipc_client_addref(client);
 
 		zbx_hashset_insert(&manager->workers_client, &worker, sizeof(zbx_lld_worker_t *));
 		zbx_queue_ptr_push(&manager->free_workers, worker);
@@ -276,8 +274,7 @@ static void	lld_queue_request(zbx_lld_manager_t *manager, const zbx_ipc_message_
 
 	if (NULL == (rule = zbx_hashset_search(&manager->rule_index, &hostid)))
 	{
-		zbx_lld_rule_t	rule_local = {.hostid = hostid, .values_num = 0, .tail = data, .head = data,
-				.dup = NULL};
+		zbx_lld_rule_t	rule_local = {.hostid = hostid, .values_num = 0, .tail = data, .head = data};
 
 		data->prev = NULL;
 
@@ -343,7 +340,7 @@ static void	lld_process_next_request(zbx_lld_manager_t *manager, zbx_lld_worker_
 	data = worker->rule->head;
 	buf_len = zbx_lld_serialize_item_value(&buf, data->itemid, 0, data->value, &data->ts, data->meta,
 			data->lastlogsize, data->mtime, data->error);
-	zbx_ipc_client_send(worker->client, ZBX_IPC_LLD_PREPARE_VALUE, buf, buf_len);
+	zbx_ipc_client_send(worker->client, ZBX_IPC_LLD_TASK, buf, buf_len);
 	zbx_free(buf);
 }
 
@@ -388,7 +385,6 @@ static void	lld_process_result(zbx_lld_manager_t *manager, zbx_ipc_client_t *cli
 	rule = worker->rule;
 	worker->rule = NULL;
 
-	rule->dup = NULL;
 	data = rule->head;
 	rule->head = rule->head->next;
 
@@ -404,96 +400,12 @@ static void	lld_process_result(zbx_lld_manager_t *manager, zbx_ipc_client_t *cli
 	}
 
 	lld_data_free(data);
-	manager->queued_num--;
 
 	if (SUCCEED != zbx_binary_heap_empty(&manager->rule_queue))
 		lld_process_next_request(manager, worker);
 	else
 		zbx_queue_ptr_push(&manager->free_workers, worker);
 
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: get next value from the same rule if it's not empty               *
- *                                                                            *
- ******************************************************************************/
-static zbx_lld_data_t	*lld_data_get_next_value(zbx_lld_data_t *from, zbx_uint64_t itemid)
-{
-	zbx_lld_data_t	*data;
-
-	for (data = from; NULL != data; data = data->next)
-	{
-		if (data->itemid == itemid)
-		{
-			if (NULL != data->value)
-				return data;
-			break;
-		}
-	}
-
-	return NULL;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: processes LLD worker 'next' response                              *
- *                                                                            *
- * Parameters: manager - [IN]                                                 *
- *             client  - [IN] worker's IPC client connection                  *
- *                                                                            *
- ******************************************************************************/
-static void	lld_process_next(zbx_lld_manager_t *manager, zbx_ipc_client_t *client)
-{
-	zbx_lld_worker_t	*worker;
-	zbx_lld_rule_t		*rule;
-
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	worker = lld_get_worker_by_client(manager, client);
-	rule = worker->rule;
-
-	zabbix_log(LOG_LEVEL_DEBUG, "discovery rule:" ZBX_FS_UI64 " duplicate check in progress, values:%d",
-			rule->head->itemid, rule->values_num);
-
-	if (NULL != rule->dup)
-	{
-		/* worker asking for another value after duplicate check  */
-		/* means that the checked value was duplicate - discard it */
-
-		zbx_lld_data_t	*dup = rule->dup;
-
-		if (NULL != dup->prev)
-			dup->prev->next = dup->next;
-		else
-			rule->head = dup->next;
-
-		if (NULL != dup->next)
-			dup->next->prev = dup->prev;
-		else
-			rule->tail = dup->prev;
-
-		rule->values_num--;
-		rule->dup = NULL;
-
-		lld_data_free(dup);
-		manager->queued_num--;
-	}
-
-	if (NULL == (rule->dup = lld_data_get_next_value(rule->head->next, rule->head->itemid)))
-	{
-		zbx_ipc_client_send(client, ZBX_IPC_LLD_PROCESS, NULL, 0);
-		goto out;
-	}
-
-	unsigned char	*buf;
-	zbx_uint32_t	buf_len;
-
-	buf_len = zbx_lld_serialize_value(&buf, rule->dup->value);
-	zbx_ipc_client_send(client, ZBX_IPC_LLD_CHECK_VALUE, buf, buf_len);
-	zbx_free(buf);
-out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
@@ -593,17 +505,6 @@ static void	lld_process_top_items(zbx_lld_manager_t *manager, zbx_ipc_client_t *
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
-static void	lld_manager_shutdown_workers(zbx_lld_manager_t *manager)
-{
-	for (int i = 0; i < manager->workers.values_num; i++)
-	{
-		if (NULL == manager->workers.values[i]->client)
-			continue;
-
-		zbx_ipc_client_send(manager->workers.values[i]->client, ZBX_RTC_SHUTDOWN, NULL, 0);
-	}
-}
-
 /******************************************************************************
  *                                                                            *
  * Purpose: main processing loop                                              *
@@ -638,7 +539,7 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start LLD manager service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_rtc_subscribe_service(ZBX_PROCESS_TYPE_LLDMANAGER, 0, NULL, 0, SEC_PER_MIN, ZBX_IPC_SERVICE_LLD);
@@ -694,9 +595,7 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 				case ZBX_IPC_LLD_DONE:
 					lld_process_result(&manager, client);
 					processed_num++;
-					break;
-				case ZBX_IPC_LLD_NEXT:
-					lld_process_next(&manager, client);
+					manager.queued_num--;
 					break;
 				case ZBX_IPC_LLD_QUEUE:
 					zbx_ipc_client_send(client, message->code, (unsigned char *)&manager.queued_num,
@@ -724,7 +623,6 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 			break;
 	}
 
-	lld_manager_shutdown_workers(&manager);
 	zbx_ipc_service_close(&lld_service);
 
 	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(process_type), process_num);

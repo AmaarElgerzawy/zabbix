@@ -124,11 +124,11 @@
 		}
 
 		const overlay = overlayDialogue({
-			title: obj.options.title,
-			class: 'modal-popup multilineinput-modal',
-			content: $content,
-			footer: $footer,
-			buttons: [
+			'title': obj.options.title,
+			'class': 'modal-popup multilineinput-modal',
+			'content': $content,
+			'footer': $footer,
+			'buttons': [
 				{
 					title: t('S_APPLY'),
 					action: function() {
@@ -142,12 +142,10 @@
 					action: function() {}
 				}
 			]
-		}, {
-			trigger_element: obj.$button
-		});
+		}, obj.$button);
 
 		// Display the close button after the screen reader announces the dialog title.
-		overlay.$dialogue.$head.$close_button.show();
+		overlay.$dialogue.$close_btn.show();
 
 		if (obj.options.label_before.length) {
 			height_offset += $('<div>', {class: 'multilineinput-label' + monospace_font})

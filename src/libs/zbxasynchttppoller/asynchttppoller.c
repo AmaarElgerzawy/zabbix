@@ -12,12 +12,10 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxcommon.h"
+#include "zbxasynchttppoller.h"
+#include "zbxlog.h"
 
 #if defined(HAVE_LIBCURL) && defined(HAVE_LIBEVENT)
-
-#include "zbxasynchttppoller.h"
-#include "zbxcurl.h"
 
 typedef struct
 {
@@ -202,7 +200,14 @@ static int	handle_socket(CURL *easy, curl_socket_t s, int action, void *userp, v
 
 void	zbx_async_httpagent_init(void)
 {
-	zbx_curl_init();
+	CURLcode	err;
+
+	if (CURLE_OK != (err = curl_global_init(CURL_GLOBAL_ALL)))
+	{
+		zabbix_log(LOG_LEVEL_ERR, "cannot initialize cURL: %s", curl_easy_strerror(err));
+
+		exit(EXIT_FAILURE);
+	}
 }
 
 zbx_asynchttppoller_config	*zbx_async_httpagent_create(struct event_base *ev,

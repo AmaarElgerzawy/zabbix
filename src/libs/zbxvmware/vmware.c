@@ -15,30 +15,24 @@
 #include "zbxvmware.h"
 
 #include "vmware_internal.h"
+#include "vmware_perfcntr.h"
 #include "vmware_shmem.h"
+#include "vmware_service_cfglists.h"
+#include "vmware_hv.h"
+#include "vmware_ds.h"
+#include "vmware_event.h"
 
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-#	include "vmware_hv.h"
-#	include "vmware_ds.h"
-#	include "vmware_event.h"
-#	include "vmware_perfcntr.h"
-#	include "vmware_service_cfglists.h"
-#endif
-
+#include "zbxxml.h"
 #ifdef HAVE_LIBXML2
 #	include <libxml/xpath.h>
 #endif
 
 #include "zbxmutexs.h"
 #include "zbxshmem.h"
+#include "zbxstr.h"
 #include "zbxsysinc.h"
 #include "zbxalgo.h"
-
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-#	include "zbxcurl.h"
-#	include "zbxstr.h"
-#	include "zbxxml.h"
-#endif
+#include "zbxcurl.h"
 
 /*
  * The VMware data (zbx_vmware_service_t structure) are stored in shared memory.
@@ -2826,7 +2820,7 @@ int	zbx_vmware_service_update(zbx_vmware_service_t *service, const char *config_
 	if (SUCCEED != zbx_hashset_reserve(&data->hvs, hvs.values_num))
 	{
 		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	for (int i = 0; i < hvs.values_num; i++)

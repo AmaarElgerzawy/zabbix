@@ -55,7 +55,7 @@ class testAuditlogCommon extends CAPITest {
 	 * @param integer      $action         Action for which the auditlog is retrieved.
 	 * @param string       $expected       What should be returned in request.
 	 * @param integer|null $resourceid     Resource ID.
-	 * @param integer      $resourcetype  For what type of resource should the record be retrieved
+	 * @param integer      $resourcetype   For what type of resource should the record be retrieved
 	 */
 	public function getAuditDetails($parameter, $action, $expected, $resourceid, $resourcetype) {
 		$get = $this->call('auditlog.get', [

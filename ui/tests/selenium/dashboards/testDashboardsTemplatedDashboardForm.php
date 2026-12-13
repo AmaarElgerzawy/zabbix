@@ -368,7 +368,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'problemhosts',
 								'name' => 'Problem hosts widget',
-								'x' => 60,
+								'x' => 48,
 								'y' => 8,
 								'width' => 12,
 								'height' => 4
@@ -376,15 +376,15 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'problems',
 								'name' => 'Problems widget',
-								'x' => 0,
-								'y' => 12,
+								'x' => 60,
+								'y' => 8,
 								'width' => 12,
 								'height' => 4
 							],
 							[
 								'type' => 'problemsbysv',
 								'name' => 'Problems by severity widget',
-								'x' => 12,
+								'x' => 0,
 								'y' => 12,
 								'width' => 12,
 								'height' => 4
@@ -392,7 +392,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'slareport',
 								'name' => 'SLA report widget',
-								'x' => 24,
+								'x' => 12,
 								'y' => 12,
 								'width' => 12,
 								'height' => 4,
@@ -412,7 +412,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'systeminfo',
 								'name' => 'System info details widget',
-								'x' => 36,
+								'x' => 24,
 								'y' => 12,
 								'width' => 12,
 								'height' => 4
@@ -420,7 +420,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'systeminfo',
 								'name' => 'System info HA nodes widget',
-								'x' => 48,
+								'x' => 36,
 								'y' => 12,
 								'width' => 12,
 								'height' => 4,
@@ -435,7 +435,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'tophosts',
 								'name' => 'Top hosts widget',
-								'x' => 60,
+								'x' => 48,
 								'y' => 12,
 								'width' => 12,
 								'height' => 4,
@@ -485,15 +485,15 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'toptriggers',
 								'name' => 'Top triggers widget',
-								'x' => 0,
-								'y' => 16,
+								'x' => 60,
+								'y' => 12,
 								'width' => 12,
 								'height' => 4
 							],
 							[
 								'type' => 'trigover',
 								'name' => 'Trigger overview widget',
-								'x' => 12,
+								'x' => 0,
 								'y' => 16,
 								'width' => 12,
 								'height' => 4
@@ -501,7 +501,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'url',
 								'name' => 'URL widget',
-								'x' => 24,
+								'x' => 12,
 								'y' => 16,
 								'width' => 12,
 								'height' => 4,
@@ -516,30 +516,23 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							[
 								'type' => 'web',
 								'name' => 'Web monitoring widget',
+								'x' => 24,
+								'y' => 16,
+								'width' => 12,
+								'height' => 4
+							],
+							[
+								'type' => 'dataover',
+								'name' => 'Data overview widget',
 								'x' => 36,
 								'y' => 16,
 								'width' => 12,
 								'height' => 4
 							],
 							[
-								'type' => 'topitems',
-								'name' => 'Top items widget',
-								'x' => 48,
-								'y' => 16,
-								'width' => 12,
-								'height' => 4,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.items.0',
-										'value' => 'Test item'
-									]
-								]
-							],
-							[
 								'type' => 'honeycomb',
 								'name' => 'Honeycomb widget',
-								'x' => 60,
+								'x' => 48,
 								'y' => 16,
 								'width' => 12,
 								'height' => 4,
@@ -548,41 +541,6 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 										'type' => 1,
 										'name' => 'items.0',
 										'value' => 'Test dashboard honeycomb'
-									]
-								]
-							],
-							[
-								'type' => 'hostcard',
-								'name' => 'Host card widget',
-								'x' => 60,
-								'y' => 20,
-								'width' => 12,
-								'height' => 4,
-								'fields' => [
-									[
-										'type' => 3,
-										'name' => 'hostid.0',
-										'value' => 10084 // Zabbix server.
-									]
-								]
-							],
-							[
-								'type'=> 'itemcard',
-								'name'=> 'Item card widget',
-								'x'=> 60,
-								'y'=> 24,
-								'width'=> 12,
-								'height'=> 4,
-								'fields'=> [
-									[
-										'type'=> ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name'=> 'itemid.0',
-										'value'=> self::$template_itemid
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.0',
-										'value'=> 2
 									]
 								]
 							]
@@ -871,11 +829,6 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							'type' => 'radio_button',
 							'possible_values' => ['Analog', 'Digital'],
 							'value' => 'Analog'
-						],
-						[
-							'field' => 'Override time zone',
-							'type' => 'dropdown',
-							'value' => 'Local default: (UTC+02:00) Europe/Riga'
 						]
 					],
 					'hidden' => [
@@ -956,13 +909,6 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 								[
 									'field' => 'Colour',
 									'type' => 'color_picker'
-								],
-								[
-									'field' => 'Format',
-									'type' => 'radio_button',
-									'fieldid' => 'tzone_format',
-									'possible_values' => ['Short', 'Full'],
-									'value' => 'Short'
 								]
 							]
 						]
@@ -1070,7 +1016,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 									'field_locator' => 'id:description',
 									'value' => '{ITEM.NAME}',
 									'attributes' => [
-										'maxlength' => 65535,
+										'maxlength' => 2048,
 										'aria-required' => 'true',
 										'rows' => 7
 									]
@@ -1245,7 +1191,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 									'field_locator' => 'id:thresholds-table',
 									'type' => 'table',
 									'value' => true,
-									'headers' => ['', 'Threshold', ''],
+									'headers' => ['', 'Threshold', 'Action'],
 									'buttons' => ['', 'Remove', 'Add']
 								],
 								[
@@ -1496,7 +1442,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 									'field_locator' => 'id:description',
 									'value' => '{ITEM.NAME}',
 									'attributes' => [
-										'maxlength' => 65535,
+										'maxlength' => 2048,
 										'aria-required' => 'true',
 										'rows' => 7
 									]
@@ -1670,7 +1616,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 									'type' => 'indicator'
 								],
 								[
-									'field_locator' => 'xpath:.//z-color-picker[@color-field-name="up_color"]',
+									'field_locator' => 'xpath:.//input[@id="up_color"]/..',
 									'type' => 'color_picker'
 								],
 								[
@@ -1678,7 +1624,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 									'type' => 'indicator'
 								],
 								[
-									'field_locator' => 'xpath:.//z-color-picker[@color-field-name="down_color"]',
+									'field_locator' => 'xpath:.//input[@id="down_color"]/..',
 									'type' => 'color_picker'
 								],
 								[
@@ -1686,7 +1632,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 									'type' => 'indicator'
 								],
 								[
-									'field_locator' => 'xpath:.//z-color-picker[@color-field-name="updown_color"]',
+									'field_locator' => 'xpath:.//input[@id="updown_color"]/..',
 									'type' => 'color_picker'
 								]
 							]
@@ -1698,7 +1644,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						[
 							'field' => 'Thresholds',
 							'type' => 'table',
-							'headers' => ['', 'Threshold', ''],
+							'headers' => ['', 'Threshold', 'Action'],
 							'buttons' => ['Add']
 						],
 						[
@@ -1790,9 +1736,9 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							'value' => 'Horizontal'
 						],
 						[
-							'field' => 'Items',
+							'field' => 'Columns',
 							'type' => 'table',
-							'headers' => ['', 'Name', 'Item', 'Actions'],
+							'headers' => ['', 'Name', 'Data', 'Action'],
 							'buttons' => ['Add'],
 							'mandatory' => true
 						],
@@ -2173,10 +2119,10 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 							'value' => false
 						],
 						[
-							'field' => 'Layout',
+							'field' => 'Host location',
 							'type' => 'radio_button',
-							'possible_values' => ['Horizontal', 'Vertical'],
-							'value' => 'Horizontal'
+							'possible_values' => ['Left', 'Top'],
+							'value' => 'Left'
 						]
 					]
 				]
@@ -2217,160 +2163,35 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #23 Top items widget.
+			// #23 Data overview widget.
 			[
 				[
-					'type' => CFormElement::RELOADABLE_FILL('Top items'),
+					'type' => CFormElement::RELOADABLE_FILL('Data overview'),
 					'refresh_interval' => 'Default (1 minute)',
 					'fields' => [
 						[
-							'field' => 'Layout',
-							'type' => 'radio_button',
-							'possible_values' => ['Horizontal', 'Vertical'],
-							'value' => 'Horizontal'
+							'field' => 'Item tags',
+							'type' => 'tags_table',
+							'operators' => ['Exists', 'Equals', 'Contains', 'Does not exist', 'Does not equal', 'Does not contain'],
+							'default_operator' => 'Contains'
 						],
-						[
-							'field' => 'Show problems',
-							'type' => 'radio_button',
-							'possible_values' => ['All', 'Unsuppressed', 'None'],
-							'value' => 'Unsuppressed'
-						],
-						[
-							'field' => 'Items',
-							'type' => 'table',
-							'headers' => ['Patterns', 'Actions'],
-							'buttons' => ['Add'],
-							'mandatory' => true
-						]
-					],
-					'hidden' => [
-						[
-							'field' => 'Host ordering',
-							'type' => 'complex_field',
-							'field_locator' => 'xpath:.//div[@class="fields-group fields-group-host-ordering"]',
-							'contents' => [
-								[
-									'field' => 'Order by',
-									'type' => 'radio_button',
-									'possible_values' => ['Host name', 'Item value'],
-									'value' => 'Host name'
-								],
-								[
-									'field' => 'Order',
-									'type' => 'radio_button',
-									'possible_values' => ['Top N', 'Bottom N'],
-									'value' => 'Top N'
-								],
-								[
-									'field' => 'Limit',
-									'mandatory' => true
-								]
-							]
-						],
-						[
-							'field' => 'Item ordering',
-							'type' => 'complex_field',
-							'field_locator' => 'xpath:.//div[@class="fields-group fields-group-item-ordering"]',
-							'contents' => [
-								[
-									'field' => 'Order by',
-									'type' => 'radio_button',
-									'possible_values' => ['Item value', 'Item name', 'Host'],
-									'value' => 'Item value'
-								],
-								[
-									'field' => 'Order',
-									'type' => 'radio_button',
-									'possible_values' => ['Top N', 'Bottom N'],
-									'value' => 'Top N'
-								],
-								[
-									'field' => 'Limit',
-									'mandatory' => true
-								]
-							]
-						],
-						[
-							'field' => 'Show column header',
-							'type' => 'radio_button',
-							'possible_values' => ['Off', 'Horizontal', 'Vertical'],
-							'value' => 'Vertical'
-						]
-					],
-					'fill_for_hidden' => [
-						'Advanced configuration' => true
-					]
-				]
-			],
-			// #24 Host card widget.
-			[
-				[
-					'type' => CFormElement::RELOADABLE_FILL('Host card'),
-					'refresh_interval' => 'Default (1 minute)',
-					'fields' => [
 						[
 							'field' => 'Show suppressed problems',
 							'type' => 'checkbox',
 							'value' => false
 						],
 						[
-							'field' => 'Show',
-							'type' => 'show_table',
-							'headers' => ['', '', 'Name', ''],
-							'field_locator' => 'id:sections-table',
-							'rows' => [
-								1 => 'Monitoring',
-								2 => 'Availability',
-								3 => 'Monitored by'
-							],
-							'option_states' => [
-								'Host groups' => true,
-								'Description' => true,
-								'Monitoring' => false,
-								'Availability' => false,
-								'Monitored by' => false,
-								'Templates' => true,
-								'Inventory' => true,
-								'Tags' => true
-							]
+							'field' => 'Host location',
+							'type' => 'radio_button',
+							'possible_values' => ['Left', 'Top'],
+							'value' => 'Left'
 						]
-					]
-				]
-			],
-			// #25 Item card widget.
-			[
-				[
-					'type' => CFormElement::RELOADABLE_FILL('Item card'),
-					'refresh_interval' => 'Default (1 minute)',
-					'fields' => [
+					],
+					'hints' => [
 						[
-							'field' => 'Item',
-							'type' => 'multiselect',
-							'mandatory' => true
-						],
-						[
-							'field' => 'Show',
-							'type' => 'show_table',
-							'headers' => ['', '', 'Name', ''],
-							'field_locator' => 'id:sections-table',
-							'rows' => [
-								1 => 'Interval and storage',
-								2 => 'Type of information',
-								3 => 'Host interface',
-								4 => 'Type'
-							],
-							'option_states' => [
-								'Description' => true,
-								'Error text' => true,
-								'Interval and storage' => false,
-								'Latest data' => true,
-								'Type of information' => false,
-								'Triggers' => true,
-								'Host interface' => false,
-								'Type' => false,
-								'Host inventory' => true,
-								'Tags' => true
-							]
+							'label' => 'Type',
+							'type' => 'warning',
+							'text' => 'Widget is deprecated.'
 						]
 					]
 				]
@@ -2592,10 +2413,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 			case 'dropdown':
 				$field = $field->asDropdown();
 				$this->assertEquals($default_value, $field->getValue());
-
-				if (array_key_exists('possible_values', $field_details)) {
-					$this->assertEquals($field_details['possible_values'], $field->getOptions()->asText());
-				}
+				$this->assertEquals($field_details['possible_values'], $field->getOptions()->asText());
 				break;
 
 			case 'radio_button':
@@ -2630,7 +2448,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 				break;
 
 			case 'color_picker':
-				$field = $field->query('xpath://z-color-picker')->asColorPicker()->one();
+				$field = $field->query('xpath://div[@class="color-picker"]')->asColorPicker()->one();
 				$this->assertEquals($default_value, $field->getValue());
 				break;
 
@@ -2670,38 +2488,6 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 			case 'indicator':
 				$this->assertTrue($field->isDisplayed());
 				$this->assertEquals('', $field->query('tag:polygon')->one()->getAttribute('style'));
-				break;
-
-			case 'show_table':
-				$table = $field->asTable();
-				// TODO: Uncomment the below check after ZBX-27000 is merged.
-				// $this->assertEquals($field_details['headers'], $table->getHeadersText());
-				$this->assertTrue($table->query('id:add-row')->one()->isClickable());
-
-				// Check each default row in "Show" field and its contents.
-				$show_rows = $table->getRows()->filter(CElementFilter::CLASSES_PRESENT, 'form_row', true);
-				$i = 1;
-				foreach ($show_rows as $row) {
-					$this->assertTrue($row->getColumn(0)->query('class:drag-icon')->one()->isEnabled());
-
-					// TODO: after ZBX-27000 is merged, change column index "2" to column name "Name".
-					$dropdown = $row->getColumn(2)->query('tag:z-select')->one()->asDropdown();
-					$options = $dropdown->getOptions();
-					$this->assertEquals($field_details['rows'][$i], $dropdown->getText());
-					$this->assertEquals(array_keys($field_details['option_states']), $options->asText());
-
-					// If option is selected in the dropdown, it appears in the list as enabled.
-					$reference_options = array_merge($field_details['option_states'], [$field_details['rows'][$i] => true]);
-
-					// If option does not have a "disabled" attribute, then it is considered enabled.
-					foreach ($options as $option) {
-						$this->assertEquals($reference_options[$option->getText()], !$option->isAttributePresent('disabled'));
-					}
-
-					$this->assertTrue($row->query('button:Remove')->one()->isClickable());
-
-					$i++;
-				}
 				break;
 		}
 
@@ -2756,8 +2542,8 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 				[
 					'dashboard_properties' => [
 						'Name' => '!@#$%^&*()_+=-09[]{};:\'"',
-						'Default slideshow interval' => '10 seconds',
-						'Start slideshow' => true
+						'Default page display period' => '10 seconds',
+						'Start slideshow automatically' => true
 					]
 				]
 			],
@@ -2765,7 +2551,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 				[
 					'dashboard_properties' => [
 						'Name' => '    Trailing & leading spaces    ',
-						'Start slideshow' => false
+						'Start slideshow automatically' => false
 					],
 					'trim' => 'Name'
 				]
@@ -2774,7 +2560,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 				[
 					'dashboard_properties' => [
 						'Name' => '⭐️😀⭐️ Smiley Dashboard ⭐️😀⭐️',
-						'Default slideshow interval' => '1 hour'
+						'Default page display period' => '1 hour'
 					]
 				]
 			]
@@ -2839,8 +2625,8 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 		$old_hash = CDBHelper::getHash(self::WIDGET_SQL);
 		$fields = [
 			'Name' => 'Cancel dashboard update',
-			'Default slideshow interval' => '10 minutes',
-			'Start slideshow' => false
+			'Default page display period' => '10 minutes',
+			'Start slideshow automatically' => false
 		];
 
 		$this->page->login()->open('zabbix.php?action=template.dashboard.edit&dashboardid='.self::$dashboardid_with_widgets);
@@ -3273,9 +3059,9 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'Item' => self::TEMPLATE_ITEM,
 						'Min' => 11,
 						'Max' => 99,
-						'xpath:.//z-color-picker[@color-field-name="value_arc_color"]' => '64B5F6',
-						'xpath:.//z-color-picker[@color-field-name="empty_color"]' => 'FFBF00',
-						'xpath:.//z-color-picker[@color-field-name="bg_color"]' => 'BA68C8',
+						'xpath:.//input[@id="value_arc_color"]/..' => '64B5F6',
+						'xpath:.//input[@id="empty_color"]/..' => 'FFBF00',
+						'xpath:.//input[@id="bg_color"]/..' => 'BA68C8',
 						'Show' => ['Description', 'Value', 'Value arc', 'Needle', 'Scale'],
 						'Advanced configuration' => true,
 						'Angle' => '270°',
@@ -3283,25 +3069,25 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'id:desc_size' => 30,
 						'id:desc_bold' => true,
 						'id:desc_v_pos' => 'Top',
-						'xpath:.//z-color-picker[@color-field-name="desc_color"]' => 'FFB300',
+						'xpath:.//input[@id="desc_color"]/..' => 'FFB300',
 						'id:decimal_places' => 10,
 						'id:value_size' => 50,
 						'id:value_bold' => true,
-						'xpath:.//z-color-picker[@color-field-name="value_color"]' => '283593',
+						'xpath:.//input[@id="value_color"]/..' => '283593',
 						'id:value_arc_size' => 12,
 						'id:units' => 'Bytes 𒀐  😁',
 						'id:units_size' => 27,
 						'id:units_bold' => true,
 						'id:units_pos' => 'Above value',
-						'xpath:.//z-color-picker[@color-field-name="units_color"]' => '4E342E',
-						'xpath:.//z-color-picker[@color-field-name="needle_color"]' => '4DD0E1',
+						'xpath:.//input[@id="units_color"]/..' => '4E342E',
+						'xpath:.//input[@id="needle_color"]/..' => '4DD0E1',
 						'id:scale_size' => 33,
 						'id:scale_decimal_places' => 8
 					],
 					'actions' => [
 						'click' => 'xpath:.//table[@id="thresholds-table"]//button[text()="Add"]',
 						'fill' => [
-							'xpath:.//z-color-picker[@color-field-name="thresholds[0][color]"]' => 'FFC107',
+							'xpath:.//input[@id="thresholds_0_color"]/..' => 'FFC107',
 							'id:thresholds_0_threshold' => '50',
 							'id:th_show_labels' => true,
 							'id:th_show_arc' => true,
@@ -3465,8 +3251,8 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'Name' => 'Graph prototype widget with empty graph',
 						'Source' => 'Graph prototype',
 						'Graph prototype' => 'Template graph prototype {#KEY}',
-						'Columns' => '',
-						'Rows' => ''
+						'Columns' => 0,
+						'Rows' => 0
 					],
 					'swap_expected' => [
 						'Graph prototype' => self::TEMPLATE.': '.'Template graph prototype {#KEY}'
@@ -3604,10 +3390,10 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'Name' => 'Item value with missing field values',
 						'Advanced configuration' => true,
 						'id:description' => '',
-						'id:desc_size' => '',
-						'id:decimal_size' => '',
-						'id:value_size' => '',
-						'id:units_size' => '',
+						'id:desc_size' => 0,
+						'id:decimal_size' => 0,
+						'id:value_size' => 0,
+						'id:units_size' => 0,
 						'Aggregation function' => 'min',
 						'Time period' => 'Custom',
 						'id:time_period_from' => '',
@@ -3740,7 +3526,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'days_count' => true
 				]
 			],
-			// #48 Item value widget with minimal set of parameters.
+			// #49 Item value widget with minimal set of parameters.
 			[
 				[
 					'fields' => [
@@ -3753,7 +3539,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #49 Item value widget with all possible parameters.
+			// #50 Item value widget with all possible parameters.
 			[
 				[
 					'fields' => [
@@ -3768,28 +3554,28 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'id:desc_size' => 11,
 						'id:desc_v_pos' => 'Top',
 						'id:desc_bold' => true,
-						'xpath:.//z-color-picker[@color-field-name="desc_color"]' => '0080FF',
+						'xpath:.//input[@id="desc_color"]/..' => '0080FF',
 						'id:decimal_places' => 7,
 						'id:decimal_size' => 23,
 						'id:value_h_pos' => 'Left',
 						'id:value_size' => 24,
 						'id:value_v_pos' => 'Bottom',
 						'id:value_bold' => false,
-						'xpath:.//z-color-picker[@color-field-name="value_color"]' => 'BF00FF',
+						'xpath:.//input[@id="value_color"]/..' => 'BF00FF',
 						'id:units' => '!@#$%^&*()_+𒀐😁 units',
 						'Position' => 'Below value',
 						'id:units_size' => 15,
 						'id:units_bold' => false,
-						'xpath:.//z-color-picker[@color-field-name="units_color"]' => '00FF00',
+						'xpath:.//input[@id="units_color"]/..' => '00FF00',
 						'id:time_h_pos' => 'Right',
 						'id:time_size' => 17,
 						'id:time_v_pos' => 'Middle',
 						'id:time_bold' => true,
-						'xpath:.//z-color-picker[@color-field-name="time_color"]' => 'B0BEC5',
-						'xpath:.//z-color-picker[@color-field-name="up_color"]' => 'FFBF00',
-						'xpath:.//z-color-picker[@color-field-name="down_color"]' => '7B1FA2',
-						'xpath:.//z-color-picker[@color-field-name="updown_color"]' => 'AFB42B',
-						'xpath:.//z-color-picker[@color-field-name="bg_color"]' => '00131D',
+						'xpath:.//input[@id="time_color"]/..' => 'B0BEC5',
+						'xpath:.//input[@id="up_color"]/..' => 'FFBF00',
+						'xpath:.//input[@id="down_color"]/..' => '7B1FA2',
+						'xpath:.//input[@id="updown_color"]/..' => 'AFB42B',
+						'xpath:.//input[@id="bg_color"]/..' => '00131D',
 						'Aggregation function' => 'count',
 						'Time period' => 'Custom',
 						'id:time_period_from' => 'now-1M',
@@ -3800,7 +3586,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'click' => 'xpath:.//table[@id="thresholds-table"]//button[text()="Add"]',
 						'fill' => [
 							'id:thresholds_0_threshold' => 50,
-							'xpath:.//z-color-picker[@color-field-name="thresholds[0][color]"]' => '8D6E63'
+							'xpath:.//input[@id="thresholds_0_color"]/..' => '8D6E63'
 						]
 					],
 					'swap_expected' => [
@@ -3808,7 +3594,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #50 Map widget with missing map.
+			// #51 Map widget with missing map.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -3819,7 +3605,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Map": cannot be empty.'
 				]
 			],
-			// #51 Map widget with map.
+			// #52 Map widget with map.
 			[
 				[
 					'fields' => [
@@ -3829,7 +3615,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #52 Map navigation tree widget.
+			// #53 Map navigation tree widget.
 			[
 				[
 					'fields' => [
@@ -3840,61 +3626,60 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #53 Item history widget with empty Items parameter.
+			// #54 Item history widget with empty Items parameter.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Type' => CFormElement::RELOADABLE_FILL('Item history'),
 						'Name' => 'Item history widget with empty Items',
-						'Show lines' => ''
+						'Show lines' => 0
 					],
 					'error_message' => [
-						'Invalid parameter "Items": cannot be empty.',
+						'Invalid parameter "Columns": cannot be empty.',
 						'Invalid parameter "Show lines": value must be one of 1-1000.'
 					]
 				]
 			],
-			// TODO: Uncomment and fix when DEV-4069 is ready.
-//			// #54 Item history widget with too high value of Show lines parameter.
-//			[
-//				[
-//					'expected' => TEST_BAD,
-//					'fields' => [
-//						'Type' => CFormElement::RELOADABLE_FILL('Item history'),
-//						'Name' => 'Item history widget with too much lines',
-//						'Show lines' => 9999
-//					],
-//					'Column' => [
-//						'Name' => 'Column1',
-//						'Item' => [
-//							'values' => self::TEMPLATE_ITEM,
-//							'context' => ['values' => self::TEMPLATE]
-//						]
-//					],
-//					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-100.'
-//				]
-//			],
-//			// #55 Item history widget with negative Show lines parameter.
-//			[
-//				[
-//					'expected' => TEST_BAD,
-//					'fields' => [
-//						'Type' => CFormElement::RELOADABLE_FILL('Item history'),
-//						'Name' => 'Item history widget with too much lines',
-//						'Show lines' => -99
-//					],
-//					'Column' => [
-//						'Name' => 'Column1',
-//						'Item' => [
-//							'values' => self::TEMPLATE_ITEM,
-//							'context' => ['values' => self::TEMPLATE]
-//						]
-//					],
-//					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-100.'
-//				]
-//			],
-			// #56 Item history widget with Values location = Bottom, Show timestamp =true and Column header = Off.
+			// #55 Item history widget with too high value of Show lines parameter.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Type' => CFormElement::RELOADABLE_FILL('Item history'),
+						'Name' => 'Item history widget with too much lines',
+						'Show lines' => 9999
+					],
+					'Column' => [
+						'Name' => 'Column1',
+						'Item' => [
+							'values' => self::TEMPLATE_ITEM,
+							'context' => ['values' => self::TEMPLATE]
+						]
+					],
+					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-1000.'
+				]
+			],
+			// #56 Item history widget with negative Show lines parameter.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Type' => CFormElement::RELOADABLE_FILL('Item history'),
+						'Name' => 'Item history widget with too much lines',
+						'Show lines' => -99
+					],
+					'Column' => [
+						'Name' => 'Column1',
+						'Item' => [
+							'values' => self::TEMPLATE_ITEM,
+							'context' => ['values' => self::TEMPLATE]
+						]
+					],
+					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-1000.'
+				]
+			],
+			// #57 Item history widget with Values location = Bottom, Show timestamp =true and Column header = Off.
 			[
 				[
 					'fields' => [
@@ -3915,7 +3700,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #57 Item history widget with Vertical layout and Horizontal header.
+			// #58 Item history widget with Vertical layout and Horizontal header.
 			[
 				[
 					'fields' => [
@@ -3934,7 +3719,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #58 Problem hosts widget with default parameters.
+			// #59 Problem hosts widget with default parameters.
 			[
 				[
 
@@ -3944,7 +3729,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #59 Problem hosts widget with all possible parameters.
+			// #60 Problem hosts widget with all possible parameters.
 			[
 				[
 
@@ -3963,19 +3748,19 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #60 Problems widget with empty Show lines parameter (reset to 0).
+			// #61 Problems widget with empty Show lines parameter (reset to 0).
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Type' => CFormElement::RELOADABLE_FILL('Problems'),
 						'Name' => 'Problems widget with empty Show lines',
-						'Show lines' => ''
+						'Show lines' => 0
 					],
 					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-1000.'
 				]
 			],
-			// #61 Problems widget with too high value of Show lines parameter.
+			// #62 Problems widget with too high value of Show lines parameter.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -3987,7 +3772,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-1000.'
 				]
 			],
-			// #62 Problems widget with negative Show lines parameter.
+			// #63 Problems widget with negative Show lines parameter.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -3999,7 +3784,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Show lines": value must be one of 1-1000.'
 				]
 			],
-			// #63 Problems widget with default parameters.
+			// #64 Problems widget with default parameters.
 			[
 				[
 					'fields' => [
@@ -4008,7 +3793,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #64 Problems widget with all possible parameters.
+			// #65 Problems widget with all possible parameters.
 			[
 				[
 					'fields' => [
@@ -4036,7 +3821,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #65 Problems by severity widget with default parameters.
+			// #66 Problems by severity widget with default parameters.
 			[
 				[
 					'fields' => [
@@ -4045,7 +3830,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #66 Problems by severity widget with all possible parameters.
+			// #67 Problems by severity widget with all possible parameters.
 			[
 				[
 					'fields' => [
@@ -4066,7 +3851,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #67 SLA report widget with missing SLA.
+			// #68 SLA report widget with missing SLA.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4078,7 +3863,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "SLA": cannot be empty.'
 				]
 			],
-			// #68 SLA widget with non-numeric show periods.
+			// #69 SLA widget with non-numeric show periods.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4095,7 +3880,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Show periods": value must be one of 1-100.'
 				]
 			],
-			// #69 SLA widget with too large value in show periods.
+			// #70 SLA widget with too large value in show periods.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4109,7 +3894,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Show periods": value must be one of 1-100.'
 				]
 			],
-			// #70 SLA widget with floating point value in show periods.
+			// #71 SLA widget with floating point value in show periods.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4126,7 +3911,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Show periods": value must be one of 1-100.'
 				]
 			],
-			// #71 SLA widget with negative value in show periods.
+			// #72 SLA widget with negative value in show periods.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4140,7 +3925,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Show periods": value must be one of 1-100.'
 				]
 			],
-			// #72 SLA widget with string type From and To dates.
+			// #73 SLA widget with string type From and To dates.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4158,7 +3943,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #73 SLA widget with wrong From date and To date format.
+			// #74 SLA widget with wrong From date and To date format.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4176,7 +3961,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #74 SLA widget with From date and To date too far in the past.
+			// #75 SLA widget with From date and To date too far in the past.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4194,7 +3979,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #75 SLA widget with From date and To date too far in the future.
+			// #76 SLA widget with From date and To date too far in the future.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4212,7 +3997,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					]
 				]
 			],
-			// #76 SLA widget with minimal set of parameters.
+			// #77 SLA widget with minimal set of parameters.
 			[
 				[
 					'fields' => [
@@ -4223,7 +4008,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #77 SLA widget with all possible parameters set.
+			// #78 SLA widget with all possible parameters set.
 			[
 				[
 					'fields' => [
@@ -4239,7 +4024,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #78 SLA widget with dynamic From and To.
+			// #79 SLA widget with dynamic From and To.
 			[
 				[
 					'fields' => [
@@ -4252,7 +4037,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #79 System information widget with default parameters.
+			// #80 System information widget with default parameters.
 			[
 				[
 					'fields' => [
@@ -4262,7 +4047,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #80 System information widget with all parameters specified.
+			// #81 System information widget with all parameters specified.
 			[
 				[
 					'fields' => [
@@ -4274,20 +4059,20 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #81 Top triggers widget with empty Trigger limit.
+			// #82 Top triggers widget with empty Trigger limit.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Type' => CFormElement::RELOADABLE_FILL('Top triggers'),
 						'Name' => 'Top triggers widget with empty Trigger limit',
-						'Trigger limit' => ''
+						'Trigger limit' => 0
 					],
 					'page' => '2nd page',
 					'error_message' => 'Invalid parameter "Trigger limit": value must be one of 1-1000.'
 				]
 			],
-			// #82 Top triggers widget with non-numeric Trigger limit.
+			// #83 Top triggers widget with non-numeric Trigger limit.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4303,7 +4088,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Trigger limit": value must be one of 1-1000.'
 				]
 			],
-			// #83 Top triggers widget with zero Trigger limit.
+			// #84 Top triggers widget with zero Trigger limit.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4316,7 +4101,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Trigger limit": value must be one of 1-1000.'
 				]
 			],
-			// #84 Top triggers widget with out of range Trigger limit.
+			// #85 Top triggers widget with out of range Trigger limit.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4329,7 +4114,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "Trigger limit": value must be one of 1-1000.'
 				]
 			],
-			// #85 Top triggers widget with default parameters.
+			// #86 Top triggers widget with default parameters.
 			[
 				[
 					'fields' => [
@@ -4339,7 +4124,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #86 Top triggers widget with all possible parameters.
+			// #87 Top triggers widget with all possible parameters.
 			[
 				[
 					'fields' => [
@@ -4357,7 +4142,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #87 Trigger overview widget with default parameters.
+			// #88 Trigger overview widget with default parameters.
 			[
 				[
 					'fields' => [
@@ -4367,7 +4152,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #88 Trigger overview widget with all possible parameters.
+			// #89 Trigger overview widget with all possible parameters.
 			[
 				[
 					'fields' => [
@@ -4380,12 +4165,12 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 						'id:tags_0_operator' => 'Contains',
 						'id:tags_0_value' => 'tag_value',
 						'Show suppressed problems' => true,
-						'Layout' => 'Vertical'
+						'Host location' => 'Top'
 					],
 					'page' => '2nd page'
 				]
 			],
-			// #89 URL widget with special symbols in URL.
+			// #90 URL widget with special symbols in URL.
 			[
 				[
 					'fields' => [
@@ -4397,7 +4182,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #90 URL widget with trailing and leading spaces in URL.
+			// #91 URL widget with trailing and leading spaces in URL.
 			[
 				[
 					'fields' => [
@@ -4409,7 +4194,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #91 URL widget with empty URL (after trimming).
+			// #92 URL widget with empty URL (after trimming).
 			[
 				[
 					'expected' => TEST_BAD,
@@ -4423,7 +4208,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'error_message' => 'Invalid parameter "URL": cannot be empty.'
 				]
 			],
-			// #92 Web monitoring widget with default parameters.
+			// #93 Web monitoring widget with default parameters.
 			[
 				[
 					'fields' => [
@@ -4433,7 +4218,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #93 Web monitoring widget with all possible parameters.
+			// #94 Web monitoring widget with all possible parameters.
 			[
 				[
 					'fields' => [
@@ -4449,270 +4234,30 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 					'page' => '2nd page'
 				]
 			],
-			// #94 Data overview widget with default parameters. TODO: Update to correct Top Items - DEV-4101
-//			[
-//				[
-//					'fields' => [
-//						'Type' => CFormElement::RELOADABLE_FILL('Data overview'),
-//						'Name' => 'Data overview widget with default parameters'
-//					],
-//					'page' => '2nd page'
-//				]
-//			],
-			// #95 Data overview widget with all possible parameters. TODO: Update to correct Top Items - DEV-4101
-//			[
-//				[
-//					'fields' => [
-//						'Type' => CFormElement::RELOADABLE_FILL('Data overview'),
-//						'Name' => 'Data overview widget with all parameters',
-//						'Refresh interval' => '10 seconds',
-//						'Item tags' => 'Or',
-//						'id:tags_0_tag' => 'tag_name',
-//						'id:tags_0_operator' => 'Equals',
-//						'id:tags_0_value' => 'tag_value',
-//						'Show suppressed problems' => true,
-//						'Host location' => 'Top'
-//					],
-//					'page' => '2nd page'
-//				]
-//			],
-			// #96 Top hosts widget with default parameters.
+			// #95 Data overview widget with default parameters.
 			[
 				[
 					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Top hosts'),
-						'Name' => 'Top hosts widget with required fields'
-					],
-					'Column' => [
-						'Name' => 'Column1',
-						'Item name' => [
-							'values' => self::TEMPLATE_ITEM,
-							'context' => ['values' => self::TEMPLATE]
-						]
+						'Type' => CFormElement::RELOADABLE_FILL('Data overview'),
+						'Name' => 'Data overview widget with default parameters'
 					],
 					'page' => '2nd page'
 				]
 			],
-			// #97 Top hosts widget with all parameters.
+			// #96 Data overview widget with all possible parameters.
 			[
 				[
 					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Top hosts'),
-						'Name' => 'Top hosts widget with other fields',
-						'Show data in maintenance' => true,
-						'Order' => 'Bottom N'
+						'Type' => CFormElement::RELOADABLE_FILL('Data overview'),
+						'Name' => 'Data overview widget with all parameters',
+						'Refresh interval' => '10 seconds',
+						'Item tags' => 'Or',
+						'id:tags_0_tag' => 'tag_name',
+						'id:tags_0_operator' => 'Equals',
+						'id:tags_0_value' => 'tag_value',
+						'Show suppressed problems' => true,
+						'Host location' => 'Top'
 					],
-					'Column' => [
-						'Name' => 'Column1',
-						'Item name' => [
-							'values' => self::TEMPLATE_ITEM,
-							'context' => ['values' => self::TEMPLATE]
-						],
-						'xpath:.//z-color-picker[@color-field-name="base_color"]' => '00796B',
-						'Display item value as' => 'Numeric',
-						'Display' => 'Indicators',
-						'Min' => 10,
-						'Max' => 99,
-						'Decimal places' => 9,
-						'Advanced configuration' => true,
-						'Aggregation function' => 'sum',
-						'Time period' => 'Custom',
-						'From' => 'now-20h',
-						'To' => 'now-10h',
-						'History data' => 'Trends'
-					],
-					'page' => '2nd page'
-				]
-			],
-			// #98 Item card widget with empty Item field
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Item' => ''
-					],
-					'error_message' => 'Invalid parameter "Item": cannot be empty.',
-					'page' => '2nd page'
-				]
-			],
-			// #99 Item card widget with empty sparkline date.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Item' => self::TEMPLATE_ITEM
-					],
-					'swap_expected' => [
-						'Item' => self::TEMPLATE.': '.self::TEMPLATE_ITEM
-					],
-					'Show' => [
-						['action' => USER_ACTION_UPDATE, 'index' => 0, 'section' => 'Latest data']
-					],
-					'Sparkline' => [
-						'id:sparkline_time_period_from' => '',
-						'id:sparkline_time_period_to' => ''
-					],
-					'page' => '2nd page',
-					'error_message' => [
-						'Invalid parameter "Sparkline: Time period/From": cannot be empty.',
-						'Invalid parameter "Sparkline: Time period/To": cannot be empty.'
-					]
-				]
-			],
-			// #100 Item card widget with the wrong sparkline range.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Name' => 'Selected more than 2 years for graph filter.',
-						'Item' => self::TEMPLATE_ITEM
-					],
-					'swap_expected' => [
-						'Item' => self::TEMPLATE.': '.self::TEMPLATE_ITEM
-					],
-					'Show' => [
-						['action' => USER_ACTION_UPDATE, 'index' => 0, 'section' => 'Latest data']
-					],
-					'Sparkline' => [
-						'id:sparkline_time_period_from' => 'now-1000d',
-						'id:sparkline_time_period_to' => 'now'
-					],
-					'page' => '2nd page',
-					'days_count' => true,
-					'error_message' => [
-						'Maximum time period to display is {days} days.'
-					]
-				]
-			],
-			// #101 Item card widget with empty widget value.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Name' => 'Empty widget value',
-						'Item' => self::TEMPLATE_ITEM
-					],
-					'swap_expected' => [
-						'Item' => self::TEMPLATE.': '.self::TEMPLATE_ITEM
-					],
-					'Show' => [
-						['action' => USER_ACTION_UPDATE, 'index' => 0, 'section' => 'Latest data']
-					],
-					'Sparkline' => [
-						'id:sparkline_time_period_data_source' => 'Widget'
-					],
-					'page' => '2nd page',
-					'error_message' => [
-						'Invalid parameter "Sparkline: Time period/Widget": cannot be empty.'
-					]
-				]
-			],
-			// #102 Item card widget with incorrect number for sparkline parameters.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Show header' => false,
-						'Name' => 'Incorrect number for sparkline parameters',
-						'Refresh interval' => 'No refresh',
-						'Item' => self::TEMPLATE_ITEM
-					],
-					'swap_expected' => [
-						'Item' => self::TEMPLATE.': '.self::TEMPLATE_ITEM
-					],
-					'Show' => [
-						['action' => USER_ACTION_UPDATE, 'index' => 0, 'section' => 'Latest data']
-					],
-					'Sparkline' => [
-						'id:sparkline_width' => 5000,
-						'id:sparkline_fill' => -5
-					],
-					'page' => '2nd page',
-					'error_message' => [
-						'Invalid parameter "Sparkline: Width": value must be one of 0-10.',
-						'Invalid parameter "Sparkline: Fill": value must be one of 0-10.'
-					]
-				]
-			],
-			// #103 Item card widget with incorrect data type for time period fields.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Name' => 'A time is expected',
-						'Item' => self::TEMPLATE_ITEM
-					],
-					'swap_expected' => [
-						'Item' => self::TEMPLATE.': '.self::TEMPLATE_ITEM
-					],
-					'Show' => [
-						['action' => USER_ACTION_UPDATE, 'index' => 0, 'section' => 'Latest data']
-					],
-					'Sparkline' => [
-						'id:sparkline_time_period_data_source' => 'Custom',
-						'id:sparkline_time_period_from' => 'dsa',
-						'id:sparkline_time_period_to' => '321'
-					],
-					'page' => '2nd page',
-					'error_message' => [
-						'Invalid parameter "Sparkline: Time period/From": a time is expected.',
-						'Invalid parameter "Sparkline: Time period/To": a time is expected.'
-					]
-				]
-			],
-			// #104 Item card widget with all values.
-			[
-				[
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Item card'),
-						'Name' => 'Trying to fill all widget fields',
-						'Refresh interval' => '10 minutes',
-						'Item' => self::TEMPLATE_ITEM
-					],
-					'swap_expected' => [
-						'Item' => self::TEMPLATE.': '.self::TEMPLATE_ITEM
-					],
-					'Show' => [
-						['section' => 'Description'],
-						['section' => 'Error text'],
-						['section' => 'Latest data'],
-						['section' => 'Triggers'],
-						['section' => 'Host inventory'],
-						['section' => 'Tags']
-					],
-					'Sparkline' => [
-						'id:sparkline_width' => 5,
-						'id:sparkline_fill' => 3,
-						'id:sparkline_time_period_data_source' => 'Dashboard',
-						'id:sparkline_history' => 'History',
-						'color' => 'F48FB1'
-					],
-					'page' => '2nd page'
-				]
-			],
-			// #105 Host card widget with all values.
-			[
-				[
-					'fields' => [
-						'Type' => CFormElement::RELOADABLE_FILL('Host card'),
-						'Name' => 'Fully filled host card widget',
-						'Refresh interval' => '10 minutes',
-						'Show suppressed problems' => true
-					],
-					'Show' => [
-						['section' => 'Host groups'],
-						['section' => 'Description'],
-						['section' => 'Templates'],
-						['section' => 'Inventory'],
-						['section' => 'Tags']
-					],
-					'Inventory' => ['Location latitude', 'Location longitude', 'Tag', 'Type'],
 					'page' => '2nd page'
 				]
 			]
@@ -4783,7 +4328,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 	 * @return array
 	 */
 	protected function fillWidgetConfigurationFrom($data, $update = false) {
-		$dialog = COverlayDialogElement::find()->waitUntilVisible()->waitUntilReady(30)->one();
+		$dialog = COverlayDialogElement::find()->waitUntilReady(30)->one();
 		$form = $dialog->asForm();
 		$form->fill($data['fields']);
 
@@ -4798,15 +4343,12 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 				}
 			}
 
-			$container = CTestArrayHelper::get($data, 'Column.Item', false) ? 'Items' : 'Columns';
-			$form->getFieldContainer($container)->query('button:Add')->one()->waitUntilClickable()->click();
+			$form->getFieldContainer('Columns')->query('button:Add')->one()->waitUntilClickable()->click();
 			$column_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 			$column_overlay->asForm()->fill($data['Column']);
 
-			/*
-			 * Selecting an item renders type-specific fields that shift the dialog, so the footer button can move
-			 * while being clicked. Retry the click if that happens.
-			 */
+			// Selecting an item renders type-specific fields that shift the dialog, so the footer button can move
+			// while being clicked. Retry the click if that happens.
 			$add_button = $column_overlay->getFooter()->query('button:Add')->waitUntilClickable()->one();
 
 			try {
@@ -4819,44 +4361,8 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 			$column_overlay->waitUntilNotVisible();
 			$form->waitUntilReloaded();
 
-			// Open Advanced config again because after column filling it becomes collapsed for Item history widget.
-			if ($container === 'Items') {
-				$form->fill(['Advanced configuration' => true]);
-			}
-		}
-
-		if (array_key_exists('Show', $data)) {
-			$this->query('id:sections-table')->asMultifieldTable([
-				'mapping' => [
-					'' => [
-						'name' => 'section',
-						'selector' => 'xpath:./z-select',
-						'class' => 'CDropdownElement'
-					]
-				]
-			])->one()->fill($data['Show']);
-
-			if (array_key_exists('Inventory', $data)) {
-				$form->getField('Inventory fields')->fill($data['Inventory']);
-			}
-		}
-
-		if (array_key_exists('Sparkline', $data)) {
-			foreach ($data['Sparkline'] as $field => $value) {
-				if ($field === 'color') {
-					$color_picker_dialog = $form->query('class:color-picker')->one()->asColorPicker();
-					$color_picker_dialog->fill($value);
-				}
-				elseif ($field === 'widget') {
-					$sparkline = $form->query('class:widget-field-sparkline')->one()->waitUntilVisible();
-					$sparkline->query('button', 'Select')->one()->waitUntilClickable()->click();
-					$dialog = COverlayDialogElement::find()->all()->last()->waitUntilReady();
-					$dialog->query('link:'. $value)->one()->click();
-				}
-				else {
-					$form->getField($field)->fill($value);
-				}
-			}
+			// Open Advanced config again because after column filling it becomes collapsed.
+			$form->fill(['Advanced configuration' => true]);
 		}
 
 		// Some field changes, like changing the type of map widget, result in dialog reload, so need to wait until it's done.
@@ -4868,7 +4374,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 		if (array_key_exists('actions', $data)) {
 			foreach ($data['actions'] as $type => $action_element) {
 				if ($type === 'click') {
-					$form->query($action_element)->one()->click();
+					$form->query($action_element)->waitUntilClickable()->one()->click();
 				}
 				else {
 					foreach ($action_element as $field => $value) {
@@ -4952,8 +4458,8 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 		if ($title === 'Dashboard properties') {
 			$parameters = [
 				'Name' => 'New dashboard',
-				'Default slideshow interval' => '30 seconds',
-				'Start slideshow' => false
+				'Default page display period' => '30 seconds',
+				'Start slideshow automatically' => true
 			];
 			$buttons = ['Apply', 'Cancel'];
 			$display_periods = ['10 seconds', '30 seconds', '1 minute', '2 minutes', '10 minutes', '30 minutes', '1 hour'];
@@ -4978,14 +4484,14 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 		}
 
 		if ($title === 'Dashboard properties') {
-			$this->assertEquals($display_periods, $form->getField('Default slideshow interval')->getOptions()->asText());
+			$this->assertEquals($display_periods, $form->getField('Default page display period')->getOptions()->asText());
 		}
 		else {
 			$all_types = ['Action log', 'Clock', 'Discovery status', 'Favorite graphs', 'Favorite maps', 'Gauge', 'Geomap',
-				'Graph', 'Graph (classic)', 'Graph prototype', 'Honeycomb', 'Host availability', 'Host card',
-				'Host navigator', 'Item card', 'Item history', 'Item navigator', 'Item value', 'Map', 'Map navigation tree',
-				'Pie chart', 'Problem hosts', 'Problems', 'Problems by severity', 'Scatter plot', 'SLA report',
-				'System information', 'Top hosts', 'Top items', 'Top triggers', 'Trigger overview', 'URL', 'Web monitoring'
+				'Graph', 'Graph (classic)', 'Graph prototype', 'Honeycomb', 'Host availability', 'Host navigator', 'Item history',
+				'Item navigator', 'Item value', 'Map', 'Map navigation tree', 'Pie chart', 'Problem hosts',
+				'Problems', 'Problems by severity', 'SLA report', 'System information', 'Top hosts', 'Top triggers',
+				'Trigger overview', 'URL', 'Web monitoring', 'Data overview'
 			];
 			$this->assertEquals($all_types, $form->getField('Type')->getOptions()->asText());
 		}
@@ -5011,7 +4517,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 	}
 
 	/**
-	 * Function that closes an overlay dialog and cancel the template dashboard before proceeding to the next test.
+	 * Function that closes an overlay dialog and alert on a template dashboard before proceeding to the next test.
 	 */
 	protected function closeDialogue() {
 		$overlay = COverlayDialogElement::find()->one(false);
@@ -5019,6 +4525,10 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 			$overlay->close();
 		}
 		$this->query('link:Cancel')->one()->forceClick();
+
+		if ($this->page->isAlertPresent()) {
+			$this->page->acceptAlert();
+		}
 	}
 
 	/**
@@ -5047,7 +4557,7 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 				$form->checkValue($reference_data);
 			}
 
-			// If required, define max days count in error since it depends on leap year presence in desired period.
+			// Count of days mentioned in error depends ot presence of leap year february in selected period.
 			if (CTestArrayHelper::get($data, 'days_count')) {
 				$data['error_message'] = str_replace('{days}', CDateTimeHelper::countDays('now', 'P2Y'), $data['error_message']);
 			}
@@ -5113,12 +4623,10 @@ class testDashboardsTemplatedDashboardForm extends CWebTest {
 			// Check saved column and item name.
 			if (array_key_exists('Column', $data)) {
 				$row = $reopened_form->query('id:list_columns')->asTable()->one()->getRow(0);
-				$this->assertEquals(CTestArrayHelper::get($data['Column'], 'Name', CTestArrayHelper::get($data, 'Column.Item.values')),
+				$this->assertEquals(CTestArrayHelper::get($data['Column'], 'Name', $data['Column']['Item']['values']),
 						$row->getColumn('Name')->getText()
 				);
-
-				$column_name = CTestArrayHelper::get($data, 'Column.Item', false) ? 'Item' : 'Data';
-				$this->assertEquals(self::TEMPLATE_ITEM, $row->getColumn($column_name)->getText());
+				$this->assertEquals(self::TEMPLATE_ITEM, $row->getColumn('Data')->getText());
 			}
 
 			$this->closeDialogue();

@@ -16,60 +16,54 @@
 
 class CControllerResponseData extends CControllerResponse {
 
-	private array $data;
-
+	private $data;
 	private string $title = '';
+	private $file_name = null;
 
-	private string $file_name = '';
-	private string $file_mime_type = '';
+	/**
+	 * @var bool $view_enabled  true - send view and layout; false - send layout only.
+	 */
+	private $view_enabled = true;
 
-	private bool $view_enabled = true;
-
-	public function __construct(array $data) {
+	public function __construct($data) {
 		$this->data = $data;
 	}
 
-	public function getData(): array {
+	public function getData() {
 		return $this->data;
 	}
 
-	public function setTitle(string $title): static {
+	public function setTitle(string $title) {
 		$this->title = $title;
-
-		return $this;
 	}
 
 	public function getTitle(): string {
 		return $this->title;
 	}
 
-	public function setFileName(string $file_name): static {
+	public function setFileName($file_name) {
 		$this->file_name = $file_name;
-
-		return $this;
 	}
 
-	public function getFileName(): string {
+	public function getFileName() {
 		return $this->file_name;
 	}
 
-	public function setFileMimeType(string $mime_type): static {
-		$this->file_mime_type = $mime_type;
-
-		return $this;
-	}
-
-	public function getFileMimeType(): string {
-		return $this->file_mime_type;
-	}
-
-	public function disableView(): static {
+	/**
+	 * Prohibits sending view.
+	 */
+	public function disableView() {
 		$this->view_enabled = false;
 
 		return $this;
 	}
 
-	public function isViewEnabled(): bool {
+	/**
+	 * Returns current value of view_enabled variable.
+	 *
+	 * @return bool
+	 */
+	public function isViewEnabled() {
 		return $this->view_enabled;
 	}
 }

@@ -13,7 +13,6 @@
 **/
 
 #include "lld_protocol.h"
-#include "lld_manager.h"
 
 #include "zbxserialize.h"
 #include "zbxipcservice.h"
@@ -75,34 +74,6 @@ void	zbx_lld_deserialize_item_value(const unsigned char *data, zbx_uint64_t *ite
 		(void)zbx_deserialize_value(data, mtime);
 	}
 }
-
-zbx_uint32_t	zbx_lld_serialize_value(unsigned char **data, const char *value)
-{
-	zbx_uint32_t	data_len = 0, value_len;
-
-	if (NULL != value)
-	{
-		zbx_serialize_prepare_str(data_len, value);
-		*data = (unsigned char *)zbx_malloc(NULL, data_len);
-		(void)zbx_serialize_str(*data, value, value_len);
-	}
-	else
-	{
-		*data = NULL;
-		data_len = 0;
-	}
-
-	return data_len;
-}
-
-
-void	zbx_lld_deserialize_value(const unsigned char *data, char **value)
-{
-	zbx_uint32_t	value_len;
-
-	(void)zbx_deserialize_str(data, value, value_len);
-}
-
 
 zbx_uint32_t	zbx_lld_serialize_diag_stats(unsigned char **data, zbx_uint64_t items_num, zbx_uint64_t values_num)
 {
@@ -221,7 +192,7 @@ void	zbx_lld_queue_value(zbx_uint64_t itemid, zbx_uint64_t hostid, const char *v
 	if (0 == socket.fd && FAIL == zbx_ipc_socket_open(&socket, ZBX_IPC_SERVICE_LLD, SEC_PER_MIN, &errmsg))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot connect to LLD manager service: %s", errmsg);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	data_len = zbx_lld_serialize_item_value(&data, itemid, hostid, value, ts, meta, lastlogsize, mtime, error);
@@ -229,7 +200,7 @@ void	zbx_lld_queue_value(zbx_uint64_t itemid, zbx_uint64_t hostid, const char *v
 	if (FAIL == zbx_ipc_socket_write(&socket, ZBX_IPC_LLD_REQUEST, data, data_len))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot send data to LLD manager service");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_free(data);

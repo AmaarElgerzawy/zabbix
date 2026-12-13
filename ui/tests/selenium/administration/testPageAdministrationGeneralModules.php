@@ -48,6 +48,7 @@ class testPageAdministrationGeneralModules extends CWebTest {
 	private static $widget_descriptions = [
 		'Action log' => 'Displays records about executed action operations (notifications, remote commands).',
 		'Clock' => 'Displays local, server, or specified host time.',
+		'Data overview' => 'Displays the latest item data and current status of each item for selected hosts.',
 		'Discovery status' => 'Displays the status summary of the active network discovery rules.',
 		'Favorite graphs' => 'Displays shortcuts to the most needed graphs (marked as favorite).',
 		'Favorite maps' => 'Displays shortcuts to the most needed network maps (marked as favorite).',
@@ -59,9 +60,7 @@ class testPageAdministrationGeneralModules extends CWebTest {
 				'an item prototype.',
 		'Honeycomb' => 'Displays item values as a honeycomb.',
 		'Host availability' => 'Displays the host count by status (available/unavailable/unknown).',
-		'Host card' => 'Displays the most relevant host information.',
 		'Host navigator' => 'Displays host hierarchy with ability to control other widgets based on selected host.',
-		'Item card' => 'Displays the most relevant information about an item.',
 		'Item history' => 'Displays the latest data for the selected items with an option to add progress bar visualizations, '.
 				'customize report columns, and display images for binary data types.',
 		'Item navigator' => 'Displays item hierarchy with ability to control other widgets based on selected item.',
@@ -74,13 +73,11 @@ class testPageAdministrationGeneralModules extends CWebTest {
 		'Problem hosts' => 'Displays the problem count by host group and the highest problem severity within a group.',
 		'Problems' => 'Displays currently open problems with quick access links to the problem details.',
 		'Problems by severity' => 'Displays the problem count by severity.',
-		'Scatter plot' => 'Displays data of relationships between two different metrics.',
 		'SLA report' => 'Displays SLA reports.',
 		'System information' => 'Displays the current status and system statistics of the Zabbix server and its '.
 				'associated components.',
 		'Top hosts' => 'Displays top N hosts that have the highest or the lowest item value (for example, CPU load) '.
 				'with an option to add progress-bar visualizations and customize report columns.',
-		'Top items' => 'Displays the latest item data and current status of each item for selected hosts.',
 		'Top triggers' => 'Displays top N triggers that have the most problems within the period of evaluation,'.
 				' sorted by the number of problems.',
 		'Trigger overview' => 'Displays trigger states for selected hosts.',
@@ -578,7 +575,7 @@ class testPageAdministrationGeneralModules extends CWebTest {
 
 		// Sort column contents ascending.
 		usort($all_modules, function($a, $b) {
-			return strnatcasecmp($a['Name'], $b['Name']);
+			return strcmp($a['Name'], $b['Name']);
 		});
 
 		// Check parameters of modules in the modules table.
@@ -816,7 +813,7 @@ class testPageAdministrationGeneralModules extends CWebTest {
 							[
 								'name' => 'Your profile',
 								'action' => 'userprofile.edit',
-								'message' => 'Profile',
+								'message' => 'User profile: Zabbix Administrator',
 								'check_disabled' => false
 							],
 							[
@@ -1146,17 +1143,7 @@ class testPageAdministrationGeneralModules extends CWebTest {
 	}
 
 	/**
-	 * Remove the record, responsible for opening dashboard in kiosk mode, from profiles table in order to prevent
-	 * failures in cases with kiosk mode to cause errors in following tests.
-	 */
-	protected function exitKioskModeFromProfiles() {
-		DBexecute('DELETE FROM profiles WHERE idx=\'web.layout.mode\'');
-	}
-
-	/**
 	 * @onBeforeOnce prepareDashboardData
-	 *
-	 * @onAfter exitKioskModeFromProfiles
 	 *
 	 * @depends testPageAdministrationGeneralModules_Layout
 	 *
@@ -1332,10 +1319,9 @@ class testPageAdministrationGeneralModules extends CWebTest {
 		$this->checkWidgetStatusOnDashboard($dashboard, $module, $status, 'kiosk');
 		$this->query('xpath://button[@aria-label="Exit full screen mode"]')->one()->click();
 		$this->page->waitUntilReady();
-		$dashboard->waitUntilReady();
 
 		// Kiosk mode hides the dashboard controls; wait for them to be restored before editing.
-		$this->query('xpath://button[@aria-label="Enter full screen mode"]')->waitUntilVisible();
+		$this->query('class:btn-kiosk')->waitUntilVisible();
 
 		// Open dashboard in edit mode or open dashboard on template and check widget display again.
 		if (array_key_exists('template', $module)) {
@@ -1382,7 +1368,6 @@ class testPageAdministrationGeneralModules extends CWebTest {
 		if ($mode === 'kiosk') {
 			$this->query('xpath://button[@aria-label="Enter full screen mode"]')->one()->click();
 			$this->page->waitUntilReady();
-			$dashboard->waitUntilReady();
 		}
 
 		if ($status === 'enabled') {

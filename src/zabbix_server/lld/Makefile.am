@@ -18,9 +18,7 @@ libzbxlld_a_SOURCES = \
 	lld_trigger.c \
 	lld_worker.c \
 	lld_worker.h \
-	lld_entry.c \
-	lld_macro.c \
-	lld_rule.c
+	lld_item_dep.c
 
 libzbxlld_a_CFLAGS = \
 	$(LIBXML2_CFLAGS) \

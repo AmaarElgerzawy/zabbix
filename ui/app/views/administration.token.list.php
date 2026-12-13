@@ -24,6 +24,7 @@ if ($data['uncheck']) {
 }
 
 $this->includeJsFile('administration.token.list.js.php');
+$this->addJsFile('class.calendar.js');
 
 $filter = (new CFilter())
 	->setResetUrl((new CUrl('zabbix.php'))->setArgument('action', 'token.list'))
@@ -35,6 +36,7 @@ $filter = (new CFilter())
 			->addRow(_('Name'),
 				(new CTextBox('filter_name', $data['filter']['name']))
 					->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH)
+					->setAttribute('autofocus', 'autofocus')
 			)
 			->addRow(new CLabel(_('Users'), 'filter_userids__ms'), [
 				(new CMultiSelect([
@@ -47,7 +49,7 @@ $filter = (new CFilter())
 							'srctbl' => 'users',
 							'srcfld1' => 'userid',
 							'srcfld2' => 'fullname',
-							'dstfrm' => CFilter::FORM_NAME,
+							'dstfrm' => 'zbx_filter',
 							'dstfld1' => 'filter_userids_'
 						]
 					]
@@ -59,7 +61,7 @@ $filter = (new CFilter())
 					->setId('filter-expires-state')
 					->onClick('view.expiresDaysHandler()'),
 				(new CDiv())->addClass(ZBX_STYLE_FORM_INPUT_MARGIN),
-				(new CNumericBox('filter_expires_days', $data['filter']['expires_days'], 3, false, false, false))
+				(new CNumericBox('filter_expires_days', $data['filter']['expires_days'], 3, false, false))
 					->setId('filter-expires-days')
 					->setEnabled($data['filter']['expires_state'])
 					->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH),
@@ -78,7 +80,7 @@ $filter = (new CFilter())
 							'srctbl' => 'users',
 							'srcfld1' => 'userid',
 							'srcfld2' => 'fullname',
-							'dstfrm' => CFilter::FORM_NAME,
+							'dstfrm' => 'zbx_filter',
 							'dstfld1' => 'filter_creator_userids_'
 						]
 					]
@@ -152,14 +154,9 @@ $token_table = (new CTableInfo())
 $csrf_token = CCsrfTokenHelper::get('token');
 
 foreach ($data['tokens'] as $token) {
-	$token_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', 'token.edit')
-		->setArgument('tokenid', $token['tokenid'])
-		->setArgument('admin_mode', 1)
-		->getUrl();
-
-	$name = new CLink($token['name'], $token_url);
+	$name = (new CLink($token['name'], 'javascript:void(0)'))
+		->addClass('js-edit-token')
+		->setAttribute('data-tokenid', $token['tokenid']);
 
 	$token_table->addRow([
 		new CCheckBox('tokenids['.$token['tokenid'].']', $token['tokenid']),

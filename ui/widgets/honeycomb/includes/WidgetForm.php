@@ -124,7 +124,6 @@ class WidgetForm extends CWidgetForm {
 					->setDefault('{HOST.NAME}')
 					->setFlags(CWidgetField::FLAG_NOT_EMPTY | CWidgetField::FLAG_LABEL_ASTERISK)
 					->prefixLabel(_('Primary label'))
-					->setMaxLength(2048)
 			)
 			->addField(
 				(new CWidgetFieldRadioButtonList('primary_label_size_type', null, [
@@ -141,15 +140,13 @@ class WidgetForm extends CWidgetForm {
 				new CWidgetFieldCheckBox('primary_label_bold', _('Bold'))
 			)
 			->addField(
-				(new CWidgetFieldColor('primary_label_color', _('Color')))
-					->prefixLabel(_('Primary label'))
-					->allowInherited()
+				(new CWidgetFieldColor('primary_label_color', _('Color')))->prefixLabel(_('Primary label'))
 			)
 			->addField(
 				(new CWidgetFieldCheckBox('primary_label_units_show'))->setDefault(1)
 			)
 			->addField(
-				(new CWidgetFieldTextBox('primary_label_units', _('Units')))->setMaxLength(2048)
+				new CWidgetFieldTextBox('primary_label_units', _('Units'))
 			)
 			->addField(
 				(new CWidgetFieldSelect('primary_label_units_pos', _('Position'), [
@@ -174,7 +171,6 @@ class WidgetForm extends CWidgetForm {
 					->setDefault('{{ITEM.LASTVALUE}.fmtnum(2)}')
 					->setFlags(CWidgetField::FLAG_NOT_EMPTY | CWidgetField::FLAG_LABEL_ASTERISK)
 					->prefixLabel(_('Secondary label'))
-					->setMaxLength(2048)
 			)
 			->addField(
 				(new CWidgetFieldRadioButtonList('secondary_label_size_type', null, [
@@ -191,15 +187,13 @@ class WidgetForm extends CWidgetForm {
 				(new CWidgetFieldCheckBox('secondary_label_bold', _('Bold')))->setDefault(1)
 			)
 			->addField(
-				(new CWidgetFieldColor('secondary_label_color', _('Color')))
-					->prefixLabel(_('Secondary label'))
-					->allowInherited()
+				(new CWidgetFieldColor('secondary_label_color', _('Color')))->prefixLabel(_('Secondary label'))
 			)
 			->addField(
 				(new CWidgetFieldCheckBox('secondary_label_units_show'))->setDefault(1)
 			)
 			->addField(
-				(new CWidgetFieldTextBox('secondary_label_units', _('Units')))->setMaxLength(2048)
+				(new CWidgetFieldTextBox('secondary_label_units', _('Units')))
 			)
 			->addField(
 				(new CWidgetFieldSelect('secondary_label_units_pos', _('Position'), [
@@ -208,7 +202,7 @@ class WidgetForm extends CWidgetForm {
 				]))->setDefault(self::UNITS_POSITION_AFTER)
 			)
 			->addField(
-				(new CWidgetFieldColor('bg_color', _('Background color')))->allowInherited()
+				new CWidgetFieldColor('bg_color', _('Background color'))
 			)
 			->addField(
 				new CWidgetFieldCheckBox('interpolation', _('Color interpolation'))

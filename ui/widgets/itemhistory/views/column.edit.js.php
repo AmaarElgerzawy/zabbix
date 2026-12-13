@@ -108,12 +108,6 @@ window.item_history_column_edit = new class {
 			}
 		});
 
-		this.#form.addEventListener('change', ({target}) => {
-			if (target.matches('[type="text"]')) {
-				target.value = target.value.trim();
-			}
-		});
-
 		colorPalette.setThemeColors(colors);
 
 		// Initialize highlights table
@@ -124,12 +118,12 @@ window.item_history_column_edit = new class {
 				allow_empty: true,
 				dataCallback: (row_data) => {
 					if (!('color' in row_data)) {
-						const color_pickers = this.#form.querySelectorAll(`.${ZBX_STYLE_COLOR_PICKER}`);
+						const colors = this.#form.querySelectorAll('.<?= ZBX_STYLE_COLOR_PICKER ?> input');
 						const used_colors = [];
 
-						for (const color_picker of color_pickers) {
-							if (color_picker.color !== '') {
-								used_colors.push(color_picker.color);
+						for (const color of colors) {
+							if (color.value !== '') {
+								used_colors.push(color.value);
 							}
 						}
 
@@ -137,8 +131,18 @@ window.item_history_column_edit = new class {
 					}
 				}
 			})
-			.on('afteradd.dynamicRows', () => this.#updateForm())
+			.on('afteradd.dynamicRows', e => {
+				const $colorpicker = $('tr.form_row:last input[name$="[color]"]', e.target);
+
+				$colorpicker.colorpicker({appendTo: $colorpicker.closest('.input-color-picker')});
+
+				this.#updateForm();
+			})
 			.on('afterremove.dynamicRows', () => this.#updateForm());
+
+		for (const colorpicker of this.#highlights_table.querySelectorAll('tr.form_row input[name$="[color]"]')) {
+			$(colorpicker).colorpicker({appendTo: $(colorpicker).closest('.input-color-picker')});
+		}
 
 		// Initialize display event listener
 		document.getElementById('display').addEventListener('change', () => this.#updateForm());
@@ -151,12 +155,12 @@ window.item_history_column_edit = new class {
 				allow_empty: true,
 				dataCallback: (row_data) => {
 					if (!('color' in row_data)) {
-						const color_pickers = this.#form.querySelectorAll(`.${ZBX_STYLE_COLOR_PICKER}`);
+						const colors = this.#form.querySelectorAll('.<?= ZBX_STYLE_COLOR_PICKER ?> input');
 						const used_colors = [];
 
-						for (const color_picker of color_pickers) {
-							if (color_picker.color !== '') {
-								used_colors.push(color_picker.color);
+						for (const color of colors) {
+							if (color.value !== '') {
+								used_colors.push(color.value);
 							}
 						}
 
@@ -164,8 +168,19 @@ window.item_history_column_edit = new class {
 					}
 				}
 			})
-			.on('afteradd.dynamicRows', () => this.#updateForm())
-			.on('afterremove.dynamicRows', () => this.#updateForm());
+			.on('afteradd.dynamicRows', e => {
+				const $colorpicker = $('tr.form_row:last input[name$="[color]"]', e.target);
+
+				$colorpicker.colorpicker({appendTo: $colorpicker.closest('.input-color-picker')});
+
+				this.#updateForm();
+			})
+			.on('afterremove.dynamicRows', () => this.#updateForm())
+			.on('change', (e) => e.target.value = e.target.value.trim());
+
+		for (const colorpicker of this.#$thresholds_table.querySelectorAll('tr.form_row input[name$="[color]"]')) {
+			$(colorpicker).colorpicker({appendTo: $(colorpicker).closest('.input-color-picker')});
+		}
 
 		// Adding field trimming
 		const fields_to_trim = ['name', 'max_length', 'min', 'max'];
@@ -218,11 +233,11 @@ window.item_history_column_edit = new class {
 	}
 
 	#updateForm() {
-		const is_item_type_numeric = this.#item_value_type == ITEM_VALUE_TYPE_FLOAT
-			|| this.#item_value_type == ITEM_VALUE_TYPE_UINT64;
+		const is_item_type_numeric = this.#item_value_type == <?= ITEM_VALUE_TYPE_FLOAT ?>
+			|| this.#item_value_type == <?= ITEM_VALUE_TYPE_UINT64 ?>;
 
 		const is_item_type_text = !is_item_type_numeric
-			&& [ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_JSON].some(
+			&& [<?= ITEM_VALUE_TYPE_STR?>, <?= ITEM_VALUE_TYPE_LOG ?>, <?= ITEM_VALUE_TYPE_TEXT ?>].some(
 				(type) => type == this.#item_value_type
 			);
 
@@ -265,12 +280,12 @@ window.item_history_column_edit = new class {
 				];
 
 			for (const input of this.#form.querySelectorAll('[name=display]')) {
-				const hide_input = !visible_values.some((value) => value == input.value);
+				const show_input = visible_values.some((value) => value == input.value);
 
-				input.parentElement.hidden = hide_input;
-				input.disabled = hide_input;
+				input.parentElement.style.display = show_input ? '' : 'none';
+				input.disabled = !show_input;
 
-				if (hide_input && input.checked) {
+				if (!show_input && input.checked) {
 					input.checked = false;
 
 					this.#form.querySelector('[name=display][value="<?= CWidgetFieldColumnsList::DISPLAY_AS_IS ?>"]')

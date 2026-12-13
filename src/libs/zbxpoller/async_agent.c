@@ -12,21 +12,18 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxpoller.h"
+#include "async_agent.h"
 
-#include "zbxasyncpoller.h"
-#include "zbxtimekeeper.h"
+#include "async_poller.h"
+
 #include "zbxcacheconfig.h"
 #include "zbxcommon.h"
 #include "zbxcomms.h"
+#include "zbxip.h"
 #include "zbxself.h"
 #include "zbxagentget.h"
-#include "zbxversion.h"
-#include "zbxresolver.h"
-
-#if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
-#	include "zbxip.h"
-#endif
+#include "zbxcachehistory.h"
+#include "zbx_item_constants.h"
 
 static const char	*get_agent_step_string(zbx_zabbix_agent_step_t step)
 {
@@ -49,7 +46,7 @@ static const char	*get_agent_step_string(zbx_zabbix_agent_step_t step)
 	}
 }
 
-static int	async_task_process_task_agent_cb(short event, void *data, int *fd, zbx_vector_address_t *addresses,
+static int	agent_task_process(short event, void *data, int *fd, zbx_vector_address_t *addresses,
 		const char *reverse_dns, char *dnserr, struct event *timeout_event)
 {
 	zbx_agent_context	*agent_context = (zbx_agent_context *)data;
@@ -161,8 +158,7 @@ static int	async_task_process_task_agent_cb(short event, void *data, int *fd, zb
 
 			if (SUCCEED != zbx_socket_connect(&agent_context->s, SOCK_STREAM,
 					agent_context->config_source_ip, addresses->values[0].ip,
-					agent_context->item.interface.port, agent_context->config_timeout,
-					ZBX_DNS_FAILOVER_DISABLED, &event_new))
+					agent_context->item.interface.port, agent_context->config_timeout))
 			{
 				if (1 < addresses->values_num)
 				{
@@ -260,7 +256,8 @@ static int	async_task_process_task_agent_cb(short event, void *data, int *fd, zb
 			}
 
 			agent_context->step = ZABBIX_AGENT_STEP_RECV;
-			zbx_tcp_recv_context_init(&agent_context->s, &agent_context->tcp_recv_context, 0);
+			zbx_tcp_recv_context_init(&agent_context->s, &agent_context->tcp_recv_context,
+					agent_context->item.flags);
 
 			return ZBX_ASYNC_TASK_READ;
 		case ZABBIX_AGENT_STEP_RECV_CLOSE:
@@ -276,7 +273,7 @@ static int	async_task_process_task_agent_cb(short event, void *data, int *fd, zb
 			if (ZABBIX_AGENT_STEP_RECV == agent_context->step)
 			{
 				if (FAIL == zbx_tcp_recv_context(&agent_context->s, &agent_context->tcp_recv_context,
-						0, &event_new))
+					agent_context->item.flags, &event_new))
 				{
 					if (ZBX_ASYNC_TASK_STOP != (state = zbx_async_poller_get_task_state_for_event(event_new)))
 						return state;
@@ -318,7 +315,7 @@ stop:
 out:
 	zbx_tcp_send_context_clear(&agent_context->tcp_send_context);
 	if (ZABBIX_AGENT_STEP_CONNECT_INIT == agent_context->step)
-		return async_task_process_task_agent_cb(0, data, fd, addresses, reverse_dns, dnserr, NULL);
+		return agent_task_process(0, data, fd, addresses, reverse_dns, dnserr, NULL);
 
 	return ZBX_ASYNC_TASK_STOP;
 }
@@ -334,9 +331,8 @@ void	zbx_async_check_agent_clean(zbx_agent_context *agent_context)
 	zbx_free_agent_result(&agent_context->item.result);
 }
 
-int	zbx_async_check_agent(zbx_dc_agent_item_t *item, AGENT_RESULT *result,
-		zbx_async_task_process_result_cb_t async_task_process_result_agent_cb,
-		void *arg, void *arg_action, struct event_base *base, zbx_ares_channel_t *channel,
+int	zbx_async_check_agent(zbx_dc_item_t *item, AGENT_RESULT *result,  zbx_async_task_clear_cb_t clear_cb,
+		void *arg, void *arg_action, struct event_base *base, zbx_channel_t *channel,
 		struct evdns_base *dnsbase, const char *config_source_ip,
 		zbx_async_resolve_reverse_dns_t resolve_reverse_dns)
 {
@@ -357,12 +353,16 @@ int	zbx_async_check_agent(zbx_dc_agent_item_t *item, AGENT_RESULT *result,
 	agent_context->item.interface = item->interface;
 	agent_context->item.interface.addr = (item->interface.addr == item->interface.dns_orig ?
 			agent_context->item.interface.dns_orig : agent_context->item.interface.ip_orig);
+	agent_context->item.key_orig = zbx_strdup(NULL, item->key_orig);
 	agent_context->item.preprocessing = item->preprocessing;
 
-	agent_context->item.key_orig = item->key_orig;
-	item->key_orig = NULL;
-	agent_context->item.key = item->key;
-	item->key = NULL;
+	if (item->key != item->key_orig)
+	{
+		agent_context->item.key = item->key;
+		item->key = NULL;
+	}
+	else
+		agent_context->item.key = zbx_strdup(NULL, item->key);
 
 	agent_context->resolve_reverse_dns = resolve_reverse_dns;
 	agent_context->rdns_step = ZABBIX_ASYNC_STEP_DEFAULT;
@@ -425,7 +425,7 @@ int	zbx_async_check_agent(zbx_dc_agent_item_t *item, AGENT_RESULT *result,
 	agent_context->step = ZABBIX_AGENT_STEP_CONNECT_INIT;
 
 	zbx_async_poller_add_task(base, channel, dnsbase, agent_context->item.interface.addr,
-		agent_context, item->timeout + 1, async_task_process_task_agent_cb, async_task_process_result_agent_cb);
+		agent_context, item->timeout + 1, agent_task_process, clear_cb);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_result_string(SUCCEED));
 

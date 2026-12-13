@@ -19,10 +19,9 @@
 
 /* generic */
 
-typedef zbx_uint64_t zbx_hash_t;
+typedef zbx_uint32_t zbx_hash_t;
 
 zbx_hash_t	zbx_hash_modfnv(const void *data, size_t len, zbx_hash_t seed);
-zbx_hash_t	zbx_hash_id64(const void *data);
 zbx_hash_t	zbx_hash_splittable64(const void *data);
 
 #define ZBX_DEFAULT_HASH_ALGO		zbx_hash_modfnv
@@ -41,7 +40,6 @@ zbx_hash_t	zbx_default_uint64_pair_hash_func(const void *data);
 
 #define ZBX_DEFAULT_PTR_HASH_FUNC		zbx_default_ptr_hash_func
 #define ZBX_DEFAULT_UINT64_HASH_FUNC		zbx_hash_splittable64
-#define ZBX_DEFAULT_ID_HASH_FUNC		zbx_hash_id64
 #define ZBX_DEFAULT_STRING_HASH_FUNC		zbx_default_string_hash_func
 #define ZBX_DEFAULT_STRING_PTR_HASH_FUNC	zbx_default_string_ptr_hash_func
 #define ZBX_DEFAULT_UINT64_PAIR_HASH_FUNC	zbx_default_uint64_pair_hash_func
@@ -132,6 +130,10 @@ ZBX_HASHSET_ENTRY_T
 {
 	ZBX_HASHSET_ENTRY_T	*next;
 	zbx_hash_t		hash;
+#if SIZEOF_VOID_P > 4
+	/* the data member must be properly aligned on 64-bit architectures that require aligned memory access */
+	char			padding[sizeof(void *) - sizeof(zbx_hash_t)];
+#endif
 	char			data[1];
 };
 
@@ -169,7 +171,7 @@ void	*zbx_hashset_insert_ext(zbx_hashset_t *hs, const void *data, size_t size, s
 		zbx_hashset_uniq_t uniq);
 void	*zbx_hashset_search(const zbx_hashset_t *hs, const void *data);
 void	zbx_hashset_remove(zbx_hashset_t *hs, const void *data);
-void	zbx_hashset_remove_direct(zbx_hashset_t *hs, const void *data);
+void	zbx_hashset_remove_direct(zbx_hashset_t *hs, void *data);
 
 void	zbx_hashset_clear(zbx_hashset_t *hs);
 
@@ -185,17 +187,6 @@ void	zbx_hashset_iter_reset(zbx_hashset_t *hs, zbx_hashset_iter_t *iter);
 void	*zbx_hashset_iter_next(zbx_hashset_iter_t *iter);
 void	zbx_hashset_iter_remove(zbx_hashset_iter_t *iter);
 void	zbx_hashset_copy(zbx_hashset_t *dst, const zbx_hashset_t *src, size_t size);
-
-typedef struct
-{
-	const zbx_hashset_t		*hashset;
-	int				slot;
-	const ZBX_HASHSET_ENTRY_T	*entry;
-}
-zbx_hashset_const_iter_t;
-
-void	zbx_hashset_const_iter_reset(const zbx_hashset_t *hs, zbx_hashset_const_iter_t *iter);
-const void	*zbx_hashset_const_iter_next(zbx_hashset_const_iter_t *iter);
 
 /* hashmap */
 
@@ -301,7 +292,7 @@ void			zbx_binary_heap_clear(zbx_binary_heap_t *heap);
 
 #define ZBX_VECTOR_STRUCT_DECL(__id, __type)									\
 														\
-typedef struct													\
+typedef struct zbx_vector_ ## __id ## _s									\
 {														\
 	__type			*values;									\
 	int			values_num;									\
@@ -312,19 +303,13 @@ typedef struct													\
 }														\
 zbx_vector_ ## __id ## _t;
 
-#define ZBX_VECTOR_LITE_STRUCT_DECL(__id, __type)								\
-														\
-typedef struct													\
-{														\
-	__type			*values;									\
-	int			values_num;									\
-	int			values_alloc;									\
-}														\
-zbx_vector_ ## __id ## _t;
-
-#define ZBX_VECTOR_FUNC_DECL(__id, __type, __const)								\
+#define ZBX_VECTOR_FUNC_DECL(__id, __type)									\
 														\
 void	zbx_vector_ ## __id ## _create(zbx_vector_ ## __id ## _t *vector);					\
+void	zbx_vector_ ## __id ## _create_ext(zbx_vector_ ## __id ## _t *vector,					\
+						zbx_mem_malloc_func_t mem_malloc_func,				\
+						zbx_mem_realloc_func_t mem_realloc_func,			\
+						zbx_mem_free_func_t mem_free_func);				\
 void	zbx_vector_ ## __id ## _destroy(zbx_vector_ ## __id ## _t *vector);					\
 														\
 void	zbx_vector_ ## __id ## _append(zbx_vector_ ## __id ## _t *vector, __type value);			\
@@ -338,59 +323,33 @@ void	zbx_vector_ ## __id ## _remove(zbx_vector_ ## __id ## _t *vector, int index
 void	zbx_vector_ ## __id ## _sort(zbx_vector_ ## __id ## _t *vector, zbx_compare_func_t compare_func);	\
 void	zbx_vector_ ## __id ## _uniq(zbx_vector_ ## __id ## _t *vector, zbx_compare_func_t compare_func);	\
 														\
-int	zbx_vector_ ## __id ## _nearestindex(const zbx_vector_ ## __id ## _t *vector, __const __type value,	\
+int	zbx_vector_ ## __id ## _nearestindex(const zbx_vector_ ## __id ## _t *vector, const __type value,	\
 									zbx_compare_func_t compare_func);	\
-int	zbx_vector_ ## __id ## _bsearch(const zbx_vector_ ## __id ## _t *vector, __const __type value,		\
+int	zbx_vector_ ## __id ## _bsearch(const zbx_vector_ ## __id ## _t *vector, const __type value,		\
 									zbx_compare_func_t compare_func);	\
-int	zbx_vector_ ## __id ## _lsearch(const zbx_vector_ ## __id ## _t *vector, __const __type value, int *index,\
+int	zbx_vector_ ## __id ## _lsearch(const zbx_vector_ ## __id ## _t *vector, const __type value, int *index,\
 									zbx_compare_func_t compare_func);	\
-int	zbx_vector_ ## __id ## _search(const zbx_vector_ ## __id ## _t *vector, __const __type value,		\
+int	zbx_vector_ ## __id ## _search(const zbx_vector_ ## __id ## _t *vector, const __type value,		\
 									zbx_compare_func_t compare_func);	\
 void	zbx_vector_ ## __id ## _setdiff(zbx_vector_ ## __id ## _t *left, const zbx_vector_ ## __id ## _t *right,\
 									zbx_compare_func_t compare_func);	\
 														\
 void	zbx_vector_ ## __id ## _reserve(zbx_vector_ ## __id ## _t *vector, size_t size);			\
-void	zbx_vector_ ## __id ## _clear(zbx_vector_ ## __id ## _t *vector);					\
-void	zbx_vector_ ## __id ## _reset(zbx_vector_ ## __id ## _t *vector);
-
-#define ZBX_VECTOR_FUNC_DECL_EXT(__id, __type, __const)								\
-														\
-void	zbx_vector_ ## __id ## _create_ext(zbx_vector_ ## __id ## _t *vector,					\
-						zbx_mem_malloc_func_t mem_malloc_func,				\
-						zbx_mem_realloc_func_t mem_realloc_func,			\
-						zbx_mem_free_func_t mem_free_func);
-
-#define ZBX_VECTOR_LITE_DECL(__id, __type)	ZBX_VECTOR_LITE_STRUCT_DECL(__id, __type)			\
-						ZBX_VECTOR_FUNC_DECL(__id, __type, const)
+void	zbx_vector_ ## __id ## _clear(zbx_vector_ ## __id ## _t *vector);
 
 #define ZBX_VECTOR_DECL(__id, __type)	ZBX_VECTOR_STRUCT_DECL(__id, __type)					\
-					ZBX_VECTOR_FUNC_DECL(__id, __type, const)				\
-					ZBX_VECTOR_FUNC_DECL_EXT(__id, __type, const)
+					ZBX_VECTOR_FUNC_DECL(__id, __type)
 
-#define ZBX_PTR_VECTOR_LITE_FUNC_DECL(__id, __type, __const)							\
+#define ZBX_PTR_VECTOR_FUNC_DECL(__id, __type)									\
 														\
-ZBX_VECTOR_FUNC_DECL(__id, __type, __const)									\
+ZBX_VECTOR_FUNC_DECL(__id, __type)										\
 														\
 typedef void (*zbx_ ## __id ## _free_func_t)(__type data);							\
 														\
 void	zbx_vector_ ## __id ## _clear_ext(zbx_vector_ ## __id ## _t *vector, zbx_ ## __id ## _free_func_t free_func);
 
-#define ZBX_PTR_VECTOR_FUNC_DECL(__id, __type, __const)							\
-													\
-ZBX_PTR_VECTOR_LITE_FUNC_DECL(__id, __type, __const)							\
-ZBX_VECTOR_FUNC_DECL_EXT(__id, __type, const)
-
 #define ZBX_PTR_VECTOR_DECL(__id, __type)	ZBX_VECTOR_STRUCT_DECL(__id, __type)				\
-						ZBX_PTR_VECTOR_FUNC_DECL(__id, __type, const)
-
-#define ZBX_CONST_PTR_VECTOR_DECL(__id, __type)	ZBX_VECTOR_STRUCT_DECL(__id, __type)				\
-						ZBX_PTR_VECTOR_FUNC_DECL(__id, __type, )
-
-#define ZBX_PTR_VECTOR_LITE_DECL(__id, __type)	ZBX_VECTOR_LITE_STRUCT_DECL(__id, __type)			\
-						ZBX_PTR_VECTOR_LITE_FUNC_DECL(__id, __type, const)
-
-#define ZBX_CONST_PTR_VECTOR_LITE_DECL(__id, __type)	ZBX_VECTOR_LITE_STRUCT_DECL(__id, __type)		\
-							ZBX_PTR_VECTOR_LITE_FUNC_DECL(__id, __type, )
+						ZBX_PTR_VECTOR_FUNC_DECL(__id, __type)
 
 ZBX_VECTOR_DECL(uint64, zbx_uint64_t)
 ZBX_VECTOR_DECL(uint32, zbx_uint32_t)
@@ -402,11 +361,10 @@ ZBX_VECTOR_DECL(uint64_pair, zbx_uint64_pair_t)
 ZBX_VECTOR_DECL(dbl, double)
 
 ZBX_PTR_VECTOR_DECL(tags_ptr, zbx_tag_t*)
-ZBX_VECTOR_DECL(tag, zbx_tag_t)
 
 #define	ZBX_VECTOR_ARRAY_GROWTH_FACTOR	3/2
 
-#define	ZBX_VECTOR_FUNC_ALLOC_IMPL(__id, __type, __const, __malloc, __realloc, __free)				\
+#define	ZBX_VECTOR_IMPL(__id, __type)										\
 														\
 static void	__vector_ ## __id ## _ensure_free_space(zbx_vector_ ## __id ## _t *vector)			\
 {														\
@@ -414,40 +372,54 @@ static void	__vector_ ## __id ## _ensure_free_space(zbx_vector_ ## __id ## _t *v
 	{													\
 		vector->values_num = 0;										\
 		vector->values_alloc = 32;									\
-		vector->values = (__type *)__malloc(NULL, (size_t)vector->values_alloc *			\
+		vector->values = (__type *)vector->mem_malloc_func(NULL, (size_t)vector->values_alloc *		\
 				sizeof(__type));								\
 	}													\
 	else if (vector->values_num == vector->values_alloc)							\
 	{													\
 		vector->values_alloc = MAX(vector->values_alloc + 1, vector->values_alloc *			\
 				ZBX_VECTOR_ARRAY_GROWTH_FACTOR);						\
-		vector->values = (__type *)__realloc(vector->values,						\
+		vector->values = (__type *)vector->mem_realloc_func(vector->values,				\
 				(size_t)vector->values_alloc * sizeof(__type));					\
 	}													\
 }														\
 														\
-void	zbx_vector_ ## __id ## _reserve(zbx_vector_ ## __id ## _t *vector, size_t size)				\
+void	zbx_vector_ ## __id ## _create(zbx_vector_ ## __id ## _t *vector)					\
 {														\
-	if ((int)size > vector->values_alloc)									\
-	{													\
-		vector->values_alloc = (int)size;								\
-		vector->values = (__type *)__realloc(vector->values,						\
-				(size_t)vector->values_alloc * sizeof(__type));					\
-	}													\
+	zbx_vector_ ## __id ## _create_ext(vector,								\
+						ZBX_DEFAULT_MEM_MALLOC_FUNC,					\
+						ZBX_DEFAULT_MEM_REALLOC_FUNC,					\
+						ZBX_DEFAULT_MEM_FREE_FUNC);					\
 }														\
 														\
-void	zbx_vector_ ## __id ## _reset(zbx_vector_ ## __id ## _t *vector)					\
+void	zbx_vector_ ## __id ## _create_ext(zbx_vector_ ## __id ## _t *vector,					\
+						zbx_mem_malloc_func_t mem_malloc_func,				\
+						zbx_mem_realloc_func_t mem_realloc_func,			\
+						zbx_mem_free_func_t mem_free_func)				\
+{														\
+	vector->values = NULL;											\
+	vector->values_num = 0;											\
+	vector->values_alloc = 0;										\
+														\
+	vector->mem_malloc_func = mem_malloc_func;								\
+	vector->mem_realloc_func = mem_realloc_func;								\
+	vector->mem_free_func = mem_free_func;									\
+}														\
+														\
+void	zbx_vector_ ## __id ## _destroy(zbx_vector_ ## __id ## _t *vector)					\
 {														\
 	if (NULL != vector->values)										\
 	{													\
-		__free(vector->values);										\
+		vector->mem_free_func(vector->values);								\
 		vector->values = NULL;										\
 		vector->values_num = 0;										\
 		vector->values_alloc = 0;									\
 	}													\
-}
-
-#define	ZBX_VECTOR_FUNC_COMMON_IMPL(__id, __type, __const)							\
+														\
+	vector->mem_malloc_func = NULL;										\
+	vector->mem_realloc_func = NULL;									\
+	vector->mem_free_func = NULL;										\
+}														\
 														\
 void	zbx_vector_ ## __id ## _append(zbx_vector_ ## __id ## _t *vector, __type value)				\
 {														\
@@ -478,7 +450,7 @@ void	zbx_vector_ ## __id ## _append_ptr(zbx_vector_ ## __id ## _t *vector, __typ
 void	zbx_vector_ ## __id ## _append_array(zbx_vector_ ## __id ## _t *vector, __type const *values,		\
 									int values_num)				\
 {														\
-	if (0 >= values_num)											\
+	if (0 == values_num)											\
 		return;												\
 														\
 	zbx_vector_ ## __id ## _reserve(vector, (size_t)(vector->values_num + values_num));			\
@@ -532,7 +504,7 @@ void	zbx_vector_ ## __id ## _uniq(zbx_vector_ ## __id ## _t *vector, zbx_compare
 	}													\
 }														\
 														\
-int	zbx_vector_ ## __id ## _nearestindex(const zbx_vector_ ## __id ## _t *vector, __const __type value,	\
+int	zbx_vector_ ## __id ## _nearestindex(const zbx_vector_ ## __id ## _t *vector, const __type value,	\
 									zbx_compare_func_t compare_func)	\
 {														\
 	int	lo = 0, hi = vector->values_num, mid, c;							\
@@ -558,7 +530,7 @@ int	zbx_vector_ ## __id ## _nearestindex(const zbx_vector_ ## __id ## _t *vector
 	return hi;												\
 }														\
 														\
-int	zbx_vector_ ## __id ## _bsearch(const zbx_vector_ ## __id ## _t *vector, __const __type value,		\
+int	zbx_vector_ ## __id ## _bsearch(const zbx_vector_ ## __id ## _t *vector, const __type value,		\
 									zbx_compare_func_t compare_func)	\
 {														\
 	__type	*ptr;												\
@@ -572,7 +544,7 @@ int	zbx_vector_ ## __id ## _bsearch(const zbx_vector_ ## __id ## _t *vector, __c
 		return FAIL;											\
 }														\
 														\
-int	zbx_vector_ ## __id ## _lsearch(const zbx_vector_ ## __id ## _t *vector, __const __type value, int *index,\
+int	zbx_vector_ ## __id ## _lsearch(const zbx_vector_ ## __id ## _t *vector, const __type value, int *index,\
 									zbx_compare_func_t compare_func)	\
 {														\
 	while (*index < vector->values_num)									\
@@ -595,7 +567,7 @@ int	zbx_vector_ ## __id ## _lsearch(const zbx_vector_ ## __id ## _t *vector, __c
 	return FAIL;												\
 }														\
 														\
-int	zbx_vector_ ## __id ## _search(const zbx_vector_ ## __id ## _t *vector, __const __type value,		\
+int	zbx_vector_ ## __id ## _search(const zbx_vector_ ## __id ## _t *vector, const __type value,		\
 									zbx_compare_func_t compare_func)	\
 {														\
 	int	index;												\
@@ -645,81 +617,24 @@ void	zbx_vector_ ## __id ## _setdiff(zbx_vector_ ## __id ## _t *left, const zbx_
 	}													\
 }														\
 														\
+void	zbx_vector_ ## __id ## _reserve(zbx_vector_ ## __id ## _t *vector, size_t size)				\
+{														\
+	if ((int)size > vector->values_alloc)									\
+	{													\
+		vector->values_alloc = (int)size;								\
+		vector->values = (__type *)vector->mem_realloc_func(vector->values,				\
+				(size_t)vector->values_alloc * sizeof(__type));					\
+	}													\
+}														\
+														\
 void	zbx_vector_ ## __id ## _clear(zbx_vector_ ## __id ## _t *vector)					\
 {														\
 	vector->values_num = 0;											\
-}														\
-
-#define	ZBX_VECTOR_LITE_FUNC_IMPL(__id, __type, __const)							\
-ZBX_VECTOR_FUNC_ALLOC_IMPL(__id, __type, __const, zbx_default_mem_malloc_func, zbx_default_mem_realloc_func,	\
-		zbx_default_mem_free_func)									\
-ZBX_VECTOR_FUNC_COMMON_IMPL(__id, __type, __const)								\
-														\
-void	zbx_vector_ ## __id ## _create(zbx_vector_ ## __id ## _t *vector)					\
-{														\
-	vector->values = NULL;											\
-	vector->values_num = 0;											\
-	vector->values_alloc = 0;										\
-}														\
-														\
-void	zbx_vector_ ## __id ## _destroy(zbx_vector_ ## __id ## _t *vector)					\
-{														\
-	if (NULL != vector->values)										\
-	{													\
-		zbx_default_mem_free_func(vector->values);							\
-		vector->values = NULL;										\
-		vector->values_num = 0;										\
-		vector->values_alloc = 0;									\
-	}													\
 }
 
-#define	ZBX_VECTOR_FUNC_IMPL(__id, __type, __const)							\
-ZBX_VECTOR_FUNC_ALLOC_IMPL(__id, __type, __const, vector->mem_malloc_func, vector->mem_realloc_func,	\
-		vector->mem_free_func)									\
-ZBX_VECTOR_FUNC_COMMON_IMPL(__id, __type, __const)							\
-													\
-void	zbx_vector_ ## __id ## _create(zbx_vector_ ## __id ## _t *vector)				\
-{													\
-	zbx_vector_ ## __id ## _create_ext(vector,							\
-						ZBX_DEFAULT_MEM_MALLOC_FUNC,				\
-						ZBX_DEFAULT_MEM_REALLOC_FUNC,				\
-						ZBX_DEFAULT_MEM_FREE_FUNC);				\
-}													\
-													\
-void	zbx_vector_ ## __id ## _create_ext(zbx_vector_ ## __id ## _t *vector,				\
-						zbx_mem_malloc_func_t mem_malloc_func,			\
-						zbx_mem_realloc_func_t mem_realloc_func,		\
-						zbx_mem_free_func_t mem_free_func)			\
-{													\
-	vector->values = NULL;										\
-	vector->values_num = 0;										\
-	vector->values_alloc = 0;									\
-													\
-	vector->mem_malloc_func = mem_malloc_func;							\
-	vector->mem_realloc_func = mem_realloc_func;							\
-	vector->mem_free_func = mem_free_func;								\
-}													\
-													\
-void	zbx_vector_ ## __id ## _destroy(zbx_vector_ ## __id ## _t *vector)				\
-{													\
-	if (NULL != vector->values)									\
-	{												\
-		vector->mem_free_func(vector->values);							\
-		vector->values = NULL;									\
-		vector->values_num = 0;									\
-		vector->values_alloc = 0;								\
-	}												\
-													\
-	vector->mem_malloc_func = NULL;									\
-	vector->mem_realloc_func = NULL;								\
-	vector->mem_free_func = NULL;									\
-}													\
-
-#define	ZBX_VECTOR_IMPL(__id, __type)	ZBX_VECTOR_FUNC_IMPL(__id, __type, const)
-
-#define	ZBX_VECTOR_LITE_IMPL(__id, __type)	ZBX_VECTOR_LITE_FUNC_IMPL(__id, __type, const)
-
-#define	ZBX_PTR_VECTOR_COMMON_IMPL(__id, __type)								\
+#define	ZBX_PTR_VECTOR_IMPL(__id, __type)									\
+														\
+ZBX_VECTOR_IMPL(__id, __type)											\
 														\
 void	zbx_vector_ ## __id ## _clear_ext(zbx_vector_ ## __id ## _t *vector,					\
 		zbx_ ## __id ## _free_func_t free_func)								\
@@ -734,37 +649,6 @@ void	zbx_vector_ ## __id ## _clear_ext(zbx_vector_ ## __id ## _t *vector,					\
 		vector->values_num = 0;										\
 	}													\
 }
-
-#define	ZBX_PTR_VECTOR_IMPL(__id, __type)									\
-														\
-ZBX_VECTOR_FUNC_IMPL(__id, __type, const)									\
-ZBX_PTR_VECTOR_COMMON_IMPL(__id, __type)
-
-#define	ZBX_PTR_VECTOR_LITE_IMPL(__id, __type)									\
-														\
-ZBX_VECTOR_LITE_FUNC_IMPL(__id, __type, const)									\
-ZBX_PTR_VECTOR_COMMON_IMPL(__id, __type)
-
-#define	ZBX_CONST_PTR_VECTOR_COMMON_IMPL(__id, __type)								\
-														\
-void	zbx_vector_ ## __id ## _clear_ext(zbx_vector_ ## __id ## _t *vector,					\
-		zbx_ ## __id ## _free_func_t free_func)								\
-{														\
-	ZBX_UNUSED(vector);											\
-	ZBX_UNUSED(free_func);											\
-	THIS_SHOULD_NEVER_HAPPEN_MSG("constant pointer vector contents must not be freed");			\
-}
-
-#define	ZBX_CONST_PTR_VECTOR_IMPL(__id, __type)									\
-														\
-ZBX_VECTOR_FUNC_IMPL(__id, __type, )										\
-ZBX_CONST_PTR_VECTOR_COMMON_IMPL(__id, __type)
-
-#define	ZBX_CONST_PTR_VECTOR_LITE_IMPL(__id, __type)								\
-														\
-ZBX_VECTOR_LITE_FUNC_IMPL(__id, __type, )									\
-ZBX_CONST_PTR_VECTOR_COMMON_IMPL(__id, __type)
-
 /* vector implementation end */
 
 /* these functions are only for use with zbx_vector_XXX_clear_ext() */
@@ -807,7 +691,8 @@ typedef enum
 	MODE_MAX,
 	MODE_MIN,
 	MODE_DELTA,
-	MODE_AVG
+	MODE_AVG,
+	MODE_INVALID
 }
 zbx_mode_t;
 
@@ -829,27 +714,14 @@ zbx_queue_ptr_t;
 
 #define zbx_queue_ptr_empty(queue)	((queue)->head_pos == (queue)->tail_pos ? SUCCEED : FAIL)
 
-int	zbx_queue_ptr_values_num(const zbx_queue_ptr_t *queue);
+int	zbx_queue_ptr_values_num(zbx_queue_ptr_t *queue);
 void	zbx_queue_ptr_reserve(zbx_queue_ptr_t *queue, int num);
 void	zbx_queue_ptr_compact(zbx_queue_ptr_t *queue);
 void	zbx_queue_ptr_create(zbx_queue_ptr_t *queue);
 void	zbx_queue_ptr_destroy(zbx_queue_ptr_t *queue);
 void	zbx_queue_ptr_push(zbx_queue_ptr_t *queue, void *value);
 void	*zbx_queue_ptr_pop(zbx_queue_ptr_t *queue);
-void	*zbx_queue_ptr_peek(zbx_queue_ptr_t *queue);
-void	*zbx_queue_ptr_pop_last(zbx_queue_ptr_t *queue);
-void	*zbx_queue_ptr_peek_last(zbx_queue_ptr_t *queue);
 void	zbx_queue_ptr_remove_value(zbx_queue_ptr_t *queue, const void *value);
-
-typedef struct
-{
-	int			pos;
-	const zbx_queue_ptr_t	*queue;
-}
-zbx_queue_ptr_iter_t;
-
-void	zbx_queue_ptr_iter_reset(const zbx_queue_ptr_t *queue, zbx_queue_ptr_iter_t *iter);
-void	*zbx_queue_ptr_iter_next(zbx_queue_ptr_iter_t *iter);
 
 /* list item data */
 typedef struct list_item
@@ -859,8 +731,6 @@ typedef struct list_item
 }
 zbx_list_item_t;
 
-typedef struct zbx_list_item_pool zbx_list_item_pool_t;
-
 /* list data */
 typedef struct
 {
@@ -869,7 +739,6 @@ typedef struct
 	zbx_mem_malloc_func_t	mem_malloc_func;
 	zbx_mem_realloc_func_t	mem_realloc_func;
 	zbx_mem_free_func_t	mem_free_func;
-	zbx_list_item_pool_t	*item_pool;
 }
 zbx_list_t;
 
@@ -886,8 +755,6 @@ void	zbx_list_create(zbx_list_t *list);
 void	zbx_list_create_ext(zbx_list_t *list, zbx_mem_malloc_func_t mem_malloc_func,
 		zbx_mem_free_func_t mem_free_func);
 void	zbx_list_destroy(zbx_list_t *list);
-void	zbx_list_init_pool(zbx_list_t *list, int slots_num);
-
 int	zbx_list_append(zbx_list_t *list, void *value, zbx_list_item_t **inserted);
 int	zbx_list_insert_after(zbx_list_t *list, zbx_list_item_t *after, void *value, zbx_list_item_t **inserted);
 int	zbx_list_prepend(zbx_list_t *list, void *value, zbx_list_item_t **inserted);
@@ -903,36 +770,4 @@ int	zbx_list_iterator_isset(const zbx_list_iterator_t *iterator);
 void	zbx_list_iterator_update(zbx_list_iterator_t *iterator);
 void	*zbx_list_iterator_remove_next(zbx_list_iterator_t *iterator);
 
-#if !defined(_WINDOWS) && !defined(__MINGW32__)
-
-/* thread-safe channel for fixed-size message passing between threads */
-typedef struct
-{
-	unsigned char	*msgs;
-	int		msg_num;
-	int		msg_size;
-	int		capacity;
-	int		head;		/* read position */
-	int		tail;		/* write position */
-	pthread_mutex_t	lock;
-	pthread_cond_t	wait_cond;
-}
-zbx_channel_t;
-
-void	zbx_chan_init(zbx_channel_t *chan, int msg_size, int initial_capacity);
-void	zbx_chan_destroy(zbx_channel_t *chan);
-void	zbx_chan_send(zbx_channel_t *chan, const void *msg);
-void	zbx_chan_send_batch(zbx_channel_t *chan, const void *msg, int msg_num);
-int	zbx_chan_recv_batch(zbx_channel_t *chan, void *msgs, int msg_num);
-int	zbx_chan_recv_timeout(zbx_channel_t *chan, void *message, int timeout_ms);
-int	zbx_chan_msg_num(zbx_channel_t *chan);
-int	zbx_chan_capacity(zbx_channel_t *chan);
-void	zbx_chan_compact(zbx_channel_t *chan, int min_capacity);
-
-#endif
-
-int	zbx_tag_compare(const void *a1, const void *a2);
-void	zbx_tag_clear(zbx_tag_t *tag);
-
 #endif /* ZABBIX_ZBXALGO_H */
-

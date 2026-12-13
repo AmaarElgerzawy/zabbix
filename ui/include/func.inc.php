@@ -32,15 +32,9 @@ function zbx_is_callable(array $names) {
 }
 
 /************ REQUEST ************/
-
-function redirect(string $url): void {
-	header('Content-Type: text/html; charset=UTF-8');
-	header('Location: '.
-		(new CUrl($url))
-			->removeArgument(CSRF_TOKEN_NAME)
-			->getUrl()
-	);
-
+function redirect($url) {
+	$curl = (new CUrl($url))->removeArgument(CSRF_TOKEN_NAME);
+	header('Location: '.$curl->getUrl());
 	exit;
 }
 
@@ -311,6 +305,40 @@ function hex2rgb($color) {
 	return [hexdec($r), hexdec($g), hexdec($b)];
 }
 
+function getColorVariations($color, $variations_requested = 1) {
+	if ($variations_requested <= 1) {
+		return [$color];
+	}
+
+	$change = hex2rgb('#ffffff'); // Color which is increased/decreased in variations.
+	$max = 50;
+
+	$color = hex2rgb($color);
+	$variations = [];
+
+	$range = range(-1 * $max, $max, $max * 2 / $variations_requested);
+
+	// Remove redundant values.
+	while (count($range) > $variations_requested) {
+		(count($range) % 2) ? array_shift($range) : array_pop($range);
+	}
+
+	// Calculate colors.
+	foreach ($range as $var) {
+		$r = $color[0] + ($change[0] / 100 * $var);
+		$g = $color[1] + ($change[1] / 100 * $var);
+		$b = $color[2] + ($change[2] / 100 * $var);
+
+		$variations[] = '#' . rgb2hex([
+			$r < 0 ? 0 : ($r > 255 ? 255 : (int) $r),
+			$g < 0 ? 0 : ($g > 255 ? 255 : (int) $g),
+			$b < 0 ? 0 : ($b > 255 ? 255 : (int) $b)
+		]);
+	}
+
+	return $variations;
+}
+
 /**
  * Convert suffixed string to decimal bytes ('10K' => 10240).
  * Note: this function must not depend on optional PHP libraries, since it is used in Zabbix setup.
@@ -400,22 +428,14 @@ function convertUnitsUptime($value) {
 /**
  * Convert time period to a human-readable format.
  * The following units will be used: years, months, days, hours, minutes, seconds and milliseconds.
- * Only the 3 most significant allowed units will be displayed: #y #m #d, #m #d #h, #d #h #mm and so on, omitting
- * empty ones.
+ * Only the 3 most significant units will be displayed: #y #m #d, #m #d #h, #d #h #mm and so on, omitting empty ones.
  *
- * @param int   $value                           Time period in seconds.
- * @param array $options
- * @param bool  $options['ignore_milliseconds']  Without ms (1s 200 ms = 1.2s). Default: false.
- * @param bool  $options['with_year']            Output can contain years (y) and months (M). Default: true.
+ * @param int  $value            Time period in seconds.
+ * @param bool $ignore_millisec  Without ms (1s 200 ms = 1.2s).
  *
  * @return string
  */
-function convertUnitsS($value, array $options = []) {
-	$options += [
-		'ignore_milliseconds' => false,
-		'with_year' => true
-	];
-
+function convertUnitsS($value, $ignore_millisec = false) {
 	$value = (float) $value;
 	$value_abs = abs($value);
 
@@ -424,19 +444,19 @@ function convertUnitsS($value, array $options = []) {
 
 	$value_abs_int = floor($value_abs);
 
-	if ($options['with_year'] && ($v = floor($value_abs_int / SEC_PER_YEAR)) > 0) {
+	if (($v = floor($value_abs_int / SEC_PER_YEAR)) > 0) {
 		$parts['years'] = $v;
 		$value_abs_int -= $v * SEC_PER_YEAR;
 		$start = 0;
 	}
 
 	$v = floor($value_abs_int / SEC_PER_MONTH);
-	if ($options['with_year'] && $v == 12) {
+	if ($v == 12) {
 		$parts['years'] = $start === null ? 1 : $parts['years'] + 1;
 		$start = 0;
 	}
 	elseif ($start === null || ceil(log10($parts['years'])) <= ZBX_FLOAT_DIG) {
-		if ($options['with_year'] && $v > 0) {
+		if ($v > 0) {
 			$parts['months'] = $v;
 			$value_abs_int -= $v * SEC_PER_MONTH;
 			$start = $start === null ? 1 : $start;
@@ -463,7 +483,7 @@ function convertUnitsS($value, array $options = []) {
 		}
 
 		if ($start === null || $start >= 3) {
-			if ($options['ignore_milliseconds']) {
+			if ($ignore_millisec) {
 				$v = $value_abs_int + round(fmod($value_abs, 1), ZBX_UNITS_ROUNDOFF_SUFFIXED);
 
 				if ($v > 0) {
@@ -508,72 +528,65 @@ function convertUnitsS($value, array $options = []) {
  * The following units will be used: weeks, days, hours, minutes and seconds.
  * Only the 3 most significant units will be displayed: #w #d #h, #d #h #m or #h #m #s, omitting empty ones.
  *
- * @param float $value    Time period in seconds.
- * @param array $options
- *        bool  $options['combine_last_subsecond_parts']  (optional) Whether to combine last subsecond parts together.
- *                                                        e.g. 1ms 400μs -> 1.4ms,, 1μs 400ns -> 1.4μs, etc.
+ * @param int $value  Time period in seconds.
  *
  * @return string
  */
-function convertSecondsToTimeUnits(float $value, array $options = []): string {
-	if ($value <= 0) {
-		return '0';
-	}
-
-	$options += [
-		'combine_last_subsecond_parts' => false
-	];
-
-	$time_units = [
-		'weeks'        => SEC_PER_WEEK,
-		'days'         => SEC_PER_DAY,
-		'hours'        => SEC_PER_HOUR,
-		'minutes'      => SEC_PER_MIN,
-		'seconds'      => 1,
-		'milliseconds' => SEC_PER_MILLISEC,
-		'microseconds' => SEC_PER_MICROSEC,
-		'nanoseconds'  => SEC_PER_NANOSEC
-	];
-
-	$unit_labels = [
-		'weeks'        => _x('w', 'week short'),
-		'days'         => _x('d', 'day short'),
-		'hours'        => _x('h', 'hour short'),
-		'minutes'      => _x('m', 'minute short'),
-		'seconds'      => _x('s', 'second short'),
-		'milliseconds' => _x('ms', 'millisecond short'),
-		'microseconds' => _x('μs', 'microsecond short'),
-		'nanoseconds'  => _x('ns', 'nanosecond short')
-	];
-
+function convertSecondsToTimeUnits(int $value): string {
 	$parts = [];
+	$start = null;
 
-	foreach ($time_units as $unit => $sec_per_unit) {
-		$value = round($value, 9);
+	if (($v = floor($value / SEC_PER_WEEK)) > 0) {
+		$parts['weeks'] = $v;
+		$value -= $v * SEC_PER_WEEK;
+		$start = 0;
+	}
 
-		if ($value < $sec_per_unit && empty($parts)) {
-			continue;
-		}
+	$level = 1;
 
-		if ($options['combine_last_subsecond_parts'] && $sec_per_unit < SEC_PER_MILLISEC && $value > 0) {
-			if ($value >= $sec_per_unit || $unit === 'nanoseconds') {
-				$v = round($value / $sec_per_unit, ZBX_UNITS_ROUNDOFF_SUFFIXED);
-				if ($v > 0) {
-					$parts[] = $v . $unit_labels[$unit];
-				}
-				break;
-			}
-			continue;
-		}
+	foreach ([
+		'days' => SEC_PER_DAY,
+		'hours' => SEC_PER_HOUR,
+		'minutes' => SEC_PER_MIN
+	] as $part => $sec_per_part) {
+		$v = floor($value / $sec_per_part);
 
-		$v = floor(round($value / $sec_per_unit, 9));
 		if ($v > 0) {
-			$parts[] = $v . $unit_labels[$unit];
-			$value -= $v * $sec_per_unit;
+			$parts[$part] = $v;
+			$value -= $v * $sec_per_part;
+			$start = $start === null ? $level : $start;
+		}
+
+		if ($start !== null && $level - $start >= 2) {
+			break;
+		}
+
+		$level++;
+	}
+
+	if ($start === null || $start >= 2) {
+		$v = $value + round(fmod($value, 1), ZBX_UNITS_ROUNDOFF_SUFFIXED);
+
+		if ($v > 0) {
+			$parts['seconds'] = $v;
 		}
 	}
 
-	return $parts ? implode(' ', $parts) : '0';
+	$units = [
+		'weeks' => _x('w', 'week short'),
+		'days' => _x('d', 'day short'),
+		'hours' => _x('h', 'hour short'),
+		'minutes' => _x('m', 'minute short'),
+		'seconds' => _x('s', 'second short')
+	];
+
+	$result = [];
+
+	foreach ($parts as $part_unit => $part_value) {
+		$result[] = $part_value.$units[$part_unit];
+	}
+
+	return $result ? implode(' ', $result) : '0';
 }
 
 /**
@@ -684,7 +697,7 @@ function convertUnitsRaw(array $options): array {
 		}
 
 		return [
-			'value' => convertUnitsS($value, ['ignore_milliseconds' => $options['ignore_milliseconds']]),
+			'value' => convertUnitsS($value, $options['ignore_milliseconds']),
 			'units' => '',
 			'is_numeric' => false
 		];
@@ -769,15 +782,15 @@ function convertUnitsRaw(array $options): array {
  * Examples: '100' => '100'; '10m' => '600'; '-10m' => '-600'; '3d' => '259200'.
  *
  * @param string $time       Decimal integer with optional time suffix.
- * @param bool   $with_year  Additionally parse year and month suffixes.
+ * @param bool   $with_year  Additionally parse year suffixes.
  *
  * @return int|float|null  Decimal integer seconds or null on error. Returns a floating-point number if the resulting
  *                         value exceeds PHP_INT_MAX.
  */
-function timeUnitToSeconds(string $time, bool $with_year = false): int|float|null {
+function timeUnitToSeconds($time, $with_year = false): int|float|null {
 	$suffixes = $with_year ? ZBX_TIME_SUFFIXES_WITH_YEAR : ZBX_TIME_SUFFIXES;
 
-	if (!preg_match('/^'.ZBX_PREG_INT.'(?<suffix>('.$suffixes.'))?$/', $time, $matches)) {
+	if (!preg_match('/^'.ZBX_PREG_INT.'(?<suffix>['.$suffixes.'])?$/', $time, $matches)) {
 		return null;
 	}
 
@@ -911,6 +924,33 @@ function zbx_formatDomId($value) {
 }
 
 /************* SORT *************/
+function natksort(&$array) {
+	$keys = array_keys($array);
+	natcasesort($keys);
+
+	$new_array = [];
+
+	foreach ($keys as $k) {
+		$new_array[$k] = $array[$k];
+	}
+
+	$array = $new_array;
+
+	return true;
+}
+
+// recursively sort an array by key
+function zbx_rksort(&$array, $flags = null) {
+	if (is_array($array)) {
+		foreach ($array as $id => $data) {
+			zbx_rksort($array[$id]);
+		}
+		ksort($array, $flags);
+	}
+
+	return $array;
+}
+
 /**
  * Sorts the data using a natural sort algorithm.
  *
@@ -1006,6 +1046,16 @@ function zbx_array_merge() {
 	return $result;
 }
 
+function uint_in_array($needle, $haystack) {
+	foreach ($haystack as $value) {
+		if (bccomp($needle, $value) == 0) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 function str_in_array($needle, $haystack, $strict = false) {
 	if (is_array($needle)) {
 		return in_array($needle, $haystack, $strict);
@@ -1038,6 +1088,18 @@ function zbx_value2array(&$values) {
 			$tmp[$values] = $values;
 		}
 		$values = $tmp;
+	}
+}
+
+// creates chain of relation parent -> child, for all chain levels
+function createParentToChildRelation(&$chain, $link, $parentField, $childField) {
+	if (!isset($chain[$link[$parentField]])) {
+		$chain[$link[$parentField]] = [];
+	}
+
+	$chain[$link[$parentField]][$link[$childField]] = $link[$childField];
+	if (isset($chain[$link[$childField]])) {
+		$chain[$link[$parentField]] = zbx_array_merge($chain[$link[$parentField]], $chain[$link[$childField]]);
 	}
 }
 
@@ -1181,6 +1243,18 @@ function zbx_objectValues($value, $field) {
 	}
 
 	return $result;
+}
+
+function zbx_cleanHashes(&$value) {
+	if (is_array($value)) {
+		// reset() is needed to move internal array pointer to the beginning of the array
+		reset($value);
+		if (zbx_ctype_digit(key($value))) {
+			$value = array_values($value);
+		}
+	}
+
+	return $value;
 }
 
 function zbx_toCSV($values) {
@@ -1522,7 +1596,7 @@ function access_deny($mode = ACCESS_DENY_OBJECT) {
 		$data['theme'] = getUserTheme(CWebUser::$data);
 
 		if (detect_page_type() == PAGE_TYPE_JS) {
-			echo (new CView(ZBX_LAYOUT_JSON, ['main_block' => json_encode(['error' => $data['header']])]))->getOutput();
+			echo (new CView('layout.json', ['main_block' => json_encode(['error' => $data['header']])]))->getOutput();
 		}
 		else {
 			echo (new CView('general.warning', $data))->getOutput();
@@ -1562,20 +1636,19 @@ function detect_page_type($default = PAGE_TYPE_HTML) {
  *                                            ZBX_STYLE_MSG_GOOD, ZBX_STYLE_MSG_BAD, ZBX_STYLE_MSG_WARNING.
  * @param array       $messages               An array of messages.
  * @param string      $messages[]['message']  Message text.
- * @param mixed       $title                  (optional) Message box title.
+ * @param string|null $title                  (optional) Message box title.
  * @param bool        $show_close_box         (optional) Show or hide close button in error message box.
  * @param bool        $show_details           (optional) Show or hide message details.
  *
  * @return CTag
  */
-function makeMessageBox(string $class, array $messages, mixed $title = null, bool $show_close_box = true,
+function makeMessageBox(string $class, array $messages, ?string $title = null, bool $show_close_box = true,
 		bool $show_details = false): CTag {
 
 	$aria_labels = [
 		ZBX_STYLE_MSG_GOOD => _('Success message'),
-		ZBX_STYLE_MSG_INFO => _('Info message'),
-		ZBX_STYLE_MSG_WARNING => _('Warning message'),
-		ZBX_STYLE_MSG_BAD => _('Error message')
+		ZBX_STYLE_MSG_BAD => _('Error message'),
+		ZBX_STYLE_MSG_WARNING => _('Warning message')
 	];
 
 	$message_box = (new CTag('output', true))
@@ -1806,9 +1879,9 @@ function show_messages($good = null, $okmsg = null, $errmsg = null) {
  * @param array $options['with_session_messages']  Include messages passed by the previous request.
  * @param array $options['with_current_messages']  Include messages generated by the current request.
  *
- * @return array  One or several HTML message boxes.
+ * @return string|null  One or several HTML message boxes.
  */
-function get_prepared_messages(array $options = []): array {
+function get_prepared_messages(array $options = []): ?string {
 	global $ZBX_MESSAGES_PREPARED;
 
 	if (!is_array($ZBX_MESSAGES_PREPARED)) {
@@ -1886,11 +1959,11 @@ function get_prepared_messages(array $options = []): array {
 
 	// Create message boxes for all requested messages types in the correct order.
 
-	$output = [];
-
+	$html = '';
 	foreach (array_merge($messages_authentication, $messages_session, $messages_current) as $box) {
-		$output[] =makeMessageBox($box['class'], $box['messages'], $box['title'], $box['show_close_box'],
-			$box['show_details']);
+		$html .= makeMessageBox($box['class'], $box['messages'], $box['title'], $box['show_close_box'],
+			$box['show_details']
+		)->toString();
 	}
 
 	foreach ($restore_messages as $message) {
@@ -1899,7 +1972,11 @@ function get_prepared_messages(array $options = []): array {
 
 	$ZBX_MESSAGES_PREPARED = $restore_messages_prepared;
 
-	return $output;
+	return ($html === '') ? null : $html;
+}
+
+function show_message(string $msg): void {
+	show_messages(true, $msg, '');
 }
 
 function show_error_message(string $msg): void {
@@ -2485,66 +2562,6 @@ function generateUuidV4($seed = '') {
 	$data[8] = chr(ord($data[8]) & 0x3f | 0x80);
 
 	return bin2hex($data);
-}
-
-function generateUuidV7(): string {
-	static $last_timestamp = 0;
-	static $random_part = null;
-
-	// Use 48 bits of Unix timestamp.
-	$current_timestamp = (int) floor(microtime(true) * 1000);
-
-	if ($current_timestamp < $last_timestamp) {
-		$current_timestamp = $last_timestamp;
-	}
-
-	// Millisecond changed since last function call or not called before.
-	if ($current_timestamp > $last_timestamp) {
-		$random_part = random_bytes(10);
-
-		$last_timestamp = $current_timestamp;
-	}
-	else {
-		// Increment random part.
-		for ($i = 9; $i >= 0; $i--) {
-			$value = ord($random_part[$i]);
-
-			if ($value < 255) {
-				$random_part[$i] = chr($value + 1);
-
-				break;
-			}
-
-			$random_part[$i] = chr(0);
-		}
-	}
-
-	// 32 bit leftmost bits.
-	$left_time_part = ($current_timestamp >> 16) & 0xffffffff;
-
-	// 16 bit rightmost bits.
-	$right_time_part = $current_timestamp & 0xffff;
-
-	// 6 bytes time part.
-	$time_part = pack('Nn', $left_time_part, $right_time_part);
-
-	$data = $time_part.$random_part;
-
-	// Set version: 7th byte to 0111 (0111xxxx).
-	$data[6] = chr(ord($data[6]) & 0x0f | 0x70);
-
-	// Set variant: 9th byte to 10 (10xxxxxx).
-	$data[8] = chr(ord($data[8]) & 0x3f | 0x80);
-
-	$hex_data = bin2hex($data);
-
-	return implode('-', [
-		substr($hex_data, 0, 8),
-		substr($hex_data, 8, 4),
-		substr($hex_data, 12, 4),
-		substr($hex_data, 16, 4),
-		substr($hex_data, 20, 12)
-	]);
 }
 
 /**

@@ -148,9 +148,7 @@ class testFormulaCalculatedItemPrototype extends testCalculatedFormula {
 				[
 					'expected' => TEST_BAD,
 					'formula' => 'bitand(last(/host/key,{#LLD}:now-24h),123)',
-					'inline_error' => [
-						'Formula' => 'Invalid second parameter in function "last".'
-					]
+					'error' => 'Invalid parameter "/1/params": invalid second parameter in function "last".'
 				]
 			],
 			[

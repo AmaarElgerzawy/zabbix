@@ -119,9 +119,7 @@ class testFormTagsServicesProblemTags extends testFormTags {
 							'value' => 'value1'
 						]
 					],
-					'inline_error' => [
-						'id:problem_tags_0_tag' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/problem_tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -142,9 +140,7 @@ class testFormTagsServicesProblemTags extends testFormTags {
 							'value' => 'value'
 						]
 					],
-					'inline_error' => [
-						'id:problem_tags_1_tag' => 'Tag name and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/problem_tags/2": value (tag, value)=(tag, value) already exists.'
 				]
 			],
 			[
@@ -204,9 +200,7 @@ class testFormTagsServicesProblemTags extends testFormTags {
 							'value' => 'value1'
 						]
 					],
-					'inline_error' => [
-						'id:problem_tags_0_tag' => 'This field cannot be empty.'
-					]
+					'error_details'=>'Invalid parameter "/1/problem_tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -221,9 +215,8 @@ class testFormTagsServicesProblemTags extends testFormTags {
 							'value' => 'problem update'
 						]
 					],
-					'inline_error' => [
-						'id:problem_tags_1_tag' => 'Tag name and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/problem_tags/2": value (tag, value)=(problem action,'.
+							' problem update) already exists.'
 				]
 			],
 			[
@@ -238,9 +231,8 @@ class testFormTagsServicesProblemTags extends testFormTags {
 							'value' => ''
 						]
 					],
-					'inline_error' => [
-						'id:problem_tags_2_tag' => 'Tag name and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/problem_tags/3": value (tag, value)'.
+							'=(problem tag without value, ) already exists.'
 				]
 			],
 			[

@@ -14,160 +14,159 @@
 **/
 
 
-class CControllerUsergroupUpdate extends CControllerUsergroupUpdateGeneral {
+class CControllerUsergroupUpdate extends CController {
 
-	protected function init(): void {
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-	}
-
-	public static function getValidationRules(): array {
-		$api_uniq = [
-			['usergroup.get', ['name' => '{name}'], 'usrgrpid']
+	protected function checkInput() {
+		$fields = [
+			'usrgrpid' =>				'required|db usrgrp.usrgrpid',
+			'name' =>					'not_empty|db usrgrp.name',
+			'userids' =>				'array_db users.userid',
+			'gui_access' =>				'db usrgrp.gui_access|in '.implode(',', [GROUP_GUI_ACCESS_SYSTEM, GROUP_GUI_ACCESS_INTERNAL, GROUP_GUI_ACCESS_LDAP, GROUP_GUI_ACCESS_DISABLED]),
+			'userdirectoryid' =>		'db usrgrp.userdirectoryid',
+			'mfaid' =>					'int32',
+			'users_status' =>			'db usrgrp.users_status|in '.GROUP_STATUS_ENABLED.','.GROUP_STATUS_DISABLED,
+			'debug_mode' =>				'db usrgrp.debug_mode|in '.GROUP_DEBUG_MODE_ENABLED.','.GROUP_DEBUG_MODE_DISABLED,
+			'ms_hostgroup_right' =>		'array',
+			'hostgroup_right' =>		'array',
+			'ms_templategroup_right' =>	'array',
+			'templategroup_right' =>	'array',
+			'tag_filters' =>			'array',
+			'form_refresh' =>			'int32'
 		];
 
-		return ['object', 'api_uniq' => $api_uniq, 'fields' => [
-			'usrgrpid' => ['db usrgrp.usrgrpid', 'required'],
-			'name' => ['db usrgrp.name', 'required', 'not_empty'],
-			'gui_access' => ['integer',
-				'in' => [GROUP_GUI_ACCESS_SYSTEM, GROUP_GUI_ACCESS_INTERNAL, GROUP_GUI_ACCESS_LDAP,
-					GROUP_GUI_ACCESS_DISABLED
-				]
-			],
-			'userdirectoryid' => ['db userdirectory.userdirectoryid',
-				'when' => ['gui_access', 'in' => [GROUP_GUI_ACCESS_SYSTEM, GROUP_GUI_ACCESS_LDAP]]
-			],
-			'mfa_status' => ['integer', 'in' => [GROUP_MFA_DISABLED, GROUP_MFA_ENABLED]],
-			'mfaid' => ['db mfa.mfaid', 'when' => ['mfa_status', 'in' => [GROUP_MFA_ENABLED]]],
-			'users_status' => ['db usrgrp.users_status', 'in' => [GROUP_STATUS_ENABLED, GROUP_STATUS_DISABLED]],
-			'userids' => [
-				['array', 'required', 'field' => ['db users_groups.userid']],
-				['array',
-					'field' => [
-						'string', 'not_in' => [CWebUser::$data['userid']],
-						'messages' => ['not_in' =>
-							_('User cannot add oneself to a disabled group or a group with disabled GUI access.')
-						]
-					],
-					'when' => ['gui_access', 'in' => [GROUP_GUI_ACCESS_DISABLED]]
-				],
-				['array',
-					'field' => [
-						'string', 'not_in' => [CWebUser::$data['userid']],
-						'messages' => ['not_in' =>
-							_('User cannot add oneself to a disabled group or a group with disabled GUI access.')
-						]
-					],
-					'when' => ['users_status', 'in' => [GROUP_STATUS_DISABLED]]
-				]
-			],
-			'debug_mode' => ['db usrgrp.debug_mode', 'in' => [GROUP_DEBUG_MODE_DISABLED, GROUP_DEBUG_MODE_ENABLED]],
-			'templategroup_rights' => ['objects', 'required', 'fields' => [
-				'groupids' => ['array', 'required', 'not_empty', 'field' => ['db rights.groupid']],
-				'permission' => ['integer', 'required', 'in' => [PERM_DENY, PERM_READ, PERM_READ_WRITE]]
-			]],
-			'hostgroup_rights' => ['objects', 'required', 'fields' => [
-				'groupids' => ['array', 'required', 'not_empty', 'field' => ['db rights.groupid']],
-				'permission' => ['integer', 'required', 'in' => [PERM_DENY, PERM_READ, PERM_READ_WRITE]]
-			]],
-			'proxy_mode' => ['integer', 'in' => [PROXY_MODE_ALLOW, PROXY_MODE_DENY]],
-			'proxyids' => ['array', 'required', 'field' => ['db proxy.proxyid']],
-			'proxy_group_mode' => ['integer', 'in' => [PROXY_GROUP_MODE_ALLOW, PROXY_GROUP_MODE_DENY]],
-			'proxy_groupids' => ['array', 'required', 'field' => ['db proxy_group.proxy_groupid']],
-			'tag_filters' => ['objects', 'required',
-				'fields' => [
-					'groupid' => ['db tag_filter.groupid', 'required'],
-					'tags' => ['objects', 'fields' => [
-						'value' => ['db tag_filter.value'],
-						'tag' => [
-							['db tag_filter.tag'],
-							['db tag_filter.tag', 'required', 'not_empty', 'when' => ['value', 'not_empty']]
-						]
-					]]
-				]
-			],
-			'apm_filters' => ['objects', 'uniq' => ['key', 'value', 'signal_type'],
-				'fields' => [
-					'key' => ['required', 'string', 'not_empty'],
-					'value' => ['required', 'string'],
-					'signal_type' => ['required', 'integer',
-						'in' => [SIGNAL_TYPE_ALL, SIGNAL_TYPE_TRACES, SIGNAL_TYPE_METRICS, SIGNAL_TYPE_LOGS]
-					]
-				],
-				'messages' => ['uniq' => _('Attribute key, value and category are not unique.')]
-			]
-		]];
-	}
-
-	protected function checkInput(): bool {
-		$ret = $this->validateInput(self::getValidationRules());
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$form_errors = $this->getValidationError();
-			$response = $form_errors
-				? ['form_errors' => $form_errors]
-				: ['error' => [
-					'title' => _('Cannot update user group'),
-					'messages' => array_column(get_and_clear_messages(), 'message')
-				]];
+			switch ($this->getValidationError()) {
+				case self::VALIDATION_ERROR:
+					$response = new CControllerResponseRedirect(
+						(new CUrl('zabbix.php'))
+							->setArgument('action', 'usergroup.edit')
+							->setArgument('usrgrpid', $this->getInput('usrgrpid'))
+					);
+					$response->setFormData($this->getInputAll());
+					CMessageHelper::setErrorTitle(_('Cannot update user group'));
+					$this->setResponse($response);
+					break;
 
-			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode($response)])
-			);
+				case self::VALIDATION_FATAL_ERROR:
+					$this->setResponse(new CControllerResponseFatal());
+					break;
+			}
 		}
 
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_USER_GROUPS);
 	}
 
-	protected function getUserGroupInputData(): array {
-		$user_group = parent::getUserGroupInputData();
-		$this->getInputs($user_group, ['usrgrpid']);
+	protected function doAction() {
+		$user_group = [
+			'users' => zbx_toObject($this->getInput('userids', []), 'userid'),
+			'hostgroup_rights' => [],
+			'templategroup_rights' => [],
+			'tag_filters' => []
+		];
 
-		return $user_group;
-	}
+		$this->getInputs($user_group, ['usrgrpid', 'users_status', 'gui_access', 'debug_mode',
+			'userdirectoryid', 'mfaid'
+		]);
+		$user_group['name'] = trim($this->getInput('name'));
 
-	protected function doAction(): void {
-		$user_group = self::processUserGroupInputData($this->getUserGroupInputData());
+		$db_hostgroups = API::HostGroup()->get([
+			'output' => ['groupid', 'name']
+		]);
+		$db_templategroups = API::TemplateGroup()->get([
+			'output' => ['groupid', 'name']
+		]);
 
-		$this->validateProxiesNotInProxyGroup();
+		$hostgroup_rights = [];
+		$templategroup_rigts = [];
 
-		$output = [];
+		$this->getInputs($hostgroup_rights, ['ms_hostgroup_right', 'hostgroup_right']);
+		$this->getInputs($templategroup_rigts, ['ms_templategroup_right', 'templategroup_right']);
 
-		if ($messages = get_and_clear_messages()) {
-			$output['error'] = [
-				'title' => _('Cannot update user group'),
-				'messages' => array_column($messages, 'message')
-			];
-
-			$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		if (!checkGroupsExist($hostgroup_rights, $db_hostgroups, 'ms_hostgroup_right')
+				|| !checkGroupsExist($templategroup_rigts, $db_templategroups, 'ms_templategroup_right')) {
+			$this->getErrorResponse(true);
 
 			return;
+		}
+
+		$user_group['hostgroup_rights'] = processRights($hostgroup_rights, 'ms_hostgroup_right', 'hostgroup_right');
+		$user_group['templategroup_rights'] = processRights($templategroup_rigts, 'ms_templategroup_right',
+			'templategroup_right'
+		);
+
+		if ($this->hasInput('tag_filters')) {
+			foreach ($this->getInput('tag_filters') as $hostgroup) {
+				if (in_array($hostgroup['groupid'], array_column($db_hostgroups, 'groupid'))) {
+					foreach ($hostgroup['tags'] as $tag_filter) {
+						if ($hostgroup['groupid'] != 0) {
+							$user_group['tag_filters'][] = [
+								'groupid' => $hostgroup['groupid'],
+								'tag' => $tag_filter['tag'],
+								'value' => $tag_filter['value']
+							];
+						}
+					}
+				}
+				else {
+					$this->getErrorResponse(true);
+
+					return;
+				}
+			}
+		}
+
+		if (array_key_exists('mfaid', $user_group) && $user_group['mfaid'] == -1) {
+			$user_group['mfa_status'] = GROUP_MFA_DISABLED;
+			$user_group['mfaid'] = 0;
+		}
+		elseif (array_key_exists('mfaid', $user_group)) {
+			$user_group['mfa_status'] = GROUP_MFA_ENABLED;
 		}
 
 		$result = (bool) API::UserGroup()->update($user_group);
 
 		if ($result) {
-			$output['success']['title'] = _('User group updated');
-			$output['success']['redirect'] = (new CUrl('zabbix.php'))
-				->setArgument('action', 'usergroup.list')
-				->setArgument('page', CPagerHelper::loadPage('usergroup.list', null))
-				->getUrl();
+			$response = new CControllerResponseRedirect(
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'usergroup.list')
+					->setArgument('page', CPagerHelper::loadPage('usergroup.list', null))
+			);
+			$response->setFormData(['uncheck' => '1']);
+			CMessageHelper::setSuccessTitle(_('User group updated'));
 
-			if ($messages = get_and_clear_messages()) {
-				$output['success']['messages'] = array_column($messages, 'message');
-			}
+			$this->setResponse($response);
 		}
 		else {
-			$output['error'] = [
-				'title' => _('Cannot update user group'),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
+			$this->getErrorResponse();
+		}
+	}
+
+	/**
+	 * Creates and sets an error response when updating a user group fails.
+	 * Redirects to the 'usergroup.edit' action and optionally adds a specific error message.
+	 *
+	 * @param bool $add_message  Optional flag for adding a specific error message.
+	 */
+	private function getErrorResponse(bool $add_message = false): void {
+		$response = new CControllerResponseRedirect(
+			(new CUrl('zabbix.php'))
+				->setArgument('action', 'usergroup.edit')
+				->setArgument('usrgrpid', $this->getInput('usrgrpid'))
+		);
+		CMessageHelper::setErrorTitle(_('Cannot update user group'));
+
+		if ($add_message) {
+			CMessageHelper::addError(_('No permissions to referred object or it does not exist!'));
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$response->setFormData($this->getInputAll());
+
+		$this->setResponse($response);
 	}
 }

@@ -20,6 +20,10 @@
  */
 
 $this->addJsFile('gtlc.js');
+$this->addJsFile('class.calendar.js');
+$this->addJsFile('class.tagfilteritem.js');
+$this->addJsFile('items.js');
+$this->addJsFile('multilineinput.js');
 
 $this->includeJsFile('reports.toptriggers.list.js.php');
 
@@ -47,7 +51,7 @@ $filter = (new CFilter())
 							'parameters' => [
 								'srctbl' => 'host_groups',
 								'srcfld1' => 'groupid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_groupids_',
 								'with_hosts' => true,
 								'enrich_parent_groups' => true
@@ -71,7 +75,7 @@ $filter = (new CFilter())
 							'parameters' => [
 								'srctbl' => 'hosts',
 								'srcfld1' => 'hostid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_hostids_'
 							]
 						]
@@ -111,9 +115,7 @@ $filter = (new CFilter())
 			])
 	]);
 
-$table = (new CTableInfo())
-	->setHeader([_('Host'), _('Trigger'), _('Severity'), _('Number of problems')])
-	->addClass(ZBX_STYLE_ROUNDED_SURFACE);
+$table = (new CTableInfo())->setHeader([_('Host'), _('Trigger'), _('Severity'), _('Number of problems')]);
 
 foreach ($data['triggers'] as $triggerid => $trigger) {
 	$hosts = [];

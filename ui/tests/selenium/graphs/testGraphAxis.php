@@ -18,8 +18,6 @@ require_once __DIR__.'/../../include/CWebTest.php';
 
 /**
  * @backup profiles
- *
- * @dataSource DynamicItemWidgets
  */
 class testGraphAxis extends CWebTest {
 
@@ -148,7 +146,7 @@ class testGraphAxis extends CWebTest {
 	public function testGraphAxis_DaylightSaving($data) {
 		// Set timezone.
 		$this->page->login()->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
-		$form = $this->query('name:userprofile_form')->asForm()->waitUntilVisible()->one();
+		$form = $this->query('name:user_form')->asForm()->waitUntilVisible()->one();
 
 		/** For Pacific/Chatham timezone on clock change dates (in September and April) there might be one fail
 		 *  for short period at night when info is not updated yet: 2:45 -> 3:45 or 3:45 -> 2:45.
@@ -163,18 +161,16 @@ class testGraphAxis extends CWebTest {
 
 		// Go to Graphs and set time period.
 		$this->page->open('zabbix.php?action=host.view')->waitUntilReady();
-		$table = $this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
-		$table->findRow('Name', 'Dynamic widgets H2')->getColumn('Graphs')->query('tag:a')->waitUntilClickable()->one()
-				->scrollIntoView(50)->click();
+		$table = $this->query('xpath://form[@name="host_view"]/table[@class="list-table"]')
+				->waitUntilReady()->asTable()->one();
+		$table->findRow('Name', 'Dynamic widgets H2')->getColumn('Graphs')->query('tag:a')->one()->click();
 		$this->page->waitUntilReady();
 		$this->waitUntilGraphIsLoaded();
 		$this->query('id:from')->one()->fill($data['start_period']);
 		$this->query('id:to')->one()->fill($data['end_period']);
 		$this->query('id:apply')->one()->waitUntilClickable()->click();
-
 		$this->page->waitUntilReady();
 		// TODO: This sleep is added here because of DEV-1908.
-		$this->page->updateViewPort();
 		sleep(1);
 		$this->assertScreenshot($this->waitUntilGraphIsLoaded(), $data['name']);
 	}

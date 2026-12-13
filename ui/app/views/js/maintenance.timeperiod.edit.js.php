@@ -17,107 +17,89 @@
 
 window.maintenance_timeperiod_edit = new class {
 
-	/**
-	 * @type {HTMLFormElement}
-	 */
-	form_element;
-
-	/**
-	 * @type {CForm}
-	 */
-	form;
-
-	init({rules}) {
-		this.overlay = overlays_stack.getById('maintenance-timeperiod-edit');
-		this.dialogue = this.overlay.$dialogue[0];
-		this.footer = this.overlay.$dialogue.$footer[0];
-		this.form_element = this.overlay.$dialogue.$body[0].querySelector('form');
-		this.form = new CForm(this.form_element, rules);
+	init() {
+		this._overlay = overlays_stack.getById('maintenance-timeperiod-edit');
+		this._dialogue = this._overlay.$dialogue[0];
+		this._form = this._overlay.$dialogue.$body[0].querySelector('form');
 
 		// Update form field state according to the form data.
-		this.form_element.querySelectorAll('[name="timeperiod_type"], [name="month_date_type"]').forEach((element) =>
-			element.addEventListener('change', () => this.#update())
-		);
 
-		this.#update();
+		document.querySelectorAll('[name="timeperiod_type"], [name="month_date_type"]').forEach((element) => {
+			element.addEventListener('change', () => this._update());
+		});
+
+		this._update();
 
 		document.getElementById('maintenance-timeperiod-form').style.display = '';
-		this.form_element.querySelector('[name="timeperiod_type"]').focus();
-
-		this.form.findFieldByName('period_hours')._field.onchange = () => {
-			this.form.findFieldByName('period_minutes').setChanged();
-			this.form.validateChanges(['period_minutes']);
-		};
-
-		this.form.findFieldByName('period_days')._field.onchange = () => {
-			this.form.findFieldByName('period_minutes').setChanged();
-			this.form.validateChanges(['period_minutes']);
-		};
-
-		this.footer.querySelector('.js-submit').addEventListener('click', () => this.#submit());
+		this._form.querySelector('[name="timeperiod_type"]').focus();
 	}
 
-	#update() {
-		const timeperiod_type_value = this.form_element.querySelector('[name="timeperiod_type"]').value;
-		const month_date_type_value = this.form_element.querySelector('[name="month_date_type"]:checked').value;
+	_update() {
+		const timeperiod_type_value = this._form.querySelector('[name="timeperiod_type"]').value;
+		const month_date_type_value = this._form.querySelector('[name="month_date_type"]:checked').value;
 
-		this.form_element.querySelectorAll('.js-every-day').forEach((element) =>
-			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_DAILY ?>
-		);
+		this._form.querySelectorAll('.js-every-day').forEach((element) => {
+			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_DAILY ?>;
+		});
 
-		this.form_element.querySelectorAll('.js-every-week, .js-weekly-days').forEach((element) =>
-			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_WEEKLY ?>
-		);
+		this._form.querySelectorAll('.js-every-week').forEach((element) => {
+			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_WEEKLY ?>;
+		});
 
-		this.form_element.querySelectorAll('.js-months, .js-month-date-type').forEach((element) =>
+		this._form.querySelectorAll('.js-weekly-days').forEach((element) => {
+			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_WEEKLY ?>;
+		});
+
+		this._form.querySelectorAll('.js-months').forEach((element) => {
+			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>;
+		});
+
+		this._form.querySelectorAll('.js-month-date-type').forEach((element) => {
+			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>;
+		});
+
+		this._form.querySelectorAll('.js-every-dow').forEach((element) => {
 			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>
-		);
+				|| month_date_type_value != 1;
+		});
 
-		this.form_element.querySelectorAll('.js-every-dow, .js-monthly-days').forEach((element) =>
+		this._form.querySelectorAll('.js-monthly-days').forEach((element) => {
 			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>
-				|| month_date_type_value != 1
-		);
+				|| month_date_type_value != 1;
+		});
 
-		this.form_element.querySelectorAll('.js-day').forEach((element) =>
+		this._form.querySelectorAll('.js-day').forEach((element) => {
 			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>
-				|| month_date_type_value != 0
-		);
+				|| month_date_type_value != 0;
+		});
 
-		this.form_element.querySelectorAll('.js-start-date').forEach((element) =>
-			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_ONETIME ?>
-		);
+		this._form.querySelectorAll('.js-start-date').forEach((element) => {
+			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_ONETIME ?>;
+		});
 
-		this.form_element.querySelectorAll('.js-hour-minute').forEach((element) =>
+		this._form.querySelectorAll('.js-hour-minute').forEach((element) => {
 			element.hidden = timeperiod_type_value != <?= TIMEPERIOD_TYPE_DAILY ?>
 				&& timeperiod_type_value != <?= TIMEPERIOD_TYPE_WEEKLY ?>
-				&& timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>
-		);
+				&& timeperiod_type_value != <?= TIMEPERIOD_TYPE_MONTHLY ?>;
+		});
 	}
 
-	#submit() {
-		this.#removePopupMessages();
-		const fields = this.form.getAllValues();
+	submit() {
+		const fields = getFormFields(this._form);
 
-		this.form.validateSubmit(fields)
-			.then((result) => {
-				if (!result) {
-					this.overlay.unsetLoading();
+		const curl = new Curl('zabbix.php');
+		curl.setArgument('action', 'maintenance.timeperiod.check');
 
-					return;
-				}
+		this._post(curl.getUrl(), fields, (response) => {
+			overlayDialogueDestroy(this._overlay.dialogueid);
 
-				const curl = new Curl('zabbix.php');
-
-				curl.setArgument('action', 'maintenance.timeperiod.check');
-
-				this.#post(curl.getUrl(), fields, (response) => {
-					overlayDialogueDestroy(this.overlay.dialogueid);
-					this.dialogue.dispatchEvent(new CustomEvent('dialogue.submit', {detail: response.body}));
-				});
-			});
+			this._dialogue.dispatchEvent(new CustomEvent('dialogue.submit', {detail: response.body}));
+		});
 	}
 
-	#post(url, data, success_callback) {
+	_post(url, data, success_callback) {
+		this._overlay.setLoading();
+
 		fetch(url, {
 			method: 'POST',
 			headers: {'Content-Type': 'application/json'},
@@ -129,40 +111,32 @@ window.maintenance_timeperiod_edit = new class {
 					throw {error: response.error};
 				}
 
-				if ('form_errors' in response) {
-					this.form.setErrors(response.form_errors, true, true);
-					this.form.renderErrors();
-
-					return;
+				return response;
+			})
+			.then(success_callback)
+			.catch((exception) => {
+				for (const element of this._form.parentNode.children) {
+					if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
+						element.parentNode.removeChild(element);
+					}
 				}
 
-				success_callback(response);
+				let title, messages;
+
+				if (typeof exception === 'object' && 'error' in exception) {
+					title = exception.error.title;
+					messages = exception.error.messages;
+				}
+				else {
+					messages = [<?= json_encode(_('Unexpected server error.')) ?>];
+				}
+
+				const message_box = makeMessageBox('bad', messages, title)[0];
+
+				this._form.parentNode.insertBefore(message_box, this._form);
 			})
-			.catch((exception) => this.#ajaxExceptionHandler(exception))
-			.finally(() => this.overlay.unsetLoading());
-	}
-
-	#removePopupMessages() {
-		for (const el of this.form_element.parentNode.children) {
-			if (el.matches('.msg-good, .msg-bad, .msg-warning')) {
-				el.parentNode.removeChild(el);
-			}
-		}
-	}
-
-	#ajaxExceptionHandler(exception) {
-		let title, messages;
-
-		if (typeof exception === 'object' && 'error' in exception) {
-			title = exception.error.title;
-			messages = exception.error.messages;
-		}
-		else {
-			messages = [<?= json_encode(_('Unexpected server error.')) ?>];
-		}
-
-		const message_box = makeMessageBox('bad', messages, title)[0];
-
-		this.form_element.parentNode.insertBefore(message_box, this.form_element);
+			.finally(() => {
+				this._overlay.unsetLoading();
+			});
 	}
 };

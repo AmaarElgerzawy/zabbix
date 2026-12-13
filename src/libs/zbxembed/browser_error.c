@@ -13,14 +13,12 @@
 **/
 
 #include "browser_error.h"
-
 #include "duktape.h"
-#include "duk_config.h"
-#include "webdriver.h"
+#include "embed.h"
+#include "zbxcommon.h"
+#include "zbxtypes.h"
 
 #ifdef HAVE_LIBCURL
-
-#include "embed.h"
 
 /******************************************************************************
  *                                                                            *
@@ -107,11 +105,10 @@ int	es_browser_init_errors(zbx_es_t *es, char **error)
 int	browser_push_error(duk_context *ctx, zbx_webdriver_t *wd, const char *format, ...)
 {
 	va_list	args;
-	char	*message = NULL;
-	size_t	msg_len = 0, msg_offset = 0;
+	char	*message;
 
 	va_start(args, format);
-	zbx_vsnprintf_alloc(&message, &msg_len, &msg_offset, format, args);
+	message = zbx_dvsprintf(NULL, format, args);
 	va_end(args);
 
 	if (NULL == wd || NULL == wd->error)

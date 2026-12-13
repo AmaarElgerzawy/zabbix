@@ -26,17 +26,16 @@ import (
 	"fmt"
 	"math/rand"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"golang.zabbix.com/agent2/pkg/itemutil"
 	"golang.zabbix.com/agent2/pkg/watch"
 	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/metric"
 	"golang.zabbix.com/sdk/plugin"
-	"golang.zabbix.com/sdk/plugin/itemutil"
 	"golang.zabbix.com/sdk/tlsconfig"
 	"golang.zabbix.com/sdk/zbxerr"
 	"golang.zabbix.com/sdk/zbxsync"
@@ -141,13 +140,6 @@ func (p *Plugin) EventSourceByKey(rawKey string) (watch.EventSource, error) {
 		return nil, errs.WrapConst(errs.New("second parameter \"Topic\" is required"), zbxerr.ErrorTooFewParameters)
 	}
 
-	connectionTimeout, err := p.getConnectionTimeout(params)
-	if err != nil {
-		return nil, err
-	}
-
-	p.Tracef("connection timeout set to: %d", connectionTimeout)
-
 	var (
 		client *mqttClient
 		ok     bool
@@ -169,7 +161,6 @@ func (p *Plugin) EventSourceByKey(rawKey string) (watch.EventSource, error) {
 			TLSKeyFile:  params["TLSKeyFile"],
 			RawURI:      u.String(),
 		},
-		connectionTimeout,
 	)
 	if err != nil {
 		return nil, err
@@ -269,7 +260,7 @@ func (ms *mqttSub) Release() {
 		impl.Tracef("unsubscribing topic '%s' from [%s]", ms.topic, ms.broker.url)
 
 		token := mc.client.Unsubscribe(ms.topic)
-		if !token.WaitTimeout(mc.opts.ConnectTimeout) {
+		if !token.WaitTimeout(time.Duration(impl.options.Timeout) * time.Second) {
 			impl.Errf("cannot unsubscribe topic '%s' from [%s]: timed out", ms.topic, ms.broker.url)
 		}
 
@@ -395,35 +386,18 @@ func (ms *mqttSub) startAsyncEstablishingConnectionBackoff() {
 	}()
 }
 
-func (p *Plugin) getConnectionTimeout(params map[string]string) (int, error) {
-	connectionTimeout, err := strconv.Atoi(params["ConnectionTimeout"])
-	if err != nil {
-		p.Tracef("failed to convert parameter connection timeout %s", err.Error())
-
-		connectionTimeout, err = strconv.Atoi(p.options.Default.ConnectionTimeout)
-		if err != nil {
-			p.Tracef("failed to convert default connection timeout %s", err.Error())
-
-			return 0, errs.New("failed to get connection timeout")
-		}
-	}
-
-	return connectionTimeout, nil
-}
-
 func (p *Plugin) createOptions(
 	clientid string,
 	username string,
 	password string,
 	b broker,
 	details *tlsconfig.Details,
-	connectionTimeout int,
 ) (*mqtt.ClientOptions, error) {
 	opts := mqtt.NewClientOptions().
 		AddBroker(b.url).
 		SetClientID(clientid).
 		SetCleanSession(true).
-		SetConnectTimeout(time.Duration(connectionTimeout) * time.Second)
+		SetConnectTimeout(time.Duration(impl.options.Timeout) * time.Second)
 
 	if username != "" {
 		opts.SetUsername(username)
@@ -483,7 +457,7 @@ func newClient(options *mqtt.ClientOptions) (mqtt.Client, error) {
 	c := mqtt.NewClient(options)
 
 	token := c.Connect()
-	if !token.WaitTimeout(options.ConnectTimeout) {
+	if !token.WaitTimeout(time.Duration(impl.options.Timeout) * time.Second) {
 		c.Disconnect(200)
 
 		return nil, errs.New("timed out while connecting")
@@ -498,7 +472,7 @@ func newClient(options *mqtt.ClientOptions) (mqtt.Client, error) {
 
 func getTLSConfig(d *tlsconfig.Details) (*tls.Config, error) {
 	if d.TLSCaFile == "" && d.TLSCertFile == "" && d.TLSKeyFile == "" {
-		return nil, nil //nolint:nilnil // this case makes sense for such behavior because no tls should be created.
+		return nil, nil //nolint:nilnil
 	}
 
 	config, err := tlsconfig.CreateConfig(
@@ -507,9 +481,8 @@ func getTLSConfig(d *tlsconfig.Details) (*tls.Config, error) {
 			TLSCertFile: d.TLSCertFile,
 			TLSKeyFile:  d.TLSKeyFile,
 			RawURI:      d.RawURI,
-		},
-		false,
-	)
+		}, false)
+
 	if err != nil {
 		return nil, errs.Wrap(err, "cannot create tls config")
 	}
@@ -535,7 +508,7 @@ func (ms *mqttSub) subscribe(mc *mqttClient) error {
 	impl.Tracef("subscribing '%s' to [%s]", ms.topic, ms.broker.url)
 
 	token := mc.client.Subscribe(ms.topic, 0, ms.handler)
-	if !token.WaitTimeout(mc.opts.ConnectTimeout) {
+	if !token.WaitTimeout(time.Duration(impl.options.Timeout) * time.Second) {
 		return errs.New("timed out while subscribing")
 	}
 

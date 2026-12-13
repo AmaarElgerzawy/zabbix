@@ -20,7 +20,7 @@ require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 /**
  * Test for checking Proxy groups page.
  *
- * @dataSource Proxies, Actions
+ * @dataSource Proxies
  *
  * @backup proxy_group
  *
@@ -90,11 +90,12 @@ class testPageAdministrationProxyGroups extends CWebTest {
 		);
 
 		// Check filter collapse/expand.
-		$filter = CFilterElement::find()->one();
+		$filter_tab = $filter_form->query('xpath://div[contains(@class, "ui-tabs-panel")]')->one();
+		$filter_button = $this->query('xpath://a[contains(@class, "filter-trigger")]')->one();
 
-		foreach ([false, true] as $visible) {
-			$filter->expand($visible);
-			$this->assertTrue($filter->isExpanded($visible));
+		foreach ([true, false] as $visible) {
+			$this->assertEquals($visible, $filter_tab->isDisplayed());
+			$filter_button->click();
 		}
 
 		$table = $this->query('class:list-table')->asTable()->one()->waitUntilPresent();
@@ -196,24 +197,6 @@ class testPageAdministrationProxyGroups extends CWebTest {
 						' Proxy_2 for filter'
 			],
 			[
-				'Name' => 'Proxy group \'&quot;&lt;s&gt; for Actions',
-				'State' => '',
-				'Failover period' => '1m',
-				'Online proxies' => '0',
-				'Minimum proxies' => '1',
-				'Proxies' => '',
-				7 => ''
-			],
-			[
-				'Name' => 'Proxy group абц 頑張って 😀 for Actions',
-				'State' => '',
-				'Failover period' => '1m',
-				'Online proxies' => '0',
-				'Minimum proxies' => '1',
-				'Proxies' => '',
-				7 => ''
-			],
-			[
 				'Name' => '⭐️😀⭐Smiley प्रॉक्सी 团体⭐️😀⭐ - unknown',
 				'State' => 'Unknown',
 				'Failover period' => '123s',
@@ -276,9 +259,7 @@ class testPageAdministrationProxyGroups extends CWebTest {
 						'2nd Online proxy group',
 						'Degrading proxy group',
 						'Multiple spaces in proxy group',
-						'Online proxy group',
-						'Proxy group \'&quot;&lt;s&gt; for Actions',
-						'Proxy group абц 頑張って 😀 for Actions'
+						'Online proxy group'
 					]
 				]
 			],
@@ -311,7 +292,9 @@ class testPageAdministrationProxyGroups extends CWebTest {
 					'filter' => [
 						'Name' => '   '
 					],
-					'result' => ['Multiple spaces in proxy group']
+					'result' => [
+						'Multiple spaces in proxy group'
+					]
 				]
 			],
 			// #5 Search string with utf8mb4 smiley.
@@ -338,9 +321,7 @@ class testPageAdministrationProxyGroups extends CWebTest {
 						'Group without proxies with linked host',
 						'Multiple spaces in proxy group',
 						'Offline group',
-						'Online proxy group',
-						'Proxy group \'&quot;&lt;s&gt; for Actions',
-						'Proxy group абц 頑張って 😀 for Actions'
+						'Online proxy group'
 					]
 				]
 			],
@@ -468,7 +449,7 @@ class testPageAdministrationProxyGroups extends CWebTest {
 
 	public static function getDeleteData() {
 		return [
-			// #0 Attempt to delete a proxy group that has proxies assigned.
+			// Attempt to delete a proxy group that has proxies assigned.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -476,7 +457,7 @@ class testPageAdministrationProxyGroups extends CWebTest {
 					'error' => 'Proxy group "Default values - recovering" is used by proxy "passive_proxy7".'
 				]
 			],
-			// #1 Attempt to delete a proxy group that has no proxies but has an assigned host.
+			// Attempt to delete a proxy group that has no proxies but has an assigned host.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -485,7 +466,7 @@ class testPageAdministrationProxyGroups extends CWebTest {
 							' with linked host".'
 				]
 			],
-			// #2 Attempt to delete two proxy groups one of which has a linked proxy.
+			// Attempt to delete two proxy groups one of which has a linked proxy.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -493,29 +474,13 @@ class testPageAdministrationProxyGroups extends CWebTest {
 					'error' => 'Proxy group "Offline group" is used by proxy "active_proxy7".'
 				]
 			],
-			// #3 Attempt to delete a proxy group that is used in an Autoregistration action.
-			[
-				[
-					'expected' => TEST_BAD,
-					'groups' => ['Proxy group \'&quot;&lt;s&gt; for Actions'],
-					'error' => 'Proxy group "Proxy group \'&quot;&lt;s&gt; for Actions" is used by action "Autoregistration action 1".'
-				]
-			],
-			// #4 Attempt to delete a proxy group that is used in a Discovery action.
-			[
-				[
-					'expected' => TEST_BAD,
-					'groups' => ['Proxy group абц 頑張って 😀 for Actions'],
-					'error' => 'Proxy group "Proxy group абц 頑張って 😀 for Actions" is used by action "Discovery action with proxy groups".'
-				]
-			],
-			// #5 Delete a proxy group that has nothing linked to it.
+			// Delete a proxy group that has nothing linked to it.
 			[
 				[
 					'groups' => ['Group without proxies']
 				]
 			],
-			// #6 Delete multiple proxy groups that have nothing linked to them.
+			// Delete multiple proxy groups that have nothing linked to them.
 			[
 				[
 					'groups' => ['Delete me 1', 'Delete me 2']

@@ -72,6 +72,7 @@ $('#tabs').on('tabsactivate', (event, ui) => {
 	$(obj.querySelector('#tbl_macros'))
 		.on('afteradd.dynamicRows', () => {
 			$('.macro-input-group', $(obj.querySelector('#tbl_macros'))).macroValue();
+			$('.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', $(obj.querySelector('#tbl_macros'))).textareaFlexible();
 			obj.querySelector('#macro_add').scrollIntoView({block: 'nearest'});
 		});
 
@@ -80,14 +81,20 @@ $('#tabs').on('tabsactivate', (event, ui) => {
 		.macroValue();
 
 	$(obj.querySelector('#tbl_macros'))
-		.on('change keydown', '<?= ZBX_STYLE_Z_TEXTAREA_FLEXIBLE ?>.macro', function(event) {
+		.on('change keydown', '.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>.macro', function(event) {
 			if (event.type === 'change' || event.which === 13) {
-				$(this).val($(this).val().replace(/([^:]+)/, (value) => value.toUpperCase('$1')));
+				$(this)
+					.val($(this).val().replace(/([^:]+)/, (value) => value.toUpperCase('$1')))
+					.textareaFlexible();
 			}
 		});
 
 	$(obj.querySelector('#tbl_macros'))
-		.on('resize', '<?= ZBX_STYLE_Z_TEXTAREA_FLEXIBLE ?> textarea', () => {
+		.find('.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>')
+		.textareaFlexible();
+
+	$(obj.querySelector('#tbl_macros'))
+		.on('resize', '.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', () => {
 			$(window).resize();
 		});
 })();
@@ -106,7 +113,10 @@ $('#tabs').on('tabsactivate', (event, ui) => {
 
 	$(obj.querySelector('.tags-table')).dynamicRows({template: '#tag-row-tmpl', allow_empty: true});
 	$(obj.querySelector('.tags-table'))
-		.on('resize', '<?= ZBX_STYLE_Z_TEXTAREA_FLEXIBLE ?> textarea', () => {
+		.on('click', 'button.element-table-add', () => {
+			$('.tags-table .<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>').textareaFlexible();
+		})
+		.on('resize', '.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', () => {
 			$(window).resize();
 		});
 })();
@@ -159,20 +169,14 @@ $('#tabs').on('tabsactivate', (event, ui) => {
 		return false;
 	}
 
-	const updateFieldsVisibility = () => {
-		const value = monitored_by.querySelector('input[name="monitored_by"]:checked').value;
-
+	monitored_by.addEventListener('change', (e) => {
 		obj.querySelector('.js-field-proxy').style.display =
-			value == <?= ZBX_MONITORED_BY_PROXY ?> ? '' : 'none';
-
+			e.target.value == <?= ZBX_MONITORED_BY_PROXY ?> ? '' : 'none';
 		obj.querySelector('.js-field-proxy-group').style.display =
-			value == <?= ZBX_MONITORED_BY_PROXY_GROUP ?> ? '' : 'none';
-	};
+			e.target.value == <?= ZBX_MONITORED_BY_PROXY_GROUP ?> ? '' : 'none';
+	});
 
-	updateFieldsVisibility();
-
-	monitored_by.querySelectorAll('input[name="monitored_by"]')
-		.forEach(input => input.addEventListener('change', updateFieldsVisibility));
+	monitored_by.dispatchEvent(new CustomEvent('change', {}));
 })();
 
 // Inventory mode.
@@ -335,10 +339,9 @@ $('#tabs').on('tabsactivate', (event, ui) => {
 
 	let overlay = overlays_stack.end();
 
-	overlay.$dialogue[0].addEventListener('dialogue.close', () => {
+	$(overlay.$dialogue||document).on('remove', () => {
 		$(document).off('add.popup', processAddfromPopup);
 	});
-
 	$(document).on('add.popup', processAddfromPopup);
 
 	function processAddfromPopup(ev, data) {
@@ -408,23 +411,22 @@ function submitPopup(overlay) {
 	}
 
 	if (warning_message !== '') {
-		const warning_overlay = overlayDialogue({
-			title: <?= json_encode(_('Warning')) ?>,
-			content: $('<span>').text(warning_message),
-			buttons: [
+		let warning_overlay = overlayDialogue({
+			'title': <?= json_encode(_('Warning')) ?>,
+			'type': 'popup',
+			'class': 'position-middle',
+			'content': $('<span>').text(warning_message),
+			'buttons': [
 				{
-					title: <?= json_encode(_('Ok')) ?>,
-					focused: true,
-					action: () => {}
+					'title': <?= json_encode(_('Ok')) ?>,
+					'focused': true,
+					'action': () => {}
 				}
 			]
-		}, {
-			position: Overlay.prototype.POSITION_CENTER,
-			trigger_element: overlay.$btn_submit
-		});
+		}, overlay.$btn_submit);
 
 		// Display the close button after the screen reader announces the dialog title.
-		warning_overlay.$dialogue.$head.$close_button.show();
+		warning_overlay.$dialogue.$close_btn.show();
 
 		overlay.unsetLoading();
 		return false;
@@ -465,7 +467,7 @@ function submitPopup(overlay) {
 	fetch(url.getUrl(), {
 		method: 'post',
 		headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
-		body: new URLSearchParams(new FormData($(form)[0])).toString()
+		body: $(form).serialize()
 	})
 	.then((response) => response.json())
 	.then((response) => {

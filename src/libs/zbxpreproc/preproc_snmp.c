@@ -14,10 +14,7 @@
 
 #include "item_preproc.h"
 #include "preproc_snmp.h"
-
-#ifdef HAVE_NETSNMP
-#	include "pp_manager.h"
-#endif
+#include "pp_manager.h"
 
 #include "zbxjson.h"
 #include "zbxcrypto.h"
@@ -26,17 +23,14 @@
 
 ZBX_VECTOR_IMPL(snmp_walk_to_json_param, zbx_snmp_walk_to_json_param_t)
 ZBX_PTR_VECTOR_IMPL(snmp_walk_to_json_output_val, zbx_snmp_walk_json_output_value_t *)
-ZBX_VECTOR_IMPL(snmp_value_pair, zbx_snmp_value_pair_t)
+ZBX_PTR_VECTOR_IMPL(snmp_value_pair, zbx_snmp_value_pair_t *)
 
 #define ZBX_PREPROC_SNMP_UTF8_FROM_HEX	1
 #define ZBX_PREPROC_SNMP_MAC_FROM_HEX	2
 #define ZBX_PREPROC_SNMP_UINT_FROM_BITS	3
 
 #ifdef HAVE_NETSNMP
-
-#	define SNMP_NO_DEBUGGING		/* disabling debugging messages from Net-SNMP library */
-#	include <net-snmp/net-snmp-config.h>
-#	include <net-snmp/net-snmp-includes.h>
+static char	zbx_snmp_init_done;
 
 static int	preproc_snmp_translate_oid(const char *oid_in, char **oid_out)
 {
@@ -70,19 +64,17 @@ static int	snmp_value_pair_compare_func(const void *d1, const void *d2)
 	return strcmp(s1->oid, s2->oid);
 }
 
-static void	snmp_value_pair_clear(zbx_snmp_value_pair_t *p)
+static void	snmp_value_pair_free(zbx_snmp_value_pair_t *p)
 {
 	zbx_free(p->oid);
 	zbx_free(p->value);
+	zbx_free(p);
 }
 
 static void	snmp_walk_json_output_obj_clear(zbx_snmp_walk_json_output_obj_t *obj)
 {
 	zbx_free(obj->key);
-
-	for (int i = 0; i < obj->values.values_num; i++)
-		snmp_value_pair_clear(&obj->values.values[i]);
-
+	zbx_vector_snmp_value_pair_clear_ext(&obj->values, snmp_value_pair_free);
 	zbx_vector_snmp_value_pair_destroy(&obj->values);
 }
 
@@ -107,16 +99,11 @@ static int	snmp_walk_json_output_obj_compare_func(const void *d1, const void *d2
 	return strcmp(s1->key, s2->key);
 }
 
-static void	snmp_parse_context_clear(zbx_snmp_parse_context_t *ctx)
-{
-	zbx_free(ctx->oid_buf);
-	zbx_free(ctx->type_buf);
-	zbx_free(ctx->val_buf);
-}
-
-static int	snmp_hex_to_utf8(const unsigned char *value, unsigned char *out, int size)
+static int	snmp_hex_to_utf8(unsigned char *value, unsigned char *out, int size)
 {
 	int	len;
+
+	zbx_remove_chars((char *)value, " ");
 
 	if (FAIL == (len = zbx_hex2bin(value, out, size)))
 		return FAIL;
@@ -127,42 +114,27 @@ static int	snmp_hex_to_utf8(const unsigned char *value, unsigned char *out, int 
 	return SUCCEED;
 }
 
-static int	snmp_hex_to_utf8_dyn(const char *value, char **out)
+static int	snmp_hex_to_utf8_dyn(char *value, char **out)
 {
-	int	ret = SUCCEED;
 	size_t	len;
-	char	*buf = NULL;
 
 	if ('\0' == *value)
 		return FAIL;
 
-	buf = zbx_strdup(NULL, value);
-	zbx_remove_chars(buf, " ");
-	len = strlen(buf);
-
-	if (0 != len % 2)
-	{
-		ret = FAIL;
-		goto out;
-	}
-
+	len = strlen(value) / 3 + 2;
 	*out = (char *)zbx_malloc(NULL, len);
 
-	if (FAIL == (ret = snmp_hex_to_utf8((unsigned char *)buf, (unsigned char *)*out, (int)len)))
+	if (FAIL == snmp_hex_to_utf8((unsigned char *)value, (unsigned char *)*out, (int)len))
 	{
 		zbx_free(*out);
+		return FAIL;
 	}
-out:
-	zbx_free(buf);
 
-	return ret;
+	return SUCCEED;
 }
 
 static int	snmp_hex_to_mac(char *out)
 {
-	if (NULL == out)
-		return FAIL;
-
 	while ('\0' != *out)
 	{
 		if (0 == isxdigit((unsigned char)out[0]) || 0 == isxdigit((unsigned char)out[1]))
@@ -252,7 +224,7 @@ static int	preproc_snmp_walk_to_json_params(const char *params,
 	return SUCCEED;
 }
 
-static size_t	preproc_snmp_pair_parse_oid(const char *ptr, zbx_snmp_parse_context_t *ctx)
+static size_t	preproc_snmp_pair_parse_oid(const char *ptr, zbx_snmp_value_pair_t *p)
 {
 	const char	*start = ptr;
 	size_t		len;
@@ -266,17 +238,18 @@ static size_t	preproc_snmp_pair_parse_oid(const char *ptr, zbx_snmp_parse_contex
 
 	if (0 != (len = (size_t)(ptr - start)))
 	{
-		size_t	buf_offset = 0;
-		zbx_strncpy_alloc(&ctx->oid_buf, &ctx->oid_buf_alloc, &buf_offset, start, len);
+		p->oid = zbx_malloc(NULL, len + 1);
+		memcpy(p->oid, start, len);
+		p->oid[len] = '\0';
 	}
 
 	return len;
 }
 
-static size_t	preproc_snmp_parse_type(const char *ptr, zbx_snmp_parse_context_t *ctx)
+static size_t	preproc_snmp_parse_type(const char *ptr, char **type)
 {
 	const char	*start = ptr++;
-	size_t		len, type_buf_offset = 0;
+	size_t		len;
 
 	while (0 != isalnum(*ptr) || '-' == *ptr)
 	{
@@ -284,15 +257,17 @@ static size_t	preproc_snmp_parse_type(const char *ptr, zbx_snmp_parse_context_t 
 	}
 
 	len = (size_t)(ptr - start);
-	zbx_strncpy_alloc(&ctx->type_buf, &ctx->type_buf_alloc, &type_buf_offset, start, len);
+	*type = zbx_malloc(NULL, len + 1);
+	memcpy(*type, start, len);
+	(*type)[len] = '\0';
 
 	return len;
 }
 
-static size_t	preproc_snmp_parse_value(const char *ptr, zbx_snmp_parse_context_t *ctx)
+static size_t	preproc_snmp_parse_value(const char *ptr, zbx_snmp_value_pair_t *p)
 {
 	const char	*start = ptr;
-	size_t		len, val_buf_offset = 0;
+	size_t		len;
 
 	if ('"' != *ptr)
 	{
@@ -302,12 +277,12 @@ static size_t	preproc_snmp_parse_value(const char *ptr, zbx_snmp_parse_context_t
 		}
 		else
 		{
-			if (ZBX_SNMP_TYPE_HEX == ctx->type || ZBX_SNMP_TYPE_BITS == ctx->type)
+			if (ZBX_SNMP_TYPE_HEX == p->type || ZBX_SNMP_TYPE_BITS == p->type)
 			{
 				while ('.' != *(ptr + 1) && '\0' != *(ptr + 1))
 					ptr++;
 			}
-			else if (ZBX_SNMP_TYPE_STRING == ctx->type)
+			else if (ZBX_SNMP_TYPE_STRING == p->type)
 			{
 				while ('\0' != *(ptr + 1) &&
 						('\n' != *ptr || '.' != *(ptr + 1) || 0 == isdigit(*(ptr + 2))))
@@ -317,12 +292,14 @@ static size_t	preproc_snmp_parse_value(const char *ptr, zbx_snmp_parse_context_t
 			len = (size_t)(ptr - start);
 		}
 
-		zbx_strncpy_alloc(&ctx->val_buf, &ctx->val_buf_alloc, &val_buf_offset, start, len);
+		p->value = zbx_malloc(NULL, len + 1);
+		memcpy(p->value, start, len);
+		(p->value)[len] = '\0';
 
-		if (ZBX_SNMP_TYPE_HEX == ctx->type || ZBX_SNMP_TYPE_BITS == ctx->type)
+		if (ZBX_SNMP_TYPE_HEX == p->type || ZBX_SNMP_TYPE_BITS == p->type)
 		{
-			zbx_remove_chars(ctx->val_buf, "\n");
-			zbx_rtrim(ctx->val_buf, " ");
+			zbx_remove_chars(p->value, "\n");
+			zbx_rtrim(p->value, " ");
 		}
 
 		return len;
@@ -353,9 +330,7 @@ static size_t	preproc_snmp_parse_value(const char *ptr, zbx_snmp_parse_context_t
 		}
 
 		len = (size_t)(++ptr - start);
-		zbx_strncpy_alloc(&ctx->val_buf, &ctx->val_buf_alloc, &val_buf_offset, start, len - 1);
-		out = ctx->val_buf;
-
+		out = p->value = zbx_malloc(NULL, len - 1);
 		ptr = start + 1;
 
 		while ('"' != *ptr)
@@ -372,16 +347,17 @@ static size_t	preproc_snmp_parse_value(const char *ptr, zbx_snmp_parse_context_t
 	}
 }
 
-static int	preproc_snmp_parse_line(const char *data, size_t *line_len, zbx_snmp_parse_context_t *ctx, char **error)
+static int	preproc_snmp_parse_line(const char *data, zbx_snmp_value_pair_t *p, size_t *line_len, char **error)
 {
 	int		ret = FAIL;
 	size_t		len;
 	const char	*start = data;
+	char		*type = NULL;
 
 	if (NULL == data || '\0' == *data)
 		return FAIL;
 
-	if (0 == (len = preproc_snmp_pair_parse_oid(data, ctx)))
+	if (0 == (len = preproc_snmp_pair_parse_oid(data, p)))
 	{
 		*error = strdup("invalid OID format");
 		return FAIL;
@@ -404,12 +380,12 @@ reparse_type:
 
 	if (0 != isupper((unsigned char)*data))
 	{
-		len = preproc_snmp_parse_type(data, ctx);
+		len = preproc_snmp_parse_type(data, &type);
 		data += len;
 
 		if (':' != *data)
 		{
-			if (0 == strcmp(ctx->type_buf, "No") &&
+			if (0 == strcmp(type, "No") &&
 					0 == strncmp(data, " more variables", ZBX_CONST_STRLEN(" more variables")))
 			{
 				while ('\n' != *data && '\0' != *data)
@@ -418,17 +394,14 @@ reparse_type:
 				goto eol;
 			}
 
-			if (0 == strcmp(ctx->type_buf, "NULL") && ('\n' == *data || '\0' == *data))
+			if (0 == strcmp(type, "NULL") && ('\n' == *data || '\0' == *data))
 			{
-				ctx->type = ZBX_SNMP_TYPE_UNDEFINED;
-				zbx_free(ctx->val_buf);
-				ctx->val_buf_alloc = 0;
+				p->type = ZBX_SNMP_TYPE_UNDEFINED;
 
 				goto eol;
 			}
 
-			if (0 == strcmp(ctx->type_buf, "Wrong") &&
-					0 == strncmp(data, " Type", ZBX_CONST_STRLEN(" Type")))
+			if (0 == strcmp(type, "Wrong") && 0 == strncmp(data, " Type", ZBX_CONST_STRLEN(" Type")))
 			{
 				while (':' != *data && '\0' != *data && '\n' != *data)
 					data++;
@@ -436,6 +409,7 @@ reparse_type:
 				if (':' == *data)
 				{
 					data++;
+					zbx_free(type);
 					goto reparse_type;
 				}
 			}
@@ -448,32 +422,34 @@ reparse_type:
 		while (' ' == *data)
 			data++;
 
-		if (0 == strcmp(ctx->type_buf, "Opaque"))
+		if (0 == strcmp(type, "Opaque"))
+		{
+			zbx_free(type);
 			goto reparse_type;
+		}
 	}
 
-	if (NULL != ctx->type_buf)
+	if (NULL != type)
 	{
-		if (0 == strcmp(ctx->type_buf, "Hex-STRING"))
+		if (0 == strcmp(type, "Hex-STRING"))
 		{
-			ctx->type = ZBX_SNMP_TYPE_HEX;
+			p->type = ZBX_SNMP_TYPE_HEX;
 		}
-		else if (0 == strcmp(ctx->type_buf, "BITS"))
+		else if (0 == strcmp(type, "BITS"))
 		{
-			ctx->type = ZBX_SNMP_TYPE_BITS;
+			p->type = ZBX_SNMP_TYPE_BITS;
 		}
-		else if (0 == strcmp(ctx->type_buf, "STRING"))
+		else if (0 == strcmp(type, "STRING"))
 		{
-			ctx->type = ZBX_SNMP_TYPE_STRING;
+			p->type = ZBX_SNMP_TYPE_STRING;
 		}
 		else
-			ctx->type = ZBX_SNMP_TYPE_UNDEFINED;
+			p->type = ZBX_SNMP_TYPE_UNDEFINED;
 	}
 	else
-		ctx->type = ZBX_SNMP_TYPE_UNDEFINED;
+		p->type = ZBX_SNMP_TYPE_UNDEFINED;
 
-	len = preproc_snmp_parse_value(data, ctx);
-
+	len = preproc_snmp_parse_value(data, p);
 	data += len;
 eol:
 	if ('\0' == *data)
@@ -485,6 +461,7 @@ eol:
 
 	if ('\n' != *data)
 	{
+		zbx_free(p->value);
 		*error = strdup("invalid text following value");
 		goto out;
 	}
@@ -492,48 +469,42 @@ eol:
 	*line_len = (size_t)(data + 1 - start);
 	ret = 0;
 out:
+	zbx_free(type);
+
+	if (FAIL == ret)
+		zbx_free(p->oid);
+
 	return ret;
 }
 
-static int preproc_snmp_walk_to_pairs(zbx_hashset_t *pairs, const char *data, char **error)
+static int	preproc_snmp_walk_to_pairs(zbx_hashset_t *pairs, const char *data, char **error)
 {
-	zbx_snmp_parse_context_t	ctx = {0};
-	size_t				len;
-	int				ret;
+	size_t			len;
+	zbx_snmp_value_pair_t	p;
 
-	while (FAIL != (ret = preproc_snmp_parse_line(data, &len, &ctx, error)))
+	memset(&p, 0, sizeof(zbx_snmp_value_pair_t));
+
+	while (FAIL != preproc_snmp_parse_line(data, &p, &len, error))
 	{
-		zbx_snmp_value_pair_t	p_copy;
-		int			num_old;
+		if (NULL == p.value)
+			p.value = zbx_strdup(NULL, "NULL");
 
-		p_copy.oid = zbx_strdup(NULL, ctx.oid_buf);
-		p_copy.value = (NULL != ctx.val_buf ? zbx_strdup(NULL, ctx.val_buf) : zbx_strdup(NULL, "NULL"));
-		p_copy.type = ctx.type;
-
-		num_old = pairs->num_data;
-
-		if (NULL == zbx_hashset_insert(pairs, &p_copy, sizeof(zbx_snmp_value_pair_t)))
+		if (NULL == zbx_hashset_insert(pairs, &p, sizeof(zbx_snmp_value_pair_t)))
 		{
-			THIS_SHOULD_NEVER_HAPPEN_MSG("Cannot insert value pair into a hashset, allocation failed");
-		}
-
-		if (num_old == pairs->num_data)
-		{
-			zabbix_log(LOG_LEVEL_TRACE, "duplicate OID detected: %s", p_copy.oid);
-
-			zbx_free(p_copy.oid);
-			zbx_free(p_copy.value);
+			*error = zbx_dsprintf(*error, "duplicate OID detected: %s", p.oid);
+			zbx_free(p.oid);
+			zbx_free(p.value);
+			return FAIL;
 		}
 
 		data += len;
+		memset(&p, 0, sizeof(zbx_snmp_value_pair_t));
 	}
 
-	if (NULL == *error)
-		ret = SUCCEED;
+	if (NULL != *error)
+		return FAIL;
 
-	snmp_parse_context_clear(&ctx);
-
-	return ret;
+	return SUCCEED;
 }
 
 static void	zbx_vector_snmp_walk_to_json_param_clear_ext(zbx_vector_snmp_walk_to_json_param_t *v)
@@ -564,7 +535,7 @@ static int	preproc_parse_value_from_walk_params(const char *params, char **oid_n
 	return SUCCEED;
 }
 
-static int	preproc_snmp_convert_bits_value(const char *in, char **out, int format, char **error)
+static int	preproc_snmp_convert_bits_value(char **value, int format, char **error)
 {
 #define SNMP_UINT_FROM_BITS_MAX_BYTES	(8 * 2)
 #define HEX_CONV(x)			(x > '9' ? x - 'A' + 10 : x - '0')
@@ -572,14 +543,16 @@ static int	preproc_snmp_convert_bits_value(const char *in, char **out, int forma
 	if (ZBX_PREPROC_SNMP_UINT_FROM_BITS == format)
 	{
 		zbx_uint64_t	iout = 0;
+		char		*v;
 		size_t		len;
 
-		zbx_remove_chars((char *)in, " ");
-		len = strlen(in);
+		v = *value;
+		zbx_remove_chars(v, " ");
+		len = strlen(v);
 
 		if (0 != len % 2)
 		{
-			*error = zbx_dsprintf(NULL, "Cannot convert bit value '%s' to unsigned integer", in);
+			*error = zbx_dsprintf(NULL, "Cannot convert bit value '%s' to unsigned integer", *value);
 			return FAIL;
 		}
 
@@ -590,12 +563,13 @@ static int	preproc_snmp_convert_bits_value(const char *in, char **out, int forma
 		{
 			char	b1, b2;
 
-			b1 = (char)toupper(in[i]);
-			b2 = (char)toupper(in[i + 1]);
+			b1 = (char)toupper(v[i]);
+			b2 = (char)toupper(v[i + 1]);
 
 			if (0 == isxdigit((unsigned char)b1) || 0 == isxdigit((unsigned char)b2))
 			{
-				*error = zbx_dsprintf(NULL, "Cannot convert bit value '%s' to unsigned integer", in);
+				*error = zbx_dsprintf(NULL, "Cannot convert bit value '%s' to unsigned integer",
+						*value);
 
 				return FAIL;
 			}
@@ -603,12 +577,7 @@ static int	preproc_snmp_convert_bits_value(const char *in, char **out, int forma
 			iout += (zbx_uint64_t)(HEX_CONV(b1) * 16 + HEX_CONV(b2)) << (i * 4);
 		}
 
-		*out = zbx_dsprintf(*out, ZBX_FS_UI64, iout);
-	}
-	else
-	{
-		if (NULL != in)
-			*out = zbx_strdup(NULL, in);
+		*value = zbx_dsprintf(*value, ZBX_FS_UI64, iout);
 	}
 
 	return SUCCEED;
@@ -616,35 +585,35 @@ static int	preproc_snmp_convert_bits_value(const char *in, char **out, int forma
 #undef SNMP_UINT_FROM_BITS_MAX_BYTES
 }
 
-static int	preproc_snmp_convert_hex_value(const char *in, char **out, int format, char **error)
+static int	preproc_snmp_convert_hex_value(char **value, int format, char **error)
 {
-	char	*n = NULL;
+	char	*out = NULL;
 
 	switch (format)
 	{
 		case ZBX_PREPROC_SNMP_UTF8_FROM_HEX:
-			if (SUCCEED != snmp_hex_to_utf8_dyn(in, &n))
+			if (SUCCEED != snmp_hex_to_utf8_dyn(*value, &out))
 			{
-				*error = zbx_dsprintf(NULL, "Cannot convert hex value '%s' to utf-8 string", in);
+				*error = zbx_dsprintf(NULL, "Cannot convert hex value '%s' to utf-8 string",
+						*value);
 				return FAIL;
 			}
 
-			*out = n;
 			break;
 		case ZBX_PREPROC_SNMP_MAC_FROM_HEX:
-			if (SUCCEED != snmp_hex_to_mac_dyn(in, &n))
+			if (SUCCEED != snmp_hex_to_mac_dyn(*value, &out))
 			{
-				*error = zbx_dsprintf(NULL, "Cannot convert hex value '%s' to mac address", in);
+				*error = zbx_dsprintf(NULL, "Cannot convert hex value '%s' to mac address",
+						*value);
 				return FAIL;
 			}
-
-			*out = n;
 			break;
 		default:
-			if (NULL != in)
-				*out = zbx_strdup(NULL, in);
-			break;
+			return SUCCEED;
 	}
+
+	zbx_free(*value);
+	*value = out;
 
 	return SUCCEED;
 }
@@ -653,8 +622,9 @@ static int	preproc_snmp_convert_hex_value(const char *in, char **out, int format
  *                                                                            *
  * Purpose: format SNMP value according to its type and specified format      *
  *                                                                            *
- * Parameters: in     - [IN] the value to convert                             *
- *             out    - [OUT] the output value, allocated by function         *
+ * Parameters: value  - [IN/OUT] the value to convert. If conversion succeeds *
+ *                               the old value is freed and a new one is      *
+ *                               allocated                                    *
  *             type   - [IN] the value type returned by SNMP                  *
  *             format - [IN] the value format specified by configuration      *
  *             error  - [OUT] the error message                               *
@@ -663,30 +633,30 @@ static int	preproc_snmp_convert_hex_value(const char *in, char **out, int format
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	preproc_snmp_convert_value(const char *in, char **out, zbx_snmp_type_t type, int format, char **error)
+static int	preproc_snmp_convert_value(char **value, zbx_snmp_type_t type, int format, char **error)
 {
-	if (ZBX_SNMP_TYPE_HEX == type)
-		return preproc_snmp_convert_hex_value(in, out, format, error);
-
-	if (ZBX_SNMP_TYPE_BITS == type)
-		return preproc_snmp_convert_bits_value(in, out, format, error);
-
-	if (NULL != in)
-		*out = zbx_strdup(NULL, in);
-
-	return SUCCEED;
+	switch (type)
+	{
+		case ZBX_SNMP_TYPE_HEX:
+			return preproc_snmp_convert_hex_value(value, format, error);
+		case ZBX_SNMP_TYPE_BITS:
+			return preproc_snmp_convert_bits_value(value, format, error);
+		case ZBX_SNMP_TYPE_UNDEFINED:
+		default:
+			return SUCCEED;
+	}
 }
 
 static int	preproc_snmp_value_from_walk(const char *data, const char *params, char **output, char **error)
 {
-	int				ret = FAIL;
-	size_t				len, offset;
-	zbx_snmp_parse_context_t	ctx = {0};
-	char				*oid_needle = NULL;
-	int				format_flag = 0;
+	int			ret = FAIL;
+	size_t			len, offset;
+	zbx_snmp_value_pair_t	p;
+	char			*oid_needle = NULL;
+	int			format_flag = 0;
 #ifdef HAVE_NETSNMP
-	char				*oid_tr_tmp = NULL;
-	const char			*oid_tr;
+	char			*oid_tr_tmp = NULL;
+	const char		*oid_tr;
 #endif
 	if (FAIL == preproc_parse_value_from_walk_params(params, &oid_needle, &format_flag))
 	{
@@ -704,36 +674,38 @@ static int	preproc_snmp_value_from_walk(const char *data, const char *params, ch
 #else
 	offset = ('.' == oid_needle[0] ? 0 : 1);
 #endif
+	memset(&p, 0, sizeof(zbx_snmp_value_pair_t));
 
-	while (FAIL != preproc_snmp_parse_line(data, &len, &ctx, error))
+	while (FAIL != preproc_snmp_parse_line(data, &p, &len, error))
 	{
 #ifdef HAVE_NETSNMP
-		if (0 == strcmp(oid_tr, ctx.oid_buf + offset))
+		if (0 == strcmp(oid_tr, p.oid + offset))
 #else
-		if (0 == strcmp(oid_needle, ctx.oid_buf + offset))
+		if (0 == strcmp(oid_needle, p.oid + offset))
 #endif
 		{
-			if (NULL == ctx.val_buf)
+
+			if (SUCCEED != preproc_snmp_convert_value(&p.value, p.type, format_flag, error))
 			{
-				*output = zbx_strdup(NULL, "NULL");
-				ret = SUCCEED;
+				zbx_free(p.oid);
+				zbx_free(p.value);
 				goto out;
 			}
 
-			if (SUCCEED != preproc_snmp_convert_value(ctx.val_buf, output, ctx.type, format_flag, error))
-				goto out;
-
+			zbx_free(p.oid);
+			*output = (NULL != p.value ? p.value : zbx_strdup(NULL, "NULL"));
 			ret = SUCCEED;
 			goto out;
 		}
 
 		data += len;
+		zbx_free(p.oid);
+		zbx_free(p.value);
 	}
 
 	if (NULL == *error)
 		*error = zbx_strdup(NULL, "no data was found");
 out:
-	snmp_parse_context_clear(&ctx);
 	zbx_free(oid_needle);
 #ifdef HAVE_NETSNMP
 	zbx_free(oid_tr_tmp);
@@ -780,11 +752,13 @@ static int	snmp_value_from_cached_walk(zbx_snmp_value_cache_t *cache, const char
 		goto out;
 	}
 
-	if (SUCCEED != preproc_snmp_convert_value(pair_cached->value, output, pair_cached->type, format_flag, error))
-		goto out;
+	*output = zbx_strdup(NULL, pair_cached->value);
 
-	if (NULL == *output)
-		*output = zbx_strdup(NULL, pair_cached->value);
+	if (SUCCEED != preproc_snmp_convert_value(output, pair_cached->type, format_flag, error))
+	{
+		zbx_free(*output);
+		goto out;
+	}
 
 	ret = SUCCEED;
 out:
@@ -841,7 +815,7 @@ static void	snmp_walk_serialize_json(zbx_hashset_t *grouped_prefixes, char **res
 
 		for (int k = 0; k < outobj->values.values_num; k++)
 		{
-			zbx_snmp_value_pair_t	*vv = &outobj->values.values[k];
+			zbx_snmp_value_pair_t	*vv = outobj->values.values[k];
 
 			zbx_json_addstring(&json, vv->oid, vv->value, ZBX_JSON_TYPE_STRING);
 		}
@@ -918,7 +892,7 @@ int	item_preproc_snmp_walk_to_value(zbx_pp_cache_t *cache, zbx_variant_t *value,
 
 int	item_preproc_snmp_get_to_value(zbx_variant_t *value, const char *params, char **errmsg)
 {
-	char	*err = NULL, *output = NULL;
+	char	*err = NULL;
 	int	ret = FAIL, format;
 
 	if (FAIL == item_preproc_convert_value(value, ZBX_VARIANT_STR, errmsg))
@@ -931,10 +905,10 @@ int	item_preproc_snmp_get_to_value(zbx_variant_t *value, const char *params, cha
 	{
 		case ZBX_PREPROC_SNMP_UTF8_FROM_HEX:
 		case ZBX_PREPROC_SNMP_MAC_FROM_HEX:
-			ret = preproc_snmp_convert_hex_value(value->data.str, &output, format, &err);
+			ret = preproc_snmp_convert_hex_value(&value->data.str, format, &err);
 			break;
 		case ZBX_PREPROC_SNMP_UINT_FROM_BITS:
-			ret = preproc_snmp_convert_bits_value(value->data.str, &output, format, &err);
+			ret = preproc_snmp_convert_bits_value(&value->data.str, format, &err);
 			break;
 		default:
 			*errmsg = zbx_dsprintf(*errmsg, "unknown parameter '%s'", params);
@@ -945,14 +919,10 @@ int	item_preproc_snmp_get_to_value(zbx_variant_t *value, const char *params, cha
 	{
 		*errmsg = zbx_dsprintf(*errmsg, "cannot extract value: %s", err);
 		zbx_free(err);
-	}
-	else
-	{
-		zbx_free(value->data.str);
-		value->data.str = output;
+		return FAIL;
 	}
 
-	return ret;
+	return SUCCEED;
 }
 
 int	item_preproc_snmp_walk_to_json(zbx_variant_t *value, const char *params, char **errmsg)
@@ -962,7 +932,7 @@ int	item_preproc_snmp_walk_to_json(zbx_variant_t *value, const char *params, cha
 	zbx_hashset_t				grouped_prefixes;
 	size_t					len;
 	zbx_vector_snmp_walk_to_json_param_t	parsed_params;
-	zbx_snmp_parse_context_t		ctx = {0};
+	zbx_snmp_value_pair_t			p;
 
 	if (FAIL == item_preproc_convert_value(value, ZBX_VARIANT_STR, errmsg))
 		return FAIL;
@@ -972,6 +942,7 @@ int	item_preproc_snmp_walk_to_json(zbx_variant_t *value, const char *params, cha
 	zbx_hashset_create_ext(&grouped_prefixes, 100, snmp_walk_json_output_obj_hash_func,
 			snmp_walk_json_output_obj_compare_func, snmp_walk_json_output_obj_clear_wrapper,
 			ZBX_DEFAULT_MEM_MALLOC_FUNC, ZBX_DEFAULT_MEM_REALLOC_FUNC, ZBX_DEFAULT_MEM_FREE_FUNC);
+
 
 	if ('\0' == *(data = value->data.str))
 	{
@@ -986,9 +957,9 @@ int	item_preproc_snmp_walk_to_json(zbx_variant_t *value, const char *params, cha
 		goto out;
 	}
 
-	data = value->data.str;
+	memset(&p, 0, sizeof(zbx_snmp_value_pair_t));
 
-	while (FAIL != preproc_snmp_parse_line(data, &len, &ctx, errmsg))
+	while (FAIL != preproc_snmp_parse_line(data, &p, &len, errmsg))
 	{
 		zbx_snmp_walk_to_json_param_t	param_field;
 		size_t				prefix_len;
@@ -996,7 +967,7 @@ int	item_preproc_snmp_walk_to_json(zbx_variant_t *value, const char *params, cha
 		for (int i = 0; i < parsed_params.values_num; i++)
 		{
 			zbx_snmp_walk_json_output_obj_t	*oobj_cached, oobj_local;
-			zbx_snmp_value_pair_t		output_value = {0};
+			zbx_snmp_value_pair_t		*output_value;
 
 			param_field = parsed_params.values[i];
 			prefix_len = strlen(param_field.oid_prefix);
@@ -1009,58 +980,62 @@ int	item_preproc_snmp_walk_to_json(zbx_variant_t *value, const char *params, cha
 
 			if ('.' != param_field.oid_prefix[0])
 			{
-				if (0 != strncmp(param_field.oid_prefix, ctx.oid_buf + 1, prefix_len))
+				if (0 != strncmp(param_field.oid_prefix, p.oid + 1, prefix_len))
 					continue;
 
 				prefix_len++;
 			}
-			else if (0 != strncmp(param_field.oid_prefix, ctx.oid_buf, prefix_len))
+			else if (0 != strncmp(param_field.oid_prefix, p.oid, prefix_len))
 				continue;
 
-			if ('.' != ctx.oid_buf[prefix_len])
+			if ('.' != p.oid[prefix_len])
 				continue;
 
-			if (SUCCEED != preproc_snmp_convert_value(ctx.val_buf, &output_value.value, ctx.type,
-					param_field.format_flag, errmsg))
+			if (SUCCEED != preproc_snmp_convert_value(&p.value, p.type, param_field.format_flag, errmsg))
 			{
+				zbx_free(p.oid);
+				zbx_free(p.value);
 				ret = FAIL;
 				goto out;
 			}
 
-			output_value.oid = param_field.field_name;
-
-			oobj_local.key = prefix_len + ctx.oid_buf + 1;
+			oobj_local.key = zbx_strdup(NULL, prefix_len + p.oid + 1);
 			zbx_rtrim(oobj_local.key, " ");
+
+			output_value = (zbx_snmp_value_pair_t *)zbx_malloc(NULL,
+					sizeof(zbx_snmp_value_pair_t));
+
+			output_value->oid = zbx_strdup(NULL, param_field.field_name);
+			output_value->value = NULL == p.value ? NULL : zbx_strdup(NULL, p.value);
 
 			if (NULL == (oobj_cached = zbx_hashset_search(&grouped_prefixes, &oobj_local)))
 			{
 				zbx_vector_snmp_value_pair_create(&oobj_local.values);
-
-				output_value.oid = zbx_strdup(NULL, param_field.field_name);
 				zbx_vector_snmp_value_pair_append(&oobj_local.values, output_value);
-
-				oobj_local.key = zbx_strdup(NULL, prefix_len + ctx.oid_buf + 1);
 				zbx_hashset_insert(&grouped_prefixes, &oobj_local, sizeof(oobj_local));
 			}
 			else
 			{
+				zbx_free(oobj_local.key);
+
 				for (int j = 0; j < oobj_cached->values.values_num; j++)
 				{
-					zbx_snmp_value_pair_t *vp = &oobj_cached->values.values[j];
+					zbx_snmp_value_pair_t *vp = oobj_cached->values.values[j];
 
-					if (0 == strcmp(vp->oid, output_value.oid))
+					if (0 == strcmp(vp->oid, output_value->oid))
 					{
-						zbx_free(output_value.value);
+						snmp_value_pair_free(output_value);
 						goto skip;
 					}
 				}
 
-				output_value.oid = zbx_strdup(NULL, param_field.field_name);
 				zbx_vector_snmp_value_pair_append(&oobj_cached->values, output_value);
 			}
 		}
 skip:
 		data += len;
+		zbx_free(p.oid);
+		zbx_free(p.value);
 	}
 
 	if (NULL != *errmsg)
@@ -1083,8 +1058,6 @@ out:
 	zbx_vector_snmp_walk_to_json_param_destroy(&parsed_params);
 	zbx_hashset_destroy(&grouped_prefixes);
 
-	snmp_parse_context_clear(&ctx);
-
 	if (SUCCEED == ret)
 	{
 		zbx_variant_clear(value);
@@ -1093,3 +1066,55 @@ out:
 
 	return ret;
 }
+
+#ifdef HAVE_NETSNMP
+/* This function has to be moved to separate SNMP library when such refactoring will be done in future */
+static void	zbx_init_snmp(void)
+{
+	sigset_t	mask, orig_mask;
+
+	if (1 == zbx_snmp_init_done)
+		return;
+
+	sigemptyset(&mask);
+	sigaddset(&mask, SIGTERM);
+	sigaddset(&mask, SIGUSR2);
+	sigaddset(&mask, SIGHUP);
+	sigaddset(&mask, SIGQUIT);
+	zbx_sigmask(SIG_BLOCK, &mask, &orig_mask);
+
+	netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DISABLE_PERSISTENT_LOAD, 1);
+	netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DISABLE_PERSISTENT_SAVE, 1);
+
+	init_snmp(preproc_get_progname_cb()());
+
+	netsnmp_init_mib();
+	zbx_snmp_init_done = 1;
+
+	zbx_sigmask(SIG_SETMASK, &orig_mask, NULL);
+}
+
+void	preproc_init_snmp(void)
+{
+	zbx_init_snmp();
+	netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_PRINT_NUMERIC_OIDS, 1);
+	netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT, NETSNMP_OID_OUTPUT_NUMERIC);
+}
+
+void	preproc_shutdown_snmp(void)
+{
+	sigset_t	mask, orig_mask;
+
+	sigemptyset(&mask);
+	sigaddset(&mask, SIGTERM);
+	sigaddset(&mask, SIGUSR2);
+	sigaddset(&mask, SIGHUP);
+	sigaddset(&mask, SIGQUIT);
+	zbx_sigmask(SIG_BLOCK, &mask, &orig_mask);
+
+	snmp_shutdown(preproc_get_progname_cb()());
+	zbx_snmp_init_done = 0;
+
+	zbx_sigmask(SIG_SETMASK, &orig_mask, NULL);
+}
+#endif

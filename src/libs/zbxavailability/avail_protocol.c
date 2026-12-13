@@ -15,7 +15,6 @@
 #include "zbxserialize.h"
 #include "zbxavailability.h"
 #include "zbxjson.h"
-#include "zbxalgo.h"
 
 void	zbx_availability_serialize_interface(unsigned char **data, size_t *data_alloc, size_t *data_offset,
 		const zbx_interface_availability_t *interface_availability)
@@ -31,10 +30,7 @@ void	zbx_availability_serialize_interface(unsigned char **data, size_t *data_all
 	zbx_serialize_prepare_str_len(data_len, interface_availability->agent.error, error_len);
 
 	if (NULL == *data)
-	{
-		*data_alloc = MAX(1024, data_len);
-		*data = (unsigned char *)zbx_calloc(NULL, *data_alloc, 1);
-	}
+		*data = (unsigned char *)zbx_calloc(NULL, (*data_alloc = MAX(1024, data_len)), 1);
 
 	while (data_len > *data_alloc - *data_offset)
 	{

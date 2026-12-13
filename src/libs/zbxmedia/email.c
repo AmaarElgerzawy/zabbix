@@ -19,11 +19,8 @@
 #include "zbxcrypto.h"
 #include "zbxalgo.h"
 #include "zbxtime.h"
-
-#ifdef HAVE_LIBCURL
-#	include "zbxcurl.h"
-#	include "zbxip.h"
-#endif
+#include "zbxcurl.h"
+#include "zbxip.h"
 
 /* number of characters per line when wrapping Base64 data in Email */
 #define ZBX_EMAIL_B64_MAXLINE			76
@@ -286,8 +283,7 @@ static char	*email_encode_part(const char *data, size_t data_size)
 }
 
 static char	*smtp_prepare_payload(zbx_vector_mailaddr_ptr_t *from_mails, zbx_vector_mailaddr_ptr_t *to_mails,
-		const char *messageid, const char *inreplyto, const char *mailsubject, const char *mailbody,
-		unsigned char message_format)
+		const char *inreplyto, const char *mailsubject, const char *mailbody, unsigned char message_format)
 {
 	char		*tmp = NULL, *base64 = NULL;
 	char		*localsubject = NULL, *localbody = NULL, *from = NULL, *to = NULL;
@@ -360,21 +356,11 @@ static char	*smtp_prepare_payload(zbx_vector_mailaddr_ptr_t *from_mails, zbx_vec
 	zbx_snprintf_alloc(&tmp, &tmp_alloc, &tmp_offset,
 			"From: %s\r\n"
 			"To: %s\r\n"
-			"Message-ID: %s\r\n",
-			from, to, messageid);
-
-	if (NULL != inreplyto)
-	{
-		zbx_snprintf_alloc(&tmp, &tmp_alloc, &tmp_offset,
-				"In-Reply-To: %s\r\n",
-				inreplyto);
-	}
-
-	zbx_snprintf_alloc(&tmp, &tmp_alloc, &tmp_offset,
+			"In-Reply-To: %s\r\n"
 			"Date: %s\r\n"
 			"Subject: %s\r\n"
 			"MIME-Version: 1.0\r\n",
-			str_time, localsubject);
+			from, to, inreplyto, str_time, localsubject);
 
 	if (ZBX_MEDIA_MESSAGE_FORMAT_MULTI == message_format)
 	{
@@ -538,9 +524,9 @@ static const char	*socket_error(zbx_socket_t *s, int socket_errno)
 }
 
 static int	send_email_plain(const char *smtp_server, unsigned short smtp_port, const char *smtp_helo,
-		zbx_vector_mailaddr_ptr_t *from_mails, zbx_vector_mailaddr_ptr_t *to_mails, const char *messageid,
-		const char *inreplyto, const char *mailsubject, const char *mailbody, unsigned char message_format,
-		int timeout, const char *config_source_ip, char **error)
+		zbx_vector_mailaddr_ptr_t *from_mails, zbx_vector_mailaddr_ptr_t *to_mails, const char *inreplyto,
+		const char *mailsubject, const char *mailbody, unsigned char message_format, int timeout,
+		const char *config_source_ip, char **error)
 {
 #define OK_220	"220"
 #define OK_251	"251"
@@ -553,7 +539,7 @@ static int	send_email_plain(const char *smtp_server, unsigned short smtp_port, c
 
 	/* connect to and receive an initial greeting from SMTP server */
 	if (FAIL == zbx_tcp_connect(&s, config_source_ip, smtp_server, smtp_port, timeout, ZBX_TCP_SEC_UNENCRYPTED,
-			NULL, NULL, ZBX_DNS_FAILOVER_ENABLED))
+			NULL, NULL))
 	{
 		*error = zbx_dsprintf(*error, "cannot connect to SMTP server \"%s\": %s",
 				smtp_server, zbx_socket_strerror());
@@ -660,7 +646,7 @@ static int	send_email_plain(const char *smtp_server, unsigned short smtp_port, c
 		goto close;
 	}
 
-	cmdp = smtp_prepare_payload(from_mails, to_mails, messageid, inreplyto, mailsubject, mailbody, message_format);
+	cmdp = smtp_prepare_payload(from_mails, to_mails, inreplyto, mailsubject, mailbody, message_format);
 	err = zbx_tcp_send_raw(&s, cmdp);
 	zbx_free(cmdp);
 
@@ -716,36 +702,16 @@ out:
 #undef OK_354
 }
 
-#ifdef HAVE_LIBCURL
-static void	handle_curl_error(CURLcode err, unsigned char auth_type, const char *errbuf, char **error)
-{
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s(): err:%u", __func__, err);
-
-	if (CURLE_LOGIN_DENIED == err && SMTP_AUTHENTICATION_OAUTH == auth_type)
-	{
-		*error = zbx_dsprintf(*error, "%s (possible manual token revocation). "
-				"Please reauthorize from frontend.", curl_easy_strerror(err));
-	}
-	else
-	{
-		*error = zbx_dsprintf(*error, "%s%s%s", curl_easy_strerror(err), ('\0' != *errbuf ? ": " : ""),
-				errbuf);
-	}
-
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s(): error:%s", __func__, *error);
-}
-#endif
-
 /* SMTP security options */
 #define SMTP_SECURITY_NONE	0
 #define SMTP_SECURITY_STARTTLS	1
 #define SMTP_SECURITY_SSL	2
 
 static int	send_email_curl(const char *smtp_server, unsigned short smtp_port, const char *smtp_helo,
-		zbx_vector_mailaddr_ptr_t *from_mails, zbx_vector_mailaddr_ptr_t *to_mails, const char *messageid,
-		const char *inreplyto, const char *mailsubject, const char *mailbody, unsigned char smtp_security,
-		unsigned char smtp_verify_peer, unsigned char smtp_verify_host, unsigned char smtp_authentication,
-		const char *smtp_username, const char *smtp_password, unsigned char message_format, int timeout,
+		zbx_vector_mailaddr_ptr_t *from_mails, zbx_vector_mailaddr_ptr_t *to_mails, const char *inreplyto,
+		const char *mailsubject, const char *mailbody, unsigned char smtp_security, unsigned char
+		smtp_verify_peer, unsigned char smtp_verify_host, unsigned char smtp_authentication,
+		const char *username, const char *password, unsigned char message_format, int timeout,
 		const char *config_source_ip, const char *config_ssl_ca_location, char **error)
 {
 #ifdef HAVE_LIBCURL
@@ -845,10 +811,10 @@ static int	send_email_curl(const char *smtp_server, unsigned short smtp_port, co
 		}
 	}
 
-	if (SMTP_AUTHENTICATION_PASSWORD == smtp_authentication)
+	if (SMTP_AUTHENTICATION_NORMAL_PASSWORD == smtp_authentication)
 	{
-		if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_USERNAME, smtp_username)) ||
-				CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_PASSWORD, smtp_password)))
+		if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_USERNAME, username)) ||
+				CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_PASSWORD, password)))
 		{
 			goto error;
 		}
@@ -859,20 +825,6 @@ static int	send_email_curl(const char *smtp_server, unsigned short smtp_port, co
 		/*   - versions 7.20.0 to 7.30.0 do not support specifying login options                            */
 		/*   - versions 7.31.0 to 7.33.0 support login options in CURLOPT_USERPWD                           */
 		/*   - versions 7.34.0 and above support explicit CURLOPT_LOGIN_OPTIONS                             */
-	}
-	else if (SMTP_AUTHENTICATION_OAUTH == smtp_authentication)
-	{
-		/* OAuth 2.0 Bearer added in curl 7.33.0 */
-		if (SUCCEED != zbx_curl_has_oauth2_bearer(error))
-			goto clean;
-
-		if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_XOAUTH2_BEARER, smtp_password)))
-			goto error;
-
-		/* Note: For IMAP, LDAP, POP3 and SMTP, the username used to generate the Bearer Token should be */
-		/* supplied via the CURLOPT_USERNAME option.                                                     */
-		if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_USERNAME, smtp_username)))
-			goto error;
 	}
 
 	if (0 >= from_mails->values_num)
@@ -893,7 +845,7 @@ static int	send_email_curl(const char *smtp_server, unsigned short smtp_port, co
 	if (CURLE_OK != (err = curl_easy_setopt(easyhandle, CURLOPT_MAIL_RCPT, recipients)))
 		goto error;
 
-	payload_status.payload = smtp_prepare_payload(from_mails, to_mails, messageid, inreplyto, mailsubject, mailbody,
+	payload_status.payload = smtp_prepare_payload(from_mails, to_mails, inreplyto, mailsubject, mailbody,
 			message_format);
 	payload_status.payload_len = strlen(payload_status.payload);
 
@@ -923,13 +875,15 @@ static int	send_email_curl(const char *smtp_server, unsigned short smtp_port, co
 
 	if (CURLE_OK != (err = curl_easy_perform(easyhandle)))
 	{
-		goto error;
+		*error = zbx_dsprintf(*error, "%s%s%s", curl_easy_strerror(err), ('\0' != *errbuf ? ": " : ""),
+				errbuf);
+		goto clean;
 	}
 
 	ret = SUCCEED;
 	goto clean;
 error:
-	handle_curl_error(err, smtp_authentication, errbuf, error);
+	*error = zbx_strdup(*error, curl_easy_strerror(err));
 clean:
 	zbx_free(payload_status.payload);
 
@@ -943,7 +897,6 @@ out:
 	ZBX_UNUSED(smtp_helo);
 	ZBX_UNUSED(from_mails);
 	ZBX_UNUSED(to_mails);
-	ZBX_UNUSED(messageid);
 	ZBX_UNUSED(inreplyto);
 	ZBX_UNUSED(mailsubject);
 	ZBX_UNUSED(mailbody);
@@ -951,15 +904,14 @@ out:
 	ZBX_UNUSED(smtp_verify_peer);
 	ZBX_UNUSED(smtp_verify_host);
 	ZBX_UNUSED(smtp_authentication);
-	ZBX_UNUSED(smtp_username);
-	ZBX_UNUSED(smtp_password);
+	ZBX_UNUSED(username);
+	ZBX_UNUSED(password);
 	ZBX_UNUSED(message_format);
 	ZBX_UNUSED(timeout);
 	ZBX_UNUSED(config_source_ip);
 	ZBX_UNUSED(config_ssl_ca_location);
 
-	*error = zbx_strdup(*error, "Zabbix server was compiled without cURL library required for OAuth, SMTP"
-			" authentication");
+	*error = zbx_strdup(*error, "Zabbix server was compiled without cURL library required for SMTP authentication");
 
 	return FAIL;
 #endif
@@ -980,10 +932,10 @@ static void	zbx_mailaddr_free(zbx_mailaddr_t *mailaddr)
 }
 
 int	send_email(const char *smtp_server, unsigned short smtp_port, const char *smtp_helo, const char *smtp_email,
-		const char *mailto, const char *messageid, const char *inreplyto, const char *mailsubject,
-		const char *mailbody, unsigned char smtp_security, unsigned char smtp_verify_peer,
-		unsigned char smtp_verify_host, unsigned char smtp_authentication, const char *smtp_username,
-		const char *smtp_password, unsigned char message_format, int timeout, const char *config_source_ip,
+		const char *mailto, const char *inreplyto, const char *mailsubject, const char *mailbody,
+		unsigned char smtp_security, unsigned char smtp_verify_peer, unsigned char smtp_verify_host,
+		unsigned char smtp_authentication, const char *username, const char *password,
+		unsigned char message_format, int timeout, const char *config_source_ip,
 		const char *config_ssl_ca_location, char **error)
 {
 	int				ret = FAIL;
@@ -1005,15 +957,15 @@ int	send_email(const char *smtp_server, unsigned short smtp_port, const char *sm
 	/* choose appropriate method for sending the email */
 	if (SMTP_SECURITY_NONE == smtp_security && SMTP_AUTHENTICATION_NONE == smtp_authentication)
 	{
-		ret = send_email_plain(smtp_server, smtp_port, smtp_helo, &from_mails, &to_mails, messageid, inreplyto,
+		ret = send_email_plain(smtp_server, smtp_port, smtp_helo, &from_mails, &to_mails, inreplyto,
 				mailsubject, mailbody, message_format, timeout, config_source_ip, error);
 	}
 	else
 	{
-		ret = send_email_curl(smtp_server, smtp_port, smtp_helo, &from_mails, &to_mails, messageid, inreplyto,
-				mailsubject, mailbody, smtp_security, smtp_verify_peer, smtp_verify_host,
-				smtp_authentication, smtp_username, smtp_password, message_format, timeout,
-				config_source_ip, config_ssl_ca_location, error);
+		ret = send_email_curl(smtp_server, smtp_port, smtp_helo, &from_mails, &to_mails, inreplyto, mailsubject,
+				mailbody, smtp_security, smtp_verify_peer, smtp_verify_host, smtp_authentication,
+				username, password, message_format, timeout, config_source_ip, config_ssl_ca_location,
+				error);
 	}
 
 clean:

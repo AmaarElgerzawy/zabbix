@@ -3,20 +3,17 @@
 DIST_SUBDIRS = \
 	zbxalgo \
 	zbxalerter \
-	zbxapm_client \
 	zbxasyncpoller \
 	zbxasynchttppoller \
 	zbxaudit \
 	zbxautoreg \
 	zbxavailability \
 	zbxbincommon \
-	zbxcep_client \
 	zbxconnector \
 	zbxcommon \
 	zbxcomms \
 	zbxcommshigh \
 	zbxcompress \
-	zbxcalc \
 	zbxcfg \
 	zbxcrypto \
 	zbxcurl \
@@ -45,7 +42,6 @@ DIST_SUBDIRS = \
 	zbxhistory \
 	zbxhttp \
 	zbxhttppoller \
-	zbxtelemetry \
 	zbxicmpping \
 	zbxinterface \
 	zbxip \
@@ -57,7 +53,6 @@ DIST_SUBDIRS = \
 	zbxmedia \
 	zbxmodules \
 	zbxmutexs \
-	zbxmw \
 	zbxnix \
 	zbxnum \
 	zbxodbc \
@@ -75,12 +70,10 @@ DIST_SUBDIRS = \
 	zbxscripts \
 	zbxself \
 	zbxserialize \
+	zbxexpression \
 	zbxservice \
 	zbxshmem \
-	zbxsnmp \
 	zbxsnmptrapper \
-	zbxsupervisor \
-	zbxsupervisor_client \
 	zbxsysinfo \
 	zbxstats \
 	zbxstr \
@@ -96,15 +89,11 @@ DIST_SUBDIRS = \
 	zbxversion \
 	zbxvmware \
 	zbxprof \
-	zbxxml \
-	zbxresolver
+	zbxxml
 
 if SERVER
 SERVER_SUBDIRS = \
-	zbxalerter \
-	zbxapm_client \
 	zbxasynchttppoller \
-	zbxasyncpoller \
 	zbxaudit \
 	zbxautoreg \
 	zbxavailability \
@@ -114,7 +103,6 @@ SERVER_SUBDIRS = \
 	zbxdb \
 	zbxdiscovery \
 	zbxdiscoverer \
-	zbxcep_client \
 	zbxcacheconfig \
 	zbxcachehistory \
 	zbxcachevalue \
@@ -133,14 +121,11 @@ SERVER_SUBDIRS = \
 	zbxhistory \
 	zbxhttp \
 	zbxhttppoller \
-	zbxtelemetry \
 	zbxicmpping \
 	zbxinterface \
 	zbxip \
-	zbxipcservice \
 	zbxkvs \
 	zbxmedia \
-	zbxmw \
 	zbxnum \
 	zbxodbc \
 	zbxparam \
@@ -155,12 +140,10 @@ SERVER_SUBDIRS = \
 	zbxscripts \
 	zbxself \
 	zbxserialize \
+	zbxexpression \
 	zbxservice \
 	zbxshmem \
-	zbxsnmp \
 	zbxsnmptrapper \
-	zbxsupervisor \
-	zbxsupervisor_client \
 	zbxstats \
 	zbxstr \
 	zbxtagfilter \
@@ -173,24 +156,17 @@ SERVER_SUBDIRS = \
 	zbxvault \
 	zbxversion \
 	zbxvmware \
-	zbxxml \
-	zbxcrypto \
-	zbxexec \
-	zbxthreads
+	zbxxml
 if HAVE_IPMI
 SERVER_SUBDIRS += zbxipmi
 endif
 else
 if PROXY
 PROXY_SUBDIRS = \
-	zbxapm_client \
-	zbxasyncpoller \
-	zbxasynchttppoller \
 	zbxaudit \
 	zbxautoreg \
 	zbxavailability \
 	zbxbincommon \
-	zbxcep_client \
 	zbxconnector \
 	zbxcompress \
 	zbxdb \
@@ -213,13 +189,10 @@ PROXY_SUBDIRS = \
 	zbxhistory \
 	zbxhttp \
 	zbxhttppoller \
-	zbxtelemetry \
 	zbxicmpping \
 	zbxinterface \
 	zbxip \
-	zbxipcservice \
 	zbxkvs \
-	zbxmw \
 	zbxnum \
 	zbxodbc \
 	zbxparam \
@@ -233,12 +206,10 @@ PROXY_SUBDIRS = \
 	zbxrtc \
 	zbxself \
 	zbxserialize \
+	zbxexpression \
 	zbxscripts \
 	zbxshmem \
-	zbxsnmp \
 	zbxsnmptrapper \
-	zbxsupervisor \
-	zbxsupervisor_client \
 	zbxstats \
 	zbxstr \
 	zbxtagfilter \
@@ -251,40 +222,39 @@ PROXY_SUBDIRS = \
 	zbxvault \
 	zbxversion \
 	zbxvmware \
-	zbxxml \
-	zbxcrypto \
-	zbxexec \
-	zbxthreads
+	zbxxml
 if HAVE_IPMI
 PROXY_SUBDIRS += zbxipmi
 endif
 endif
 endif
 
-if AGENT
-AGENT_SUBDIRS = \
-	zbxcrypto \
-	zbxexec \
-	zbxthreads
-endif
-
 SUBDIRS = \
 	zbxalgo \
+	zbxalerter \
+	zbxasyncpoller \
+	zbxasynchttppoller \
 	zbxbincommon \
 	zbxcommon \
 	zbxcomms \
 	zbxcommshigh \
 	zbxcompress \
-	zbxcalc \
 	zbxcfg \
+	zbxcrypto \
 	zbxcurl \
+	zbxdbschema \
+	zbxdiscovery \
+	zbxescalations \
+	zbxexec \
 	zbxexpr \
 	zbxfile \
 	zbxgetopt \
 	zbxhash \
 	zbxhttp \
+	zbxhttppoller \
 	zbxinterface \
 	zbxip \
+	zbxipcservice \
 	zbxjson \
 	zbxlog \
 	zbxmodules \
@@ -292,16 +262,21 @@ SUBDIRS = \
 	zbxprof \
 	zbxnix \
 	zbxnum \
+	zbxodbc \
 	zbxparam \
+	zbxpinger \
 	zbxregexp \
+	zbxscripts \
 	zbxsysinfo \
 	zbxstr \
+	zbxthreads \
 	zbxtime \
 	zbxvariant \
+	zbxtrapper \
 	zbxversion \
+	zbxvmware \
 	zbxxml \
 	zbxagentget \
-	zbxresolver \
 	$(PROXY_SUBDIRS) \
 	$(SERVER_SUBDIRS) \
 	$(AGENT_SUBDIRS)

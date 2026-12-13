@@ -24,6 +24,7 @@ if ($data['uncheck']) {
 }
 
 $this->includeJsFile('administration.user.token.list.js.php');
+$this->addJsFile('class.calendar.js');
 
 $filter = (new CFilter())
 	->setResetUrl((new CUrl('zabbix.php'))->setArgument('action', 'user.token.list'))
@@ -35,6 +36,7 @@ $filter = (new CFilter())
 			->addRow(_('Name'),
 				(new CTextBox('filter_name', $data['filter']['name']))
 					->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH)
+					->setAttribute('autofocus', 'autofocus')
 			)
 			->addRow(_('Expires in less than'), [
 				(new CCheckBox('filter_expires_state'))
@@ -42,7 +44,7 @@ $filter = (new CFilter())
 					->setId('filter-expires-state')
 					->onClick('view.expiresDaysHandler()'),
 				(new CDiv())->addClass(ZBX_STYLE_FORM_INPUT_MARGIN),
-				(new CNumericBox('filter_expires_days', $data['filter']['expires_days'], 3, false, false, false))
+				(new CNumericBox('filter_expires_days', $data['filter']['expires_days'], 3, false, false))
 					->setId('filter-expires-days')
 					->setEnabled($data['filter']['expires_state'])
 					->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH),
@@ -109,14 +111,9 @@ $token_table = (new CTableInfo())
 $csrf_token = CCsrfTokenHelper::get('token');
 
 foreach ($data['tokens'] as $token) {
-	$token_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', 'token.edit')
-		->setArgument('tokenid', $token['tokenid'])
-		->setArgument('admin_mode', 0)
-		->getUrl();
-
-	$name = new CLink($token['name'], $token_url);
+	$name = (new CLink($token['name'], 'javascript:void(0)'))
+		->addClass('js-edit-token')
+		->setAttribute('data-tokenid', $token['tokenid']);
 
 	$token_table->addRow([
 		new CCheckBox('tokenids['.$token['tokenid'].']', $token['tokenid']),

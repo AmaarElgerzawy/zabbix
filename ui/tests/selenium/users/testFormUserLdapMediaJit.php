@@ -71,55 +71,55 @@ class testFormUserLdapMediaJit extends CWebTest {
 		$provisioned_media = [
 			[
 				'name' => self::MEDIA_MAPPING_REMOVE,
-				'mediatypeid' => 85, // MS Teams Workflow.
+				'mediatypeid' => 53, // MS Teams Workflow.
 				'attribute' => 'uid',
 				'severity' => 63 // All severity options selected.
 			],
 			[
 				'name' => 'Media mapping with severity: none',
-				'mediatypeid' => 98, // TOPdesk.
+				'mediatypeid' => 66, // TOPdesk.
 				'attribute' => 'uid',
 				'severity' => 0 // None.
 			],
 			[
 				'name' => 'Enabled media type Opsgenie',
-				'mediatypeid' => 86, // Opsgenie.
+				'mediatypeid' => 54, // Opsgenie.
 				'attribute' => 'uid'
 			],
 			[
 				'name' => 'Enabled media that is disabled in Media types',
-				'mediatypeid' => 101, // Zendesk.
+				'mediatypeid' => 69, // Zendesk.
 				'attribute' => 'uid'
 			],
 			[
 				'name' => 'Disabled media that is enabled in Media types',
-				'mediatypeid' => 100, // Zammad.
+				'mediatypeid' => 68, // Zammad.
 				'attribute' => 'uid',
 				'active' => 1
 			],
 			[
 				'name' => self::MEDIA_MAPPING_EDIT_TYPE_1,
-				'mediatypeid' => 99, // VictorOps.
+				'mediatypeid' => 67, // VictorOps.
 				'attribute' => 'uid'
 			],
 			[
 				'name' => self::MEDIA_MAPPING_EDIT_TYPE_2,
-				'mediatypeid' => 92, // ServiceNow.
+				'mediatypeid' => 60, // ServiceNow.
 				'attribute' => 'uid'
 			],
 			[
 				'name' => self::MEDIA_MAPPING_EDIT_TYPE_3,
-				'mediatypeid' => 91, // Rocket.Chat.
+				'mediatypeid' => 59, // Rocket.Chat.
 				'attribute' => 'uid'
 			],
 			[
 				'name' => self::MEDIA_MAPPING_EDIT_TYPE_4,
-				'mediatypeid' => 87, // OTRS CE.
+				'mediatypeid' => 55, // OTRS CE.
 				'attribute' => 'uid'
 			],
 			[
 				'name' => self::MEDIA_MAPPING_EDIT_TYPE_5,
-				'mediatypeid' => 82, // MantisBT.
+				'mediatypeid' => 50, // MantisBT.
 				'attribute' => 'uid'
 			]
 		];
@@ -151,7 +151,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 		]);
 
 		CDataHelper::call('authentication.update', [
-				'authentication_type' => ZBX_AUTH_LDAP,
+				'authentication_type' => SMTP_AUTHENTICATION_NORMAL,
 				'ldap_auth_enabled' => ZBX_AUTH_LDAP_ENABLED,
 				'disabled_usrgrpid' => 9, // Disabled.
 				'ldap_jit_status' => JIT_PROVISIONING_ENABLED
@@ -165,21 +165,22 @@ class testFormUserLdapMediaJit extends CWebTest {
 		];
 
 		$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
-		$this->page->open('zabbix.php?action=userprofile.notification.edit')->waitUntilReady();
+		$this->page->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
 
 		// Check that the informative message about JIT provisioning is present.
 		$this->assertMessage('Warning', null, 'This user is IdP provisioned. Manual changes for provisioned fields'.
 				' are not allowed.'
 		);
 
-		$media_table = $this->query('id:userprofile-notification-form')->asTable()->one();
+		$form = $this->query('id:user-form')->waitUntilVisible()->asForm()->one();
+		$form->selectTab('Media');
+		$media_table = $form->query('id:media-table')->asTable()->one();
 
 		// Check that correct amount of media is provisioned.
 		$this->assertEquals(self::$provisioned_media_count, $media_table->getRows()->count());
 
 		// Check that count of media is correctly displayed in the tab.
-		$this->assertEquals(self::$provisioned_media_count, $this->query('id:userprofile-notification-form')
-				->waitUntilVisible()->asForm()->one()->query('xpath:.//a[text()="Media"]')->one()
+		$this->assertEquals(self::$provisioned_media_count, $form->query('xpath:.//a[text()="Media"]')->one()
 				->getAttribute('data-indicator-value')
 		);
 
@@ -199,7 +200,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					->query('xpath:.//button['.CXPathHelper::fromClass('zi-i-warning').']')->one()->isValid()
 			);
 			$this->assertEquals('Media type disabled by Administration.', $row->getColumn('Type')
-					->query('tag:button')->one()->getAttribute('data-hintbox-html')
+					->query('tag:button')->one()->getAttribute('data-hintbox-contents')
 			);
 		}
 
@@ -208,7 +209,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 		);
 
 		// Check that Type and Send to fields are read-only for provisioned media.
-		$media_table->findRow('Type', 'MS Teams Workflow')->getColumn('Actions')->query('button:Edit')->one()->click();
+		$media_table->findRow('Type', 'MS Teams Workflow')->getColumn('Action')->query('button:Edit')->one()->click();
 		$media_form = COverlayDialogElement::find()->one()->waitUntilReady()->asForm();
 
 		foreach (['Type', 'Send to'] as $field) {
@@ -225,7 +226,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => ''
 					],
-					'message' => ['When active' => 'This field cannot be empty.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -236,7 +237,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => 'test'
 					],
-					'message' => ['When active' => 'Invalid period.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -247,7 +248,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => '1-8,11:11-22:22'
 					],
-					'message' => ['When active' => 'Invalid period.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -258,7 +259,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => '6-5, 11:11-22:22'
 					],
-					'message' => ['When active' => 'Invalid period.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -269,7 +270,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => '0-1, 00:00-11:11'
 					],
-					'message' => ['When active' => 'Invalid period.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -280,7 +281,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => '1-7, 22:22-22:21'
 					],
-					'message' => ['When active' => 'Invalid period.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -291,7 +292,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => '1-7, 00:00-24:01'
 					],
-					'message' => ['When active' => 'Invalid period.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -302,7 +303,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 					'fields' => [
 						'When active' => ' '
 					],
-					'message' => ['When active' => 'This field cannot be empty.'],
+					'message' => 'Incorrect value for field "period": a time period is expected.',
 					'media' => 'MS Teams Workflow'
 				]
 			],
@@ -426,7 +427,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 	public function testFormUserLdapMediaJit_CheckEditableFields($data) {
 		// Log in as the LDAP provisioned user.
 		$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
-		$this->page->open('zabbix.php?action=userprofile.notification.edit');
+		$this->page->open('zabbix.php?action=userprofile.edit');
 
 		if ($data['expected'] === TEST_BAD) {
 			$old_hash = CDBHelper::getHash(self::HASH_SQL);
@@ -435,10 +436,11 @@ class testFormUserLdapMediaJit extends CWebTest {
 		// Close the warning message, to not affect further message check.
 		$this->query('class:btn-overlay-close')->one()->click();
 
-		$form = $this->query('id:userprofile-notification-form')->waitUntilVisible()->asForm()->one();
+		$form = $this->query('id:user-form')->waitUntilVisible()->asForm()->one();
+		$form->selectTab('Media');
 		$media_field = $form->getField('Media')->asTable();
 		$row = $media_field->findRow('Type', $data['media']);
-		$row->getColumn('Actions')->query('button:Edit')->one()->click();
+		$row->getColumn('Action')->query('button:Edit')->one()->click();
 
 		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
 		$media_form = $dialog->asForm();
@@ -446,7 +448,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 		$media_form->submit();
 
 		if ($data['expected'] === TEST_BAD) {
-			$this->assertInlineError($media_form, $data['message']);
+			$this->assertMessage(TEST_BAD, null, $data['message']);
 			$dialog->close();
 		}
 		$dialog->ensureNotPresent();
@@ -467,10 +469,8 @@ class testFormUserLdapMediaJit extends CWebTest {
 
 			// Log in as the provisioned user, to check that changed fields are not affected by the provisioning.
 			$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
-			$this->page->open('zabbix.php?action=userprofile.notification.edit');
-			$this->checkMediaConfiguration($data, $data['media'], PHPUNIT_LDAP_USERNAME,
-					'check_configuration', 'id:userprofile-notification-form'
-			);
+			$this->page->open('zabbix.php?action=userprofile.edit');
+			$this->checkMediaConfiguration($data, $data['media'], PHPUNIT_LDAP_USERNAME, 'check_configuration');
 		}
 	}
 
@@ -497,9 +497,10 @@ class testFormUserLdapMediaJit extends CWebTest {
 		];
 
 		$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
-		$this->page->open('zabbix.php?action=userprofile.notification.edit');
+		$this->page->open('zabbix.php?action=userprofile.edit');
 
-		$form = $this->query('id:userprofile-notification-form')->waitUntilVisible()->asForm()->one();
+		$form = $this->query('id:user-form')->waitUntilVisible()->asForm()->one();
+		$form->selectTab('Media');
 
 		$this->query('button:Add')->one()->click();
 		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
@@ -512,7 +513,7 @@ class testFormUserLdapMediaJit extends CWebTest {
 		$this->assertMessage(TEST_GOOD, 'User updated');
 
 		// Check the media type that was added.
-		$this->page->open('zabbix.php?action=userprofile.notification.edit');
+		$this->page->open('zabbix.php?action=userprofile.edit');
 		$this->checkMediaConfiguration($data, $data['fields']['Type'], $data['fields']['Send to']);
 		$this->page->logout();
 
@@ -523,19 +524,20 @@ class testFormUserLdapMediaJit extends CWebTest {
 
 		// Log in as LDAP user and check that added media is still present.
 		$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
-		$this->page->open('zabbix.php?action=userprofile.notification.edit');
+		$this->page->open('zabbix.php?action=userprofile.edit');
 		$this->checkMediaConfiguration($data, $data['fields']['Type'], $data['fields']['Send to']);
 
 		// Check that media can be removed by LDAP provisioned user.
-		$media_field = $this->query('id:userprofile-notification-form')->waitUntilVisible()->asForm()->one()
-				->getField('Media')->asTable();
+		$form->selectTab('Media');
+		$media_field = $this->query('name:user_form')->waitUntilVisible()->asForm()->one()->getField('Media')->asTable();
 		$row = $media_field->findRow('Type', $data['fields']['Type']);
-		$row->getColumn('Actions')->query('button:Remove')->one()->click();
+		$row->getColumn('Action')->query('button:Remove')->one()->click();
 		$form->query('button:Update')->one()->click();
 		$this->assertMessage(TEST_GOOD, 'User updated');
 
 		// Check that media is no longer present in the list.
-		$this->page->open('zabbix.php?action=userprofile.notification.edit');
+		$this->page->open('zabbix.php?action=userprofile.edit');
+		$form->selectTab('Media');
 		$this->assertFalse($form->getField('Media')->asTable()->findRow('Type', $data['fields']['Type'])->isPresent());
 	}
 
@@ -1255,16 +1257,14 @@ class testFormUserLdapMediaJit extends CWebTest {
 
 		// Log in as LDAP user to check that media mapping was processed correctly.
 		$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
-		$this->page->open('zabbix.php?action=userprofile.notification.edit');
+		$this->page->open('zabbix.php?action=userprofile.edit');
 
 		if ($data['provisioned'] === true) {
-			$this->checkMediaConfiguration($data['expected'], $data['mapping']['Media type'], PHPUNIT_LDAP_USERNAME,
-					'fields', 'id:userprofile-notification-form'
-			);
+			$this->checkMediaConfiguration($data['expected'], $data['mapping']['Media type'], PHPUNIT_LDAP_USERNAME);
 		}
 		else {
-			$this->assertFalse($this->query('id:userprofile-notification-form')->asTable()->one()
-					->findRow('Type', $data['mapping']['Media type'])->isPresent()
+			$this->assertFalse($this->getUserMediaTable()->findRow('Type', $data['mapping']['Media type'])
+					->isPresent()
 			);
 		}
 	}
@@ -1274,10 +1274,8 @@ class testFormUserLdapMediaJit extends CWebTest {
 		$this->page->userLogin(PHPUNIT_LDAP_USERNAME, PHPUNIT_LDAP_USER_PASSWORD);
 
 		// Check that media type for deletion is present in user configuration.
-		$this->page->open('zabbix.php?action=userprofile.notification.edit')->waitUntilReady();
-		$this->assertTrue($this->query('id:userprofile-notification-form')->asTable()->one()
-				->findRow('Type', self::DELETE_MEDIA, true)->isPresent()
-		);
+		$this->page->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
+		$this->assertTrue($this->getUserMediaTable()->findRow('Type', self::DELETE_MEDIA, true)->isPresent());
 		$this->page->logout();
 
 		// Delete media type that is used in LDAP media mapping.
@@ -1305,10 +1303,9 @@ class testFormUserLdapMediaJit extends CWebTest {
 		$table->query('link:'.self::LDAP_SERVER_NAME)->one()->click();
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
 		$media_table = $dialog->query('id:ldap-media-type-mapping-table')->asTable()->one();
-		$media_table->findRow('Name', self::MEDIA_MAPPING_REMOVE, true)->query('button:Remove')->one()->click()->waitUntilNotPresent();
+		$media_table->findRow('Name', self::MEDIA_MAPPING_REMOVE, true)->query('button:Remove')->one()->click();
 		$dialog->query('button:Update')->one()->click();
 		$form->submit()->waitUntilStalled();
-		$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
 		$this->page->waitUntilReady();
 
 		// Check that media is not present for LDAP provisioned user.
@@ -1325,12 +1322,10 @@ class testFormUserLdapMediaJit extends CWebTest {
 	 * @param string	$media_type			type of the media
 	 * @param string	$send_to			send to parameter of the media
 	 * @param string	$expected			name of the array with expected result
-	 * @param string	$selector			selector for a media table
 	 */
-	protected function checkMediaConfiguration($data, $media_type, $send_to, $expected = 'fields',
-			$selector = 'id:mediaTab') {
+	protected function checkMediaConfiguration($data, $media_type, $send_to, $expected = 'fields') {
 		// Check media type.
-		$row = $this->query($selector)->asTable()->one()->findRow('Type', $media_type);
+		$row = $this->query('id:media-table')->asTable()->one()->findRow('Type', $media_type);
 
 		$this->assertEquals($row->getColumn('Type')->getText(), $media_type);
 
@@ -1362,14 +1357,14 @@ class testFormUserLdapMediaJit extends CWebTest {
 			// Check that the passed severities are turned on.
 			foreach ($data[$expected]['Use if severity'] as $used_severity) {
 				$actual_severity = $row->query('xpath:./td[4]/div/span['.$reference_severities[$used_severity].']')
-						->one()->getAttribute('data-hintbox-html');
+						->one()->getAttribute('data-hintbox-contents');
 				$this->assertEquals($actual_severity, $used_severity.' (on)');
 				unset($reference_severities[$used_severity]);
 			}
 			// Check that other severities are turned off.
 			foreach ($reference_severities as $name => $unused_severity) {
 				$actual_severity = $row->query('xpath:./td[4]/div/span['.$unused_severity.']')->one()
-						->getAttribute('data-hintbox-html');
+						->getAttribute('data-hintbox-contents');
 				$this->assertEquals($name.' (off)', $actual_severity);
 			}
 		}

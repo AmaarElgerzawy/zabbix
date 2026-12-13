@@ -61,11 +61,9 @@ class testTimescaleDb extends CIntegrationTest {
 	 */
 	private static function getDBExtension() {
 		if (self::$db_extension == null) {
-			$sql = "SELECT value_str FROM settings WHERE name='db_extension'";
-
-			$res = DBfetch(DBselect($sql));
+			$res = DBfetch(DBselect('SELECT db_extension FROM config'));
 			if ($res)
-				self::$db_extension = $res['value_str'];
+				self::$db_extension = $res['db_extension'];
 		}
 
 		return self::$db_extension;
@@ -297,8 +295,7 @@ class testTimescaleDb extends CIntegrationTest {
 			'name' => self::TRAPNAME,
 			'key_' => self::TRAPNAME,
 			'type' => ITEM_TYPE_TRAPPER,
-			'value_type' => ITEM_VALUE_TYPE_UINT64,
-			'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+			'value_type' => ITEM_VALUE_TYPE_UINT64
 		]);
 		$this->assertArrayHasKey('itemids', $response['result']);
 		$this->assertEquals(1, count($response['result']['itemids']));

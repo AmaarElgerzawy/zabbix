@@ -13,18 +13,16 @@
 **/
 
 #include "browser_element.h"
-
-#include "duktape.h"
-#include "duk_config.h"
-
-#ifdef HAVE_LIBCURL
-
 #include "browser_error.h"
+#include "duktape.h"
 #include "embed.h"
 #include "webdriver.h"
-
-#include "zbxembed.h"
 #include "zbxalgo.h"
+#include "zbxcommon.h"
+#include "zbxembed.h"
+#include "zbxtypes.h"
+
+#ifdef HAVE_LIBCURL
 
 /******************************************************************************
  *                                                                            *

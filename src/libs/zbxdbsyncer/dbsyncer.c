@@ -22,7 +22,7 @@
 #include "zbxprof.h"
 #include "zbxtimekeeper.h"
 #include "zbxcacheconfig.h"
-#include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxstr.h"
 #include "zbxthreads.h"
 #include "zbxrtc.h"
@@ -30,10 +30,14 @@
 #include "zbxipcservice.h"
 #include "zbxlog.h"
 #include "zbxhistory.h"
-#include "zbxsupervisor_client.h"
-#include "zbxcurl.h"
 
 static sigset_t			orig_mask;
+
+static zbx_export_file_t	*problems_export = NULL;
+static zbx_export_file_t	*get_problems_export(void)
+{
+	return problems_export;
+}
 
 static zbx_export_file_t	*history_export = NULL;
 static zbx_export_file_t	*get_history_export(void)
@@ -98,7 +102,8 @@ static void	db_trigger_queue_cleanup(void)
  ******************************************************************************/
 ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 {
-	int			sleeptime = -1, running = 1;
+	int			sleeptime = -1, total_values_num = 0, values_num, more, total_triggers_num = 0,
+				triggers_num, running = 1;
 	double			sec, total_sec = 0.0;
 	time_t			last_stat_time;
 	char			*stats = NULL;
@@ -110,7 +115,6 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 	unsigned char		process_type = ((zbx_thread_args_t *)args)->info.process_type;
 	zbx_uint32_t		rtc_msgs[] = {ZBX_RTC_HISTORY_SYNC_NOTIFY};
 	zbx_ipc_async_socket_t	rtc;
-	zbx_history_sync_stats_t	sync_stats = {0};
 
 	zbx_thread_dbsyncer_args	*dbsyncer_args = (zbx_thread_dbsyncer_args *)
 			(((zbx_thread_args_t *)args)->args);
@@ -119,6 +123,7 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 			server_num, (process_name = get_process_type_string(process_type)), process_num);
 
 	zbx_hc_acquire();
+
 	zbx_update_selfmon_counter(info, ZBX_PROCESS_STATE_BUSY);
 
 #define STAT_INTERVAL	5	/* if a process is busy and does not sleep then update status not faster than */
@@ -144,9 +149,10 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_TRENDS))
 		trends_export = zbx_trends_export_init(get_trends_export, "history-syncer", process_num);
 
-	zbx_rtc_subscribe(process_type, process_num, rtc_msgs, ARRSIZE(rtc_msgs), dbsyncer_args->config_timeout, &rtc);
+	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_EVENTS))
+		problems_export = zbx_problems_export_init(get_problems_export, "history-syncer", process_num);
 
-	zbx_supervisor_set_process_running(server_num);
+	zbx_rtc_subscribe(process_type, process_num, rtc_msgs, ARRSIZE(rtc_msgs), dbsyncer_args->config_timeout, &rtc);
 
 	for (;;)
 	{
@@ -169,8 +175,8 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 		zbx_block_signals(&orig_mask);
 
 		zbx_prof_start(__func__, ZBX_PROF_PROCESSING);
-		zbx_sync_history_cache(dbsyncer_args->events_cbs, &sync_stats);
-
+		zbx_sync_history_cache(dbsyncer_args->events_cbs, &rtc, dbsyncer_args->config_history_storage_pipelines,
+				&values_num, &triggers_num, &more);
 		zbx_prof_end();
 
 		if (!ZBX_IS_RUNNING() && SUCCEED != zbx_db_trigger_queue_locked())
@@ -178,38 +184,26 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 
 		zbx_unblock_signals(&orig_mask);
 
+		total_values_num += values_num;
+		total_triggers_num += triggers_num;
 		total_sec += zbx_time() - sec;
 
-		sleeptime = (ZBX_SYNC_MORE == sync_stats.more || !ZBX_IS_RUNNING()  ? 0 :
+		sleeptime = (ZBX_SYNC_MORE == more || !ZBX_IS_RUNNING()  ? 0 :
 				dbsyncer_args->config_histsyncer_frequency);
 
 		if (0 != sleeptime || STAT_INTERVAL <= time(NULL) - last_stat_time)
 		{
-			zbx_history_sync_stats_t	sync_stats_reset = {.more = sync_stats.more};
-
 			stats_offset = 0;
 			zbx_snprintf_alloc(&stats, &stats_alloc, &stats_offset, "processed %d values",
-					sync_stats.values_num);
+					total_values_num);
 
 			if (0 != (info->program_type & ZBX_PROGRAM_TYPE_SERVER))
 			{
-				zbx_snprintf_alloc(&stats, &stats_alloc, &stats_offset, ", %d+%d triggers",
-						sync_stats.triggers_num, sync_stats.timers_num);
+				zbx_snprintf_alloc(&stats, &stats_alloc, &stats_offset, ", %d triggers",
+						total_triggers_num);
 			}
 
-			zbx_snprintf_alloc(&stats, &stats_alloc, &stats_offset, " in " ZBX_FS_DBL
-					" (%.3f,%.3f", total_sec, sync_stats.time_write_history,
-					sync_stats.time_update_items);
-
-			if (0 != (info->program_type & ZBX_PROGRAM_TYPE_SERVER))
-			{
-				zbx_snprintf_alloc(&stats, &stats_alloc, &stats_offset,
-						",%.3f,%.3f,%.3f",
-						sync_stats.time_write_trends, sync_stats.time_calculate_triggers,
-						sync_stats.time_process_events);
-			}
-
-			zbx_strcpy_alloc(&stats, &stats_alloc, &stats_offset, ") sec");
+			zbx_snprintf_alloc(&stats, &stats_alloc, &stats_offset, " in " ZBX_FS_DBL " sec", total_sec);
 
 			if (0 == sleeptime)
 			{
@@ -221,7 +215,8 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 						sleeptime);
 			}
 
-			sync_stats = sync_stats_reset;
+			total_values_num = 0;
+			total_triggers_num = 0;
 			total_sec = 0.0;
 			last_stat_time = time(NULL);
 		}
@@ -243,23 +238,17 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 			}
 		}
 
-		if (ZBX_SYNC_MORE == sync_stats.more)
-		{
-			if (0 == running)
-				zabbix_log(LOG_LEVEL_DEBUG, "shutdown data sync in progress ...");
+		if (ZBX_SYNC_MORE == more)
 			continue;
-		}
 
 		/* always check if there are values to sync when stopping */
 		if (0 == running)
 			break;
 
-		if (!ZBX_IS_RUNNING() && 0 != running)
-		{
-			zabbix_log(LOG_LEVEL_DEBUG, "shutdown in progress...");
+		if (!ZBX_IS_RUNNING())
 			running = 0;
-		}
 	}
+
 
 	/* database APIs might not handle signals correctly and hang, block signals to avoid hanging */
 	zbx_block_signals(&orig_mask);
@@ -293,10 +282,13 @@ ZBX_THREAD_ENTRY(zbx_dbsyncer_thread, args)
 	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_TRENDS))
 		zbx_export_deinit(trends_export);
 
-	zbx_ipc_async_socket_close(&rtc);
-	zbx_free(stats);
-	zbx_curl_cleanup();
+	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_EVENTS))
+		zbx_export_deinit(problems_export);
 
-	zbx_exit(EXIT_SUCCESS);
+	zbx_ipc_async_socket_close(&rtc);
+
+	zbx_free(stats);
+
+	exit(EXIT_SUCCESS);
 #undef STAT_INTERVAL
 }

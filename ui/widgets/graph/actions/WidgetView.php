@@ -28,20 +28,14 @@ use API,
 
 class WidgetView extends CControllerDashboardWidgetView {
 
-	private const GRAPH_WIDTH_MIN = 1;
-	private const GRAPH_WIDTH_MAX = 8000;
-
-	private const GRAPH_HEIGHT_MIN = 1;
-	private const GRAPH_HEIGHT_MAX = 4500;
-
 	protected function init(): void {
 		parent::init();
 
 		$this->addValidationRules([
 			'edit_mode' => 'in 0,1',
 			'dashboardid' => 'db dashboard.dashboardid',
-			'contents_width' => 'int32|ge '.self::GRAPH_WIDTH_MIN.'|le '.self::GRAPH_WIDTH_MAX,
-			'contents_height' => 'int32|ge '.self::GRAPH_HEIGHT_MIN.'|le '.self::GRAPH_HEIGHT_MAX,
+			'contents_width' => 'int32',
+			'contents_height' => 'int32',
 			'has_custom_time_period' => 'in 1'
 		]);
 	}
@@ -238,8 +232,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if ($is_resource_available) {
 			// Build graph action and data source links.
 			if ($this->fields_values['source_type'] == ZBX_WIDGET_FIELD_RESOURCE_SIMPLE_GRAPH) {
-				if ((!$this->isTemplateDashboard() || $this->fields_values['override_hostid'])
-						&& !$this->hasInput('has_custom_time_period')) {
+				if (!$this->isEditMode() && !$this->hasInput('has_custom_time_period')) {
 					$time_control_data['loadSBox'] = 1;
 				}
 
@@ -290,8 +283,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 						$graph_src = (new CUrl('chart2.php'))->setArgument('graphid', $resourceid);
 					}
 
-					if ((!$this->isTemplateDashboard() || $this->fields_values['override_hostid'])
-							&& !$this->hasInput('has_custom_time_period')) {
+					if (!$this->isEditMode() && !$this->hasInput('has_custom_time_period')) {
 						$time_control_data['loadSBox'] = 1;
 					}
 				}

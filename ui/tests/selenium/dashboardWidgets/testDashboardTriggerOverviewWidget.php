@@ -21,11 +21,11 @@ require_once __DIR__.'/../behaviors/CTagBehavior.php';
 require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 
 /**
- * @backup widget, profiles, triggers, problem, settings
- *
- * @onBefore prepareData
+ * @backup widget, profiles, triggers, problem, config
  *
  * @dataSource DynamicItemWidgets, MonitoringOverview
+ *
+ * @onBefore prepareData
  */
 class testDashboardTriggerOverviewWidget extends CWebTest {
 
@@ -141,7 +141,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 		$triggerid = CDBHelper::getValue('SELECT triggerid FROM triggers WHERE description='.zbx_dbstr(self::$dependency_trigger));
 
 		// Change the resolved triggers blinking period as the default value is too small for this test.
-		CDataHelper::call('settings.update', ['blink_period' => '5m']);
+		CDataHelper::call('settings.update', ['blink_period' => '10m', 'ok_period' => '10m']);
 
 		// Enable the trigger that other triggers depend on.
 		CDataHelper::call('trigger.update', [['triggerid' => $triggerid, 'status' => TRIGGER_STATUS_ENABLED]]);
@@ -158,7 +158,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 		$form = CDashboardElement::find()->one()->edit()->addWidget()->asForm();
 		$form->fill(['Type' => CFormElement::RELOADABLE_FILL('Trigger overview')]);
 		$this->assertEquals(['Type', 'Show header', 'Name', 'Refresh interval', 'Show', 'Host groups', 'Hosts',
-				'Problem tags', 'Show suppressed problems', 'Layout'], $form->getLabels()->asText()
+				'Problem tags', 'Show suppressed problems', 'Hosts location'], $form->getLabels()->asText()
 		);
 
 		$default_values = [
@@ -173,7 +173,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 			'id:tags_0_value' => '',
 			'id:tags_0_operator' => 'Contains',
 			'Show suppressed problems' => false,
-			'Layout' => 'Horizontal'
+			'Hosts location' => 'Left'
 		];
 
 		$form->checkValue($default_values);
@@ -194,7 +194,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 		$radio_buttons = [
 			'Show' => ['Recent problems', 'Problems', 'Any'],
 			'Problem tags' => ['And/Or', 'Or'],
-			'Layout' => ['Horizontal', 'Vertical']
+			'Hosts location' => ['Left', 'Top']
 		];
 
 		foreach ($radio_buttons as $radio_button => $values) {
@@ -372,7 +372,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 					'fields' => [
 						'Name' => 'Show suppressed problems + hosts on top',
 						'Show suppressed problems' => true,
-						'Layout' => 'Vertical'
+						'Hosts location' => 'Top'
 					],
 					'expected' => [
 						'1_Host_to_check_Monitoring_Overview' => [
@@ -625,18 +625,22 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 		}
 		else {
 			$form = $dashboard->addWidget()->asForm();
-			$form->fill(['Type' => CFormElement::RELOADABLE_FILL('Trigger overview')]);
+
+			if ($form->getField('Type')->getValue() !== 'Trigger overview') {
+				$form->getField('Type')->fill('Trigger overview');
+				$form->invalidate();
+			}
 		}
 
 		$form->fill([
+			'Name' => $new_name,
 			'Refresh interval' => '10 minutes',
 			'Show' => 'Any',
 			'Host groups' => ['Another group to check Overview'],
 			'Hosts' => ['4_Host_to_check_Monitoring_Overview'],
 			'Problem tags' => 'Or',
 			'Show suppressed problems' => 'true',
-			'Layout' => 'Vertical',
-			'Name' => $new_name
+			'Hosts location' => 'Top'
 		]);
 
 		$this->setTags([['name' => 'webhook', 'operator' => 'Equals', 'value' => '1']]);
@@ -649,9 +653,9 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 			$this->assertTrue($dashboard->getWidget($new_name)->isValid());
 		}
 		else {
-			$dashboard->getWidget($new_name);
 			$dialog = COverlayDialogElement::find()->one();
-			$dialog->close(true);
+			$dialog->query('button:Cancel')->one()->click();
+			$dialog->ensureNotPresent();
 
 			if (CTestArrayHelper::get($data, 'update', false)) {
 				foreach ([self::$update_widget => true, $new_name => false] as $name => $valid) {
@@ -725,8 +729,8 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 		foreach ($popup_content as $trigger => $dependency) {
 			// Hover hint and check table headers in hint.
 			$row->getColumn($trigger)->query('tag:button')->one()->hoverMouse();
-			$hint_table = $this->query('xpath://div[contains(@class, "overlay-dialogue hintbox wordbreak")]')
-					->waitUntilVisible()->one()->query('class:list-table')->one()->asTable();
+			$hint_table = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilVisible()->one()
+					->query('class:list-table')->one()->asTable();
 			$this->assertEquals(array_keys($dependency), $hint_table->getHeadersText());
 
 			// Gather data from rows and compare result with reference.
@@ -789,7 +793,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 
 		$table = $widget->getContent()->asTable();
 
-		if (CTestArrayHelper::get($data, 'fields.Layout') === 'Vertical') {
+		if (CTestArrayHelper::get($data, 'fields.Hosts location') === 'Top') {
 			$expected_headers = ['Triggers'];
 			$expected_rows = [];
 		}
@@ -808,9 +812,9 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 			return;
 		}
 
-		// Check widget content based on the alignment chosen in Layout field.
+		// Check widget content based on the alignment chosen in Hosts location field.
 		foreach ($data['expected'] as $host => $triggers) {
-			if (CTestArrayHelper::get($data, 'fields.Layout') === 'Vertical') {
+			if (CTestArrayHelper::get($data, 'fields.Hosts location') === 'Top') {
 				$expected_headers[] = $host;
 				foreach ($triggers as $trigger) {
 					$expected_rows[] = $trigger;
@@ -852,7 +856,7 @@ class testDashboardTriggerOverviewWidget extends CWebTest {
 			'Hosts' => '',
 			'Problem tags' => 'And/Or',
 			'Show suppressed problems' => false,
-			'Layout' => 'Horizontal'
+			'Hosts location' => 'Left'
 		];
 
 		foreach ($default_values as $field_name => $value) {

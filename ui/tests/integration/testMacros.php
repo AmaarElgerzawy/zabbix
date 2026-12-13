@@ -71,7 +71,6 @@ class testMacros extends CIntegrationTest {
 	const MESSAGE_PREFIX_RECOVERY = 'recovery message with expression macro ' . ALL_PRINTABLE_ASCII . ": ";
 	const SUBJECT_PREFIX_RECOVERY = 'recovery subject with expression macro ' . ALL_PRINTABLE_ASCII . ": ";
 	const EVENT_PREFIX = 'event name with expression macro ' . ALL_PRINTABLE_ASCII . ": ";
-
 	const VALUE_TO_FIRE_TRIGGER = 3;
 	const VALUE_TO_RECOVER_TRIGGER = 2147483647;
 	const TAG_NAME = 'tag_name_' . ALL_PRINTABLE_ASCII;
@@ -257,7 +256,6 @@ class testMacros extends CIntegrationTest {
 		HOST.ID -> {HOST.ID} <-
 		ITEM.ID -> {ITEM.ID} <-
 		TRIGGER.ID -> {TRIGGER.ID} <-
-		TIMESTAMP -> {TIMESTAMP} <-
 		EOT;
 
 	/* These macros resolve to new values on every test run - like time or id  */
@@ -387,30 +385,6 @@ class testMacros extends CIntegrationTest {
 		{USER.USERNAME}"
 		EOT;
 
-	const DEPRECATED_MACRO = <<<'EOT'
-		{ACK.DATE}
-		{ACK.TIME}
-		{ACK.MESSAGE}
-		{EVENT.ACK.HISTORY}
-		{IPADDRESS}
-		{HOSTNAME}
-		{TRIGGER.KEY}
-		{TRIGGER.COMMENT}
-		{STATUS}
-		{USER.ALIAS}
-		{PROFILE.DEVICETYPE}
-		{PROFILE.NAME}
-		{PROFILE.OS}
-		{PROFILE.SERIALNO}
-		{PROFILE.TAG}
-		{PROFILE.MACADDRESS}
-		{PROFILE.HARDWARE}
-		{PROFILE.SOFTWARE}
-		{PROFILE.CONTACT}
-		{PROFILE.LOCATION}
-		{PROFILE.NOTES}
-		EOT;
-
 	const MACRO_FUNCS = <<<'EOT'
 		ACTION.NAME.btoa() -> {{ACTION.NAME}.btoa()} <-
 		USER_MACRO_GLOBAL_DOUBLE.fmtnum(15) -> {{$USER_MACRO_GLOBAL_DOUBLE}.fmtnum(15)} <-
@@ -435,7 +409,7 @@ class testMacros extends CIntegrationTest {
 		"ACTION.NAME.htmlencode() -> action_name_ !&quot;#$%&amp;&#39;()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ <-\n" .	// NOTE, \' -> \ disappears
 		"ACTION.NAME.iregsub(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\", \"*\") -> * <-\n" .
 		"ACTION.NAME.lowercase() -> action_name_ !\"#$%&'()*+,-./0123456789:;<=>?@abcdefghijklmnopqrstuvwxyz[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ <-\n" .	// NOTE, \' -> \ disappears
-		"ACTION.NAME.regrepl(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\",\"*\") -> action_name_ !\"#$%&'()*+,-./0123456789:;<=>?@*[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ <-\n" .
+		"ACTION.NAME.regrepl(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\",\"*\") -> action_name_ !\"#$%&'()*+,-./0123456789:;<=>?@*[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ <-" . "\n" .
 		"USER_MACRO_GLOBAL_TIME.regsub(\"^([0-9]+)\", \"\\1\") -> 23 <-\n" .
 		"USER_MACRO_GLOBAL_DOUBLE.tr(0,a) -> a.123456789a123456789 <-\n" .
 		"ACTION.NAME.uppercase() -> ACTION_NAME_ !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`ABCDEFGHIJKLMNOPQRSTUVWXYZ{|}~ <-\n" .
@@ -715,8 +689,7 @@ class testMacros extends CIntegrationTest {
 				'name' => self::TRAPPER_ITEM_NAME.$i,
 				'key_' => self::TRAPPER_ITEM_KEY.$i,
 				'type' => ITEM_TYPE_TRAPPER,
-				'value_type' => ITEM_VALUE_TYPE_UINT64,
-				'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+				'value_type' => ITEM_VALUE_TYPE_UINT64
 			];
 		}
 
@@ -795,9 +768,7 @@ class testMacros extends CIntegrationTest {
 							'===7===' . "\n" .
 							'USER_MACRO_GLOBAL -> {$USER_MACRO_GLOBAL} <-' . "\n" .
 							'===8===' . "\n" .
-							self::MACRO_FUNCS . "\n" .
-							'===9===' . "\n" .
-							self::DEPRECATED_MACRO
+							self::MACRO_FUNCS
 					],
 					'opmessage_grp' => [
 						['usrgrpid' => 7]
@@ -835,9 +806,7 @@ class testMacros extends CIntegrationTest {
 							'===8===' . "\n" .
 							'USER_MACRO_GLOBAL -> {$USER_MACRO_GLOBAL} <-' . "\n" .
 							'===9===' . "\n" .
-							self::MACRO_FUNCS . "\n" .
-							'===10===' . "\n" .
-							self::DEPRECATED_MACRO
+							self::MACRO_FUNCS
 					],
 					'opmessage_grp' => [
 						['usrgrpid' => 7]
@@ -966,9 +935,7 @@ class testMacros extends CIntegrationTest {
 			'===7===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===8===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===9===' . "\n" .
-			self::DEPRECATED_MACRO;
+			self::MACRO_FUNCS_RESOLVED;
 
 		$this->assertEquals($message_expect, self::$alert_response['result'][0]['message']);
 
@@ -1006,9 +973,7 @@ class testMacros extends CIntegrationTest {
 			'===8===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===9===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===10===' . "\n" .
-			self::DEPRECATED_MACRO;
+			self::MACRO_FUNCS_RESOLVED;
 
 		$this->assertEquals($message_expect, self::$alert_response['result'][1]['message']);
 	}
@@ -1028,8 +993,7 @@ class testMacros extends CIntegrationTest {
 			"EVENT.TIME[\s\S]*" .
 			"HOST.ID[\s\S]*" .
 			"ITEM.ID[\s\S]*" .
-			"TRIGGER.ID[\s\S]*" .
-			"TIMESTAMP[\s\S]*/";
+			"TRIGGER.ID[\s\S]*/";
 
 		$this->assertRegExp($inconsistent_macros_resolved, self::$alert_response['result'][2]['message']);
 	}
@@ -1381,10 +1345,7 @@ const SUBJECT_INTERNAL = "Internal";
 				'host' => ['Zabbix server']
 			]
 		]);
-
-		if (empty($response['result'])) {
-			return;
-		}
+		$this->assertArrayHasKey('hostid', $response['result'][0]);
 
 		//disable default host to not interrupt testing via not supported items
 		self::$host_id_disable = $response['result'][0]['hostid'];
@@ -1439,9 +1400,7 @@ const SUBJECT_INTERNAL = "Internal";
 							'===6===' . "\n" .
 							'USER_MACRO_GLOBAL -> {$USER_MACRO_GLOBAL} <-' . "\n" .
 							'===7===' . "\n" .
-							self::MACRO_FUNCS . "\n" .
-							'===8===' . "\n" .
-							self::DEPRECATED_MACRO
+							self::MACRO_FUNCS
 					],
 					'opmessage_grp' => [
 						['usrgrpid' => 7]
@@ -1546,21 +1505,17 @@ const SUBJECT_INTERNAL = "Internal";
 			'===6===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===7===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===8===' . "\n" .
-			self::DEPRECATED_MACRO;
+			self::MACRO_FUNCS_RESOLVED;
 
 			$this->assertEquals($message_expect, $alert_response_internal['result'][1]['message']);
 
 			// enable default host
-			if (self::$host_id_disable !== null) {
-				$response = $this->call('host.update', [
-					'hostid' => self::$host_id_disable,
-					'status' => ITEM_STATUS_ACTIVE
-				]);
-				$this->assertArrayHasKey('hostids', $response['result']);
-				$this->assertEquals(1, count($response['result']['hostids']));
-			}
+			$response = $this->call('host.update', [
+				'hostid' => self::$host_id_disable,
+				'status' => ITEM_STATUS_ACTIVE
+			]);
+			$this->assertArrayHasKey('hostids', $response['result']);
+			$this->assertEquals(1, count($response['result']['hostids']));
 	}
 
 	/***********************************************************************************************************************
@@ -1847,9 +1802,7 @@ const SUBJECT_INTERNAL = "Internal";
 							'===6===' . "\n" .
 							'USER_MACRO_GLOBAL -> {$USER_MACRO_GLOBAL} <-' . "\n" .
 							'===7===' . "\n" .
-							self::MACRO_FUNCS . "\n" .
-							'===8===' . "\n" .
-							self::DEPRECATED_MACRO
+							self::MACRO_FUNCS
 					],
 					'opmessage_grp' => [
 						['usrgrpid' => 7]
@@ -1963,9 +1916,7 @@ const SUBJECT_INTERNAL = "Internal";
 			'===6===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===7===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===8===' . "\n" .
-			self::DEPRECATED_MACRO;
+			self::MACRO_FUNCS_RESOLVED;
 
 			$this->assertEquals($message_expect, $alert_response_internal_LLD['result'][1]['message']);
 	}
@@ -2217,9 +2168,7 @@ const SUBJECT_INTERNAL = "Internal";
 							'===6===' . "\n" .
 							'USER_MACRO_GLOBAL -> {$USER_MACRO_GLOBAL} <-' . "\n" .
 							'===7===' . "\n" .
-							self::MACRO_FUNCS . "\n" .
-							'===8===' . "\n" .
-							self::DEPRECATED_MACRO
+							self::MACRO_FUNCS
 					],
 					'opmessage_grp' => [
 						['usrgrpid' => 7]
@@ -2358,21 +2307,17 @@ const SUBJECT_INTERNAL = "Internal";
 			'===6===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===7===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===8===' . "\n" .
-			self::DEPRECATED_MACRO;
+			self::MACRO_FUNCS_RESOLVED;
 
 			$this->assertEquals($message_expect, $alert_response_internal_trigger['result'][1]['message']);
 
-		// enable default host
-		if (self::$host_id_disable !== null) {
+			// enable default host
 			$response = $this->call('host.update', [
 				'hostid' => self::$host_id_disable,
 				'status' => ITEM_STATUS_ACTIVE
 			]);
 			$this->assertArrayHasKey('hostids', $response['result']);
 			$this->assertEquals(1, count($response['result']['hostids']));
-		}
 	}
 
 	/***************************************************************************************************************
@@ -2628,8 +2573,7 @@ const SUBJECT_INTERNAL = "Internal";
 			'name'			=> self::TRAPPER_ITEM_KEY_SERVICE,
 			'key_'			=> self::TRAPPER_ITEM_KEY_SERVICE,
 			'type'			=> ITEM_TYPE_TRAPPER,
-			'value_type'	=> ITEM_VALUE_TYPE_UINT64,
-			'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+			'value_type'	=> ITEM_VALUE_TYPE_UINT64
 		]);
 		$this->assertArrayHasKey('itemids', $response['result']);
 		$this->assertEquals(1, count($response['result']['itemids']));
@@ -2716,9 +2660,7 @@ const SUBJECT_INTERNAL = "Internal";
 							'===6===' . "\n" .
 							'USER_MACRO_GLOBAL -> {$USER_MACRO_GLOBAL} <-' . "\n" .
 							'===7===' . "\n" .
-							self::MACRO_FUNCS . "\n" .
-							'===8===' . "\n" .
-							self::DEPRECATED_MACRO
+							self::MACRO_FUNCS
 					],
 					'opmessage_grp' => [
 						['usrgrpid' => 7]
@@ -2803,9 +2745,7 @@ const SUBJECT_INTERNAL = "Internal";
 			'===6===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===7===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===8===' . "\n" .
-			self::DEPRECATED_MACRO;
+			self::MACRO_FUNCS_RESOLVED;
 
 		$this->assertEquals($message_expect, self::$alert_response_service['result'][1]['message']);
 	}
@@ -3118,8 +3058,6 @@ const SUBJECT_INTERNAL = "Internal";
 							'===8===' . "\n" .
 							self::MACRO_FUNCS . "\n" .
 							'===9===' . "\n" .
-							self::DEPRECATED_MACRO . "\n" .
-							'===10===' . "\n" .
 							self::BUILTIN_MACROS_INCONSISTENT_RESOLVE_DRULE
 					],
 					'opmessage_grp' => [
@@ -3145,7 +3083,7 @@ const SUBJECT_INTERNAL = "Internal";
 		$this->assertArrayHasKey('message', $response['result'][0]);
 		$message_got = $response['result'][0]['message'];
 
-		$macros = explode('==10==', $message_got);
+		$macros = explode('==9==', $message_got);
 
 		// setup resolved builtin consistent macros
 
@@ -3177,9 +3115,7 @@ const SUBJECT_INTERNAL = "Internal";
 			'===7===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===8===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===9===' . "\n" .
-			self::DEPRECATED_MACRO . "\n=";
+			self::MACRO_FUNCS_RESOLVED . "\n=";
 
 		$this->assertEquals($message_expect, $macros[0]);
 
@@ -3498,8 +3434,6 @@ const SUBJECT_INTERNAL = "Internal";
 							'===7===' . "\n" .
 							self::MACRO_FUNCS . "\n" .
 							'===8===' . "\n" .
-							self::DEPRECATED_MACRO . "\n" .
-							'===9===' . "\n" .
 							self::BUILTIN_MACROS_INCONSISTENT_RESOLVE_AUTOREG
 					],
 					'opmessage_grp' => [
@@ -3514,9 +3448,7 @@ const SUBJECT_INTERNAL = "Internal";
 		self::$action_ids = array_merge(self::$action_ids, [$response['result']['actionids'][0]]);
 
 		$this->startComponent(self::COMPONENT_AGENT);
-		// "In ..." is not a mistake here and "End ..." should not be used here because result of
-		// zbx_substitute_macros_args() can contain secret data and must not be logged.
-		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "In zbx_substitute_macros_args() data:'Autoregistration'", true, 120);
+		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End substitute_simple_macros_impl() data:'Autoregistration'", true, 120);
 
 		$response = $this->call('alert.get', [
 			'hostids' => [self::$host_id],
@@ -3528,7 +3460,7 @@ const SUBJECT_INTERNAL = "Internal";
 		$this->assertArrayHasKey('message', $response['result'][0]);
 		$message_got = $response['result'][0]['message'];
 
-		$macros = explode('==9==', $message_got);
+		$macros = explode('==8==', $message_got);
 
 		self::$BUILTIN_MACROS_CONSISTENT_RESOLVE_COMMON_RESOLVED =
 			"ACTION.NAME -> "		. self::ACTION_NAME		. " <-\n" .
@@ -3554,9 +3486,7 @@ const SUBJECT_INTERNAL = "Internal";
 			'===6===' . "\n" .
 			'USER_MACRO_GLOBAL -> GLOBAL_LEVEL_' . ALL_PRINTABLE_ASCII . " <-\n" .
 			'===7===' . "\n" .
-			self::MACRO_FUNCS_RESOLVED . "\n" .
-			'===8===' . "\n" .
-			self::DEPRECATED_MACRO . "\n=";
+			self::MACRO_FUNCS_RESOLVED . "\n=";
 
 		$this->assertEquals($message_expect, $macros[0]);
 

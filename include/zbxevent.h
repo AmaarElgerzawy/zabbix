@@ -18,20 +18,17 @@
 #include "zbxcacheconfig.h"
 
 /* acknowledgment actions (flags) */
-#define ZBX_PROBLEM_UPDATE_CLOSE			0x0001
-#define ZBX_PROBLEM_UPDATE_ACKNOWLEDGE			0x0002
-#define ZBX_PROBLEM_UPDATE_MESSAGE			0x0004
-#define ZBX_PROBLEM_UPDATE_SEVERITY			0x0008
-#define ZBX_PROBLEM_UPDATE_UNACKNOWLEDGE		0x0010
-#define ZBX_PROBLEM_UPDATE_SUPPRESS			0x0020
-#define ZBX_PROBLEM_UPDATE_UNSUPPRESS			0x0040
-#define ZBX_PROBLEM_UPDATE_RANK_TO_CAUSE		0x0080
-#define ZBX_PROBLEM_UPDATE_RANK_TO_SYMPTOM		0x0100
-#define ZBX_PROBLEM_UPDATE_MAINTENANCE_SUPPRESS		0x0200
-#define ZBX_PROBLEM_UPDATE_MAINTENANCE_UNSUPPRESS	0x0400
-#define ZBX_PROBLEM_UPDATE_CEP				0x0800
+#define ZBX_PROBLEM_UPDATE_CLOSE		0x0001
+#define ZBX_PROBLEM_UPDATE_ACKNOWLEDGE		0x0002
+#define ZBX_PROBLEM_UPDATE_MESSAGE		0x0004
+#define ZBX_PROBLEM_UPDATE_SEVERITY		0x0008
+#define ZBX_PROBLEM_UPDATE_UNACKNOWLEDGE	0x0010
+#define ZBX_PROBLEM_UPDATE_SUPPRESS		0x0020
+#define ZBX_PROBLEM_UPDATE_UNSUPPRESS		0x0040
+#define ZBX_PROBLEM_UPDATE_RANK_TO_CAUSE	0x0080
+#define ZBX_PROBLEM_UPDATE_RANK_TO_SYMPTOM	0x0100
 
-#define ZBX_PROBLEM_UPDATE_ACTION_COUNT			12
+#define ZBX_PROBLEM_UPDATE_ACTION_COUNT	9
 
 typedef struct
 {
@@ -56,7 +53,6 @@ void	zbx_event_get_tag(const char *text, const zbx_db_event *event, char **repla
 
 void	zbx_event_get_str_tags(const zbx_db_event *event, char **replace_to);
 void	zbx_event_get_json_tags(const zbx_db_event *event, char **replace_to);
-void	zbx_event_get_json_actions(const zbx_db_acknowledge *ack, char **replace_to);
 
 int	zbx_event_db_get_host(const zbx_db_event *event, zbx_dc_host_t *host, char *error, size_t max_error_len);
 

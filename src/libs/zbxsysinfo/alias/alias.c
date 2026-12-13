@@ -52,7 +52,7 @@ void	zbx_add_alias(const char *name, const char *value)
 		if (0 == strcmp(alias->name, name))
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "failed to add Alias \"%s\": duplicate name", name);
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 	}
 }

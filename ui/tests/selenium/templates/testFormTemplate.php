@@ -15,7 +15,6 @@
 
 
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
-require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 
 use Facebook\WebDriver\Exception\NoSuchElementException;
 
@@ -27,17 +26,6 @@ class testFormTemplate extends CLegacyWebTest {
 	public $template_edit_name = 'Template-layout-test-001';
 	public $template_clone = 'Linux by Zabbix agent';
 	public $template_full_delete = 'Inheritance test template';
-
-	/**
-	 * Attach MessageBehavior to the test.
-	 *
-	 * @return array
-	 */
-	public function getBehaviors() {
-		return [
-			'class' => CMessageBehavior::class
-		];
-	}
 
 	public static function create() {
 		return [
@@ -65,8 +53,9 @@ class testFormTemplate extends CLegacyWebTest {
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Selenium Test Template',
-					'inline_errors' => [
-						'Template name' => 'This object already exists.'
+					'error_msg' => 'Cannot add template',
+					'errors' => [
+						'Template with host name "Selenium Test Template" already exists.'
 					]
 
 				]
@@ -76,8 +65,9 @@ class testFormTemplate extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'name' => 'Existing visible name',
 					'visible_name' => 'Selenium Test template with visible name',
-					'inline_errors' => [
-						'Visible name' => 'This object already exists.'
+					'error_msg' => 'Cannot add template',
+					'errors' => [
+						'Template with visible name "Selenium Test template with visible name" already exists.'
 					]
 
 				]
@@ -86,8 +76,9 @@ class testFormTemplate extends CLegacyWebTest {
 				[
 					'expected' => TEST_BAD,
 					'name' => '',
-					'inline_errors' => [
-						'Template name' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add template',
+					'errors' => [
+						'Incorrect value for field "template_name": cannot be empty.'
 					]
 
 				]
@@ -97,8 +88,9 @@ class testFormTemplate extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'name' => 'Without groups',
 					'remove_group' => 'Templates',
-					'inline_errors' => [
-						'Template groups' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add template',
+					'errors' => [
+						'Field "groups" is mandatory.'
 					]
 
 				]
@@ -112,11 +104,13 @@ class testFormTemplate extends CLegacyWebTest {
 	public function testFormTemplate_Create($data) {
 		$this->page->login()->open('zabbix.php?action=template.list&filter_rst=1')->waitUntilReady();
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
+		$table = $this->query('class:list-table')->waitUntilVisible()->one();
+
 		$filter->getField('Template groups')->select('Templates');
-		$table = $this->query('id:datatable-templates')->asDatatable()->one();
 		$filter->submit();
-		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
+		$table->waitUntilReloaded();
+
 		$this->zbxTestContentControlButtonClickTextWait('Create template');
 		$this->zbxTestInputTypeWait('template_name', $data['name']);
 		$this->zbxTestAssertElementValue('template_name', $data['name']);
@@ -167,7 +161,10 @@ class testFormTemplate extends CLegacyWebTest {
 				break;
 
 		case TEST_BAD:
-				$this->assertInlineError($this->query('id:templates-form')->asForm()->one(), $data['inline_errors']);
+				$this->zbxTestWaitUntilMessageTextPresent('msg-bad', $data['error_msg']);
+				foreach ($data['errors'] as $msg) {
+					$this->zbxTestTextPresent($msg);
+				}
 				break;
 		}
 
@@ -231,27 +228,26 @@ class testFormTemplate extends CLegacyWebTest {
 		$this->assertEquals(0, CDBHelper::getCount("SELECT hostid FROM hosts WHERE host='$this->template_edit_name'"));
 	}
 
-	// TODO: uncomment after ZBX-28185 fix.
-	// public function testFormTemplate_CloneTemplate() {
-	// 	$cloned_template_name = 'Cloned template';
+	public function testFormTemplate_CloneTemplate() {
+		$cloned_template_name = 'Cloned template';
 
-	// 	$this->zbxTestLogin('zabbix.php?action=template.list');
-	// 	$this->filterAndOpenTemplate($this->template_clone);
+		$this->zbxTestLogin('zabbix.php?action=template.list');
+		$this->filterAndOpenTemplate($this->template_clone);
 
-	// 	$this->clickModalFooterButton('Clone');
-	// 	COverlayDialogElement::find()->one()->waitUntilReady();
-	// 	$this->zbxTestInputTypeOverwrite('template_name', $cloned_template_name);
+		$this->clickModalFooterButton('Clone');
+		COverlayDialogElement::find()->one()->waitUntilReady();
+		$this->zbxTestInputTypeOverwrite('template_name', $cloned_template_name);
 
-	// 	$this->clickModalFooterButton('Add');
-	// 	COverlayDialogElement::find()->one()->ensureNotPresent();
-	// 	$this->zbxTestWaitUntilMessageTextPresent('msg-good','Template added');
-	// 	$this->assertEquals(1, CDBHelper::getCount("SELECT hostid FROM hosts WHERE host='".$cloned_template_name."'"));
-	// 	$this->assertEquals(1, CDBHelper::getCount("SELECT hostid FROM hosts WHERE host='$this->template_clone'"));
+		$this->clickModalFooterButton('Add');
+		COverlayDialogElement::find()->one()->ensureNotPresent();
+		$this->zbxTestWaitUntilMessageTextPresent('msg-good','Template added');
+		$this->assertEquals(1, CDBHelper::getCount("SELECT hostid FROM hosts WHERE host='".$cloned_template_name."'"));
+		$this->assertEquals(1, CDBHelper::getCount("SELECT hostid FROM hosts WHERE host='$this->template_clone'"));
 
-	// 	$template = CDBHelper::getRow("select hostid from hosts where host like '".$cloned_template_name."'");
-	// 	$this->assertEquals(71, CDBHelper::getCount("SELECT itemid FROM items WHERE hostid='".$template['hostid']."'"));
-	// 	$this->assertEquals(3, CDBHelper::getCount("SELECT dashboardid FROM dashboard WHERE templateid='".$template['hostid']."'"));
-	// }
+		$template = CDBHelper::getRow("select hostid from hosts where host like '".$cloned_template_name."'");
+		$this->assertEquals(71, CDBHelper::getCount("SELECT itemid FROM items WHERE hostid='".$template['hostid']."'"));
+		$this->assertEquals(3, CDBHelper::getCount("SELECT dashboardid FROM dashboard WHERE templateid='".$template['hostid']."'"));
+	}
 
 	public function testFormTemplate_Delete() {
 		$template = CDBHelper::getRow("select hostid from hosts where host like '".$this->template."'");
@@ -289,7 +285,7 @@ class testFormTemplate extends CLegacyWebTest {
 	public function filterAndOpenTemplate($name) {
 		$this->query('button:Reset')->one()->click();
 		$form = $this->query('name:zbx_filter')->asForm()->waitUntilVisible()->one();
-		$table = $this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('xpath://table[@class="list-table"]')->asTable()->one();
 		$form->fill(['Name' => $name]);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
 		$table->waitUntilReloaded()->findRow('Name', $name)->getColumn('Name')->query('link', $name)->one()->click();

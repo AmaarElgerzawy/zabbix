@@ -12,20 +12,14 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxasyncpoller.h"
-#include "zbxcommon.h"
-
-#ifdef HAVE_LIBCURL
-
 #include "async_http.h"
-#include "discoverer_int.h"
-#include "discoverer_async.h"
+#include "zbxcommon.h"
 #include "zbxsysinc.h"
 #include "zbxcurl.h"
 #include "zbxip.h"
 #include "zbx_discoverer_constants.h"
-
-static int	process_task_http(short event, void *data, int *fd, zbx_vector_address_t *addresses,
+#ifdef HAVE_LIBCURL
+static int	http_task_process(short event, void *data, int *fd, zbx_vector_address_t *addresses,
 		const char *reverse_dns, char *dnserr, struct event *timeout_event)
 {
 	int					 task_ret = ZBX_ASYNC_TASK_STOP;
@@ -71,14 +65,14 @@ void	process_http_response(CURL *easy_handle, CURLcode err, void *arg)
 	if (CURLE_OK != err)
 	{
 		http_context->res = FAIL;
-		process_result_http(http_context);
+		process_http_result(http_context);
 	}
 	else
 	{
 		http_context->res = SUCCEED;
 		zbx_async_poller_add_task(poller_config->base, NULL, poller_config->dnsbase,
 				http_context->async_result->dresult->ip, http_context, http_context->config_timeout,
-				process_task_http, process_result_http);
+				http_task_process, process_http_result);
 	}
 }
 

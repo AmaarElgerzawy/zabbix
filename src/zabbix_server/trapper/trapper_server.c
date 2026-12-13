@@ -13,37 +13,25 @@
 **/
 
 #include "trapper_history_push.h"
-#include "trapper_push_test.h"
 #include "trapper_server.h"
 
-#include "proxydata.h"
-
 #include "../proxyconfigread/proxyconfigread.h"
+#include "proxydata.h"
 #include "../reporter/reporter.h"
 
-#include "zbx_cep_client.h"
-#include "zbxcommon.h"
 #include "zbxtrapper.h"
 #include "zbxdbhigh.h"
 #include "zbxalerter.h"
 #include "zbxipcservice.h"
 #include "zbxcommshigh.h"
 #include "zbxnum.h"
-#include "zbxdb.h"
-#include "zbxstr.h"
-#include "zbxjson.h"
-#include "zbx_rtc_constants.h"
 
 static void	trapper_process_report_test(zbx_socket_t *sock, const struct zbx_json_parse *jp, int config_timeout,
-		zbx_get_config_forks_f get_config_forks, const zbx_config_tls_t *config_tls,
-		const char *config_frontend_allowed_ip)
+		zbx_get_config_forks_f get_config_forks)
 {
 	zbx_user_t		user;
 	struct zbx_json_parse	jp_data;
 	struct zbx_json		j;
-
-	if (SUCCEED != zbx_check_frontend_conn_accept(sock, config_tls, config_frontend_allowed_ip))
-		return;
 
 	if (0 == get_config_forks(ZBX_PROCESS_TYPE_REPORTMANAGER))
 	{
@@ -69,7 +57,7 @@ static void	trapper_process_report_test(zbx_socket_t *sock, const struct zbx_jso
 		goto out;
 	}
 
-	zbx_report_test(&jp_data, &user, &j);
+	zbx_report_test(&jp_data, user.userid, &j);
 	zbx_tcp_send_bytes_to(sock, j.buffer, j.buffer_size, config_timeout);
 	zbx_json_free(&j);
 out:
@@ -83,12 +71,9 @@ out:
  * Parameters:  sock           - [IN] request socket                          *
  *              jp             - [IN] request data                            *
  *              config_timeout - [IN]                                         *
- *              config_tls     - [IN]                                         *
- *              config_frontend_allowed_ip - [IN]                             *
  *                                                                            *
  ******************************************************************************/
-static void	trapper_process_alert_send(zbx_socket_t *sock, const struct zbx_json_parse *jp, int config_timeout,
-	const zbx_config_tls_t *config_tls, const char *config_frontend_allowed_ip)
+static void	trapper_process_alert_send(zbx_socket_t *sock, const struct zbx_json_parse *jp, int config_timeout)
 {
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
@@ -107,9 +92,6 @@ static void	trapper_process_alert_send(zbx_socket_t *sock, const struct zbx_json
 	unsigned char		type;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	if (SUCCEED != zbx_check_frontend_conn_accept(sock, config_tls, config_frontend_allowed_ip))
-		goto out;
 
 	zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);
 	zbx_user_init(&user);
@@ -162,7 +144,7 @@ static void	trapper_process_alert_send(zbx_socket_t *sock, const struct zbx_json
 	result = zbx_db_select(
 			"select type,smtp_server,smtp_helo,smtp_email,exec_path,gsm_modem,username,passwd,smtp_port"
 				",smtp_security,smtp_verify_peer,smtp_verify_host,smtp_authentication,maxsessions"
-				",maxattempts,attempt_interval,message_format,script,timeout,name"
+				",maxattempts,attempt_interval,message_format,script,timeout"
 			" from media_type"
 			" where mediatypeid=" ZBX_FS_UI64, mediatypeid);
 
@@ -187,19 +169,10 @@ static void	trapper_process_alert_send(zbx_socket_t *sock, const struct zbx_json
 	ZBX_STR2UCHAR(message_format, row[16]);
 	ZBX_STR2UCHAR(type, row[0]);
 
-	if (MEDIA_TYPE_PUSH == type)
-	{
-		ret = trapper_process_push_test(sendto, subject, message, mediatypeid, type, row, smtp_port,
-				smtp_security, smtp_verify_peer, smtp_verify_host, smtp_authentication, message_format,
-				&error, &debug);
-		zbx_db_free_result(result);
-		goto fail;
-	}
-
-	size = zbx_alerter_serialize_alert_send(&data, mediatypeid, type, row[19], row[1], row[2], row[3], row[4],
-			row[5], row[6], row[7], smtp_port, smtp_security, smtp_verify_peer, smtp_verify_host,
+	size = zbx_alerter_serialize_alert_send(&data, mediatypeid, type, row[1], row[2], row[3], row[4], row[5],
+			row[6], row[7], smtp_port, smtp_security, smtp_verify_peer, smtp_verify_host,
 			smtp_authentication, atoi(row[13]), atoi(row[14]), row[15], message_format, row[17], row[18],
-			ZBX_ALERT_MESSAGE_TEST, sendto, subject, message, params);
+			sendto, subject, message, params);
 
 	zbx_db_free_result(result);
 
@@ -246,84 +219,6 @@ fail:
 	zbx_json_free(&json);
 
 	zbx_user_free(&user);
-out:
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_result_string(ret));
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: process cep rule reset trapper request                            *
- *                                                                            *
- * Parameters: sock                      - [IN] client connection             *
- *             jp                        - [IN] request data                  *
- *             config_timeout            - [IN] timeout for sending response  *
- *             config_tls                - [IN] TLS configuration             *
- *             config_frontend_allowed_ip - [IN] allowed frontend IP          *
- *                                                                            *
- ******************************************************************************/
-static void	trapper_process_cep_rule_reset(zbx_socket_t *sock, const struct zbx_json_parse *jp, int config_timeout,
-	const zbx_config_tls_t *config_tls, const char *config_frontend_allowed_ip)
-{
-	int			ret = FAIL;
-	char			tmp[ZBX_MAX_UINT64_LEN + 1], *error = NULL, *errmsg = NULL;
-	zbx_uint64_t		cep_ruleid;
-	struct zbx_json		json;
-	struct zbx_json_parse	jp_data;
-	zbx_user_t		user;
-
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	if (SUCCEED != zbx_check_frontend_conn_accept(sock, config_tls, config_frontend_allowed_ip))
-		goto out;
-
-	zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);
-	zbx_user_init(&user);
-
-	if (FAIL == zbx_get_user_from_json(jp, &user, NULL) || USER_TYPE_SUPER_ADMIN > user.type)
-	{
-		error = zbx_strdup(NULL, "Permission denied.");
-		goto fail;
-	}
-
-	if (SUCCEED != zbx_json_brackets_by_name(jp, ZBX_PROTO_TAG_DATA, &jp_data))
-	{
-		error = zbx_dsprintf(NULL, "Cannot parse request tag: %s.", ZBX_PROTO_TAG_DATA);
-		goto fail;
-	}
-
-	if (SUCCEED != zbx_json_value_by_name(&jp_data, ZBX_PROTO_TAG_CEP_RULEID, tmp, sizeof(tmp), NULL) ||
-			SUCCEED != zbx_is_uint64(tmp, &cep_ruleid))
-	{
-		error = zbx_dsprintf(NULL, "Cannot parse request tag: %s.", ZBX_PROTO_TAG_CEP_RULEID);
-		goto fail;
-	}
-
-	if (SUCCEED != zbx_cep_reset_rule(cep_ruleid, &errmsg))
-	{
-		error = zbx_dsprintf(NULL, "Cannot rest CEP rule: %s", errmsg);
-		zbx_free(errmsg);
-		goto fail;
-	}
-
-	ret = SUCCEED;
-
-fail:
-	zbx_json_addstring(&json, ZBX_PROTO_TAG_RESPONSE, SUCCEED == ret ? ZBX_PROTO_VALUE_SUCCESS :
-				ZBX_PROTO_VALUE_FAILED, ZBX_JSON_TYPE_STRING);
-
-	if (SUCCEED != ret)
-	{
-		if (NULL != error && '\0' != *error)
-			zbx_json_addstring(&json, ZBX_PROTO_TAG_INFO, error, ZBX_JSON_TYPE_STRING);
-	}
-
-	(void)zbx_tcp_send_to(sock, json.buffer, config_timeout);
-
-	zbx_free(error);
-	zbx_json_free(&json);
-
-	zbx_user_free(&user);
-out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_result_string(ret));
 }
 
@@ -331,45 +226,30 @@ int	zbx_trapper_process_request_server(const char *request, zbx_socket_t *sock, 
 		const zbx_timespec_t *ts, const zbx_config_comms_args_t *config_comms,
 		const zbx_config_vault_t *config_vault, int proxydata_frequency,
 		zbx_get_program_type_f get_program_type_cb, const zbx_events_funcs_t *events_cbs,
-		zbx_get_config_forks_f get_config_forks,
-		const zbx_config_tls_t *config_tls, const char *config_frontend_allowed_ip,
-		zbx_ipc_async_socket_t *rtc)
+		zbx_get_config_forks_f get_config_forks, zbx_ipc_async_socket_t *rtc)
 {
 	ZBX_UNUSED(get_program_type_cb);
+	ZBX_UNUSED(rtc);
 
 	if (0 == strcmp(request, ZBX_PROTO_VALUE_REPORT_TEST))
 	{
-		trapper_process_report_test(sock, jp, config_comms->config_timeout, get_config_forks,
-			config_tls, config_frontend_allowed_ip);
-
+		trapper_process_report_test(sock, jp, config_comms->config_timeout, get_config_forks);
 		return SUCCEED;
 	}
 	else if (0 == strcmp(request, ZBX_PROTO_VALUE_ZABBIX_ALERT_SEND))
 	{
-		trapper_process_alert_send(sock, jp, config_comms->config_timeout, config_tls,
-			config_frontend_allowed_ip);
-
+		trapper_process_alert_send(sock, jp, config_comms->config_timeout);
 		return SUCCEED;
 	}
 	else if (0 == strcmp(request, ZBX_PROTO_VALUE_PROXY_CONFIG))
 	{
-		int	vault_ret = SUCCEED;
-
 #ifndef ZBX_DEBUG
 		zabbix_log(LOG_LEVEL_DEBUG, "trapper got '%s'", jp->start);
 #endif
 		zbx_send_proxyconfig(sock, jp, config_vault, config_comms->config_timeout,
 				config_comms->config_trapper_timeout, config_comms->config_source_ip,
 				config_comms->config_ssl_ca_location, config_comms->config_ssl_cert_location,
-				config_comms->config_ssl_key_location, &vault_ret);
-
-		if (SUCCEED != vault_ret && NULL != config_vault->token)
-		{
-			zbx_ipc_async_socket_send(rtc, ZBX_RTC_VAULT_RELOGIN,
-					(unsigned char *)config_vault->token,
-					(zbx_uint32_t)strlen(config_vault->token) + 1);
-		}
-
+				config_comms->config_ssl_key_location);
 		return SUCCEED;
 	}
 	else if (0 == strcmp(request, ZBX_PROTO_VALUE_PROXY_DATA))
@@ -377,22 +257,12 @@ int	zbx_trapper_process_request_server(const char *request, zbx_socket_t *sock, 
 #ifndef ZBX_DEBUG
 		zabbix_log(LOG_LEVEL_DEBUG, "trapper got '%s'", jp->start);
 #endif
-		recv_proxy_data(rtc, sock, jp, ts, events_cbs, config_comms->config_timeout, proxydata_frequency);
-
+		recv_proxy_data(sock, jp, ts, events_cbs, config_comms->config_timeout, proxydata_frequency);
 		return SUCCEED;
 	}
 	else if (0 == strcmp(request, ZBX_PROTO_VALUE_HISTORY_PUSH))
 	{
-		trapper_process_history_push(sock, jp, config_comms->config_timeout, config_tls,
-			config_frontend_allowed_ip);
-
-		return SUCCEED;
-	}
-	else if (0 == strcmp(request, ZBX_PROTO_VALUE_CEP_RULE_RESET))
-	{
-		trapper_process_cep_rule_reset(sock, jp, config_comms->config_timeout, config_tls,
-			config_frontend_allowed_ip);
-
+		trapper_process_history_push(sock, jp, config_comms->config_timeout);
 		return SUCCEED;
 	}
 

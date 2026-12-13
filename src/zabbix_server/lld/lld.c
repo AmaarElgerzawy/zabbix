@@ -13,29 +13,27 @@
 **/
 
 #include "lld.h"
+#include "zbxexpression.h"
 
 #include "zbxregexp.h"
+#include "audit/zbxaudit.h"
 #include "zbxnum.h"
 #include "zbx_host_constants.h"
 #include "zbx_trigger_constants.h"
 #include "zbx_item_constants.h"
 #include "zbxvariant.h"
-#include "zbxdb.h"
-#include "zbxexpr.h"
-#include "zbxstr.h"
-#include "zbxtime.h"
-#include "zbxcalc.h"
 
+ZBX_PTR_VECTOR_IMPL(lld_condition_ptr, lld_condition_t*)
 ZBX_PTR_VECTOR_IMPL(lld_item_link_ptr, zbx_lld_item_link_t*)
+ZBX_PTR_VECTOR_IMPL(lld_override_ptr, zbx_lld_override_t*)
 ZBX_PTR_VECTOR_IMPL(lld_row_ptr, zbx_lld_row_t*)
 ZBX_PTR_VECTOR_IMPL(lld_item_ptr, zbx_lld_item_t*)
 ZBX_PTR_VECTOR_IMPL(lld_item_prototype_ptr, zbx_lld_item_prototype_t*)
-ZBX_PTR_VECTOR_IMPL(lld_entry_ptr, zbx_lld_entry_t *)
 
 int	lld_item_compare_func(const void *d1, const void *d2)
 {
-	const zbx_lld_item_t	*item_1 = *(const zbx_lld_item_t * const *)d1;
-	const zbx_lld_item_t	*item_2 = *(const zbx_lld_item_t * const *)d2;
+	const zbx_lld_item_t	*item_1 = *(const zbx_lld_item_t **)d1;
+	const zbx_lld_item_t	*item_2 = *(const zbx_lld_item_t **)d2;
 
 	ZBX_RETURN_IF_NOT_EQUAL(item_1->itemid, item_2->itemid);
 
@@ -44,8 +42,8 @@ int	lld_item_compare_func(const void *d1, const void *d2)
 
 int	lld_item_link_compare_func(const void *d1, const void *d2)
 {
-	const zbx_lld_item_link_t	*link_1 = *(const zbx_lld_item_link_t * const *)d1;
-	const zbx_lld_item_link_t	*link_2 = *(const zbx_lld_item_link_t * const *)d2;
+	const zbx_lld_item_link_t	*link_1 = *(const zbx_lld_item_link_t **)d1;
+	const zbx_lld_item_link_t	*link_2 = *(const zbx_lld_item_link_t **)d2;
 
 	ZBX_RETURN_IF_NOT_EQUAL(link_1->parent_itemid, link_2->parent_itemid);
 
@@ -54,8 +52,8 @@ int	lld_item_link_compare_func(const void *d1, const void *d2)
 
 int	lld_item_full_compare_func(const void *d1, const void *d2)
 {
-	const zbx_lld_item_full_t	*item_1 = *(const zbx_lld_item_full_t * const *)d1;
-	const zbx_lld_item_full_t	*item_2 = *(const zbx_lld_item_full_t * const *)d2;
+	const zbx_lld_item_full_t	*item_1 = *(const zbx_lld_item_full_t **)d1;
+	const zbx_lld_item_full_t	*item_2 = *(const zbx_lld_item_full_t **)d2;
 
 	ZBX_RETURN_IF_NOT_EQUAL(item_1->itemid, item_2->itemid);
 
@@ -64,12 +62,42 @@ int	lld_item_full_compare_func(const void *d1, const void *d2)
 
 int	lld_item_prototype_compare_func(const void *d1, const void *d2)
 {
-	const zbx_lld_item_prototype_t	*proto_1 = *(const zbx_lld_item_prototype_t * const *)d1;
-	const zbx_lld_item_prototype_t	*proto_2 = *(const zbx_lld_item_prototype_t * const *)d2;
+	const zbx_lld_item_prototype_t	*proto_1 = *(const zbx_lld_item_prototype_t **)d1;
+	const zbx_lld_item_prototype_t	*proto_2 = *(const zbx_lld_item_prototype_t **)d2;
 
 	ZBX_RETURN_IF_NOT_EQUAL(proto_1->itemid, proto_2->itemid);
 
 	return 0;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: releases resources allocated by filter condition                  *
+ *                                                                            *
+ * Parameters: condition - [IN] filter condition                              *
+ *                                                                            *
+ ******************************************************************************/
+static void	lld_condition_free(lld_condition_t *condition)
+{
+	zbx_regexp_clean_expressions(&condition->regexps);
+	zbx_vector_expression_destroy(&condition->regexps);
+
+	zbx_free(condition->macro);
+	zbx_free(condition->regexp);
+	zbx_free(condition);
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: releases resources allocated by filter conditions                 *
+ *                                                                            *
+ * Parameters: conditions - [IN] filter conditions                            *
+ *                                                                            *
+ ******************************************************************************/
+static void	lld_conditions_free(zbx_vector_lld_condition_ptr_t *conditions)
+{
+	zbx_vector_lld_condition_ptr_clear_ext(conditions, lld_condition_free);
+	zbx_vector_lld_condition_ptr_destroy(conditions);
 }
 
 /******************************************************************************
@@ -79,18 +107,43 @@ int	lld_item_prototype_compare_func(const void *d1, const void *d2)
  ******************************************************************************/
 static int	lld_condition_compare_by_macro(const void *cond1, const void *cond2)
 {
-	const zbx_lld_condition_t	*condition1 = *(zbx_lld_condition_t * const *)cond1;
-	const zbx_lld_condition_t	*condition2 = *(zbx_lld_condition_t * const *)cond2;
+	lld_condition_t	*condition1 = *(lld_condition_t **)cond1;
+	lld_condition_t	*condition2 = *(lld_condition_t **)cond2;
 
 	return strcmp(condition1->macro, condition2->macro);
+}
+
+static void	lld_filter_init(zbx_lld_filter_t *filter)
+{
+	zbx_vector_lld_condition_ptr_create(&filter->conditions);
+	filter->expression = NULL;
+	filter->evaltype = ZBX_CONDITION_EVAL_TYPE_AND_OR;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: releases resources allocated by LLD filter                        *
+ *                                                                            *
+ ******************************************************************************/
+static void	lld_filter_clean(zbx_lld_filter_t *filter)
+{
+	zbx_free(filter->expression);
+	lld_conditions_free(&filter->conditions);
 }
 
 static int	lld_filter_condition_add(zbx_vector_lld_condition_ptr_t *conditions, const char *id, const char *macro,
 		const char *regexp, const char *op, const zbx_dc_item_t *item, char **error)
 {
-	zbx_lld_condition_t	*condition;
+	lld_condition_t	*condition;
 
-	condition = zbx_lld_filter_condition_create(id, op, macro, regexp);
+	condition = (lld_condition_t *)zbx_malloc(NULL, sizeof(lld_condition_t));
+	ZBX_STR2UINT64(condition->id, id);
+	condition->macro = zbx_strdup(NULL, macro);
+	condition->regexp = zbx_strdup(NULL, regexp);
+	condition->op = (unsigned char)atoi(op);
+
+	zbx_vector_expression_create(&condition->regexps);
+
 	zbx_vector_lld_condition_ptr_append(conditions, condition);
 
 	if ('@' == *condition->regexp)
@@ -106,19 +159,8 @@ static int	lld_filter_condition_add(zbx_vector_lld_condition_ptr_t *conditions, 
 	}
 	else
 	{
-		zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros();
-		zbx_macro_resolv_item_t macro_resolv_item = {
-			.um_handle = um_handle,
-			.hostid = item->host.hostid,
-			.host_host = item->host.host,
-			.host_name = item->host.name,
-			.itemid = item->itemid,
-			.interface = &item->interface,
-		};
-
-		zbx_substitute_macros(&condition->regexp, NULL, 0, zbx_macro_field_params_resolv, macro_resolv_item);
-
-		zbx_dc_close_user_macros(um_handle);
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, item, NULL, NULL, NULL, NULL, NULL,
+				&condition->regexp, ZBX_MACRO_TYPE_LLD_FILTER, NULL, 0);
 	}
 
 	return SUCCEED;
@@ -129,11 +171,13 @@ static int	lld_filter_condition_add(zbx_vector_lld_condition_ptr_t *conditions, 
  * Purpose: loads LLD filter data                                             *
  *                                                                            *
  * Parameters: filter     - [IN] LLD filter                                   *
+ *             lld_ruleid - [IN]                                              *
  *             item       - [IN] LLD item                                     *
  *             error      - [OUT] error message                               *
  *                                                                            *
  ******************************************************************************/
-static int	lld_filter_load(zbx_lld_filter_t *filter, const zbx_dc_item_t *item, char **error)
+static int	lld_filter_load(zbx_lld_filter_t *filter, zbx_uint64_t lld_ruleid, const zbx_dc_item_t *item,
+		char **error)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -145,7 +189,7 @@ static int	lld_filter_load(zbx_lld_filter_t *filter, const zbx_dc_item_t *item, 
 			"select item_conditionid,macro,value,operator"
 			" from item_condition"
 			" where itemid=" ZBX_FS_UI64,
-			item->itemid);
+			lld_ruleid);
 
 	while (NULL != (row = zbx_db_fetch(result)) && SUCCEED == (ret = lld_filter_condition_add(&filter->conditions,
 			row[0], row[1], row[2], row[3], item, error)))
@@ -164,7 +208,8 @@ static int	lld_filter_load(zbx_lld_filter_t *filter, const zbx_dc_item_t *item, 
  *                                                                            *
  * Purpose: checks if LLD data passes filter evaluation                       *
  *                                                                            *
- * Parameters: lld_obj         - [IN] LLD data row                            *
+ * Parameters: jp_row          - [IN] LLD data row                            *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             condition       - [IN] LLD filter condition                    *
  *             result          - [OUT] result of evaluation                   *
  *             err_msg         - [OUT]                                        *
@@ -173,13 +218,14 @@ static int	lld_filter_load(zbx_lld_filter_t *filter, const zbx_dc_item_t *item, 
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	filter_condition_match(const zbx_lld_entry_t *lld_obj, const zbx_lld_condition_t *condition,
-		int *result, char **err_msg)
+static int	filter_condition_match(const struct zbx_json_parse *jp_row,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, const lld_condition_t *condition, int *result,
+		char **err_msg)
 {
 	char	*value = NULL;
 	int	ret = SUCCEED;
 
-	if (SUCCEED == lld_macro_value_by_name(lld_obj, condition->macro, &value))
+	if (SUCCEED == zbx_lld_macro_value_by_name(jp_row, lld_macro_paths, condition->macro, &value))
 	{
 		if (ZBX_CONDITION_OPERATOR_NOT_EXIST == condition->op)
 		{
@@ -235,19 +281,20 @@ static int	filter_condition_match(const zbx_lld_entry_t *lld_obj, const zbx_lld_
  * Purpose: checks if LLD data passes filter evaluation by and/or/andor rules           *
  *                                                                                      *
  * Parameters: filter          - [IN] LLD filter                                        *
- *             lld_obj         - [IN] LLD data row                                      *
+ *             jp_row          - [IN] LLD data row                                      *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row              *
  *             info            - [OUT] warning description                              *
  *                                                                                      *
  * Return value: SUCCEED - LLD data passed filter evaluation                            *
  *               FAIL    - otherwise                                                    *
  *                                                                                      *
  ****************************************************************************************/
-static int	filter_evaluate_and_or_andor(const zbx_lld_filter_t *filter, const zbx_lld_entry_t *lld_obj,
-		char **info)
+static int	filter_evaluate_and_or_andor(const zbx_lld_filter_t *filter, const struct zbx_json_parse *jp_row,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **info)
 {
 	int			ret = SUCCEED, error_num = 0, res;
 	double			result;
-	zbx_lld_condition_t		*condition;
+	lld_condition_t		*condition;
 	char			*lastmacro = NULL, *ops[] = {NULL, "and", "or"}, error[256], *expression = NULL,
 				*errmsg = NULL;
 	size_t			expression_alloc = 0, expression_offset = 0;
@@ -293,7 +340,7 @@ static int	filter_evaluate_and_or_andor(const zbx_lld_filter_t *filter, const zb
 				goto out;
 		}
 
-		if (SUCCEED == (ret = filter_condition_match(lld_obj, condition, &res, &errmsg)))
+		if (SUCCEED == (ret = filter_condition_match(jp_row, lld_macro_paths, condition, &res, &errmsg)))
 		{
 			zbx_snprintf_alloc(&expression, &expression_alloc, &expression_offset, "%d", res);
 		}
@@ -333,7 +380,8 @@ out:
  * Purpose: checks if LLD data passes filter evaluation by custom expression  *
  *                                                                            *
  * Parameters: filter          - [IN] LLD filter                              *
- *             lld_obj         - [IN] LLD data row                            *
+ *             jp_row          - [IN] LLD data row                            *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             err_msg         - [OUT]                                        *
  *                                                                            *
  * Return value: SUCCEED - LLD data passed filter evaluation                  *
@@ -344,8 +392,8 @@ out:
  *           2) call zbx_evaluate() to calculate final result                 *
  *                                                                            *
  ******************************************************************************/
-static int	filter_evaluate_expression(const zbx_lld_filter_t *filter, const zbx_lld_entry_t *lld_obj,
-		char **err_msg)
+static int	filter_evaluate_expression(const zbx_lld_filter_t *filter, const struct zbx_json_parse *jp_row,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **err_msg)
 {
 	int			ret, res, error_num = 0;
 	char			*expression = NULL, id[ZBX_MAX_UINT64_LEN + 2], *p, error[256], value[16],
@@ -365,9 +413,9 @@ static int	filter_evaluate_expression(const zbx_lld_filter_t *filter, const zbx_
 
 	for (int i = 0; i < filter->conditions.values_num; i++)
 	{
-		const zbx_lld_condition_t	*condition = filter->conditions.values[i];
+		const lld_condition_t	*condition = filter->conditions.values[i];
 
-		if (SUCCEED == filter_condition_match(lld_obj, condition, &res, &errmsg))
+		if (SUCCEED == filter_condition_match(jp_row, lld_macro_paths, condition, &res, &errmsg))
 		{
 			zbx_snprintf(value, sizeof(value), "%d", res);
 		}
@@ -418,14 +466,16 @@ static int	filter_evaluate_expression(const zbx_lld_filter_t *filter, const zbx_
  * Purpose: checks if LLD data passes filter evaluation                       *
  *                                                                            *
  * Parameters: filter          - [IN] LLD filter                              *
- *             lld_obj         - [IN] LLD data row                            *
+ *             jp_row          - [IN] LLD data row                            *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             info            - [OUT] warning description                    *
  *                                                                            *
  * Return value: SUCCEED - LLD data passed filter evaluation                  *
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	filter_evaluate(const zbx_lld_filter_t *filter, const zbx_lld_entry_t *lld_obj, char **info)
+static int	filter_evaluate(const zbx_lld_filter_t *filter, const struct zbx_json_parse *jp_row,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **info)
 {
 	if (0 == filter->conditions.values_num)
 		return SUCCEED;
@@ -435,12 +485,22 @@ static int	filter_evaluate(const zbx_lld_filter_t *filter, const zbx_lld_entry_t
 		case ZBX_CONDITION_EVAL_TYPE_AND_OR:
 		case ZBX_CONDITION_EVAL_TYPE_AND:
 		case ZBX_CONDITION_EVAL_TYPE_OR:
-			return filter_evaluate_and_or_andor(filter, lld_obj, info);
+			return filter_evaluate_and_or_andor(filter, jp_row, lld_macro_paths, info);
 		case ZBX_CONDITION_EVAL_TYPE_EXPRESSION:
-			return filter_evaluate_expression(filter, lld_obj, info);
+			return filter_evaluate_expression(filter, jp_row, lld_macro_paths, info);
 	}
 
 	return FAIL;
+}
+
+static int	lld_override_compare_func(const void *d1, const void *d2)
+{
+	const zbx_lld_override_t	*override_1 = *(const zbx_lld_override_t **)d1;
+	const zbx_lld_override_t	*override_2 = *(const zbx_lld_override_t **)d2;
+
+	ZBX_RETURN_IF_NOT_EQUAL(override_1->overrideid, override_2->overrideid);
+
+	return 0;
 }
 
 static int	lld_override_conditions_load(zbx_vector_lld_override_ptr_t *overrides,
@@ -472,7 +532,7 @@ static int	lld_override_conditions_load(zbx_vector_lld_override_ptr_t *overrides
 		const zbx_lld_override_t	cmp = {.overrideid = overrideid};
 
 		if (FAIL == (i = zbx_vector_lld_override_ptr_bsearch(overrides, &cmp,
-				zbx_lld_override_compare_func)))
+				lld_override_compare_func)))
 		{
 			THIS_SHOULD_NEVER_HAPPEN;
 			continue;
@@ -518,7 +578,7 @@ static void	lld_override_operations_load(zbx_vector_lld_override_ptr_t *override
 		zbx_lld_override_t		*override, cmp = {.overrideid = op->overrideid};
 
 		if (FAIL == (index = zbx_vector_lld_override_ptr_bsearch(overrides,
-				&cmp, zbx_lld_override_compare_func)))
+				&cmp, lld_override_compare_func)))
 		{
 			zbx_lld_override_operation_free(op);
 			THIS_SHOULD_NEVER_HAPPEN;
@@ -582,7 +642,8 @@ static void	lld_dump_overrides(const zbx_vector_lld_override_ptr_t *overrides)
 	}
 }
 
-static int	lld_overrides_load(zbx_vector_lld_override_ptr_t *overrides, const zbx_dc_item_t *item, char **error)
+static int	lld_overrides_load(zbx_vector_lld_override_ptr_t *overrides, zbx_uint64_t lld_ruleid,
+		const zbx_dc_item_t *item, char **error)
 {
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
@@ -602,13 +663,21 @@ static int	lld_overrides_load(zbx_vector_lld_override_ptr_t *overrides, const zb
 			" from lld_override"
 			" where itemid=" ZBX_FS_UI64
 			" order by lld_overrideid",
-			item->itemid);
+			lld_ruleid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_lld_override_t	*override;
+		zbx_lld_override_t	*override = (zbx_lld_override_t *)zbx_malloc(NULL, sizeof(zbx_lld_override_t));
 
-		override = zbx_lld_override_create(row[0], NULL, NULL, row[1], row[2], row[3], row[4]);
+		ZBX_STR2UINT64(override->overrideid, row[0]);
+		override->step = atoi(row[1]);
+		lld_filter_init(&override->filter);
+		override->filter.evaltype = atoi(row[2]);
+		override->filter.expression = zbx_strdup(NULL, row[3]);
+		override->stop = (unsigned char)atoi(row[4]);
+
+		zbx_vector_lld_override_operation_create(&override->override_operations);
+
 		zbx_vector_lld_override_ptr_append(overrides, override);
 		zbx_vector_uint64_append(&overrideids, override->overrideid);
 	}
@@ -633,6 +702,15 @@ static int	lld_overrides_load(zbx_vector_lld_override_ptr_t *overrides, const zb
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_result_string(ret));
 
 	return ret;
+}
+
+static void	lld_override_free(zbx_lld_override_t *override)
+{
+	lld_filter_clean(&override->filter);
+
+	zbx_vector_lld_override_operation_clear_ext(&override->override_operations, zbx_lld_override_operation_free);
+	zbx_vector_lld_override_operation_destroy(&override->override_operations);
+	zbx_free(override);
 }
 
 static int	regexp_strmatch_condition(const char *value, const char *pattern, unsigned char op)
@@ -696,64 +774,6 @@ void	lld_override_item(const zbx_vector_lld_override_ptr_t *overrides, const cha
 
 			for (int k = 0; k < override_operation->tags.values_num; k++)
 				zbx_vector_db_tag_ptr_append(override_tags, override_operation->tags.values[k]);
-
-			if (NULL != status)
-			{
-				switch (override_operation->status)
-				{
-					case ZBX_PROTOTYPE_STATUS_ENABLED:
-						*status = ITEM_STATUS_ACTIVE;
-						break;
-					case ZBX_PROTOTYPE_STATUS_DISABLED:
-						*status = ITEM_STATUS_DISABLED;
-						break;
-					case ZBX_PROTOTYPE_STATUS_COUNT:
-						break;
-					default:
-						THIS_SHOULD_NEVER_HAPPEN;
-				}
-			}
-
-			if (ZBX_PROTOTYPE_DISCOVER_COUNT != override_operation->discover)
-				*discover = override_operation->discover;
-		}
-	}
-
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
-}
-
-void	lld_override_lldrule(const zbx_vector_lld_override_ptr_t *overrides, const char *name, const char **delay,
-		unsigned char *status, unsigned char *discover)
-{
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	for (int i = 0; i < overrides->values_num; i++)
-	{
-		const zbx_lld_override_t	*override = overrides->values[i];
-
-		for (int j = 0; j < override->override_operations.values_num; j++)
-		{
-			const zbx_lld_override_operation_t	*override_operation =
-					override->override_operations.values[j];
-
-			if (ZBX_LLD_OVERRIDE_OP_OBJECT_LLDRULE != override_operation->operationtype)
-				continue;
-
-			zabbix_log(LOG_LEVEL_TRACE, "%s() operationid:" ZBX_FS_UI64 " cond.value:'%s' name: '%s'",
-					__func__, override_operation->override_operationid, override_operation->value,
-					name);
-
-			if (FAIL == regexp_strmatch_condition(name, override_operation->value,
-					override_operation->operator))
-			{
-				zabbix_log(LOG_LEVEL_TRACE, "%s():FAIL", __func__);
-				continue;
-			}
-
-			zabbix_log(LOG_LEVEL_TRACE, "%s():SUCCEED", __func__);
-
-			if (NULL != override_operation->delay)
-				*delay = override_operation->delay;
 
 			if (NULL != status)
 			{
@@ -967,59 +987,57 @@ int	lld_validate_item_override_no_discover(const zbx_vector_lld_override_ptr_t *
 	return ZBX_PROTOTYPE_NO_DISCOVER == override_default ? FAIL : SUCCEED;
 }
 
-int	lld_validate_lldrule_override_no_discover(const zbx_vector_lld_override_ptr_t *overrides, const char *name,
-		unsigned char override_default)
+static int	lld_rows_get(const char *value, zbx_lld_filter_t *filter, zbx_vector_lld_row_ptr_t *lld_rows,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, const zbx_vector_lld_override_ptr_t *overrides,
+		char **info, char **error)
 {
-	for (int i = 0; i < overrides->values_num; i++)
-	{
-		const zbx_lld_override_t	*override = overrides->values[i];
-
-		for (int j = 0; j < override->override_operations.values_num; j++)
-		{
-			const zbx_lld_override_operation_t	*override_operation =
-					override->override_operations.values[j];
-
-			if (ZBX_LLD_OVERRIDE_OP_OBJECT_LLDRULE == override_operation->operationtype &&
-					SUCCEED == regexp_strmatch_condition(name, override_operation->value,
-					override_operation->operator))
-			{
-				return ZBX_PROTOTYPE_NO_DISCOVER == override_operation->discover ? FAIL : SUCCEED;
-			}
-		}
-	}
-
-	return ZBX_PROTOTYPE_NO_DISCOVER == override_default ? FAIL : SUCCEED;
-}
-
-static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_t *filter,
-		zbx_vector_lld_row_ptr_t *lld_rows, const zbx_vector_lld_override_ptr_t *overrides, char **info)
-{
-	zbx_lld_row_t	*lld_row;
-	int		ret = FAIL;
+	struct zbx_json_parse	jp, jp_array, jp_row;
+	const char		*p;
+	zbx_lld_row_t		*lld_row;
+	int			ret = FAIL;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	for (int i = 0; i < lld_entries->values_num; i++)
+	if (SUCCEED != zbx_json_open(value, &jp))
 	{
-		zbx_lld_entry_t	*lld_entry = (zbx_lld_entry_t *)lld_entries->values[i];
+		*error = zbx_dsprintf(*error, "Invalid discovery rule value: %s", zbx_json_strerror());
+		goto out;
+	}
 
-		if (SUCCEED != filter_evaluate(filter, lld_entry, info))
+	if ('[' == *jp.start)
+	{
+		jp_array = jp;
+	}
+	else if (SUCCEED != zbx_json_brackets_by_name(&jp, ZBX_PROTO_TAG_DATA, &jp_array))	/* deprecated */
+	{
+		*error = zbx_dsprintf(*error, "Cannot find the \"%s\" array in the received JSON object.",
+				ZBX_PROTO_TAG_DATA);
+		goto out;
+	}
+
+	p = NULL;
+	while (NULL != (p = zbx_json_next(&jp_array, p)))
+	{
+		if (FAIL == zbx_json_brackets_open(p, &jp_row))
+			continue;
+
+		if (SUCCEED != filter_evaluate(filter, &jp_row, lld_macro_paths, info))
 			continue;
 
 		lld_row = (zbx_lld_row_t *)zbx_malloc(NULL, sizeof(zbx_lld_row_t));
 		zbx_vector_lld_row_ptr_append(lld_rows, lld_row);
 
-		lld_row->data = lld_entry;
+		lld_row->jp_row = jp_row;
 		zbx_vector_lld_item_link_ptr_create(&lld_row->item_links);
 		zbx_vector_lld_override_ptr_create(&lld_row->overrides);
 
 #define OVERRIDE_STOP_TRUE	1
 
-		for (int j = 0; j < overrides->values_num; j++)
+		for (int i = 0; i < overrides->values_num; i++)
 		{
-			zbx_lld_override_t	*override = overrides->values[j];
+			zbx_lld_override_t	*override = overrides->values[i];
 
-			if (SUCCEED != filter_evaluate(&override->filter, lld_entry, info))
+			if (SUCCEED != filter_evaluate(&override->filter, &jp_row, lld_macro_paths, info))
 				continue;
 
 			zbx_vector_lld_override_ptr_append(&lld_row->overrides, override);
@@ -1032,21 +1050,16 @@ static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_
 	}
 
 	ret = SUCCEED;
-
+out:
 	if (SUCCEED == ZBX_CHECK_LOG_LEVEL(LOG_LEVEL_TRACE))
 	{
-		char	*str = NULL;
-		size_t	str_alloc = 0;
-
 		for (int i = 0; i < lld_rows->values_num; i++)
 		{
-			size_t	str_offset = 0;
-
 			lld_row = lld_rows->values[i];
 
-			lld_entry_snprintf_alloc(lld_row->data, &str, &str_alloc, &str_offset);
-
-			zabbix_log(LOG_LEVEL_TRACE, "lld_row '%s' overrides:", str);
+			zabbix_log(LOG_LEVEL_TRACE, "lld_row '%.*s' overrides:",
+					(int)(lld_row->jp_row.end - lld_row->jp_row.start + 1),
+					lld_row->jp_row.start);
 
 			for (int j = 0; j < lld_row->overrides.values_num; j++)
 			{
@@ -1054,8 +1067,6 @@ static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_
 						*(const zbx_uint64_t *)lld_row->overrides.values[j]);
 			}
 		}
-
-		zbx_free(str);
 	}
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_result_string(ret));
@@ -1063,12 +1074,12 @@ static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_
 	return ret;
 }
 
-void	lld_item_link_free(zbx_lld_item_link_t *item_link)
+static void	lld_item_link_free(zbx_lld_item_link_t *item_link)
 {
 	zbx_free(item_link);
 }
 
-void	lld_row_free(zbx_lld_row_t *lld_row)
+static void	lld_row_free(zbx_lld_row_t *lld_row)
 {
 	zbx_vector_lld_item_link_ptr_clear_ext(&lld_row->item_links, lld_item_link_free);
 	zbx_vector_lld_item_link_ptr_destroy(&lld_row->item_links);
@@ -1076,107 +1087,119 @@ void	lld_row_free(zbx_lld_row_t *lld_row)
 	zbx_free(lld_row);
 }
 
-static void	lld_lifetime_init(zbx_lld_lifetime_t *lifetime, const char *key, zbx_uint64_t hostid, int type,
-		const char *duration, zbx_dc_um_handle_t *um_handle)
-{
-	if (ZBX_LLD_LIFETIME_TYPE_AFTER != (lifetime->type = (unsigned char)type))
-	{
-		lifetime->duration = 0;
-		return;
-	}
-
-	char	*duration_res = zbx_strdup(NULL, duration);
-
-	zbx_dc_expand_user_and_func_macros(um_handle, &duration_res, &hostid, 1, NULL);
-
-	if (SUCCEED != zbx_is_time_suffix(duration_res, &lifetime->duration, ZBX_LENGTH_UNLIMITED))
-	{
-		zabbix_log(LOG_LEVEL_WARNING, "cannot process lost resources for the discovery rule "
-				" \"%s:%s\": \"%s\" is not a valid value", zbx_host_string(hostid),
-				key, duration_res);
-		lifetime->duration = 25 * SEC_PER_YEAR;	/* max value for the field */
-	}
-
-	zbx_free(duration_res);
-}
-
 /******************************************************************************
  *                                                                            *
  * Purpose: adds or updates items, triggers and graphs for discovery item     *
  *                                                                            *
- * Parameters: item        - [IN] discovery rule                              *
- *             lld_entries - [IN] discovery entries (rows)                    *
- *             error       - [OUT] Error or informational message. Will be    *
- *                               set to empty string on successful discovery  *
+ * Parameters: lld_ruleid - [IN] discovery rule id from database              *
+ *             value      - [IN] received value from agent                    *
+ *             error      - [OUT] Error or informational message. Will be set *
+ *                               to empty string on successful discovery      *
  *                               without additional information.              *
  *                                                                            *
  ******************************************************************************/
-int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries, char **error)
+int	lld_process_discovery_rule(zbx_uint64_t lld_ruleid, const char *value, char **error)
 {
+#define LIFETIME_DURATION_GET(lt, lt_str)									\
+	do													\
+	{													\
+		char	*lt_res;										\
+														\
+		if (ZBX_LLD_LIFETIME_TYPE_AFTER != lt.type)							\
+			break;											\
+														\
+		lt_res = zbx_strdup(NULL, lt_str);								\
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &hostid, NULL, NULL, NULL, NULL, NULL,	\
+				NULL, NULL, &lt_res, ZBX_MACRO_TYPE_COMMON, NULL, 0);				\
+														\
+		if (SUCCEED != zbx_is_time_suffix(lt_res, &lt.duration, ZBX_LENGTH_UNLIMITED))			\
+		{												\
+			zabbix_log(LOG_LEVEL_WARNING, "cannot process lost resources for the discovery rule "	\
+					" \"%s:%s\": \"%s\" is not a valid value", zbx_host_string(hostid),	\
+					discovery_key, lt_res);							\
+			lt.duration = 25 * SEC_PER_YEAR;	/* max value for the field */			\
+		}												\
+		zbx_free(lt_res);										\
+	}													\
+	while(0)
+
 	zbx_db_result_t			result;
 	zbx_db_row_t			row;
 	zbx_uint64_t			hostid;
 	char				*discovery_key = NULL, *info = NULL;
-	int				ret = SUCCEED;
+	int				errcode, ret = SUCCEED;
+	zbx_vector_lld_macro_path_ptr_t	lld_macro_paths;
 	zbx_lld_filter_t		filter;
 	zbx_lld_lifetime_t		lifetime, enabled_lifetime;
 	time_t				now;
+	zbx_dc_item_t			item;
 	zbx_config_t			cfg;
 	zbx_dc_um_handle_t		*um_handle;
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
-	zbx_vector_lld_macro_t		exported_macros;
 
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
+	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, lld_ruleid);
 
 	um_handle = zbx_dc_open_user_macros();
-	zbx_config_get(&cfg, ZBX_CONFIG_FLAGS_AUDITLOG_ENABLED | ZBX_CONFIG_FLAGS_AUDITLOG_MODE);
 
 	zbx_vector_lld_row_ptr_create(&lld_rows);
+	zbx_vector_lld_macro_path_ptr_create(&lld_macro_paths);
 	zbx_vector_lld_override_ptr_create(&overrides);
 
-	zbx_vector_lld_macro_create(&exported_macros);
+	lld_filter_init(&filter);
 
-	zbx_lld_filter_init(&filter);
+	zbx_dc_config_get_items_by_itemids(&item, &lld_ruleid, &errcode, 1);
+
+	if (SUCCEED != errcode)
+	{
+		*error = zbx_dsprintf(*error, "Invalid discovery rule ID [" ZBX_FS_UI64 "].", lld_ruleid);
+		ret = FAIL;
+		goto out;
+	}
 
 	result = zbx_db_select(
 			"select hostid,key_,evaltype,formula,lifetime_type,lifetime,enabled_lifetime_type,"
 				"enabled_lifetime"
 			" from items"
 			" where itemid=" ZBX_FS_UI64,
-			item->itemid);
+			lld_ruleid);
 
 	if (NULL != (row = zbx_db_fetch(result)))
 	{
+
 		ZBX_STR2UINT64(hostid, row[0]);
 		discovery_key = zbx_strdup(discovery_key, row[1]);
 		filter.evaltype = atoi(row[2]);
 		filter.expression = zbx_strdup(NULL, row[3]);
-		lld_lifetime_init(&lifetime, discovery_key, hostid, atoi(row[4]), row[5], um_handle);
-		lld_lifetime_init(&enabled_lifetime, discovery_key, hostid, atoi(row[6]), row[7], um_handle);
+		ZBX_STR2UCHAR(lifetime.type, row[4]);
+		LIFETIME_DURATION_GET(lifetime, row[5]);
+		ZBX_STR2UCHAR(enabled_lifetime.type, row[6]);
+		LIFETIME_DURATION_GET(enabled_lifetime, row[7]);
 	}
 	zbx_db_free_result(result);
 
 	if (NULL == row)
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "invalid discovery rule ID [" ZBX_FS_UI64 "]", item->itemid);
+		zabbix_log(LOG_LEVEL_WARNING, "invalid discovery rule ID [" ZBX_FS_UI64 "]", lld_ruleid);
 		goto out;
 	}
 
-	if (SUCCEED != lld_filter_load(&filter, item, error))
+	if (SUCCEED != lld_filter_load(&filter, lld_ruleid, &item, error))
 	{
 		ret = FAIL;
 		goto out;
 	}
 
-	if (SUCCEED != (ret = lld_overrides_load(&overrides, item, error)))
+	if (SUCCEED != zbx_lld_macro_paths_get(lld_ruleid, &lld_macro_paths, error))
+	{
+		ret = FAIL;
+		goto out;
+	}
+
+	if (SUCCEED != (ret = lld_overrides_load(&overrides, lld_ruleid, &item, error)))
 		goto out;
 
-	lld_rule_get_exported_macros(item->itemid, &exported_macros);
-	for (int i = 0; i < lld_entries->values_num; i++)
-		lld_entries->values[i]->exported_macros = &exported_macros;
-
-	if (SUCCEED != lld_rows_get(lld_entries, &filter, &lld_rows, &overrides, &info))
+	if (SUCCEED != lld_rows_get(value, &filter, &lld_rows, &lld_macro_paths, &overrides, &info, error))
 	{
 		ret = FAIL;
 		goto out;
@@ -1186,8 +1209,11 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 
 	now = time(NULL);
 
-	if (SUCCEED != lld_update_items(hostid, item->itemid, &lld_rows, error, &lifetime, &enabled_lifetime, now,
-			ZBX_FLAG_DISCOVERY_NORMAL, NULL, NULL, cfg.auditlog_enabled, cfg.auditlog_mode))
+	zbx_config_get(&cfg, ZBX_CONFIG_FLAGS_AUDITLOG_ENABLED | ZBX_CONFIG_FLAGS_AUDITLOG_MODE);
+	zbx_audit_init(cfg.auditlog_enabled, cfg.auditlog_mode, ZBX_AUDIT_LLD_CONTEXT);
+
+	if (SUCCEED != lld_update_items(hostid, lld_ruleid, &lld_rows, &lld_macro_paths, error, &lifetime,
+			&enabled_lifetime, now))
 	{
 		zabbix_log(LOG_LEVEL_DEBUG, "cannot update/add items because parent host was removed while"
 				" processing lld rule");
@@ -1196,97 +1222,45 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 
 	lld_item_links_sort(&lld_rows);
 
-	if (SUCCEED != lld_update_triggers(hostid, item->itemid, &lld_rows, error, &lifetime, &enabled_lifetime, now,
-			ZBX_FLAG_DISCOVERY_NORMAL, NULL, cfg.auditlog_enabled, cfg.auditlog_mode))
+	if (SUCCEED != lld_update_triggers(hostid, lld_ruleid, &lld_rows, &lld_macro_paths, error, &lifetime,
+			&enabled_lifetime, now))
 	{
 		zabbix_log(LOG_LEVEL_DEBUG, "cannot update/add triggers because parent host was removed while"
 				" processing lld rule");
 		goto out;
 	}
 
-	if (SUCCEED != lld_update_graphs(hostid, item->itemid, &lld_rows, error, &lifetime, now,
-			ZBX_FLAG_DISCOVERY_NORMAL, NULL, cfg.auditlog_enabled, cfg.auditlog_mode))
+	if (SUCCEED != lld_update_graphs(hostid, lld_ruleid, &lld_rows, &lld_macro_paths, error, &lifetime, now))
 	{
 		zabbix_log(LOG_LEVEL_DEBUG, "cannot update/add graphs because parent host was removed while"
 				" processing lld rule");
 		goto out;
 	}
 
-	lld_update_hosts(item->itemid, &lld_rows, error, &lifetime, &enabled_lifetime, now, ZBX_FLAG_DISCOVERY_NORMAL,
-			NULL, NULL, cfg.auditlog_enabled, cfg.auditlog_mode);
+	lld_update_hosts(lld_ruleid, &lld_rows, &lld_macro_paths, error, &lifetime, &enabled_lifetime, now);
 
 	/* add informative warning to the error message about lack of data for macros used in filter */
 	if (NULL != info)
 		*error = zbx_strdcat(*error, info);
 out:
-	zbx_config_clean(&cfg);
+	zbx_audit_flush(ZBX_AUDIT_LLD_CONTEXT);
+	zbx_dc_config_clean_items(&item, &errcode, 1);
 	zbx_free(info);
 	zbx_free(discovery_key);
 
-	zbx_lld_filter_clean(&filter);
+	lld_filter_clean(&filter);
 
-	for (int i = 0; i < lld_entries->values_num; i++)
-		lld_entries->values[i]->exported_macros = NULL;
-
-	for (int i = 0; i < exported_macros.values_num; i++)
-		lld_macro_clear(&exported_macros.values[i]);
-
-	zbx_vector_lld_macro_destroy(&exported_macros);
-
-	zbx_vector_lld_override_ptr_clear_ext(&overrides, zbx_lld_override_free);
+	zbx_vector_lld_override_ptr_clear_ext(&overrides, lld_override_free);
 	zbx_vector_lld_override_ptr_destroy(&overrides);
 	zbx_vector_lld_row_ptr_clear_ext(&lld_rows, lld_row_free);
 	zbx_vector_lld_row_ptr_destroy(&lld_rows);
+	zbx_vector_lld_macro_path_ptr_clear_ext(&lld_macro_paths, zbx_lld_macro_path_free);
+	zbx_vector_lld_macro_path_ptr_destroy(&lld_macro_paths);
 
 	zbx_dc_close_user_macros(um_handle);
 
-#ifdef	HAVE_MALLOC_TRIM
-	malloc_trim(128 * ZBX_MEBIBYTE);
-#endif
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 
 	return ret;
 #undef LIFETIME_DURATION_GET
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: check if text contains LLD macros                                 *
- *                                                                            *
- * Parameters: text - [IN] text to check for LLD macros                       *
- *                                                                            *
- * Return value: SUCCEED - text contains LLD macros                           *
- *               FAIL    - text does not contain LLD macros                   *
- *                                                                            *
- ******************************************************************************/
-int	lld_text_has_lld_macro(const char *text)
-{
-	zbx_token_t	token;
-	int		pos = 0;
-
-	while (SUCCEED == zbx_token_find(text, pos, &token, ZBX_TOKEN_SEARCH_BASIC))
-	{
-		if (ZBX_TOKEN_LLD_MACRO == token.type || ZBX_TOKEN_LLD_FUNC_MACRO == token.type)
-			return SUCCEED;
-
-		pos++;
-	}
-
-	return FAIL;
-}
-
-int	lld_is_lld_macro(const char *str)
-{
-	zbx_token_t	token;
-
-	if (FAIL == zbx_token_find(str, 0, &token, ZBX_TOKEN_SEARCH_BASIC))
-		return FAIL;
-
-	if (0 == (token.type & (ZBX_TOKEN_LLD_MACRO | ZBX_TOKEN_LLD_FUNC_MACRO)))
-		return FAIL;
-
-	if (0 != token.loc.l || '\0' != str[token.loc.r + 1])
-		return FAIL;
-
-	return SUCCEED;
 }

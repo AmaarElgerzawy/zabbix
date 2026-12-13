@@ -16,12 +16,11 @@
 
 require_once dirname(__FILE__).'/../include/CAPITest.php';
 require_once dirname(__FILE__).'/../../include/classes/api/CAudit.php';
-require_once dirname(__FILE__).'/../../include/classes/api/helpers/CApiTokenHelper.php';
 
 /**
  * @onBefore prepareUsersData
  *
- * @backup users, usrgrp, role, token, mfa, mfa_totp_secret, settings
+ * @backup users, usrgrp, role, token, mfa, mfa_totp_secret, config
  */
 class testUsers extends CAPITest {
 
@@ -289,19 +288,19 @@ class testUsers extends CAPITest {
 				'name' => 'API test disabled token',
 				'userid' => self::$data['userids']['user_for_token_tests'],
 				'status' => ZBX_AUTH_TOKEN_DISABLED,
-				'expires_at' => $now + SEC_PER_HOUR
+				'expires_at' => $now + 100
 			],
 			[
 				'name' => 'API test valid token',
 				'userid' => self::$data['userids']['user_with_valid_session'],
 				'status' => ZBX_AUTH_TOKEN_ENABLED,
-				'expires_at' => $now + SEC_PER_HOUR
+				'expires_at' => $now + 100
 			],
 			[
 				'name' => 'API test valid token for user with disabled user group',
 				'userid' => self::$data['userids']['user_with_disabled_usergroup'],
 				'status' => ZBX_AUTH_TOKEN_ENABLED,
-				'expires_at' => $now + SEC_PER_HOUR
+				'expires_at' => $now + 100
 			]
 		];
 
@@ -663,7 +662,9 @@ class testUsers extends CAPITest {
 					'selectRole' => null,
 					'userids' => ['1']
 				],
-				'expected_result' => [[]],
+				'expected_result' => [[
+					'userid' => '1'
+				]],
 				'expected_error' => null
 			],
 			'Test user.get: "selectRole" (empty string)' => [
@@ -673,7 +674,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [],
-				'expected_error' => 'Invalid parameter "/selectRole": value must be "extend".'
+				'expected_error' => 'Invalid parameter "/output": value must be "extend".'
 			],
 			'Test user.get: "selectRole" (invalid parameter "abc")' => [
 				'request' => [
@@ -682,7 +683,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [],
-				'expected_error' => 'Invalid parameter "/selectRole": value must be "extend".'
+				'expected_error' => 'Invalid parameter "/output": value must be "extend".'
 			],
 			'Test user.get: "selectRole" (unsupported parameter "count")' => [
 				'request' => [
@@ -691,7 +692,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [],
-				'expected_error' => 'Invalid parameter "/selectRole": value must be "extend".'
+				'expected_error' => 'Invalid parameter "/output": value must be "extend".'
 			],
 			'Test user.get: "selectRole" with extended output' => [
 				'request' => [
@@ -700,6 +701,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [[
+					'userid' => '1',
 					'role' => [
 						'roleid' => '3',
 						'name' => 'Super admin role',
@@ -716,6 +718,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [[
+					'userid' => '1',
 					'role' => []
 				]],
 				'expected_error' => null
@@ -727,7 +730,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [],
-				'expected_error' => 'Invalid parameter "/selectRole/1": value must be one of "roleid", "name", "type", "readonly".'
+				'expected_error' => 'Invalid parameter "/output/1": value must be one of "roleid", "name", "type", "readonly".'
 			],
 
 			'Test user.get: "selectRole" with "roleid"' => [
@@ -737,6 +740,7 @@ class testUsers extends CAPITest {
 					'userids' => ['1']
 				],
 				'expected_result' => [[
+					'userid' => '1',
 					'role' => [
 						'roleid' => '3'
 					]
@@ -755,6 +759,15 @@ class testUsers extends CAPITest {
 		if ($expected_error === null) {
 			$this->assertSame($expected_result, $result['result']);
 		}
+	}
+
+	public function testUsers_GetOutputBooleanTrue(): void {
+		$result = $this->call('user.get', [
+			'output' => true,
+			'userids' => ['1']
+		]);
+
+		$this->assertArrayNotHasKey('passwd', $result['result'][0]);
 	}
 
 	public static function user_create() {
@@ -1688,7 +1701,7 @@ class testUsers extends CAPITest {
 					],
 					'lang' => '123456'
 				],
-				'expected_error' => 'Invalid parameter "/1/lang": value must be one of "default", "en_GB", "en_US", "bg_BG", "ca_ES", "zh_CN", "zh_TW", "cs_CZ", "da_DK", "nl_NL", "fi_FI", "fr_FR", "ka_GE", "de_DE", "el_GR", "he_IL", "hu_HU", "id_ID", "it_IT", "ko_KR", "ja_JP", "lv_LV", "lt_LT", "nb_NO", "fa_IR", "pl_PL", "pt_BR", "pt_PT", "ro_RO", "ru_RU", "sk_SK", "es_ES", "sv_SE", "tr_TR", "uk_UA", "uz_UZ", "vi_VN".'
+				'expected_error' => 'Invalid parameter "/1/lang": value must be one of "default", "en_GB", "en_US", "bg_BG", "ca_ES", "zh_CN", "zh_TW", "cs_CZ", "da_DK", "nl_NL", "fi_FI", "fr_FR", "ka_GE", "de_DE", "el_GR", "he_IL", "hu_HU", "id_ID", "it_IT", "ko_KR", "ja_JP", "lv_LV", "lt_LT", "nb_NO", "fa_IR", "pl_PL", "pt_BR", "pt_PT", "ro_RO", "ru_RU", "sk_SK", "es_ES", "sv_SE", "tr_TR", "uk_UA", "vi_VN".'
 			],
 			// Check user properties, theme.
 			[
@@ -1700,7 +1713,7 @@ class testUsers extends CAPITest {
 					],
 					'theme' => ''
 				],
-				'expected_error' => 'Invalid parameter "/1/theme": value must be one of "default", "blue-theme", "blue-classic-theme", "dark-theme", "dark-blue-theme", "dark-classic-theme", "hc-light", "hc-dark".'
+				'expected_error' => 'Invalid parameter "/1/theme": value must be one of "default", "blue-theme", "dark-theme", "hc-light", "hc-dark".'
 			],
 			[
 				'user' => [
@@ -1711,7 +1724,7 @@ class testUsers extends CAPITest {
 					],
 					'theme' => 'classic'
 				],
-				'expected_error' => 'Invalid parameter "/1/theme": value must be one of "default", "blue-theme", "blue-classic-theme", "dark-theme", "dark-blue-theme", "dark-classic-theme", "hc-light", "hc-dark".'
+				'expected_error' => 'Invalid parameter "/1/theme": value must be one of "default", "blue-theme", "dark-theme", "hc-light", "hc-dark".'
 			],
 			[
 				'user' => [
@@ -1722,7 +1735,7 @@ class testUsers extends CAPITest {
 					],
 					'theme' => 'originalblue'
 				],
-				'expected_error' => 'Invalid parameter "/1/theme": value must be one of "default", "blue-theme", "blue-classic-theme", "dark-theme", "dark-blue-theme", "dark-classic-theme", "hc-light", "hc-dark".'
+				'expected_error' => 'Invalid parameter "/1/theme": value must be one of "default", "blue-theme", "dark-theme", "hc-light", "hc-dark".'
 			],
 			// Check user properties, type.
 			[
@@ -2846,8 +2859,6 @@ class testUsers extends CAPITest {
 	public function testUsers_Login($user, $expected_error) {
 		$this->disableAuthorization();
 		$this->call('user.login', $user, $expected_error);
-
-		$this->enableAuthorization();
 	}
 
 	public function testUsers_AuthTokenIncorrect() {
@@ -2859,7 +2870,7 @@ class testUsers extends CAPITest {
 				'limit' => 1
 			],
 			'id' => '1'
-		], CApiTokenHelper::generateToken());
+		], bin2hex(random_bytes(32)));
 
 		$this->assertTrue(array_key_exists('error', $res));
 
@@ -2868,13 +2879,13 @@ class testUsers extends CAPITest {
 	}
 
 	public function testUsers_AuthTokenDisabled() {
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 
 		DB::insert('token', [[
 			'status' => ZBX_AUTH_TOKEN_DISABLED,
 			'userid' => 1,
 			'name' => 'disabled',
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		$res = $this->callRaw([
@@ -2895,14 +2906,14 @@ class testUsers extends CAPITest {
 
 	public function testUsers_AuthTokenExpired() {
 		$now = time();
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 
 		DB::insert('token', [[
 			'status' => ZBX_AUTH_TOKEN_ENABLED,
 			'userid' => 1,
 			'name' => 'expired',
 			'expires_at' => $now - 1,
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		$res = $this->callRaw([
@@ -2918,19 +2929,19 @@ class testUsers extends CAPITest {
 		$this->assertTrue(array_key_exists('error', $res));
 
 		['error' => ['data' => $error]] = $res;
-		$this->assertEquals('API token expired.', $error);
+		$this->assertEquals($error, 'API token expired.');
 	}
 
 	public function testUsers_AuthTokenNotExpired() {
 		$now = time();
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 
 		DB::insert('token', [[
 			'status' => ZBX_AUTH_TOKEN_ENABLED,
 			'userid' => 1,
 			'name' => 'correct',
 			'expires_at'  => $now + 10,
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		$res = $this->callRaw([
@@ -2947,13 +2958,13 @@ class testUsers extends CAPITest {
 	}
 
 	public function testUsers_AuthTokenDebugModeEnabled() {
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 
 		DB::insert('token', [[
 			'status' => ZBX_AUTH_TOKEN_ENABLED,
 			'userid' => 1,
 			'name' => 'debug mode',
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		DB::update('usrgrp', [
@@ -2982,13 +2993,13 @@ class testUsers extends CAPITest {
 	}
 
 	public function testUsers_AuthTokenDebugModeDisabled() {
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 
 		DB::insert('token', [[
 			'status' => ZBX_AUTH_TOKEN_ENABLED,
 			'userid' => 1,
 			'name' => 'debug mode disabled',
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		$res = $this->callRaw([
@@ -3007,7 +3018,7 @@ class testUsers extends CAPITest {
 	}
 
 	public function testUsers_AuthTokenLastaccessIsUpdated() {
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 		$formeraccess = time() - 1;
 
 		$tokenids = DB::insert('token', [[
@@ -3015,7 +3026,7 @@ class testUsers extends CAPITest {
 			'userid' => 1,
 			'lastaccess' => $formeraccess,
 			'name' => 'lastaccess updated',
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		$this->callRaw([
@@ -3037,13 +3048,13 @@ class testUsers extends CAPITest {
 	}
 
 	public function testUsers_AuthTokenUserDisabled() {
-		$token = CApiTokenHelper::generateToken();
+		$token = bin2hex(random_bytes(32));
 
 		DB::insert('token', [[
 			'status' => ZBX_AUTH_TOKEN_ENABLED,
 			'userid' => 13,
 			'name' => 'user with status "Disabled"',
-			'token' => CApiTokenHelper::hashToken($token)
+			'token' => hash('sha512', $token)
 		]]);
 
 		$res = $this->callRaw([
@@ -3069,8 +3080,6 @@ class testUsers extends CAPITest {
 		$this->assertEquals('Incorrect user name or password or account is temporarily blocked.',
 			$result['error']['data']
 		);
-
-		$this->enableAuthorization();
 	}
 
 	/**
@@ -3257,8 +3266,6 @@ class testUsers extends CAPITest {
 			$end_time = microtime(true);
 			$this->assertTrue($end_time - $start_time >= 1);
 		}
-
-		$this->enableAuthorization();
 	}
 
 	/**
@@ -3379,16 +3386,14 @@ class testUsers extends CAPITest {
 
 		curl_multi_close($multi_handle);
 
-		$expected_result = [
-			'code' => -32500,
-			'message' => 'Application error.',
-			'data' => 'Incorrect user name or password or account is temporarily blocked.'
-		];
-
 		foreach ($responses as $response) {
 			$data = json_decode($response, true);
 
-			$this->assertEquals($expected_result, array_intersect_key($data['error'], $expected_result));
+			$this->assertEquals([
+				'code' => -32500,
+				'message' => 'Application error.',
+				'data' => 'Incorrect user name or password or account is temporarily blocked.'
+			], $data['error']);
 		}
 
 		$response = CDataHelper::callRaw([
@@ -3401,7 +3406,11 @@ class testUsers extends CAPITest {
 			'id' => 1
 		]);
 
-		$this->assertEquals($expected_result, array_intersect_key($response['error'], $expected_result));
+		$this->assertEquals([
+			'code' => -32500,
+			'message' => 'Application error.',
+			'data' => 'Incorrect user name or password or account is temporarily blocked.'
+		], $response['error']);
 
 		$user = DB::find('users', ['username' => $username])[0];
 

@@ -49,7 +49,7 @@ class testFormTemplateGroup extends testFormGroups {
 					'fields' => [
 						'Group name' => 'Templates'
 					],
-					'error' => ['Group name' => 'This object already exists.']
+					'error' => 'Template group "Templates" already exists.'
 				]
 			],
 			[
@@ -88,7 +88,7 @@ class testFormTemplateGroup extends testFormGroups {
 						'Group name' => 'Templates',
 						'Apply permissions to all subgroups' => true
 					],
-					'error' => ['Group name' => 'This object already exists.']
+					'error' => 'Template group "Templates" already exists.'
 				]
 			],
 			[

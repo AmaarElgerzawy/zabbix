@@ -88,6 +88,16 @@ function get_trigger_by_triggerid($triggerid) {
 	return false;
 }
 
+function get_triggers_by_hostid($hostid) {
+	return DBselect(
+		'SELECT DISTINCT t.*'.
+		' FROM triggers t,functions f,items i'.
+		' WHERE i.hostid='.zbx_dbstr($hostid).
+			' AND f.itemid=i.itemid'.
+			' AND f.triggerid=t.triggerid'
+	);
+}
+
 /**
  * Prepare arrays containing only hosts and triggers that will be shown results table.
  *
@@ -1272,17 +1282,13 @@ function get_item_function_info(string $expr) {
 		'countunique' => $rules['numeric_as_uint'] + $rules['string_as_uint'],
 		'find' => $rules['numeric_as_0or1'] + $rules['string_as_0or1'],
 		'first' => $rules['numeric'] + $rules['string'],
-		'firstclock' => $rules['numeric'] + $rules['string'],
 		'forecast' => $rules['numeric_as_float'],
 		'fuzzytime' => $rules['numeric_as_0or1'],
-		'jsonpath' => $rules['string'],
 		'kurtosis' => $rules['numeric_as_float'],
 		'last' => $rules['numeric'] + $rules['string'],
-		'lastclock' => $rules['numeric'] + $rules['string'],
 		'logeventid' => $rules['log_as_0or1'],
 		'logseverity' => $rules['log_as_uint'],
 		'logsource' => $rules['log_as_0or1'],
-		'logtimestamp' => $rules['log_as_0or1'],
 		'mad' => $rules['numeric_as_float'],
 		'max' => $rules['numeric'],
 		'min' => $rules['numeric'],
@@ -1304,8 +1310,7 @@ function get_item_function_info(string $expr) {
 		'trendstl' => $rules['numeric'],
 		'trendsum' => $rules['numeric'],
 		'varpop' => $rules['numeric_as_float'],
-		'varsamp' => $rules['numeric_as_float'],
-		'xmlxpath' => $rules['string']
+		'varsamp' => $rules['numeric_as_float']
 	];
 
 	$math_functions = [
@@ -1329,7 +1334,6 @@ function get_item_function_info(string $expr) {
 		'ceil' => ['any' => $rule_int],
 		'char' => ['any' => $rule_str],
 		'concat' => ['any' => $rule_str],
-		'contains' => ['any' => $rule_0or1],
 		'cos' => ['any' => $rule_float],
 		'cosh' => ['any' => $rule_float],
 		'cot' => ['any' => $rule_float],
@@ -1373,7 +1377,6 @@ function get_item_function_info(string $expr) {
 		'sin' => ['any' => $rule_float],
 		'sinh' => ['any' => $rule_float],
 		'sqrt' => ['any' => $rule_float],
-		'substring' => ['any' => $rule_str],
 		'sum' => ['any' => $rule_float],
 		'tan' => ['any' => $rule_float],
 		'time' => [
@@ -1690,17 +1693,16 @@ function getTriggerParentTemplates(array $triggers, $flag) {
 
 	$all_parent_triggerids = [];
 	$hostids = [];
-	if ($flag & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+	if ($flag == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 		$lld_ruleids = [];
 	}
 
 	do {
-		if ($flag & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+		if ($flag == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 			$db_triggers = API::TriggerPrototype()->get([
 				'output' => ['triggerid', 'templateid'],
 				'selectHosts' => ['hostid'],
 				'selectDiscoveryRule' => ['itemid'],
-				'selectDiscoveryRulePrototype' => ['itemid'],
 				'triggerids' => array_keys($parent_triggerids)
 			]);
 		}
@@ -1722,9 +1724,8 @@ function getTriggerParentTemplates(array $triggers, $flag) {
 				$hostids[$db_trigger['triggerid']][] = $host['hostid'];
 			}
 
-			if ($flag & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
-				$parent_lld = $db_trigger['discoveryRule'] ?: $db_trigger['discoveryRulePrototype'];
-				$lld_ruleids[$db_trigger['triggerid']] = $parent_lld['itemid'];
+			if ($flag == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+				$lld_ruleids[$db_trigger['triggerid']] = $db_trigger['discoveryRule']['itemid'];
 			}
 
 			if ($db_trigger['templateid'] != 0) {
@@ -1743,7 +1744,7 @@ function getTriggerParentTemplates(array $triggers, $flag) {
 			? $hostids[$parent_trigger['triggerid']]
 			: [0];
 
-		if ($flag & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+		if ($flag == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 			$parent_trigger['lld_ruleid'] = array_key_exists($parent_trigger['triggerid'], $lld_ruleids)
 				? $lld_ruleids[$parent_trigger['triggerid']]
 				: 0;
@@ -1818,7 +1819,7 @@ function makeTriggerTemplatePrefix($triggerid, array $parent_templates, $flag, b
 
 	foreach ($templates as $template) {
 		if ($provide_links && $template['permission'] == PERM_READ_WRITE) {
-			if ($flag & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+			if ($flag == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 				$url = (new CUrl('zabbix.php'))
 					->setArgument('action', 'trigger.prototype.list')
 					->setArgument('parent_discoveryid', $parent_templates['links'][$triggerid]['lld_ruleid'])
@@ -1880,7 +1881,7 @@ function makeTriggerTemplatesHtml($triggerid, array $parent_templates, $flag, bo
 
 		foreach ($templates as $template) {
 			if ($provide_links && $template['permission'] == PERM_READ_WRITE) {
-				if ($flag & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+				if ($flag == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 					$attribute_name = 'data-parent_discoveryid';
 					$attribute_value = $parent_templates['links'][$triggerid]['lld_ruleid'];
 					$prototype = '1';
@@ -1892,19 +1893,9 @@ function makeTriggerTemplatesHtml($triggerid, array $parent_templates, $flag, bo
 					$prototype = '0';
 				}
 
-				$trigger_url = (new CUrl('zabbix.php'))
-					->setArgument('action', 'popup')
-					->setArgument('popup', $prototype === '1' ? 'trigger.prototype.edit' : 'trigger.edit')
-					->setArgument('triggerid', $parent_templates['links'][$triggerid]['triggerid'])
-					->setArgument('context', 'template')
-					->setArgument($attribute_name === 'data-parent_discoveryid'
-						? 'parent_discoveryid'
-						: 'data-hostid',
-					$attribute_value)
-					->getUrl();
-
-				$name = (new CLink($template['name'], $trigger_url))
+				$name = (new CLink($template['name']))
 					->addClass('js-related-trigger-edit')
+					->setAttribute('data-prototype', $prototype)
 					->setAttribute('data-triggerid', $parent_templates['links'][$triggerid]['triggerid'])
 					->setAttribute('data-context', 'template')
 					->setAttribute($attribute_name, $attribute_value);
@@ -1932,6 +1923,20 @@ function makeTriggerTemplatesHtml($triggerid, array $parent_templates, $flag, bo
 	}
 
 	return $list;
+}
+
+/**
+ * Check if user has read permissions for triggers.
+ *
+ * @param $triggerids
+ *
+ * @return bool
+ */
+function isReadableTriggers(array $triggerids) {
+	return count($triggerids) == API::Trigger()->get([
+		'triggerids' => $triggerids,
+		'countOutput' => true
+	]);
 }
 
 /**

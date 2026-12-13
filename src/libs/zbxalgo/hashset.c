@@ -321,7 +321,7 @@ void	zbx_hashset_remove(zbx_hashset_t *hs, const void *data)
  *          by zbx_hashset_insert[_ext]() and zbx_hashset_search() functions  *
  *                                                                            *
  ******************************************************************************/
-void	zbx_hashset_remove_direct(zbx_hashset_t *hs, const void *data)
+void	zbx_hashset_remove_direct(zbx_hashset_t *hs, void *data)
 {
 	int			slot;
 	ZBX_HASHSET_ENTRY_T	*data_entry, *iter_entry;
@@ -420,7 +420,7 @@ void	zbx_hashset_iter_remove(zbx_hashset_iter_t *iter)
 	if (ITER_START == iter->slot || ITER_FINISH == iter->slot || NULL == iter->entry)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "removing a hashset entry through a bad iterator");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (iter->hashset->slots[iter->slot] == iter->entry)
@@ -444,41 +444,6 @@ void	zbx_hashset_iter_remove(zbx_hashset_iter_t *iter)
 		iter->hashset->num_data--;
 
 		iter->entry = prev_entry;
-	}
-}
-
-void	zbx_hashset_const_iter_reset(const zbx_hashset_t *hs, zbx_hashset_const_iter_t *iter)
-{
-	iter->hashset = hs;
-	iter->slot = ITER_START;
-}
-
-const void	*zbx_hashset_const_iter_next(zbx_hashset_const_iter_t *iter)
-{
-	if (ITER_FINISH == iter->slot)
-		return NULL;
-
-	if (ITER_START != iter->slot && NULL != iter->entry && NULL != iter->entry->next)
-	{
-		iter->entry = iter->entry->next;
-		return iter->entry->data;
-	}
-
-	while (1)
-	{
-		iter->slot++;
-
-		if (iter->slot == iter->hashset->num_slots)
-		{
-			iter->slot = ITER_FINISH;
-			return NULL;
-		}
-
-		if (NULL != iter->hashset->slots[iter->slot])
-		{
-			iter->entry = iter->hashset->slots[iter->slot];
-			return iter->entry->data;
-		}
 	}
 }
 

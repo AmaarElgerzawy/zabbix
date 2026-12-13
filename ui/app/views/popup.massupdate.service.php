@@ -39,10 +39,10 @@ $tags_form_grid = (new CFormGrid())
 					->setModern(true)
 					->addStyle('margin-bottom: 5px;'),
 				renderTagTable([['tag' => '', 'value' => '']])
-					->setHeader([_('Name'), _('Value'), ''])
+					->setHeader([_('Name'), _('Value'), _('Action')])
 					->addClass('tags-table'),
 				(new CTemplateTag('tag-row-tmpl'))
-					->addItem(renderTagTableRow('#{rowNum}', ['tag' => '', 'value' => '']))
+					->addItem(renderTagTableRow('#{rowNum}', ['tag' => '', 'value' => ''], ['add_post_js' => false]))
 			]))
 				->setId('tags-field')
 				->addClass(ZBX_STYLE_TABLE_FORMS)

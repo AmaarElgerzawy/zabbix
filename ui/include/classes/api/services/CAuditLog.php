@@ -100,9 +100,8 @@ class CAuditLog extends CApiService {
 
 		$sql_parts = [
 			'select'	=> ['auditlog' => 'a.auditid'],
-			'from'		=> 'auditlog a',
+			'from'		=> ['auditlog' => 'auditlog a'],
 			'where'		=> [],
-			'group'		=> [],
 			'order'		=> [],
 			'limit'		=> null
 		];

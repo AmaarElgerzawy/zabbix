@@ -14,81 +14,14 @@
 **/
 
 
-require_once __DIR__.'/../include/CAPITest.php';
-require_once __DIR__.'/../include/helpers/CTestDataHelper.php';
+require_once dirname(__FILE__).'/../include/CAPITest.php';
 
 /**
  * @onBefore prepareTestData
- * @onAfter  cleanTestData
+ *
+ * @backup role
  */
 class testRole extends CAPITest {
-
-	private static array $roleids = [];
-
-	public static function prepareTestData(): void {
-		CTestDataHelper::createObjects([
-			'roles' => [
-				['name' => 'used-role', 'type' => USER_TYPE_ZABBIX_ADMIN],
-				['name' => 'deletable-role', 'type' => USER_TYPE_ZABBIX_USER],
-				['name' => 'first-role-for-update', 'type' => USER_TYPE_SUPER_ADMIN],
-				['name' => 'second-role-for-update', 'type' => USER_TYPE_SUPER_ADMIN, 'rules' => [
-					'ui' => [
-						[
-							'name' => 'administration.macros',
-							'status' => '0'
-						],
-						[
-							'name' => 'administration.housekeeping',
-							'status' => '1'
-						]
-					],
-					'ui.default_access' => '0'
-				]],
-				['name' => 'role-for-get', 'type' => USER_TYPE_SUPER_ADMIN, 'rules' => [
-					'ui' => [
-						[
-							'name' => 'configuration.discovery_actions',
-							'status' => '0'
-						],
-						[
-							'name' => 'configuration.internal_actions',
-							'status' => '1'
-						]
-					],
-					'ui.default_access' => '0'
-				]],
-				['name' => 'zabbix-user-role', 'type' => USER_TYPE_ZABBIX_USER, 'rules' => [
-					'ui' => [
-						[
-							'name' => 'monitoring.dashboard',
-							'status' => '1'
-						]
-					]
-				]],
-				['name' => 'zabbix-admin-role', 'type' => USER_TYPE_ZABBIX_ADMIN, 'rules' => [
-					'ui' => [
-						[
-							'name' => 'monitoring.dashboard',
-							'status' => '1'
-						]
-					]
-				]]
-			],
-			'user_groups' => [
-				['name' => 'user-group-used-for-role.delete-tests']
-			],
-			'users' => [
-				[
-					'username' => 'user-used-for-role.delete-tests',
-					'roleid' => ':role:used-role',
-					'passwd' => 'Z@bb1x1234',
-					'usrgrps' => [
-						['usrgrpid' => ':user_group:user-group-used-for-role.delete-tests']
-					]
-				]
-			]
-		]);
-	}
 
 	public static function role_create() {
 		return [
@@ -96,7 +29,7 @@ class testRole extends CAPITest {
 			[
 				'role' => [
 					'name' => 'role-with-all-ui-elements',
-					'type' => '3', // USER_TYPE_SUPER_ADMIN
+					'type' => '3',
 					'rules' => [
 						'ui' => [
 							[
@@ -156,10 +89,6 @@ class testRole extends CAPITest {
 								'status' => '1'
 							],
 							[
-								'name' => 'reports.system_info',
-								'status' => '1'
-							],
-							[
 								'name' => 'reports.notifications',
 								'status' => '1'
 							],
@@ -208,6 +137,10 @@ class testRole extends CAPITest {
 								'status' => '1'
 							],
 							[
+								'name' => 'reports.system_info',
+								'status' => '1'
+							],
+							[
 								'name' => 'reports.audit',
 								'status' => '1'
 							],
@@ -216,7 +149,7 @@ class testRole extends CAPITest {
 								'status' => '1'
 							],
 							[
-								'name' => 'configuration.ceprules',
+								'name' => 'configuration.event_correlation',
 								'status' => '1'
 							],
 							[
@@ -241,10 +174,6 @@ class testRole extends CAPITest {
 							],
 							[
 								'name' => 'administration.authentication',
-								'status' => '1'
-							],
-							[
-								'name' => 'administration.linked_devices',
 								'status' => '1'
 							],
 							[
@@ -351,30 +280,15 @@ class testRole extends CAPITest {
 			],
 			[
 				'role' => [
-					'name' => 'zabbix-admin-allowed-systeminfo',
-					'type' => '2', // USER_TYPE_ZABBIX_ADMIN
-					'rules' => [
-						'ui' => [
-							[
-								'name' => 'reports.system_info',
-								'status' => '1'
-							]
-						]
-					]
-				],
-				'expected_error' => null
-			],
-			[
-				'role' => [
 					'name' => 'New role',
-					'type' => '1' // USER_TYPE_ZABBIX_USER
+					'type' => '1'
 				],
 				'expected_error' => null
 			],
 			[
 				'role' => [
 					'name' => '☺',
-					'type' => '2' // USER_TYPE_ZABBIX_ADMIN
+					'type' => '2'
 				],
 				'expected_error' => null
 			],
@@ -388,14 +302,14 @@ class testRole extends CAPITest {
 			[
 				'role' => [
 					'name' => 'Роль пользователя',
-					'type' => '1' // USER_TYPE_ZABBIX_USER
+					'type' => '1'
 				],
 				'expected_error' => null
 			],
 			[
 				'role' => [
 					'name' => 'New/Nested',
-					'type' => '1' // USER_TYPE_ZABBIX_USER
+					'type' => '1'
 				],
 				'expected_error' => null
 			],
@@ -411,14 +325,14 @@ class testRole extends CAPITest {
 			[
 				'role' => [
 					'name' => '',
-					'type' => '1' // USER_TYPE_ZABBIX_USER
+					'type' => '1'
 				],
 				'expected_error' => 'Invalid parameter "/1/name": cannot be empty.'
 			],
 			[
 				'role' => [
 					'name' => 'Phasellus imperdiet sapien sed justo elementum, quis maximus ipsum iaculis! Proin egestas, felis non efficitur molestie, nulla risus facilisis nisi, sed consectetur lorem mauris non arcu. Aliquam hendrerit massa vel metus maximus consequat. Sed condimen256',
-					'type' => '1' // USER_TYPE_ZABBIX_USER
+					'type' => '1'
 				],
 				'expected_error' => 'Invalid parameter "/1/name": value is too long.'
 			],
@@ -426,7 +340,7 @@ class testRole extends CAPITest {
 			[
 				'role' => [
 					'name' => 'Super admin role',
-					'type' => '1' // USER_TYPE_ZABBIX_USER
+					'type' => '1'
 				],
 				'expected_error' => 'User role "Super admin role" already exists.'
 			],
@@ -464,89 +378,8 @@ class testRole extends CAPITest {
 				],
 				'expected_error' =>
 					'UI element "configuration.actions" is not available for user role "role-with-invalid-ui-elements".'
-			],
-			[
-				'role' => [
-					'name' => 'zabbix-user-not-allowed-systeminfo',
-					'type' => '1', // USER_TYPE_ZABBIX_USER
-					'rules' => [
-						'ui' => [
-							[
-								'name' => 'reports.system_info',
-								'status' => '1'
-							]
-						]
-					]
-				],
-				'expected_error' => 'UI element "reports.system_info" is not available for user role "zabbix-user-not-allowed-systeminfo".'
 			]
 		];
-	}
-
-	public static function dataProviderCreateRuleApiAccess() {
-		yield '"api.access" default for USER_TYPE_ZABBIX_USER is ZBX_ROLE_RULE_DISABLED' => [
-			[[
-				'name' => 'default "api.access" for USER_TYPE_ZABBIX_USER',
-				'type' => USER_TYPE_ZABBIX_USER
-			]],
-			[
-				'default "api.access" for USER_TYPE_ZABBIX_USER' => ['api.access' => (string) ZBX_ROLE_RULE_DISABLED]
-			]
-		];
-
-		yield '"api.access" ZBX_ROLE_RULE_ENABLED for user "type" USER_TYPE_ZABBIX_USER' => [
-			[[
-				'name' => '"api.access" ZBX_ROLE_RULE_ENABLED for USER_TYPE_ZABBIX_USER',
-				'type' => USER_TYPE_ZABBIX_USER,
-				'rules' => ['api.access' => ZBX_ROLE_RULE_ENABLED]
-			]],
-			[
-				'"api.access" ZBX_ROLE_RULE_ENABLED for USER_TYPE_ZABBIX_USER' => ['api.access' => (string) ZBX_ROLE_RULE_ENABLED]
-			]
-		];
-
-		yield '"api.access" is disabled by default' => [
-			[
-				[
-					'name' => 'bulk create default "api.access" for USER_TYPE_SUPER_ADMIN',
-					'type' => USER_TYPE_SUPER_ADMIN
-				],
-				[
-					'name' => 'bulk create default "api.access" for USER_TYPE_ZABBIX_USER',
-					'type' => USER_TYPE_ZABBIX_USER
-				],
-				[
-					'name' => 'bulk create default "api.access" for USER_TYPE_ZABBIX_ADMIN',
-					'type' => USER_TYPE_ZABBIX_ADMIN
-				]
-			],
-			[
-				'bulk create default "api.access" for USER_TYPE_SUPER_ADMIN' => ['api.access' => (string) ZBX_ROLE_RULE_DISABLED],
-				'bulk create default "api.access" for USER_TYPE_ZABBIX_USER' => ['api.access' => (string) ZBX_ROLE_RULE_DISABLED],
-				'bulk create default "api.access" for USER_TYPE_ZABBIX_ADMIN' => ['api.access' => (string) ZBX_ROLE_RULE_DISABLED]
-			]
-		];
-	}
-
-	/**
-	 * @dataProvider dataProviderCreateRuleApiAccess
-	 */
-	public function testCreateRuleApiAccess(array $roles, array $expected) {
-		['roleids' => $roleids] = $this->call('role.create', $roles)['result'];
-		self::$roleids = array_merge(self::$roleids, $roleids);
-
-		$db_roles = $this->call('role.get', [
-			'output' => ['name'],
-			'selectRules' => ['api.access'],
-			'roleids' => $roleids
-		])['result'];
-		$actual = [];
-
-		foreach ($db_roles as $db_role) {
-			$actual[$db_role['name']] = $db_role['rules'];
-		}
-
-		$this->assertEquals($expected, $actual);
 	}
 
 	/**
@@ -557,8 +390,6 @@ class testRole extends CAPITest {
 
 		if ($expected_error === null) {
 			foreach ($result['result']['roleids'] as $roleid) {
-				self::$roleids[] = $roleid;
-
 				$dbRow = CDBHelper::getRow('SELECT name,type FROM role WHERE roleid='.zbx_dbstr($roleid));
 				$this->assertEquals($dbRow['name'], $role['name']);
 				$this->assertEquals($dbRow['type'], $role['type']);
@@ -582,38 +413,38 @@ class testRole extends CAPITest {
 	public static function role_delete() {
 		return [
 			[
-				'roleids' => [
-					':role:deletable-role'
+				'role' => [
+					'roleid_2'
 				],
 				'expected_error' => null
 			],
 			[
-				'roleids' => [
+				'role' => [
 					''
 				],
 				'expected_error' => 'Invalid parameter "/1": a number is expected.'
 			],
 			[
-				'roleids' => [
+				'role' => [
 					'123456'
 				],
 				'expected_error' => 'No permissions to referred object or it does not exist!'
 			],
 			[
-				'roleids' => [
+				'role' => [
 					'abc'
 				],
 				'expected_error' => 'Invalid parameter "/1": a number is expected.'
 			],
 			[
-				'roleids' => [
+				'role' => [
 					'.'
 				],
 				'expected_error' => 'Invalid parameter "/1": a number is expected.'
 			],
 			[
-				'roleids' => [
-					':role:used-role'
+				'role' => [
+					'roleid_1'
 				],
 				'expected_error' => 'Cannot delete assigned user role "used-role".'
 			]
@@ -623,14 +454,15 @@ class testRole extends CAPITest {
 	/**
 	* @dataProvider role_delete
 	*/
-	public function testRole_Delete($roleids, $expected_error) {
-		$converted_roleids = CTestDataHelper::getConvertedValueReferences($roleids);
+	public function testRole_Delete($role, $expected_error) {
 
-		$result = $this->call('role.delete', $converted_roleids, $expected_error);
+		if ($role[0] === 'roleid_1' || $role[0] === 'roleid_2') {
+			$role = [self::$data['roleids'][$role[0]]];
+		}
+
+		$result = $this->call('role.delete', $role, $expected_error);
 
 		if ($expected_error === null) {
-			CTestDataHelper::unsetDeletedObjectIds(array_diff($roleids, $converted_roleids));
-
 			foreach ($result['result']['roleids'] as $id) {
 				$this->assertEquals(0, CDBHelper::getCount('SELECT * FROM role WHERE roleid='.zbx_dbstr($id)));
 			}
@@ -642,15 +474,15 @@ class testRole extends CAPITest {
 			// Check successful update.
 			[
 				'role' => [
-					'roleid' => ':role:second-role-for-update',
+					'roleid' => 'roleid_4',
 					'name' => 'Successfully updated role',
-					'type' => '2' // USER_TYPE_ZABBIX_ADMIN
+					'type' => '2'
 				],
 				'expected_error' => null
 			],
 			[
 				'role' => [
-					'roleid' => ':role:second-role-for-update',
+					'roleid' => 'roleid_4',
 					'name' => 'Successfully updated role',
 					'type' => '3',
 					'rules' => [
@@ -671,44 +503,7 @@ class testRole extends CAPITest {
 			],
 			[
 				'role' => [
-					'roleid' => ':role:second-role-for-update',
-					'name' => 'Successfully updated role',
-					'type' => '3',
-					'rules' => [
-						'ui' => [
-							[
-								'name' => 'administration.macros',
-								'status' => '1'
-							],
-							[
-								'name' => 'administration.housekeeping',
-								'status' => '1'
-							]
-						],
-						'ui.default_access' => '0'
-					]
-				],
-				'expected_error' => null
-			],
-			[
-				'role' => [
-					'roleid' => ':role:zabbix-admin-role',
-					'name' => 'zabbix-admin-role',
-					'type' => 2, // USER_TYPE_ZABBIX_ADMIN
-					'rules' => [
-						'ui' => [
-							[
-								'name' => 'reports.system_info',
-								'status' => '1'
-							]
-						]
-					]
-				],
-				'expected_error' => null
-			],
-			[
-				'role' => [
-					'roleid' => ':role:first-role-for-update',
+					'roleid' => 'roleid_3',
 					'name' => 'non existent parameter',
 					'type' => '4'
 				],
@@ -756,7 +551,7 @@ class testRole extends CAPITest {
 			// Check name.
 			[
 				'role' => [
-					'roleid' => ':role:first-role-for-update',
+					'roleid' => 'roleid_3',
 					'name' => '',
 					'type' => '3'
 				],
@@ -764,7 +559,7 @@ class testRole extends CAPITest {
 			],
 			[
 				'role' => [
-					'roleid' => ':role:first-role-for-update',
+					'roleid' => 'roleid_3',
 					'name' => 'Phasellus imperdiet sapien sed justo elementum, quis maximus ipsum iaculis! Proin egestas, felis non efficitur molestie, nulla risus facilisis nisi, sed consectetur lorem mauris non arcu. Aliquam hendrerit massa vel metus maximus consequat. Sed condimen256',
 					'type' => '3'
 				],
@@ -772,7 +567,7 @@ class testRole extends CAPITest {
 			],
 			[
 				'role' => [
-					'roleid' => ':role:first-role-for-update',
+					'roleid' => 'roleid_3',
 					'name' => 'Super admin role',
 					'type' => '3'
 				],
@@ -781,7 +576,7 @@ class testRole extends CAPITest {
 			// Check for removed ui elements
 			[
 				'role' => [
-					'roleid' => ':role:first-role-for-update',
+					'roleid' => 'roleid_3',
 					'name' => 'Unknown ui element',
 					'type' => '3',
 					'rules' => [
@@ -800,22 +595,6 @@ class testRole extends CAPITest {
 				],
 				'expected_error' =>
 					'UI element "services.actions" is not available for user role "Unknown ui element".'
-			],
-			[
-				'role' => [
-					'roleid' => ':role:zabbix-user-role',
-					'name' => 'zabbix-user-role',
-					'type' => 1, // USER_TYPE_ZABBIX_USER
-					'rules' => [
-						'ui' => [
-							[
-								'name' => 'reports.system_info',
-								'status' => '1'
-							]
-						]
-					]
-				],
-				'expected_error' => 'UI element "reports.system_info" is not available for user role "zabbix-user-role".'
 			]
 		];
 	}
@@ -825,7 +604,10 @@ class testRole extends CAPITest {
 	*/
 	public function testRole_Update($role, $expected_error) {
 		if (isset($role['roleid'])) {
-			$role['roleid'] = CTestDataHelper::getConvertedValueReference($role['roleid']);
+			if (isset($role['roleid']) && $role['roleid'] === 'roleid_3' ||
+				isset($role['roleid']) && $role['roleid'] === 'roleid_4') {
+				$role['roleid'] = (int) self::$data['roleids'][$role['roleid']];
+			}
 		}
 
 		$result = $this->call('role.update', $role, $expected_error);
@@ -860,12 +642,12 @@ class testRole extends CAPITest {
 			[
 				'params' => [
 					'output' => ['roleid', 'name', 'type'],
-					'roleids' => [':role:role-for-get']
+					'roleids' => ['roleid_5']
 				],
 				'expected_result' => [
 					'jsonrpc' => '2.0',
 					'result' => [
-						'roleid' => ':role:role-for-get',
+						'roleid' => 'roleid_5',
 						'name' => 'role-for-get',
 						'type' => '3'
 					],
@@ -877,12 +659,12 @@ class testRole extends CAPITest {
 				'params' => [
 					'output' => ['roleid', 'name', 'type'],
 					'selectRules' => ['ui', 'ui.default_access'],
-					'roleids' => [':role:role-for-get']
+					'roleids' => ['roleid_5']
 				],
 				'expected_result' => [
 					'jsonrpc' => '2.0',
 					'result' => [
-						'roleid' => ':role:role-for-get',
+						'roleid' => 'roleid_5',
 						'name' => 'role-for-get',
 						'type' => '3',
 						'rules' => [
@@ -905,18 +687,6 @@ class testRole extends CAPITest {
 								],
 								[
 									'name' => 'monitoring.maps',
-									'status' => '1'
-								],
-								[
-									'name' => 'apm.traces',
-									'status' => '1'
-								],
-								[
-									'name' => 'apm.metrics',
-									'status' => '1'
-								],
-								[
-									'name' => 'apm.logs',
 									'status' => '1'
 								],
 								[
@@ -953,10 +723,6 @@ class testRole extends CAPITest {
 								],
 								[
 									'name' => 'reports.scheduled_reports',
-									'status' => '1'
-								],
-								[
-									'name' => 'reports.system_info',
 									'status' => '1'
 								],
 								[
@@ -1004,6 +770,10 @@ class testRole extends CAPITest {
 									'status' => '1'
 								],
 								[
+									'name' => 'reports.system_info',
+									'status' => '1'
+								],
+								[
 									'name' => 'reports.audit',
 									'status' => '1'
 								],
@@ -1012,7 +782,7 @@ class testRole extends CAPITest {
 									'status' => '1'
 								],
 								[
-									'name' => 'configuration.ceprules',
+									'name' => 'configuration.event_correlation',
 									'status' => '1'
 								],
 								[
@@ -1044,15 +814,7 @@ class testRole extends CAPITest {
 									'status' => '1'
 								],
 								[
-									'name' => 'administration.linked_devices',
-									'status' => '1'
-								],
-								[
 									'name' => 'administration.general',
-									'status' => '1'
-								],
-								[
-									'name' => 'administration.data_source',
 									'status' => '1'
 								],
 								[
@@ -1131,13 +893,11 @@ class testRole extends CAPITest {
 	 * @dataProvider role_get
 	 */
 	public function testRole_Get($params, $expected_result, $expected_error) {
-		if (isset($params['roleids']) && is_array($params['roleids'])) {
-			$params['roleids'] = CTestDataHelper::getConvertedValueReferences($params['roleids']);
+		if (isset($params['roleids']) && $params['roleids'] === ['roleid_5']) {
+			$params['roleids'] = [(int) self::$data['roleids'][$params['roleids'][0]]];
 		}
-		if (isset($expected_result['result']['roleid'])) {
-			$expected_result['result']['roleid'] = CTestDataHelper::getConvertedValueReference(
-				$expected_result['result']['roleid']
-			);
+		if (isset($expected_result['result']['roleid']) && $expected_result['result']['roleid'] === 'roleid_5') {
+			$expected_result['result']['roleid'] = self::$data['roleids'][$expected_result['result']['roleid']];
 		}
 
 		$result = $this->call('role.get', $params, $expected_error);
@@ -1146,15 +906,94 @@ class testRole extends CAPITest {
 			foreach ($result['result'] as $role) {
 				foreach ($expected_result['result'] as $field => $expected_value){
 					$this->assertArrayHasKey($field, $role, 'Field should be present.');
-					$this->assertEquals($expected_value, $role[$field], 'Returned value should match.');
+					$this->assertEquals($role[$field], $expected_value, 'Returned value should match.');
 				}
 			}
 		}
 	}
 
-	public static function cleanTestData(): void {
-		CDataHelper::call('role.delete', self::$roleids);
+	/**
+	 * Test data used by tests.
+	 */
+	protected static $data = [
+		'roleids' => ['roleid_1', 'roleid_2', 'roleid_3', 'roleid_4', 'roleid_5'],
+		'usergroupids' => ['usergroupid_1']
+	];
 
-		CTestDataHelper::cleanUp();
+	/**
+	 * Prepare data for tests.
+	 */
+	public function prepareTestData() {
+
+		$response = CDataHelper::call('role.create', [
+			[
+				'name' => 'used-role',
+				'type' => 2
+			],
+			[
+				'name' => 'deletable-role',
+				'type' => 1
+			],
+			[
+				'name' => 'first-role-for-update',
+				'type' => 3
+			],
+			[
+				'name' => 'second-role-for-update',
+				'type' => 3,
+				'rules' => [
+						'ui' => [
+							[
+								'name' => 'administration.macros',
+								'status' => '0'
+							],
+							[
+								'name' => 'administration.housekeeping',
+								'status' => '1'
+							]
+						],
+					'ui.default_access' => '0'
+				]
+			],
+						[
+				'name' => 'role-for-get',
+				'type' => 3,
+				'rules' => [
+						'ui' => [
+							[
+								'name' => 'configuration.discovery_actions',
+								'status' => '0'
+							],
+							[
+								'name' => 'configuration.internal_actions',
+								'status' => '1'
+							]
+						],
+					'ui.default_access' => '0'
+				]
+			]
+		]);
+
+		$this->assertArrayHasKey('roleids', $response);
+		self::$data['roleids'] = array_combine(self::$data['roleids'], $response['roleids']);
+
+		$response = CDataHelper::call('usergroup.create', [
+			[
+				'name' => 'user-group-used-for-role.delete-tests'
+			]
+		]);
+
+		$userGroupId = (int) $response['usrgrpids'][0];
+
+		CDataHelper::call('user.create', [
+			[
+				'username' => 'user-used-for-role.delete-tests',
+				'roleid' => self::$data['roleids']['roleid_1'],
+				'passwd' => 'Z@bb1x1234',
+				'usrgrps' => [
+						['usrgrpid' => $userGroupId]
+					]
+			]
+		]);
 	}
 }

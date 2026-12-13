@@ -15,14 +15,14 @@
 
 
 require_once __DIR__.'/../../include/CWebTest.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
+require_once __DIR__.'/../behaviors/CTableBehavior.php';
 require_once __DIR__.'/../behaviors/CTagBehavior.php';
 require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 
 /**
  * @backup profiles
  *
- * @dataSource TagFilter, UserPermissions, WidgetCommunication, DynamicItemWidgets, MonitoringOverview, HostAvailabilityWidget
+ * @dataSource TagFilter, UserPermissions, WidgetCommunication, DynamicItemWidgets, MonitoringOverview
  */
 class testPageMonitoringHosts extends CWebTest {
 
@@ -33,7 +33,7 @@ class testPageMonitoringHosts extends CWebTest {
 	 */
 	public function getBehaviors() {
 		return [
-			CDatatableBehavior::class,
+			CTableBehavior::class,
 			[
 				'class' => CTagBehavior::class,
 				'tag_selector' => 'id:tags_0'
@@ -51,14 +51,14 @@ class testPageMonitoringHosts extends CWebTest {
 	public function testPageMonitoringHosts_CheckLayout() {
 		$this->page->login()->open('zabbix.php?action=host.view')->waitUntilReady();
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
-		$datatable = $this->query('class:datatable')->asDatatable()->waitUntilReady()->one();
+		$table = $this->query('class:list-table')->asTable()->one();
 
 		// Checking Title, Header and Column names.
 		$this->page->assertTitle('Hosts');
 		$this->page->assertHeader('Hosts');
 		$headers = ['Name', 'Interface', 'Availability', 'Tags', 'Status', 'Latest data', 'Problems','Graphs',
 				'Dashboards', 'Web'];
-		$this->assertSame($headers, $datatable->getHeadersText());
+		$this->assertSame($headers, ($this->query('class:list-table')->asTable()->one())->getHeadersText());
 
 		// Check filter collapse/expand.
 		foreach ([true, false] as $status) {
@@ -78,21 +78,18 @@ class testPageMonitoringHosts extends CWebTest {
 				->one()->getAttribute('maxlength'));
 		}
 
-		// Check empty columns because of no data.
-		$row = $datatable->findRow('Name', 'Available host');
+		// Check disabled links.
 		foreach (['Graphs', 'Dashboards', 'Web'] as $disabled) {
-			$this->assertEquals('', $row->getColumn($disabled)->getText());
+			$row = $table->findRow('Name', 'Available host');
+			$this->assertTrue($row->query('xpath://following::td/span[@class="disabled" and text()="'.$disabled.'"]')->exists());
 		}
 
-		// Check that sortable headers are clickable.
-		$this->assertEquals(['Name', 'Status'], $datatable->getSortableHeaders()->asText());
-
 		// Check tags on the specific host.
-		$tags = $datatable->findRow('Name', 'Host for tags filtering - clone')->getColumn('Tags')->query('class:tag')->all();
+		$tags = $table->findRow('Name', 'Host for tags filtering - clone')->getColumn('Tags')->query('class:tag')->all();
 		$this->assertEquals(['action: clone', 'tag: host'], $tags->asText());
 
 		foreach ($tags as $tag) {
-			$tag->scrollIntoView(50)->click();
+			$tag->click();
 			$hint = $this->query('xpath://div[@data-hintboxid]')->asOverlayDialog()->waitUntilPresent()->all()->last();
 			$this->assertEquals($tag->getText(), $hint->getText());
 			$hint->close();
@@ -256,7 +253,9 @@ class testPageMonitoringHosts extends CWebTest {
 						'Status' => 'Disabled',
 						'Host groups' => ['Zabbix server']
 					],
-					'expected' => []
+					'expected' => [
+						'No data found'
+					]
 				]
 			],
 			// #12.
@@ -380,7 +379,7 @@ class testPageMonitoringHosts extends CWebTest {
 					]
 				]
 			],
-			// #20.
+			// 20.
 			[
 				[
 					'filter' => [
@@ -398,16 +397,13 @@ class testPageMonitoringHosts extends CWebTest {
 	public function testPageMonitoringHosts_CheckFilter($data) {
 		$this->page->login()->open('zabbix.php?action=host.view&filter_reset=1');
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
-		$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
-		$headers = $table->getHeaders();
 		$form->fill($data['filter']);
+		$table = $this->query('class:list-table')->waitUntilPresent()->asTable()->one();
 		$this->query('button:Apply')->waitUntilClickable()->one()->click();
-		$this->page->waitUntilReady();
-		$headers->waitUntilStalled();
-		$table->waitUntilReady()->invalidate();
-		$this->assertDatatableDataColumn($data['expected']);
+		$table->waitUntilReloaded();
+		$this->assertTableDataColumn($data['expected']);
 		$this->query('button:Reset')->waitUntilClickable()->one()->click();
-		$table->waitUntilReady();
+		$table->waitUntilReloaded();
 	}
 
 	public static function getTagsFilterData() {
@@ -841,46 +837,43 @@ class testPageMonitoringHosts extends CWebTest {
 	public function testPageMonitoringHosts_TagsFilter($data) {
 		$this->page->login()->open('zabbix.php?port=10051&action=host.view&groupids%5B%5D=4');
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
-		$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('class:list-table')->waitUntilPresent()->one();
 		$form->fill(['id:evaltype_0' => $data['tag_options']['type']]);
 		$this->setTags($data['tag_options']['tags']);
-		$headers = $table->getHeaders();
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
-		$this->page->waitUntilReady();
-		$headers->waitUntilStalled();
-		$table->waitUntilReady();
-		$this->assertDatatableDataColumn(CTestArrayHelper::get($data, 'result', []));
+		$table->waitUntilReloaded();
+		$this->assertTableDataColumn(CTestArrayHelper::get($data, 'result', []));
 		$this->query('button:Reset')->one()->waitUntilClickable()->click();
-		$table->waitUntilReady();
+		$table->waitUntilReloaded();
 	}
 
 	public function testPageMonitoringHosts_ResetButtonCheck() {
 		$this->page->login()->open('zabbix.php?action=host.view&filter_reset=1');
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
 		$this->page->waitUntilReady();
-		$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('class:list-table')->asTable()->one();
 
 		// Check table contents before filtering.
 		$start_rows_count = $table->getRows()->count();
-		$this->assertDatatableStats($start_rows_count);
-		$start_contents = $this->getDatatableColumnData('Name');
+		$this->assertTableStats($start_rows_count);
+		$start_contents = $this->getTableColumnData('Name');
 
 		// Filter hosts.
 		$form->fill(['Name' => 'Empty host']);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
-		$this->page->waitUntilReady();
+		$table->waitUntilReloaded();
 
 		// Check that filtered count matches expected.
-		$table->waitUntilRowsCount(1);
-		$this->assertDatatableStats(1);
+		$this->assertEquals(1, $table->getRows()->count());
+		$this->assertTableStats(1);
 
 		// After pressing reset button, check that previous hosts are displayed again.
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
-		$table->waitUntilReady()->invalidate();
-		$table->waitUntilRowsCount($start_rows_count);
-		$this->assertDatatableStats($start_rows_count);
-		$this->assertEquals($start_contents, $this->getDatatableColumnData('Name'));
+		$table->waitUntilReloaded();
+		$reset_rows_count = $table->getRows()->count();
+		$this->assertEquals($start_rows_count, $reset_rows_count);
+		$this->assertTableStats($reset_rows_count);
+		$this->assertEquals($start_contents, $this->getTableColumnData('Name'));
 	}
 
 	// Checking that Show suppressed problems filter works.
@@ -888,14 +881,14 @@ class testPageMonitoringHosts extends CWebTest {
 		$this->page->login()->open('zabbix.php?action=host.view&filter_reset=1');
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
 		$this->page->waitUntilReady();
-		$table = $this->query('class:datatable')->waitUntilReady()->asDatatable()->one();
+		$table = $this->query('class:list-table')->asTable()->one();
 		$form->fill(['Severity' => ['Not classified', 'Information', 'Warning', 'Average', 'High', 'Disaster']]);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
-		$table->waitUntilReady();
-
+		$table->waitUntilReloaded();
 		foreach ([true, false] as $show) {
-			$this->changeLayoutFromHeader(['Problems' => ['Show suppressed problems' => $show]]);
-			$table->waitUntilReady()->invalidate();
+			$form->query('id:show_suppressed_0')->asCheckbox()->one()->fill($show);
+			$this->query('button:Apply')->one()->waitUntilClickable()->click();
+			$table->waitUntilReloaded();
 			$this->assertTrue($table->findRow('Name', 'Host for suppression')->isPresent($show));
 		}
 		$this->query('button:Reset')->one()->click();
@@ -1065,8 +1058,8 @@ class testPageMonitoringHosts extends CWebTest {
 	 */
 	public function testPageMonitoringHosts_HostContextMenu($data) {
 		$this->page->login()->open('zabbix.php?action=host.view&filter_reset=1')->waitUntilReady();
-		$row = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady()->findRow('Name', $data['name']);
-		$row->query('link', $data['name'])->one()->scrollIntoView(50)->click();
+		$row = $this->query('class:list-table')->asTable()->one()->findRow('Name', $data['name']);
+		$row->query('link', $data['name'])->one()->click();
 		$this->page->waitUntilReady();
 		$popup = CPopupMenuElement::find()->waitUntilVisible()->one();
 		$this->assertEquals(['VIEW', 'CONFIGURATION', 'SCRIPTS'], $popup->getTitles()->asText());
@@ -1087,7 +1080,7 @@ class testPageMonitoringHosts extends CWebTest {
 		$hosts_names = ['1_Host_to_check_Monitoring_Overview', 'ЗАББИКС Сервер', 'Host for tag permissions', 'Empty host'];
 		foreach ($hosts_names as $host) {
 			$this->page->open('zabbix.php?action=host.view&name='.$host)->waitUntilReady();
-			$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
+			$table = $this->query('class:list-table')->asTable()->one();
 
 			// Get number of problems displayed on icon and it severity level.
 			if ($host !== 'Empty host') {
@@ -1113,16 +1106,15 @@ class testPageMonitoringHosts extends CWebTest {
 			// Count problems of each severity and compare it with problems count from Hosts page.
 			if ($host !== 'Empty host') {
 				foreach ($results as $severity => $count) {
-					$problem_count = $table->query('xpath:.//div[contains(@class, "-bg") and text()='
-							.CXPathHelper::escapeQuotes($severity).']'
-					)->all()->count();
+					$problem_count = $table->query('xpath:.//td[contains(@class, "-bg") and text()="'.$severity.'"]')
+							->all()->count();
 					$this->assertEquals(strval($problem_count), $count);
 				}
 			}
 
 			// Check that table is empty and No data found displayed.
 			else {
-				$this->assertDatatableData();
+				$this->assertTableData();
 			}
 		}
 	}
@@ -1141,15 +1133,14 @@ class testPageMonitoringHosts extends CWebTest {
 	public function testPageMonitoringHosts_TableSorting() {
 		// Sort by name and status.
 		$this->page->login()->open('zabbix.php?action=host.view&filter_reset=1')->waitUntilReady();
-		$table = $this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
 		foreach (['Name', 'Status'] as $listing) {
-			$query = $table->query('xpath:.//span[text()="'.$listing.'"]/../../a[@href]');
+			$query = $this->query('xpath://a[@href and text()="'.$listing.'"]');
 			$query->one()->click();
-			$table->waitUntilReady()->invalidate();
-			$after_listing = $this->getDatatableColumnData($listing);
+			$this->page->waitUntilReady();
+			$after_listing = $this->getTableColumnData($listing);
 			$query->one()->click();
-			$table->waitUntilReady();
-			$this->assertEquals(array_reverse($after_listing), $this->getDatatableColumnData($listing));
+			$this->page->waitUntilReady();
+			$this->assertEquals(array_reverse($after_listing), $this->getTableColumnData($listing));
 		}
 	}
 
@@ -1161,8 +1152,8 @@ class testPageMonitoringHosts extends CWebTest {
 	 * @param string $page_header	Page header name
 	 */
 	private function selectLink($host_name, $column, $page_header) {
-		$this->query('class:datatable')->one()->asDatatable()->waitUntilReady()->findRow('Name', $host_name)
-				->query('link', $column)->waitUntilClickable()->one()->scrollIntoView(50)->click();
+		$this->query('class:list-table')->asTable()->one()->findRow('Name', $host_name)->query('link', $column)
+				->waitUntilClickable()->one()->click();
 		$this->page->waitUntilReady();
 		if ($page_header !== null) {
 			$this->page->assertHeader($page_header);
@@ -1207,7 +1198,7 @@ class testPageMonitoringHosts extends CWebTest {
 					'counters' => [
 						[
 							'column' => 'Dashboards',
-							'counter' => 2
+							'counter' => 4
 						],
 						[
 							'column' => 'Problems',
@@ -1224,7 +1215,7 @@ class testPageMonitoringHosts extends CWebTest {
 	 */
 	public function testPageMonitoringHosts_CheckCounters($data) {
 		$this->page->login()->open('zabbix.php?action=host.view')->waitUntilReady();
-		$row = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady()->findRow('Name', $data['host']);
+		$row = $this->query('class:list-table')->asTable()->one()->findRow('Name', $data['host']);
 
 		foreach ($data['counters'] as $counter) {
 			if ($counter['column'] === 'Problems') {
@@ -1232,7 +1223,7 @@ class testPageMonitoringHosts extends CWebTest {
 				$this->assertEquals($text, $row->getColumn($counter['column'])->getText());
 			}
 			else {
-				$this->assertEquals($counter['column']."\n".$counter['counter'],
+				$this->assertEquals($counter['column'].' '.$counter['counter'],
 						$row->getColumn($counter['column'])->getText()
 				);
 			}

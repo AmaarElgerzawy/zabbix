@@ -87,17 +87,6 @@ if (array_key_exists('templates', $data['filter'])) {
 	$script_inline .= $template_ms->getPostJS(). 'popup_generic.initTemplatesFilter();';
 }
 
-// Add users multiselect.
-if (array_key_exists('users', $data['filter'])) {
-	$multiselect_options = $data['filter']['users'];
-	$multiselect_options['popup']['parameters']['dstfrm'] = $header_form->getId();
-
-	$user_ms = (new CMultiSelect($multiselect_options))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH);
-	$controls[] = (new CFormList())->addRow(new CLabel(_('Username'), 'popup_user_ms'), $user_ms);
-
-	$script_inline .= $user_ms->getPostJS(). 'popup_generic.initUsersFilter();';
-}
-
 // Show Type dropdown in header for help items.
 if ($data['popup_type'] === 'help_items') {
 	switch ($options['itemtype']) {
@@ -210,7 +199,6 @@ switch ($data['popup_type']) {
 	case 'hosts':
 	case 'template_groups':
 	case 'host_groups':
-	case 'host_inventory':
 	case 'proxies':
 	case 'proxy_groups':
 	case 'host_templates':
@@ -355,14 +343,37 @@ switch ($data['popup_type']) {
 				$description = new CLabel($trigger['description']);
 			}
 
-			$description
-				->setAttribute('data-reference', $options['reference'])
-				->setAttribute('data-triggerid', $trigger['triggerid'])
-				->setAttribute('data-parentid', $options['parentid'])
-				->onClick('
-					addValue(this.dataset.reference, this.dataset.triggerid, this.dataset.parentid ?? null);
-					popup_generic.closePopup(event);
-				');
+			if ($data['multiselect']) {
+				$description
+					->setAttribute('data-reference', $options['reference'])
+					->setAttribute('data-triggerid', $trigger['triggerid'])
+					->setAttribute('data-parentid', $options['parentid'])
+					->onClick('
+						addValue(this.dataset.reference, this.dataset.triggerid, this.dataset.parentid ?? null);
+						popup_generic.closePopup(event);
+					');
+			}
+			else {
+				$values = [];
+
+				if ($options['dstfld1'] !== '' && $options['srcfld1'] !== '') {
+					$values[$options['dstfld1']] = $trigger[$options['srcfld1']];
+				}
+				if ($options['dstfld2'] !== '' && $options['srcfld2'] !== '') {
+					$values[$options['dstfld2']] = $trigger[$options['srcfld2']];
+				}
+				if ($options['dstfld3'] !== '' && $options['srcfld3'] !== '') {
+					$values[$options['dstfld3']] = $trigger[$options['srcfld3']];
+				}
+
+				$description
+					->setAttribute('data-dstfrm', $options['dstfrm'])
+					->setAttribute('data-values', json_encode($values))
+					->onClick('
+						addValues(this.dataset.dstfrm, JSON.parse(this.dataset.values));
+						popup_generic.closePopup(event);
+					');
+			}
 
 			if ($trigger['dependencies']) {
 				$description = [$description, BR(), bold(_('Depends on')), BR()];
@@ -378,35 +389,29 @@ switch ($data['popup_type']) {
 				array_pop($description);
 			}
 
-			if ($data['popup_type'] === 'trigger_prototypes') {
-				$indicator = triggerIndicator($trigger['status']);
-				$indicator_style = triggerIndicatorStyle($trigger['status']);
-			}
-			else {
-				$indicator = triggerIndicator($trigger['status'], $trigger['state']);
-				$indicator_style = triggerIndicatorStyle($trigger['status'], $trigger['state']);
-			}
-
 			$table->addRow([
 				$check_box,
 				$description,
 				CSeverityHelper::makeSeverityCell((int) $trigger['priority']),
-				(new CSpan($indicator))->addClass($indicator_style)
+				(new CSpan(triggerIndicator($trigger['status'], $trigger['state'])))
+					->addClass(triggerIndicatorStyle($trigger['status'], $trigger['state']))
 			]);
 
-			$trigger = [
-				'id' => $trigger['triggerid'],
-				'name' => $trigger['description'],
-				'triggerid' => $trigger['triggerid'],
-				'description' => $trigger['description'],
-				'expression' => $trigger['expression'],
-				'priority' => $trigger['priority'],
-				'status' => $trigger['status'],
-				'host' => $trigger['hostname']
-			];
+			if ($data['multiselect']) {
+				$trigger = [
+					'id' => $trigger['triggerid'],
+					'name' => $trigger['description'],
+					'triggerid' => $trigger['triggerid'],
+					'description' => $trigger['description'],
+					'expression' => $trigger['expression'],
+					'priority' => $trigger['priority'],
+					'status' => $trigger['status'],
+					'host' => $trigger['hostname']
+				];
 
-			if ($data['popup_type'] === 'trigger_prototypes') {
-				$trigger['prototype'] = '1';
+				if ($data['popup_type'] === 'trigger_prototypes') {
+					$trigger['prototype'] = '1';
+				}
 			}
 		}
 		unset($trigger);
@@ -688,8 +693,7 @@ switch ($data['popup_type']) {
 				}
 				else {
 					$host_names = array_column($graph['hosts'], 'name', 'hostid');
-					$parent_lld = $graph['discoveryRule'] ?: $graph['discoveryRulePrototype'];
-					$host_name = $host_names[$parent_lld['hostid']];
+					$host_name = $host_names[$graph['discoveryRule']['hostid']];
 				}
 
 				$graph_name = $host_name.NAME_DELIMITER.$graph['name'];
@@ -729,10 +733,8 @@ switch ($data['popup_type']) {
 				? new CCheckBox('item['.$valuemap['id'].']', $valuemap['id'])
 				: null;
 
-			if (array_key_exists('hostname', $valuemap)) {
-				$name[] = (new CSpan($valuemap['hostname']))->addClass(ZBX_STYLE_GREY);
-				$name[] = NAME_DELIMITER;
-			}
+			$name[] = (new CSpan($valuemap['hostname']))->addClass(ZBX_STYLE_GREY);
+			$name[] = NAME_DELIMITER;
 
 			if (array_key_exists('_disabled', $valuemap) && $valuemap['_disabled']) {
 				if ($data['multiselect']) {
@@ -896,26 +898,6 @@ switch ($data['popup_type']) {
 		}
 		unset($media_type);
 		break;
-
-	case 'devices':
-		foreach ($data['table_records'] as $device) {
-			$check_box = $data['multiselect']
-				? new CCheckBox('item['.$device['id'].']', $device['id'])
-				: null;
-
-			$name = (new CLink($device['name']))
-				->setId('spanid'.$device['id'])
-				->setAttribute('data-reference', $options['reference'])
-				->setAttribute('data-deviceuuid', $device['id'])
-				->setAttribute('data-parentid', $options['parentid'])
-				->onClick('
-					addValue(this.dataset.reference, this.dataset.deviceuuid, this.dataset.parentid ?? null);
-					popup_generic.closePopup(event);
-				');
-
-			$table->addRow([$check_box, $name]);
-		}
-		break;
 }
 
 // Add submit button at footer.
@@ -947,7 +929,6 @@ $types = [
 	'hosts',
 	'host_templates',
 	'host_groups',
-	'host_inventory',
 	'template_groups',
 	'items',
 	'item_prototypes',
@@ -956,7 +937,6 @@ $types = [
 	'proxy_groups',
 	'roles',
 	'templates',
-	'template_triggers',
 	'users',
 	'usrgrp',
 	'sla',

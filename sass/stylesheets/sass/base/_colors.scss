@@ -2,7 +2,9 @@ $red: #e33734 !default;
 $lighter-red: #e3c5c5 !default;
 
 $orange: #f24f1d !default;
+
 $gold: #f3a914 !default;
+
 $yellow: #fad634 !default;
 $dark-yellow: #e99003 !default;
 $lighter-yellow: #fcf7c2 !default;
@@ -35,14 +37,6 @@ $disabled-bg-color: #ebebeb !default;
 $disabled-item-color: #768d99 !default;
 $disabled-item-bg-color: #ccd5d9 !default;
 
-$error: #cc0000 !default;
-$error-focus: #ad1f1f !default;
-
-$progress-complete-color: #0275b8 !default;
-$progress-current-color: #768d99 !default;
-$progress-error-color: $negative-color !default;
-$progress-default-color: #ccd5d9 !default;
-
 // Layout.
 $header-bg-color: #ffffff !default;
 
@@ -65,7 +59,6 @@ $scrollbar-thumb-color-darken: 5% !default;
 
 // Main.
 $font-color: #1f2c33 !default;
-$font-light-color: #acbbc2 !default;
 $font-selected-color: #ffffff !default;
 $font-alt-color: #768d99 !default;
 $body-bg-color: #ebeef0 !default;
@@ -142,7 +135,6 @@ $sidebar-server-name-color: rgba($menu-user-color, 0.5) !default;
 
 // UI.
 $ui-bg-color: #ffffff !default;
-$ui-selected-bg-color: #0275b8 !default;
 $ui-border-color: #dfe4e7 !default;
 $ui-hover-bg-color: #e8f5ff !default;
 $ui-selected-color: #fff !default;
@@ -167,15 +159,10 @@ $colorpicker-empty-color: #d40000 !default;
 // Forms.
 $form-font-color: $font-color !default;
 $form-bg-color: $ui-bg-color !default;
-$form-dark-bg-color: #f8f8f8 !default;
-$form-darker-bg-color: #ebebeb !default;
 $form-border-color: #acbbc2 !default;
 $form-focus-border-color: #02659f !default;
 $form-label-asterisk-color: $red;
 $form-fields-group-border-color: #ebeef0 !default;
-$form-field-hint-color: #5e7988 !default;
-$form-radio-selected-color: #02659f !default;
-$form-description-border-color: #0275b8 !default;
 
 $form-hover-bg-color: $ui-hover-bg-color !default;
 
@@ -195,8 +182,6 @@ $form-search-border-color: #010a0f !default;
 $form-search-focused-color: $form-search-color !default;
 $form-search-focused-bg-color: $form-search-bg-color !default;
 $form-search-focused-border-color: lighten($sidebar-bg-color, 20%) !default;
-
-$form-radio-list-checked-color: $white !default;
 
 // Buttons.
 $btn-color: #ffffff !default;
@@ -247,7 +232,6 @@ $link-alt-underline-color: #768d99 !default;
 $msg-bad-color: #dc3838 !default;
 $msg-bad-btn-color: $msg-bad-color !default;
 $msg-good-color: #29a847 !default;
-$msg-info-color: #0275b8 !default;
 $msg-warning-color: #f4af25 !default;
 
 // Tabfilter.
@@ -288,18 +272,6 @@ $status-red-border-color: darken(desaturate($alt-red, 10%), 9%);
 $status-yellow-bg-color: darken(desaturate($alt-yellow, 9%), 18%);
 $status-yellow-border-color: darken(desaturate($alt-yellow, 9%), 20%);
 
-$btn-plus-more: #1f2c33 !default;
-$btn-plus-more-bg-color: $white !default;
-$btn-plus-more-border-color: #acbbc2 !default;
-
-// APM severity statuses.
-$status-apm-severity-trace-border-color: #7F9199 !default;
-$status-apm-severity-debug-border-color: #6383D6 !default;
-$status-apm-severity-info-border-color: #CBA34E !default;
-$status-apm-severity-warn-border-color: #D28951 !default;
-$status-apm-severity-error-border-color: #C06751 !default;
-$status-apm-severity-fatal-border-color: #BC5051 !default;
-
 // Multiselect.
 $multiselect-selected-bg-color: #93a5af !default;
 $multiselect-disabled-bg-color: $disabled-bg-color;
@@ -328,9 +300,9 @@ $text-placeholder-color: #ffffff !default;
 $text-placeholder-bg-color: $ui-bg-selected-color !default;
 
 // Change indicators.
-$arrow-fill-up: #3dc51d;
-$arrow-fill-down: #fc5a5a;
-$arrow-fill-up-down: #3dc51d;
+$arrow-fill-up: #3DC51D;
+$arrow-fill-down: #FC5A5A;
+$arrow-fill-up-down: #3DC51D;
 
 // Analog clock.
 $clock-face-color: #ebebeb !default;
@@ -365,17 +337,3 @@ $geomap-marker-selected-stroke: #ced7db !default;
 
 // Timeline.
 $timeline-color: #aad7f0;
-
-// Datatable.
-$datatable-overlay-color: rgba(#fff, .4) !default;
-$datatable-resizer-border-color: #0275b8 !default;
-$datatable-scrollbar-thumb-bg-color: #c2c2c2 !default;
-
-// Trace.
-$trace-datatable-duration-bar-bg-color: $disabled-bg-color !default;
-
-// Banners.
-$banner-bg-color: #3e47ce !default;
-$banner-color: $white !default;
-$banner-link-color: $white !default;
-$banner-icon-color: $white !default;

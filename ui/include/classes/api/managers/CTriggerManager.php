@@ -49,12 +49,40 @@ class CTriggerManager {
 		$del_triggerids = array_keys($del_triggerids);
 
 		self::checkUsedInActions($del_triggerids);
-		self::checkMaintenances($del_triggerids);
 
-		API::Map()->unlinkTriggers($del_triggerids);
+		// Remove trigger sysmap elements.
+		$selement_triggerids = [];
+		$selementids = [];
 
-		DB::delete('trigger_depends', ['triggerid_down' => $del_triggerids]);
-		DB::delete('trigger_depends', ['triggerid_up' => $del_triggerids]);
+		$db_selement_triggers = DBselect(
+			'SELECT st.selement_triggerid,st.selementid'.
+			' FROM sysmap_element_trigger st'.
+			' WHERE '.dbConditionInt('st.triggerid', $del_triggerids)
+		);
+
+		while ($db_selement_trigger = DBfetch($db_selement_triggers)) {
+			$selement_triggerids[] = $db_selement_trigger['selement_triggerid'];
+			$selementids[$db_selement_trigger['selementid']] = true;
+		}
+
+		if ($selement_triggerids) {
+			DB::delete('sysmap_element_trigger', ['selement_triggerid' => $selement_triggerids]);
+
+			// Remove map elements without triggers.
+			$db_selement_triggers = DBselect(
+				'SELECT DISTINCT st.selementid'.
+				' FROM sysmap_element_trigger st'.
+				' WHERE '.dbConditionInt('st.selementid', array_keys($selementids))
+			);
+			while ($db_selement_trigger = DBfetch($db_selement_triggers)) {
+				unset($selementids[$db_selement_trigger['selementid']]);
+			}
+
+			if ($selementids) {
+				DB::delete('sysmaps_elements', ['selementid' => array_keys($selementids)]);
+			}
+		}
+
 		DB::delete('functions', ['triggerid' => $del_triggerids]);
 		DB::delete('trigger_tag', ['triggerid' => $del_triggerids]);
 		DB::update('triggers', [
@@ -62,6 +90,18 @@ class CTriggerManager {
 			'where' => ['triggerid' => $del_triggerids]
 		]);
 		DB::delete('triggers', ['triggerid' => $del_triggerids]);
+
+		$ins_housekeeper = [];
+
+		foreach ($del_triggerids as $del_triggerid) {
+			$ins_housekeeper[] = [
+				'tablename' => 'events',
+				'field' => 'triggerid',
+				'value' => $del_triggerid
+			];
+		}
+
+		DB::insertBatch('housekeeper', $ins_housekeeper);
 	}
 
 	/**
@@ -81,53 +121,6 @@ class CTriggerManager {
 		if ($row) {
 			throw new APIException(ZBX_API_ERROR_PARAMETERS, _s('Cannot delete trigger "%1$s": %2$s.',
 				$row['description'], _s('action "%1$s" uses this trigger', $row['name'])
-			));
-		}
-	}
-
-	/**
-	 * Check that no maintenance object will be left without host groups, hosts and triggers as the result of the
-	 * given triggers deletion.
-	 *
-	 * @throws APIException
-	 */
-	private static function checkMaintenances(array $triggerids): void {
-		$maintenance = DBfetch(DBselect(
-			'SELECT mt.maintenanceid,m.name'.
-			' FROM maintenance_trigger mt'.
-			' JOIN maintenances m ON mt.maintenanceid=m.maintenanceid'.
-			' WHERE '.dbConditionId('mt.triggerid', $triggerids).
-				' AND NOT EXISTS ('.
-					'SELECT NULL'.
-					' FROM maintenance_trigger mt1'.
-					' WHERE mt.maintenanceid=mt1.maintenanceid'.
-						' AND '.dbConditionId('mt1.triggerid', $triggerids, true).
-				')'.
-				' AND NOT EXISTS ('.
-					'SELECT NULL'.
-					' FROM maintenances_hosts mh'.
-					' WHERE mt.maintenanceid=mh.maintenanceid'.
-				')'.
-				' AND NOT EXISTS ('.
-					'SELECT NULL'.
-					' FROM maintenances_groups mg'.
-					' WHERE mt.maintenanceid=mg.maintenanceid'.
-				')'
-		, 1));
-
-		if ($maintenance) {
-			$maintenance_triggers = DBfetchColumn(DBselect(
-				'SELECT t.description'.
-				' FROM maintenance_trigger mt,triggers t'.
-				' WHERE mt.triggerid=t.triggerid'.
-					' AND '.dbConditionId('mt.maintenanceid', [$maintenance['maintenanceid']])
-			), 'description');
-			natsort($maintenance_triggers);
-
-			throw new APIException(ZBX_API_ERROR_PARAMETERS, _n(
-				'Cannot delete trigger %1$s because maintenance "%2$s" must contain at least one host group, host or trigger.',
-				'Cannot delete triggers %1$s because maintenance "%2$s" must contain at least one host group, host or trigger.',
-				'"'.implode('", "', $maintenance_triggers).'"', $maintenance['name'], count($maintenance_triggers)
 			));
 		}
 	}

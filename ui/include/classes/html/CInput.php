@@ -62,41 +62,6 @@ class CInput extends CTag {
 	}
 
 	/**
-	 * Disable this field to be validated using inline validator.
-	 */
-	public function disableInlineValidation() {
-		$this->removeAttribute('data-field-type');
-
-		return $this;
-	}
-
-	/**
-	 * Specify ID of error container.
-	 *
-	 * @param string|null $container_id    ID of form element where to display field errors.
-	 *
-	 * @return static
-	 */
-	public function setErrorContainer(?string $container_id): static {
-		$this->setAttribute('data-error-container', $container_id);
-
-		return $this;
-	}
-
-	/**
-	 * Specify the field label used for error message.
-	 *
-	 * @param string|null $label    Field label used in error message.
-	 *
-	 * @return static
-	 */
-	public function setErrorLabel(?string $label): static {
-		$this->setAttribute('data-error-label', $label);
-
-		return $this;
-	}
-
-	/**
 	 * Enable or disable the element.
 	 *
 	 * @param bool $value
@@ -122,11 +87,9 @@ class CInput extends CTag {
 
 	public function setAttribute($name, $value) {
 		if ($name === 'disabled') {
-			$this->enabled = $value !== 'disabled';
+			$this->enabled = ($value !== 'disabled');
 		}
 
-		parent::setAttribute($name, $value);
-
-		return $this;
+		return parent::setAttribute($name, $value);
 	}
 }

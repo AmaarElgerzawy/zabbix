@@ -16,26 +16,40 @@
 
 class CControllerMacrosEdit extends CController {
 
-	protected function init(): void {
+	protected function init() {
 		$this->disableCsrfValidation();
 	}
 
-	protected function checkInput(): bool {
-		return true;
+	protected function checkInput() {
+		$fields = [
+			'macros' => 'array'
+		];
+
+		$ret = $this->validateInput($fields);
+
+		if (!$ret) {
+			$this->setResponse(new CControllerResponseFatal());
+		}
+
+		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_MACROS);
 	}
 
-	protected function doAction(): void {
-		$data = [
-			'macros' => array_values(order_macros(API::UserMacro()->get([
+	protected function doAction() {
+		$data = [];
+
+		if ($this->hasInput('macros')) {
+			$data['macros'] = $this->getInput('macros');
+		}
+		else {
+			$data['macros'] = array_values(order_macros(API::UserMacro()->get([
 				'output' => ['globalmacroid', 'macro', 'value', 'type', 'description'],
 				'globalmacro' => true
-			]), 'macro')),
-			'js_validation_rules' => (new CFormValidator(CControllerMacrosUpdate::getValidationRules()))->getRules()
-		];
+			]), 'macro'));
+		}
 
 		if (!$data['macros']) {
 			$data['macros'][] = ['macro' => '', 'value' => '', 'description' => '', 'type' => ZBX_MACRO_TYPE_TEXT];

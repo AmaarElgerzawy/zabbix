@@ -24,8 +24,6 @@
 #include "zbxstr.h"
 #include "zbx_item_constants.h"
 #include "zbxproxybuffer.h"
-#include "zbx_host_constants.h"
-#include "zbxtime.h"
 #include "zbxhash.h"
 
 static char	*sql = NULL;
@@ -46,9 +44,12 @@ static void	DBmass_proxy_update_items(zbx_vector_item_diff_ptr_t *item_diff)
 
 	zbx_vector_item_diff_ptr_sort(item_diff, ZBX_DEFAULT_UINT64_PTR_COMPARE_FUNC);
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 	zbx_db_save_item_changes(&sql, &sql_alloc, &sql_offset, item_diff, ZBX_FLAGS_ITEM_DIFF_UPDATE_DB);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
 
-	(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	if (sql_offset > 16)	/* In ORACLE always present begin..end; */
+		zbx_db_execute("%s", sql);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -69,20 +70,19 @@ static void	dc_add_proxy_history(zbx_pb_history_data_t *handle, const zbx_dc_his
 
 	if (0 == (h->flags & ZBX_DC_FLAG_NOVALUE))
 	{
-		switch (h->entry.value_type)
+		switch (h->value_type)
 		{
 			case ITEM_VALUE_TYPE_FLOAT:
-				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_DBL64, h->entry.value.dbl);
+				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_DBL64, h->value.dbl);
 				pvalue = buffer;
 				break;
 			case ITEM_VALUE_TYPE_UINT64:
-				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_UI64, h->entry.value.ui64);
+				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_UI64, h->value.ui64);
 				pvalue = buffer;
 				break;
 			case ITEM_VALUE_TYPE_STR:
 			case ITEM_VALUE_TYPE_TEXT:
-			case ITEM_VALUE_TYPE_JSON:
-				pvalue = h->entry.value.str;
+				pvalue = h->value.str;
 				break;
 			default:
 				THIS_SHOULD_NEVER_HAPPEN;
@@ -96,19 +96,15 @@ static void	dc_add_proxy_history(zbx_pb_history_data_t *handle, const zbx_dc_his
 		pvalue = "";
 	}
 
-	zbx_pb_history_write_value(handle, h->entry.itemid, h->state, pvalue, &h->entry.ts, flags, now);
+	zbx_pb_history_write_value(handle, h->itemid, h->state, pvalue, &h->ts, flags, now);
 }
 
 /******************************************************************************
  *                                                                            *
  * Purpose: helper function for DCmass_proxy_add_history()                    *
  *                                                                            *
- * Comment: This function is meant for items with value_type other than       *
- *          ITEM_VALUE_TYPE_LOG containing meta information in result.        *
- *                                                                            *
- *          Note, meta (lastlogsize/mtime) comes from a log-reading item KEY  *
- *          like: log or eventlog. It is not dependent on the item's          *
- *          configured VALUE TYPE.                                            *
+ * Comment: this function is meant for items with value_type other than       *
+ *          ITEM_VALUE_TYPE_LOG containing meta information in result         *
  *                                                                            *
  ******************************************************************************/
 static void	dc_add_proxy_history_meta(zbx_pb_history_data_t *handle, const zbx_dc_history_t *h, time_t now)
@@ -119,20 +115,19 @@ static void	dc_add_proxy_history_meta(zbx_pb_history_data_t *handle, const zbx_d
 
 	if (0 == (h->flags & ZBX_DC_FLAG_NOVALUE))
 	{
-		switch (h->entry.value_type)
+		switch (h->value_type)
 		{
 			case ITEM_VALUE_TYPE_FLOAT:
-				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_DBL64, h->entry.value.dbl);
+				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_DBL64, h->value.dbl);
 				pvalue = buffer;
 				break;
 			case ITEM_VALUE_TYPE_UINT64:
-				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_UI64, h->entry.value.ui64);
+				zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_UI64, h->value.ui64);
 				pvalue = buffer;
 				break;
 			case ITEM_VALUE_TYPE_STR:
 			case ITEM_VALUE_TYPE_TEXT:
-			case ITEM_VALUE_TYPE_JSON:
-				pvalue = h->entry.value.str;
+				pvalue = h->value.str;
 				break;
 			default:
 				THIS_SHOULD_NEVER_HAPPEN;
@@ -145,7 +140,7 @@ static void	dc_add_proxy_history_meta(zbx_pb_history_data_t *handle, const zbx_d
 		pvalue = "";
 	}
 
-	zbx_pb_history_write_meta_value(handle, h->entry.itemid, h->state, pvalue, &h->entry.ts, flags, h->lastlogsize,
+	zbx_pb_history_write_meta_value(handle, h->itemid, h->state, pvalue, &h->ts, flags, h->lastlogsize,
 			h->mtime, 0, 0, 0, "", now);
 }
 
@@ -164,7 +159,7 @@ static void	dc_add_proxy_history_log(zbx_pb_history_data_t *handle, const zbx_dc
 
 	if (0 == (h->flags & ZBX_DC_FLAG_NOVALUE))
 	{
-		zbx_log_value_t *log = h->entry.value.log;
+		zbx_log_value_t *log = h->value.log;
 
 		if (0 != (h->flags & ZBX_DC_FLAG_META))
 		{
@@ -179,9 +174,9 @@ static void	dc_add_proxy_history_log(zbx_pb_history_data_t *handle, const zbx_dc
 			mtime = 0;
 		}
 
-		zbx_pb_history_write_meta_value(handle, h->entry.itemid, h->state, log->value, &h->entry.ts, flags,
-				lastlogsize, mtime, log->timestamp, log->logeventid, log->severity,
-				ZBX_NULL2EMPTY_STR(log->source), now);
+		zbx_pb_history_write_meta_value(handle, h->itemid, h->state, log->value, &h->ts, flags, lastlogsize,
+				mtime, log->timestamp, log->logeventid, log->severity, ZBX_NULL2EMPTY_STR(log->source),
+				now);
 	}
 	else
 	{
@@ -189,8 +184,8 @@ static void	dc_add_proxy_history_log(zbx_pb_history_data_t *handle, const zbx_dc
 
 		flags = ZBX_PROXY_HISTORY_FLAG_META | ZBX_PROXY_HISTORY_FLAG_NOVALUE;
 
-		zbx_pb_history_write_meta_value(handle, h->entry.itemid, h->state, "", &h->entry.ts, flags,
-				h->lastlogsize, h->mtime, 0, 0, 0, "", now);
+		zbx_pb_history_write_meta_value(handle, h->itemid, h->state, "", &h->ts, flags, h->lastlogsize,
+				h->mtime, 0, 0, 0, "", now);
 	}
 }
 
@@ -201,8 +196,7 @@ static void	dc_add_proxy_history_log(zbx_pb_history_data_t *handle, const zbx_dc
  ******************************************************************************/
 static void	dc_add_proxy_history_notsupported(zbx_pb_history_data_t *handle, const zbx_dc_history_t *h, time_t now)
 {
-	zbx_pb_history_write_value(handle, h->entry.itemid, h->state, ZBX_NULL2EMPTY_STR(h->entry.value.err),
-			&h->entry.ts, 0, now);
+	zbx_pb_history_write_value(handle, h->itemid, h->state, ZBX_NULL2EMPTY_STR(h->value.err), &h->ts, 0, now);
 }
 
 /******************************************************************************
@@ -218,7 +212,6 @@ static void	DBmass_proxy_add_history(zbx_dc_history_t *history, int history_num)
 	int			i;
 	zbx_pb_history_data_t	*handle;
 	time_t			now;
-	int 			written_num = 0;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
@@ -233,14 +226,13 @@ static void	DBmass_proxy_add_history(zbx_dc_history_t *history, int history_num)
 		if (ITEM_STATE_NOTSUPPORTED == h->state)
 		{
 			dc_add_proxy_history_notsupported(handle, h, now);
-			written_num++;
 			continue;
 		}
 
 		if (0 != (h->flags & ZBX_DC_FLAG_UNDEF))
 			continue;
 
-		switch (h->entry.value_type)
+		switch (h->value_type)
 		{
 			case ITEM_VALUE_TYPE_LOG:
 				dc_add_proxy_history_log(handle, h, now);
@@ -249,7 +241,6 @@ static void	DBmass_proxy_add_history(zbx_dc_history_t *history, int history_num)
 			case ITEM_VALUE_TYPE_UINT64:
 			case ITEM_VALUE_TYPE_STR:
 			case ITEM_VALUE_TYPE_TEXT:
-			case ITEM_VALUE_TYPE_JSON:
 				if (0 != (h->flags & ZBX_DC_FLAG_META))
 					dc_add_proxy_history_meta(handle, h, now);
 				else
@@ -263,12 +254,9 @@ static void	DBmass_proxy_add_history(zbx_dc_history_t *history, int history_num)
 				THIS_SHOULD_NEVER_HAPPEN;
 		}
 
-		written_num++;
 	}
 
 	zbx_pb_history_close(handle);
-
-	zbx_vps_monitor_add_written((zbx_uint64_t)written_num);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -294,7 +282,7 @@ static void	proxy_prepare_history(zbx_dc_history_t *history, int history_num, zb
 	zbx_vector_uint64_reserve(&itemids, (size_t)history_num);
 
 	for (i = 0; i < history_num; i++)
-		zbx_vector_uint64_append(&itemids, history[i].entry.itemid);
+		zbx_vector_uint64_append(&itemids, history[i].itemid);
 
 	items = (zbx_history_sync_item_t *)zbx_malloc(NULL, sizeof(zbx_history_sync_item_t) * (size_t)history_num);
 	errcodes = (int *)zbx_malloc(NULL, sizeof(int) * (size_t)history_num);
@@ -305,37 +293,28 @@ static void	proxy_prepare_history(zbx_dc_history_t *history, int history_num, zb
 	for (i = 0; i < history_num; i++)
 	{
 		if (SUCCEED != errcodes[i])
-		{
-			zbx_hc_clear_item_middle(history[i].entry.itemid);
 			continue;
-		}
-
-		if (ITEM_STATUS_ACTIVE != items[i].status || HOST_STATUS_MONITORED != items[i].host.status)
-		{
-			zbx_hc_clear_item_middle(history[i].entry.itemid);
-			continue;
-		}
 
 		zbx_item_diff_t		*diff = (zbx_item_diff_t *)zbx_malloc(NULL, sizeof(zbx_item_diff_t));
 		zbx_dc_history_t	*h = &history[i];
 
-		diff->itemid = h->entry.itemid;
+		diff->itemid = h->itemid;
 		diff->flags = ZBX_FLAGS_ITEM_DIFF_UNSET;
 
 		if (items[i].state != h->state)
 		{
 			diff->state = h->state;
-			diff->error = (ITEM_STATE_NOTSUPPORTED == h->state ? h->entry.value.err : "");
+			diff->error = (ITEM_STATE_NOTSUPPORTED == h->state ? h->value.err : "");
 			diff->flags |= ZBX_FLAGS_ITEM_DIFF_UPDATE_STATE | ZBX_FLAGS_ITEM_DIFF_UPDATE_ERROR;
 			zbx_sha512_hash(diff->error, diff->error_hash);
 		}
 		else if (ITEM_STATE_NOTSUPPORTED == h->state)
 		{
-			zbx_sha512_hash(h->entry.value.err, diff->error_hash);
+			zbx_sha512_hash(h->value.err, diff->error_hash);
 
 			if (0 != memcmp(items[i].error_hash, diff->error_hash, sizeof(items[i].error_hash)))
 			{
-				diff->error = h->entry.value.err;
+				diff->error = h->value.err;
 				diff->flags |= ZBX_FLAGS_ITEM_DIFF_UPDATE_ERROR;
 			}
 		}
@@ -373,24 +352,26 @@ static void	proxy_prepare_history(zbx_dc_history_t *history, int history_num, zb
 		}
 	}
 
-	zbx_dc_config_clean_history_sync_items(items, (size_t)history_num);
+	zbx_dc_config_clean_history_sync_items(items, errcodes, (size_t)history_num);
 	zbx_free(items);
 	zbx_free(errcodes);
 	zbx_vector_uint64_destroy(&itemids);
 }
 
-void	zbx_sync_history_cache_proxy(const zbx_events_funcs_t *events_cbs, int mode, zbx_history_sync_stats_t *stats)
+void	zbx_sync_proxy_history(int *values_num, int *triggers_num, const zbx_events_funcs_t *events_cbs,
+		zbx_ipc_async_socket_t *rtc, int config_history_storage_pipelines, int *more)
 {
+	ZBX_UNUSED(triggers_num);
 	ZBX_UNUSED(events_cbs);
-	ZBX_UNUSED(mode);
+	ZBX_UNUSED(rtc);
 
 	int				history_num, txn_rc = ZBX_DB_OK;
 	time_t				sync_start;
 	zbx_vector_hc_item_ptr_t	history_items;
 	zbx_vector_item_diff_ptr_t	item_diff;
 	zbx_dc_history_t		history[ZBX_HC_SYNC_MAX];
-	double				sec1, sec2;
 
+	ZBX_UNUSED(config_history_storage_pipelines);
 	zbx_vector_hc_item_ptr_create(&history_items);
 	zbx_vector_hc_item_ptr_reserve(&history_items, ZBX_HC_SYNC_MAX);
 	zbx_vector_item_diff_ptr_create(&item_diff);
@@ -399,7 +380,7 @@ void	zbx_sync_history_cache_proxy(const zbx_events_funcs_t *events_cbs, int mode
 
 	do
 	{
-		stats->more = ZBX_SYNC_DONE;
+		*more = ZBX_SYNC_DONE;
 
 		zbx_dbcache_lock();
 
@@ -412,14 +393,9 @@ void	zbx_sync_history_cache_proxy(const zbx_events_funcs_t *events_cbs, int mode
 			break;
 
 		zbx_hc_get_item_values(history, &history_items);	/* copy item data from history cache */
-
-		sec1 = zbx_time();
 		proxy_prepare_history(history, history_items.values_num, &item_diff);
-		DBmass_proxy_add_history(history, history_num);
-		sec2 = zbx_time();
 
-		stats->time_write_history += sec2 - sec1;
-		sec1 = sec2;
+		DBmass_proxy_add_history(history, history_num);
 
 		if (0 != item_diff.values_num)
 		{
@@ -430,9 +406,6 @@ void	zbx_sync_history_cache_proxy(const zbx_events_funcs_t *events_cbs, int mode
 			}
 			while (ZBX_DB_DOWN == (txn_rc = zbx_db_commit()));
 		}
-
-		sec2 = zbx_time();
-		stats->time_update_items += sec2 - sec1;
 
 		zbx_dbcache_lock();
 
@@ -446,17 +419,17 @@ void	zbx_sync_history_cache_proxy(const zbx_events_funcs_t *events_cbs, int mode
 			zbx_dbcache_set_history_num(zbx_dbcache_get_history_num() - history_num);
 
 			if (0 != zbx_hc_queue_get_size())
-				stats->more = ZBX_SYNC_MORE;
+				*more = ZBX_SYNC_MORE;
 
 			zbx_dbcache_unlock();
 
-			stats->values_num += history_num;
+			*values_num += history_num;
 
 			zbx_hc_free_item_values(history, history_num);
 		}
 		else
 		{
-			stats->more = ZBX_SYNC_MORE;
+			*more = ZBX_SYNC_MORE;
 			zbx_dbcache_unlock();
 		}
 
@@ -467,7 +440,7 @@ void	zbx_sync_history_cache_proxy(const zbx_events_funcs_t *events_cbs, int mode
 		/* unless we are doing full sync. This is done to allow    */
 		/* syncer process to update their statistics.              */
 	}
-	while (ZBX_SYNC_MORE == stats->more && ZBX_HC_SYNC_TIME_MAX >= time(NULL) - sync_start);
+	while (ZBX_SYNC_MORE == *more && ZBX_HC_SYNC_TIME_MAX >= time(NULL) - sync_start);
 
 	zbx_vector_item_diff_ptr_destroy(&item_diff);
 	zbx_vector_hc_item_ptr_destroy(&history_items);

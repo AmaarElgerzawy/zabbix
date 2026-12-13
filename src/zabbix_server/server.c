@@ -13,12 +13,12 @@
 **/
 
 #include "config.h"
-#include "zbxcommon.h"
 
 #ifdef HAVE_SQLITE3
 #	error SQLite is not supported as a main Zabbix database backend.
 #endif
 
+#include "postinit/postinit.h"
 #include "dbconfig/dbconfig_server.h"
 #include "housekeeper/housekeeper_server.h"
 #include "poller/poller_server.h"
@@ -95,16 +95,12 @@
 #include "zbxicmpping.h"
 #include "zbxipcservice.h"
 #include "zbxdiag.h"
+#include "zbxcurl.h"
 #include "zbxpoller.h"
 #include "zbxhttppoller.h"
 #include "zbx_ha_constants.h"
 #include "zbxescalations.h"
 #include "zbxbincommon.h"
-#include "zbxsupervisor.h"
-#include "zbxsupervisor_client.h"
-#include "zabbix_server/cep/zbx_cep.h"
-#include "zbxcurl.h"
-#include "zbxtelemetry.h"
 
 ZBX_GET_CONFIG_VAR2(const char*, const char*, zbx_progname, NULL)
 
@@ -142,7 +138,6 @@ static const char	*help_message[] = {
 	"                                        section (historycache, preprocessing, alerting,",
 	"                                        lld, valuecache, locks, connector) or everything if section is",
 	"                                        not specified",
-	"      " ZBX_HISTORY_CACHE_CLEAR "=target      Clear history cache for item specified by its ID",
 	"      " ZBX_PROF_ENABLE "=target              Enable profiling, affects all processes if",
 	"                                        target is not specified",
 	"      " ZBX_PROF_DISABLE "=target             Disable profiling, affects all processes if",
@@ -154,27 +149,20 @@ static const char	*help_message[] = {
 	"      " ZBX_PROXY_CONFIG_CACHE_RELOAD "[=name] Reload configuration cache on proxy by its name,",
 	"                                        comma-separated list can be used to pass multiple names.",
 	"                                        All proxies will be reloaded if no names were specified.",
-	"      " ZBX_DBPOOL_STATUS "                    Display database connection pool status",
-	"      " ZBX_DBPOOL_SET_IDLE_TIMEOUT "=seconds",
-	"       "      "                           Set the idle timeout for connections in the database pool",
-	"      " ZBX_DBPOOL_SET_MAX_IDLE "=num     Set the maximum number of idle connections retained in",
-	"      "      "                              the database pool",
-	"      " ZBX_DBPOOL_SET_MAX_OPEN "=num     Set the maximum number of open connections in the database pool",
-	"      " ZBX_STATUS "                    Display supervisor component status",
 	"",
 	"      Log level control targets:",
 	"        process-type              All processes of specified type",
 	"                                  (alerter, alert manager, alert syncer, availability manager,",
 	"                                  browser poller, configuration syncer, configuration syncer worker,",
 	"                                  connector manager, connector worker, discovery manager, escalator,",
-	"                                  event manager, event processor, ha manager, history poller, history syncer,",
-	"                                  housekeeper, http poller, http agent poller, icmp pinger, internal poller,",
+	"                                  ha manager, history poller, history syncer, housekeeper,",
+	"                                  http poller, http agent poller, icmp pinger, internal poller,",
 	"                                  ipmi manager, ipmi poller, java poller, lld manager, lld worker,",
 	"                                  odbc poller, poller, agent poller, preprocessing manager,",
 	"                                  preprocessing worker, proxy poller, proxy group manager, report manager,",
 	"                                  report writer, self-monitoring, service manager, snmp poller, snmp trapper,",
-	"                                  supervisor, task manager, timer, trapper, trigger housekeeper,",
-	"                                  unreachable poller, vmware collector, telemetry query poller)",
+	"                                  task manager, timer, trapper, trigger housekeeper, unreachable poller,",
+	"                                  vmware collector)",
 	"        process-type,N            Process type and number (e.g., poller,3)",
 	"        pid                       Process identifier",
 	"",
@@ -190,7 +178,7 @@ static const char	*help_message[] = {
 	"                                  proxy poller, proxy group manager, report manager,",
 	"                                  report writer, self-monitoring, service manager, snmp poller, snmp trapper,",
 	"                                  task manager, timer, trapper, trigger housekeeper, unreachable poller,",
-	"                                  vmware collector, telemetry query poller)",
+	"                                  vmware collector)",
 	"        process-type,N            Process type and number (e.g., history syncer,1)",
 	"        pid                       Process identifier",
 	"        scope                     Profiling scope",
@@ -242,6 +230,7 @@ static int	ha_failover_delay = ZBX_HA_DEFAULT_FAILOVER_DELAY;
 static sigset_t	orig_mask;
 
 ZBX_GET_CONFIG_VAR2(char *, const char *, zbx_config_pid_file, NULL)
+ZBX_GET_CONFIG_VAR(zbx_export_file_t *, problems_export, NULL)
 ZBX_GET_CONFIG_VAR(zbx_export_file_t *, history_export, NULL)
 ZBX_GET_CONFIG_VAR(zbx_export_file_t *, trends_export, NULL)
 ZBX_GET_CONFIG_VAR(unsigned char, zbx_program_type, ZBX_PROGRAM_TYPE_SERVER)
@@ -295,12 +284,6 @@ int	config_forks[ZBX_PROCESS_TYPE_COUNT] = {
 	1, /* ZBX_PROCESS_TYPE_PG_MANAGER */
 	1, /* ZBX_PROCESS_TYPE_BROWSERPOLLER */
 	1, /* ZBX_PROCESS_TYPE_HA_MANAGER */
-	1, /* ZBX_PROCESS_TYPE_SUPERVISOR */
-	1, /* ZBX_PROCESS_TYPE_CEP_MANAGER */
-	10, /* ZBX_PROCESS_TYPE_CEP_WORKER */
-	1, /* ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER */
-	0, /* ZBX_PROCESS_TYPE_APM_MANAGER */
-	0  /* ZBX_PROCESS_TYPE_APM_WORKER */
 };
 
 static int	get_config_forks(unsigned char process_type)
@@ -360,6 +343,7 @@ static char	*zbx_config_snmptrap_file	= NULL;
 static char	*config_java_gateway		= NULL;
 static int	config_java_gateway_port	= ZBX_DEFAULT_GATEWAY_PORT;
 static char	*config_ssh_key_location	= NULL;
+static int	config_log_slow_queries		= 0;	/* ms; 0 - disable */
 
 /* how often Zabbix server sends configuration data to passive proxy, in seconds */
 static int	config_proxyconfig_frequency	= 10;
@@ -369,11 +353,6 @@ static char	*CONFIG_LOAD_MODULE_PATH	= NULL;
 static char	**CONFIG_LOAD_MODULE	= NULL;
 
 static char	*CONFIG_USER		= NULL;
-
-static char	**config_history_providers = NULL;
-
-static char			**config_telemetry_providers = NULL;
-static zbx_apm_db_config_t	config_apm_db_config;
 
 /* web monitoring */
 static char	*config_ssl_ca_location = NULL;
@@ -385,11 +364,8 @@ static char	*config_webdriver_url = NULL;
 
 static zbx_config_tls_t		*zbx_config_tls = NULL;
 static zbx_config_export_t	zbx_config_export = {NULL, NULL, ZBX_GIBIBYTE};
-static zbx_config_vault_t	zbx_config_vault = {.name = NULL, .url = NULL, .token = NULL, .tls_cert_file = NULL,
-						.tls_key_file = NULL, .db_path = NULL, .prefix = NULL,
-						.app_role_id = NULL, .app_secret_id = NULL};
-
-static zbx_db_config_t		*zbx_db_config = NULL;
+static zbx_config_vault_t	zbx_config_vault = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+static zbx_config_dbhigh_t	*zbx_config_dbhigh = NULL;
 
 char	*CONFIG_HA_NODE_NAME		= NULL;
 char	*CONFIG_NODE_ADDRESS	= NULL;
@@ -410,21 +386,17 @@ static int	config_allow_root			= 0;
 static int	config_enable_global_scripts		= 1;
 static int	config_allow_software_update_check	= 1;
 static char	*config_sms_devices			= NULL;
-static char	*config_frontend_allowed_ip		= NULL;
 static zbx_config_log_t	log_file_cfg			= {NULL, NULL, ZBX_LOG_TYPE_UNDEFINED, 1};
 
-/* bridge adapter config */
-static int	config_enable_mobile_devices		= 1;
-static char	*config_bridge_adapter_url = NULL;
-
 struct zbx_db_version_info_t	db_version_info;
-
-static int	server_has_started = 0;
 
 static	const zbx_events_funcs_t	events_cbs = {
 	.add_event_cb			= zbx_add_event,
 	.process_events_cb		= zbx_process_events,
-	.clean_events_cb		= zbx_clean_events
+	.clean_events_cb		= zbx_clean_events,
+	.reset_event_recovery_cb	= zbx_reset_event_recovery,
+	.export_events_cb		= zbx_export_events,
+	.events_update_itservices_cb	= zbx_events_update_itservices
 };
 
 typedef struct
@@ -443,11 +415,6 @@ static int	get_process_info_by_thread(int local_server_num, unsigned char *local
 	{
 		/* fail if the main process is queried */
 		return FAIL;
-	}
-	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_SUPERVISOR]))
-	{
-		*local_process_type = ZBX_PROCESS_TYPE_SUPERVISOR;
-		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_SUPERVISOR];
 	}
 	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_SERVICEMAN]))
 	{
@@ -633,12 +600,6 @@ static int	get_process_info_by_thread(int local_server_num, unsigned char *local
 		*local_process_type = ZBX_PROCESS_TYPE_HTTPAGENT_POLLER;
 		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_HTTPAGENT_POLLER];
 	}
-	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER]))
-	{
-		*local_process_type = ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER;
-		*local_process_num = local_server_num - server_count +
-				config_forks[ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER];
-	}
 	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_AGENT_POLLER]))
 	{
 		*local_process_type = ZBX_PROCESS_TYPE_AGENT_POLLER;
@@ -664,11 +625,6 @@ static int	get_process_info_by_thread(int local_server_num, unsigned char *local
 		*local_process_type = ZBX_PROCESS_TYPE_PG_MANAGER;
 		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_PG_MANAGER];
 	}
-	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_CEP_MANAGER]))
-	{
-		*local_process_type = ZBX_PROCESS_TYPE_CEP_MANAGER;
-		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_CEP_MANAGER];
-	}
 	else
 		return FAIL;
 
@@ -685,10 +641,10 @@ static void	zbx_set_defaults(void)
 	config_startup_time = (int)time(NULL);
 
 	if (NULL != CONFIG_HA_NODE_NAME && '\0' != *CONFIG_HA_NODE_NAME)
-		zbx_db_config->read_only_recoverable = 1;
+		zbx_config_dbhigh->read_only_recoverable = 1;
 
-	if (NULL == zbx_db_config->dbhost)
-		zbx_db_config->dbhost = zbx_strdup(zbx_db_config->dbhost, "localhost");
+	if (NULL == zbx_config_dbhigh->config_dbhost)
+		zbx_config_dbhigh->config_dbhost = zbx_strdup(zbx_config_dbhigh->config_dbhost, "localhost");
 
 	if (NULL == zbx_config_snmptrap_file)
 		zbx_config_snmptrap_file = zbx_strdup(zbx_config_snmptrap_file, "/tmp/zabbix_traps.tmp");
@@ -720,8 +676,8 @@ static void	zbx_set_defaults(void)
 	if (NULL == config_ssl_key_location)
 		config_ssl_key_location = zbx_strdup(config_ssl_key_location, DEFAULT_SSL_KEY_LOCATION);
 
-	if (NULL == config_history_storage_opts && NULL != config_history_storage_url)
-		config_history_storage_opts = zbx_strdup(config_history_storage_opts, "uint,dbl,str,log,text,json");
+	if (NULL == config_history_storage_opts)
+		config_history_storage_opts = zbx_strdup(config_history_storage_opts, "uint,dbl,str,log,text");
 #endif
 
 #ifdef HAVE_SQLITE3
@@ -738,7 +694,7 @@ static void	zbx_set_defaults(void)
 		config_forks[ZBX_PROCESS_TYPE_IPMIMANAGER] = 1;
 
 	if (NULL == zbx_config_vault.url)
-		zbx_config_vault.url = zbx_strdup(zbx_config_vault.url, ZBX_VAULT_DEFAULT_URL);
+		zbx_config_vault.url = zbx_strdup(zbx_config_vault.url, "https://127.0.0.1:8200");
 
 	if (0 != config_forks[ZBX_PROCESS_TYPE_REPORTWRITER])
 		config_forks[ZBX_PROCESS_TYPE_REPORTMANAGER] = 1;
@@ -803,14 +759,6 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 		err = 1;
 	}
 
-	if (NULL != config_frontend_allowed_ip && FAIL == zbx_validate_peer_list(config_frontend_allowed_ip, &ch_error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "invalid entry in \"FrontendAllowedIP\" configuration parameter: %s",
-			ch_error);
-		zbx_free(ch_error);
-		err = 1;
-	}
-
 	if (SUCCEED != zbx_validate_export_type(zbx_config_export.type, NULL))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "invalid \"ExportType\" configuration parameter: %s",
@@ -842,8 +790,6 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 	err |= (FAIL == zbx_check_cfg_feature_str("Vault", zbx_config_vault.name, "cURL library"));
 	err |= (FAIL == zbx_check_cfg_feature_str("VaultToken", zbx_config_vault.token, "cURL library"));
 	err |= (FAIL == zbx_check_cfg_feature_str("VaultDBPath", zbx_config_vault.db_path, "cURL library"));
-	err |= (FAIL == zbx_check_cfg_feature_str("VaultAppRoleID", zbx_config_vault.app_role_id, "cURL library"));
-	err |= (FAIL == zbx_check_cfg_feature_str("VaultAppSecretID", zbx_config_vault.app_secret_id, "cURL library"));
 
 	err |= (FAIL == zbx_check_cfg_feature_int("StartReportWriters", config_forks[ZBX_PROCESS_TYPE_REPORTWRITER],
 			"cURL library"));
@@ -858,10 +804,6 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 		err |= (FAIL == zbx_check_cfg_feature_str("VaultToken", zbx_config_vault.token,
 				"cURL library that supports SSL/TLS"));
 		err |= (FAIL == zbx_check_cfg_feature_str("VaultDBPath", zbx_config_vault.db_path,
-				"cURL library that supports SSL/TLS"));
-		err |= (FAIL == zbx_check_cfg_feature_str("VaultAppRoleID", zbx_config_vault.app_role_id,
-				"cURL library that supports SSL/TLS"));
-		err |= (FAIL == zbx_check_cfg_feature_str("VaultAppSecretID", zbx_config_vault.app_secret_id,
 				"cURL library that supports SSL/TLS"));
 	}
 #endif
@@ -882,21 +824,14 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSCRLFile", zbx_config_tls->crl_file, "TLS support"));
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSCertFile", zbx_config_tls->cert_file, "TLS support"));
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSKeyFile", zbx_config_tls->key_file, "TLS support"));
+#endif
+#if !(defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL))
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSCipherCert", zbx_config_tls->cipher_cert,
 			"GnuTLS or OpenSSL"));
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSCipherPSK", zbx_config_tls->cipher_psk,
 			"GnuTLS or OpenSSL"));
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSCipherAll", zbx_config_tls->cipher_all,
 			"GnuTLS or OpenSSL"));
-	err |= (FAIL == zbx_check_cfg_feature_str("TLSFrontendCertSubject", zbx_config_tls->frontend_cert_subject,
-		"GnuTLS or OpenSSL"));
-	err |= (FAIL == zbx_check_cfg_feature_str("TLSFrontendCertIssuer", zbx_config_tls->frontend_cert_issuer,
-		"GnuTLS or OpenSSL"));
-	err |= (FAIL == zbx_check_cfg_feature_str("TLSListen", zbx_config_tls->tls_listen,
-		"GnuTLS or OpenSSL"));
-	err |= (FAIL == zbx_check_cfg_feature_str("TLSFrontendAccept", zbx_config_tls->frontend_accept,
-		"GnuTLS or OpenSSL"));
-
 #endif
 #if !defined(HAVE_OPENSSL)
 	err |= (FAIL == zbx_check_cfg_feature_str("TLSCipherCert13", zbx_config_tls->cipher_cert13,
@@ -912,59 +847,16 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 			"IPMI support"));
 #endif
 
-	err |= (FAIL == zbx_db_config_validate_features(zbx_db_config, zbx_program_type));
+	err |= (FAIL == zbx_db_validate_config_features(zbx_program_type, zbx_config_dbhigh));
 
 	if (0 != config_forks[ZBX_PROCESS_TYPE_REPORTWRITER] && NULL == zbx_config_webservice_url)
 	{
-		zabbix_log(LOG_LEVEL_CRIT, "\"WebServiceURL\" configuration parameter must be set when"
+		zabbix_log(LOG_LEVEL_CRIT, "\"WebServiceURL\" configuration parameter must be set when "
 				" setting \"StartReportWriters\" configuration parameter");
-		err = 1;
-	}
-
-	if (NULL != config_history_storage_url)
-	{
-		zabbix_log(LOG_LEVEL_WARNING, "\"HistoryStorageURL\" configuration parameter is deprecated, please use"
-				" \"HistoryProvider\"");
-	}
-
-	if (NULL != *config_history_providers)
-	{
-		if (NULL != config_history_storage_url)
-		{
-			zabbix_log(LOG_LEVEL_CRIT, "\"HistoryStorageURL\" configuration parameter conflicts"
-					" with \"HistoryProvider\" configuration parameter");
-			err = 1;
-
-		}
-		else
-		{
-			if (NULL != config_history_storage_opts)
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "\"HistoryStorageTypes\" configuration parameter conflicts"
-						" with \"HistoryProvider\" configuration parameter");
-				err = 1;
-
-			}
-
-			if (0 != config_history_storage_pipelines)
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "\"HistoryStorageDateIndex\" configuration parameter"
-						" conflicts with \"HistoryProvider\" configuration parameter");
-				err = 1;
-			}
-		}
-	}
-
-	if (NULL != config_bridge_adapter_url && '\0' != *config_bridge_adapter_url &&
-			SUCCEED != zbx_cfg_validate_bridge_adapter_url(config_bridge_adapter_url, &ch_error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "%s", ch_error);
-		zbx_free(ch_error);
-		err = 1;
 	}
 
 	if (0 != err)
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 }
 
 /******************************************************************************
@@ -1024,11 +916,11 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 		{"CacheSize",			&config_conf_cache_size,		ZBX_CFG_TYPE_UINT64,
 				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(64) * ZBX_GIBIBYTE},
 		{"HistoryCacheSize",		&config_history_cache_size,		ZBX_CFG_TYPE_UINT64,
-				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(16) * ZBX_GIBIBYTE},
+				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(2) * ZBX_GIBIBYTE},
 		{"HistoryIndexCacheSize",	&config_history_index_cache_size,	ZBX_CFG_TYPE_UINT64,
-				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(16) * ZBX_GIBIBYTE},
+				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(2) * ZBX_GIBIBYTE},
 		{"TrendCacheSize",		&config_trends_cache_size,		ZBX_CFG_TYPE_UINT64,
-				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(16) * ZBX_GIBIBYTE},
+				ZBX_CONF_PARM_OPT,	128 * ZBX_KIBIBYTE,	__UINT64_C(2) * ZBX_GIBIBYTE},
 		{"TrendFunctionCacheSize",	&config_trend_func_cache_size,		ZBX_CFG_TYPE_UINT64,
 				ZBX_CONF_PARM_OPT,	0,			__UINT64_C(2) * ZBX_GIBIBYTE},
 		{"ValueCacheSize",		&config_value_cache_size,		ZBX_CFG_TYPE_UINT64,
@@ -1075,15 +967,15 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"ExternalScripts",		&config_externalscripts,		ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBHost",			&(zbx_db_config->dbhost),	ZBX_CFG_TYPE_STRING_LIST,
+		{"DBHost",			&(zbx_config_dbhigh->config_dbhost),	ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBName",			&(zbx_db_config->dbname),	ZBX_CFG_TYPE_STRING,
+		{"DBName",			&(zbx_config_dbhigh->config_dbname),	ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_MAND,	0,			0},
-		{"DBSchema",			&(zbx_db_config->dbschema),	ZBX_CFG_TYPE_STRING,
+		{"DBSchema",			&(zbx_config_dbhigh->config_dbschema),	ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBUser",			&(zbx_db_config->dbuser),	ZBX_CFG_TYPE_STRING,
+		{"DBUser",			&(zbx_config_dbhigh->config_dbuser),	ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBPassword",			&(zbx_db_config->dbpassword),
+		{"DBPassword",			&(zbx_config_dbhigh->config_dbpassword),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"VaultToken",			&(zbx_config_vault.token),		ZBX_CFG_TYPE_STRING,
@@ -1100,37 +992,33 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"VaultDBPath",			&(zbx_config_vault.db_path),		ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"VaultAppRoleID",		&(zbx_config_vault.app_role_id),	ZBX_CFG_TYPE_STRING,
+		{"DBSocket",			&(zbx_config_dbhigh->config_dbsocket),	ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"VaultAppSecretID",		&(zbx_config_vault.app_secret_id),	ZBX_CFG_TYPE_STRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBSocket",			&(zbx_db_config->dbsocket),	ZBX_CFG_TYPE_STRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBPort",			&(zbx_db_config->dbport),	ZBX_CFG_TYPE_INT,
+		{"DBPort",			&(zbx_config_dbhigh->config_dbport),	ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	1024,			65535},
 		{"AllowUnsupportedDBVersions",	&config_allow_unsupported_db_versions,	ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1},
-		{"DBTLSConnect",		&(zbx_db_config->db_tls_connect),
+		{"DBTLSConnect",		&(zbx_config_dbhigh->config_db_tls_connect),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBTLSCertFile",		&(zbx_db_config->db_tls_cert_file),
+		{"DBTLSCertFile",		&(zbx_config_dbhigh->config_db_tls_cert_file),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBTLSKeyFile",		&(zbx_db_config->db_tls_key_file),
+		{"DBTLSKeyFile",		&(zbx_config_dbhigh->config_db_tls_key_file),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBTLSCAFile",			&(zbx_db_config->db_tls_ca_file),
+		{"DBTLSCAFile",			&(zbx_config_dbhigh->config_db_tls_ca_file),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBTLSCipher",			&(zbx_db_config->db_tls_cipher),
+		{"DBTLSCipher",			&(zbx_config_dbhigh->config_db_tls_cipher),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"DBTLSCipher13",		&(zbx_db_config->db_tls_cipher_13),
+		{"DBTLSCipher13",		&(zbx_config_dbhigh->config_db_tls_cipher_13),
 											ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"SSHKeyLocation",		&config_ssh_key_location,		ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
-		{"LogSlowQueries",		&(zbx_db_config->log_slow_queries),	ZBX_CFG_TYPE_INT,
+		{"LogSlowQueries",		&config_log_slow_queries,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			3600000},
 		{"StartProxyPollers",		&config_forks[ZBX_PROCESS_TYPE_PROXYPOLLER],
 											ZBX_CFG_TYPE_INT,
@@ -1182,14 +1070,6 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 		{"TLSCipherAll13",		&(zbx_config_tls->cipher_all13),	ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"TLSCipherAll",		&(zbx_config_tls->cipher_all),		ZBX_CFG_TYPE_STRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
-		{"TLSFrontendCertIssuer",	&(zbx_config_tls->frontend_cert_issuer),	ZBX_CFG_TYPE_STRING,
-			ZBX_CONF_PARM_OPT,	0,			0},
-		{"TLSFrontendCertSubject",	&(zbx_config_tls->frontend_cert_subject),	ZBX_CFG_TYPE_STRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
-		{"TLSFrontendAccept",		&(zbx_config_tls->frontend_accept),	ZBX_CFG_TYPE_STRING_LIST,
-			ZBX_CONF_PARM_OPT,	0,			0},
-		{"TLSListen",			&zbx_config_tls->tls_listen,		ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"SocketDir",			&CONFIG_SOCKET_PATH,			ZBX_CFG_TYPE_STRING,
 				ZBX_CONF_PARM_OPT,	0,			0},
@@ -1245,9 +1125,6 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 		{"StartHTTPAgentPollers",	&config_forks[ZBX_PROCESS_TYPE_HTTPAGENT_POLLER],
 											ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000},
-		{"StartTelemetryQueryPollers",	&config_forks[ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER],
-											ZBX_CFG_TYPE_INT,
-				ZBX_CONF_PARM_OPT,	0,			1000},
 		{"StartAgentPollers",		&config_forks[ZBX_PROCESS_TYPE_AGENT_POLLER],
 											ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000},
@@ -1272,33 +1149,19 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 				ZBX_CONF_PARM_OPT,	0,			0},
 		{"SMSDevices",			&config_sms_devices,			ZBX_CFG_TYPE_STRING_LIST,
 				ZBX_CONF_PARM_OPT,	0,			1},
-		{"FrontendAllowedIP",		&config_frontend_allowed_ip,		ZBX_CFG_TYPE_STRING_LIST,
-			ZBX_CONF_PARM_OPT,	0,			0},
-		{"HistoryProvider",		&config_history_providers,		ZBX_CFG_TYPE_MULTISTRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
-		{"EnableMobileDevices",		&config_enable_mobile_devices,		ZBX_CFG_TYPE_INT,
-				ZBX_CONF_PARM_OPT,	0,			1},
-		{"BridgeAdapterURL",		&config_bridge_adapter_url,		ZBX_CFG_TYPE_STRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
-		{"TelemetryProvider",		&config_telemetry_providers,		ZBX_CFG_TYPE_MULTISTRING,
-				ZBX_CONF_PARM_OPT,	0,			0},
 		{0}
 	};
 
 	/* initialize multistrings */
 	zbx_strarr_init(&CONFIG_LOAD_MODULE);
-	zbx_strarr_init(&config_history_providers);
-	zbx_strarr_init(&config_telemetry_providers);
-
-	zbx_parse_cfg_file(config_file, cfg, ZBX_CFG_FILE_REQUIRED, ZBX_CFG_STRICT, ZBX_CFG_EXIT_FAILURE,
-			ZBX_CFG_ENVVAR_USE);
+	zbx_parse_cfg_file(config_file, cfg, ZBX_CFG_FILE_REQUIRED, ZBX_CFG_STRICT, ZBX_CFG_EXIT_FAILURE);
 	zbx_set_defaults();
 
 	log_file_cfg.log_type = zbx_get_log_type(log_file_cfg.log_type_str);
 
 	zbx_validate_config(task);
 #if defined(HAVE_MYSQL) || defined(HAVE_POSTGRESQL)
-	zbx_db_config_validate(zbx_db_config);
+	zbx_db_validate_config(zbx_config_dbhigh);
 #endif
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 	zbx_tls_validate_config(zbx_config_tls, config_forks[ZBX_PROCESS_TYPE_ACTIVE_CHECKS],
@@ -1314,8 +1177,6 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 static void	zbx_free_config(void)
 {
 	zbx_strarr_free(&CONFIG_LOAD_MODULE);
-	zbx_strarr_free(&config_history_providers);
-	zbx_strarr_free(&config_telemetry_providers);
 }
 
 static void	zbx_on_exit(int ret, void *on_exit_args)
@@ -1327,8 +1188,7 @@ static void	zbx_on_exit(int ret, void *on_exit_args)
 	if (NULL != zbx_threads)
 	{
 		/* wait for all child processes to exit */
-		zbx_threads_kill_and_wait(zbx_threads, threads_flags, zbx_threads_num,
-				SUCCEED == ret ? 0 : SEC_PER_MIN);
+		zbx_threads_kill_and_wait(zbx_threads, threads_flags, zbx_threads_num, ret);
 
 		zbx_free(zbx_threads);
 		zbx_free(threads_flags);
@@ -1350,10 +1210,7 @@ static void	zbx_on_exit(int ret, void *on_exit_args)
 		zbx_ipc_service_free_env();
 
 		zbx_db_connect(ZBX_DB_CONNECT_EXIT);
-
-		int	sync_mode = (0 == server_has_started ? ZBX_SYNC_NONE : ZBX_SYNC_ALL);
-
-		zbx_free_database_cache(sync_mode, &events_cbs);
+		zbx_free_database_cache(ZBX_SYNC_ALL, &events_cbs, config_history_storage_pipelines);
 		zbx_db_close();
 
 		zbx_free_configuration_cache();
@@ -1380,15 +1237,11 @@ static void	zbx_on_exit(int ret, void *on_exit_args)
 	{
 		zbx_on_exit_args_t	*args = (zbx_on_exit_args_t *)on_exit_args;
 
-		zabbix_log(LOG_LEVEL_DEBUG, "closing ipc services");
-
 		if (NULL != args->listen_sock)
 			zbx_tcp_unlisten(args->listen_sock);
 
 		if (NULL != args->rtc)
 			zbx_ipc_service_close(&args->rtc->service);
-
-		zabbix_log(LOG_LEVEL_DEBUG, "ipc services closed");
 	}
 
 	zbx_close_log();
@@ -1397,6 +1250,9 @@ static void	zbx_on_exit(int ret, void *on_exit_args)
 
 	zbx_setproctitle_deinit();
 
+	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_EVENTS))
+		zbx_export_deinit(problems_export);
+
 	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_HISTORY))
 		zbx_export_deinit(history_export);
 
@@ -1404,10 +1260,10 @@ static void	zbx_on_exit(int ret, void *on_exit_args)
 		zbx_export_deinit(trends_export);
 
 	zbx_config_tls_free(zbx_config_tls);
-	zbx_db_config_free(zbx_db_config);
+	zbx_config_dbhigh_free(zbx_config_dbhigh);
 	zbx_deinit_library_export();
 
-	zbx_exit(EXIT_SUCCESS);
+	exit(EXIT_SUCCESS);
 }
 
 /******************************************************************************
@@ -1437,10 +1293,10 @@ int	main(int argc, char **argv)
 	argv = zbx_setproctitle_init(argc, argv);
 	zbx_progname = get_program_name(argv[0]);
 	zbx_config_tls = zbx_config_tls_new();
-	zbx_db_config = zbx_db_config_create();
+	zbx_config_dbhigh = zbx_config_dbhigh_new();
 
 	/* initialize libraries before using */
-	zbx_init_library_common(zabbix_log_impl, zbx_get_log_level_impl, get_zbx_progname, zbx_backtrace);
+	zbx_init_library_common(zbx_log_impl, get_zbx_progname, zbx_backtrace);
 	zbx_init_library_nix(get_zbx_progname, get_process_info_by_thread);
 	zbx_init_library_dbupgrade(get_zbx_program_type, get_zbx_config_timeout);
 	zbx_init_library_dbwrap(zbx_lld_process_agent_result, zbx_preprocess_item_value, zbx_preprocessor_flush);
@@ -1450,8 +1306,8 @@ int	main(int argc, char **argv)
 	zbx_init_library_sysinfo(get_zbx_config_timeout, get_zbx_config_enable_remote_commands,
 			get_zbx_config_log_remote_commands, get_zbx_config_unsafe_user_parameters,
 			get_zbx_config_source_ip, NULL, NULL, NULL, NULL, NULL);
-	zbx_init_library_db(zbx_db_config);
-	zbx_init_library_preproc(preproc_prepare_value_server, preproc_flush_value_server);
+	zbx_init_library_dbhigh(zbx_config_dbhigh);
+	zbx_init_library_preproc(preproc_prepare_value_server, preproc_flush_value_server, get_zbx_progname);
 	zbx_init_library_eval(zbx_dc_get_expressions_by_name);
 
 	/* parse the command-line */
@@ -1476,7 +1332,7 @@ int	main(int argc, char **argv)
 				break;
 			case 'h':
 				zbx_print_help(zbx_progname, help_message, usage_message, NULL);
-				zbx_exit(EXIT_SUCCESS);
+				exit(EXIT_SUCCESS);
 				break;
 			case 'V':
 				zbx_print_version(title_message);
@@ -1484,7 +1340,7 @@ int	main(int argc, char **argv)
 				printf("\n");
 				zbx_tls_version();
 #endif
-				zbx_exit(EXIT_SUCCESS);
+				exit(EXIT_SUCCESS);
 				break;
 			case 'f':
 				opt_f++;
@@ -1492,7 +1348,7 @@ int	main(int argc, char **argv)
 				break;
 			default:
 				zbx_print_usage(zbx_progname, usage_message);
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 				break;
 		}
 	}
@@ -1509,13 +1365,13 @@ int	main(int argc, char **argv)
 		if (1 < opt_f)
 			zbx_error("option \"-f\" or \"--foreground\" specified multiple times");
 
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (0 != opt_t && 0 != opt_r)
 	{
 		zbx_error("option \"-T\" or \"--test-config\" cannot be specified with \"-R\"");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	/* Parameters which are not option values are invalid. The check relies on zbx_getopt_internal() which */
@@ -1527,7 +1383,7 @@ int	main(int argc, char **argv)
 		for (i = zbx_optind; i < argc; i++)
 			zbx_error("invalid parameter \"%s\"", argv[i]);
 
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (NULL == config_file)
@@ -1545,7 +1401,7 @@ int	main(int argc, char **argv)
 	if (ZBX_TASK_TEST_CONFIG == t.task)
 	{
 		printf("Validation successful\n");
-		zbx_exit(EXIT_SUCCESS);
+		exit(EXIT_SUCCESS);
 	}
 
 	if (ZBX_TASK_RUNTIME_CONTROL == t.task)
@@ -1557,7 +1413,7 @@ int	main(int argc, char **argv)
 		{
 			zbx_error("cannot initialize IPC services: %s", error);
 			zbx_free(error);
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		if (SUCCEED != (ret = rtc_process(t.opts, zbx_config_timeout, &error)))
@@ -1566,7 +1422,7 @@ int	main(int argc, char **argv)
 			zbx_free(error);
 		}
 
-		zbx_exit(SUCCEED == ret ? EXIT_SUCCESS : EXIT_FAILURE);
+		exit(SUCCEED == ret ? EXIT_SUCCESS : EXIT_FAILURE);
 	}
 
 	zbx_init_escalations(config_forks[ZBX_PROCESS_TYPE_ESCALATOR], zbx_rtc_notify_generic);
@@ -1575,7 +1431,7 @@ int	main(int argc, char **argv)
 			log_file_cfg.log_type, log_file_cfg.log_file_name, NULL, get_zbx_threads, get_zbx_threads_num);
 }
 
-static int	zbx_check_db(void)
+static void	zbx_check_db(void)
 {
 	struct zbx_json	db_version_json;
 	int		ret;
@@ -1599,7 +1455,7 @@ static int	zbx_check_db(void)
 			goto out;
 	}
 
-	if (SUCCEED == zbx_db_setting_exists("dbversion_status"))
+	if (SUCCEED == zbx_db_field_exists("config", "dbversion_status"))
 	{
 		zbx_json_initarray(&db_version_json, ZBX_JSON_STAT_BUF_LEN);
 
@@ -1613,7 +1469,20 @@ static int	zbx_check_db(void)
 			zabbix_log(LOG_LEVEL_WARNING, "database could be upgraded to use primary keys in history tables");
 		}
 
+#ifdef HAVE_ORACLE
+		zbx_json_init(&db_version_info.tables_json, ZBX_JSON_STAT_BUF_LEN);
+
+		zbx_db_table_prepare("items", &db_version_info.tables_json);
+		zbx_db_table_prepare("item_preproc", &db_version_info.tables_json);
+		zbx_json_close(&db_version_info.tables_json);
+#endif
 		zbx_db_version_json_create(&db_version_json, &db_version_info);
+
+		if (SUCCEED == ret)
+		{
+			zbx_history_check_version(&db_version_json, &ret, config_allow_unsupported_db_versions,
+					config_history_storage_url);
+		}
 
 		zbx_db_flush_version_requirements(db_version_json.buffer);
 		zbx_json_free(&db_version_json);
@@ -1624,8 +1493,8 @@ out:
 		zabbix_log(LOG_LEVEL_INFORMATION, "Zabbix Server stopped. Zabbix %s (revision %s).",
 				ZABBIX_VERSION, ZABBIX_REVISION);
 		zbx_db_version_info_clear(&db_version_info);
+		exit(EXIT_FAILURE);
 	}
-	return ret;
 }
 
 /******************************************************************************
@@ -1646,17 +1515,12 @@ static void	zbx_db_save_server_status(void)
 			ZBX_JSON_TYPE_INT);
 	zbx_json_addstring(&json, "allow_software_update_check",
 			(1 == config_allow_software_update_check ? "true" : "false"), ZBX_JSON_TYPE_INT);
-	zbx_json_addstring(&json, "enable_mobile_devices",
-			(1 == config_enable_mobile_devices ? "true" : "false"), ZBX_JSON_TYPE_INT);
-	zbx_json_addstring(&json, "bridge_adapter_configured",
-			(NULL != config_bridge_adapter_url && '\0' != *config_bridge_adapter_url ? "true" : "false"),
-			ZBX_JSON_TYPE_INT);
 
 	zbx_json_close(&json);
 
 	zbx_json_close(&json);
 
-	if (ZBX_DB_OK > zbx_db_execute("update settings set value_str='%s' where name='server_status'", json.buffer))
+	if (ZBX_DB_OK > zbx_db_execute("update config set server_status='%s'", json.buffer))
 		zabbix_log(LOG_LEVEL_WARNING, "Failed to save server status to database");
 
 	zbx_json_free(&json);
@@ -1664,341 +1528,258 @@ static void	zbx_db_save_server_status(void)
 
 /******************************************************************************
  *                                                                            *
- * Purpose: start processes                                                   *
+ * Purpose: initialize shared resources and start processes                   *
  *                                                                            *
  ******************************************************************************/
-static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runlevels, int runlevel)
+static int	server_startup(zbx_socket_t *listen_sock, int *ha_stat, int *ha_failover, zbx_rtc_t *rtc,
+		zbx_on_exit_args_t *exit_args)
 {
-	zbx_config_comms_args_t		config_comms =
-		{
-			.config_tls = zbx_config_tls,
-			.hostname = NULL,
-			.server = config_server,
-			.proxymode = 0,
-			.config_timeout = zbx_config_timeout,
-			.config_trapper_timeout = zbx_config_trapper_timeout,
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location,
-			.config_ssl_cert_location = config_ssl_cert_location,
-			.config_ssl_key_location = config_ssl_key_location
-		};
+	int				i, ret = SUCCEED;
+	char				*error = NULL;
+
+	zbx_config_comms_args_t		config_comms = {zbx_config_tls, NULL, config_server, 0, zbx_config_timeout,
+							zbx_config_trapper_timeout, zbx_config_source_ip,
+							config_ssl_ca_location, config_ssl_cert_location,
+							config_ssl_key_location};
 
 	zbx_thread_args_t		thread_args;
 
-	zbx_thread_poller_args		poller_args =
-		{
-			.config_comms = &config_comms,
-			.zbx_get_program_type_cb_arg = get_zbx_program_type,
-			.progname = zbx_progname,
-			.poller_type = ZBX_NO_POLLER,
-			.config_startup_time = config_startup_time,
-			.config_unavailable_delay = config_unavailable_delay,
-			.config_unreachable_period = config_unreachable_period,
-			.config_unreachable_delay = config_unreachable_delay,
-			.config_max_concurrent_checks_per_poller = config_max_concurrent_checks_per_poller,
-			.get_config_forks = get_config_forks,
-			.config_java_gateway = config_java_gateway,
-			.config_java_gateway_port = config_java_gateway_port,
-			.config_externalscripts = config_externalscripts,
-			.zbx_get_value_internal_ext_cb = zbx_get_value_internal_ext_server,
-			.config_ssh_key_location = config_ssh_key_location,
-			.config_webdriver_url = config_webdriver_url,
-			.config_apm_db_config = &config_apm_db_config
-		};
-
-	zbx_thread_trapper_args		trapper_args =
-		{
-			.config_comms = &config_comms,
-			.config_vault = &zbx_config_vault,
-			.zbx_get_program_type_cb_arg = get_zbx_program_type,
-			.progname = zbx_progname,
-			.events_cbs = &events_cbs,
-			.listen_sock = listen_sock,
-			.config_startup_time = config_startup_time,
-			.proxydata_frequency = config_proxydata_frequency,
-			.get_process_forks_cb_arg = get_config_forks,
-			.config_stats_allowed_ip = config_stats_allowed_ip,
-			.config_java_gateway = config_java_gateway,
-			.config_java_gateway_port = config_java_gateway_port,
-			.config_externalscripts = config_externalscripts,
-			.config_enable_global_scripts = config_enable_global_scripts,
-			.zbx_get_value_internal_ext_cb = zbx_get_value_internal_ext_server,
-			.config_ssh_key_location = config_ssh_key_location,
-			.config_webdriver_url = config_webdriver_url,
-			.config_apm_db_config = &config_apm_db_config,
-			.trapper_process_request_func_cb = zbx_trapper_process_request_server,
-			.autoreg_update_host_cb = zbx_autoreg_update_host_server,
-			.config_frontend_allowed_ip = config_frontend_allowed_ip,
-			.config_bridge_adapter_url = config_bridge_adapter_url
-		};
-
-	zbx_thread_escalator_args	escalator_args =
-		{
-			.zbx_config_tls = zbx_config_tls,
-			.zbx_get_program_type_cb_arg = get_zbx_program_type,
-			.config_timeout = zbx_config_timeout,
-			.config_trapper_timeout = zbx_config_trapper_timeout,
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssh_key_location = config_ssh_key_location,
-			.get_process_forks_cb_arg = get_config_forks,
-			.config_enable_global_scripts = config_enable_global_scripts
-		};
-
-	zbx_thread_proxy_poller_args	proxy_poller_args =
-		{
-			.config_tls = zbx_config_tls,
-			.config_vault = &zbx_config_vault,
-			.zbx_get_program_type_cb_arg = get_zbx_program_type,
-			.config_timeout = zbx_config_timeout,
-			.config_trapper_timeout = zbx_config_trapper_timeout,
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location,
-			.config_ssl_cert_location = config_ssl_cert_location,
-			.config_ssl_key_location = config_ssl_key_location,
-			.events_cbs = &events_cbs,
-			.proxyconfig_frequency = config_proxyconfig_frequency,
-			.proxydata_frequency = config_proxydata_frequency
-		};
-
-	zbx_thread_httppoller_args	httppoller_args =
-		{
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location,
-			.config_ssl_cert_location = config_ssl_cert_location,
-			.config_ssl_key_location = config_ssl_key_location
-		};
-
-	zbx_thread_discoverer_args	discoverer_args =
-		{
-			.zbx_config_tls = zbx_config_tls,
-			.zbx_get_program_type_cb_arg = get_zbx_program_type,
-			.zbx_get_progname_cb_arg = get_zbx_progname,
-			.config_timeout = zbx_config_timeout,
-			.workers_num = config_forks[ZBX_PROCESS_TYPE_DISCOVERER],
-			.config_source_ip = zbx_config_source_ip,
-			.events_cbs = &events_cbs,
-			.discovery_open_cb = zbx_discovery_open_server,
-			.discovery_close_cb = zbx_discovery_close_server,
-			.discovery_find_host_cb = zbx_discovery_find_host_server,
-			.discovery_update_interface_cb = zbx_discovery_update_interface_server,
-			.discovery_update_host_cb = zbx_discovery_update_host_server,
-			.discovery_update_hosts_cb = zbx_discovery_update_hosts_server,
-			.discovery_update_service_cb = zbx_discovery_update_service_server,
-			.discovery_update_service_down_cb = zbx_discovery_update_service_down_server,
-			.discovery_update_drule_cb = zbx_discovery_update_drule_server
-		};
-
-	zbx_thread_report_writer_args	report_writer_args =
-		{
-			.config_tls_ca_file = zbx_config_tls->ca_file,
-			.config_tls_cert_file = zbx_config_tls->cert_file,
-			.config_tls_key_file = zbx_config_tls->key_file,
-			.config_source_ip = zbx_config_source_ip,
-			.config_webservice_url = zbx_config_webservice_url
-		};
-
-	zbx_thread_housekeeper_args	housekeeper_args =
-		{
-			.db_version_info = &db_version_info,
-			.config_timeout = zbx_config_timeout,
-			.config_housekeeping_frequency = config_housekeeping_frequency,
-			.config_max_housekeeper_delete = config_max_housekeeper_delete
-		};
-
-	zbx_thread_server_trigger_housekeeper_args	trigger_housekeeper_args =
-		{
-			.config_timeout = zbx_config_timeout,
-			.config_problemhousekeeping_frequency = config_problemhousekeeping_frequency
-		};
-
-	zbx_thread_taskmanager_args	taskmanager_args =
-		{
-			.config_timeout = zbx_config_timeout,
-			.config_startup_time = config_startup_time
-		};
-
-	zbx_thread_dbconfig_args	dbconfig_args =
-		{
-			.config_vault = &zbx_config_vault,
-			.config_timeout = zbx_config_timeout,
-			.proxyconfig_frequency = config_proxyconfig_frequency,
-			.proxydata_frequency = config_proxydata_frequency,
-			.config_confsyncer_frequency = config_confsyncer_frequency,
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location,
-			.config_ssl_cert_location = config_ssl_cert_location,
-			.config_ssl_key_location = config_ssl_key_location
-		};
-
-	zbx_thread_alerter_args		alerter_args =
-		{
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location,
-			.config_sms_devices = config_sms_devices,
-			.config_bridge_adapter_url = config_bridge_adapter_url,
-			.config_bridge_adapter_ca_file = zbx_config_tls->ca_file,
-			.config_bridge_adapter_crl_file = zbx_config_tls->crl_file,
-			.config_bridge_adapter_cert_file = zbx_config_tls->cert_file,
-			.config_bridge_adapter_key_file = zbx_config_tls->key_file
-		};
-
-	zbx_thread_pinger_args		pinger_args =
-		{
-			.config_timeout = zbx_config_timeout
-		};
-
-	zbx_thread_pp_manager_args_t	preproc_man_args =
-		{
-			.workers_num = config_forks[ZBX_PROCESS_TYPE_PREPROCESSOR],
-			.config_timeout = zbx_config_timeout,
-			.config_source_ip = zbx_config_source_ip
-		};
+	zbx_thread_poller_args		poller_args = {&config_comms, get_zbx_program_type, zbx_progname,
+							ZBX_NO_POLLER, config_startup_time, config_unavailable_delay,
+							config_unreachable_period, config_unreachable_delay,
+							config_max_concurrent_checks_per_poller, get_config_forks,
+							config_java_gateway, config_java_gateway_port,
+							config_externalscripts, zbx_get_value_internal_ext_server,
+							config_ssh_key_location, config_webdriver_url};
+	zbx_thread_trapper_args		trapper_args = {&config_comms, &zbx_config_vault, get_zbx_program_type,
+							zbx_progname, &events_cbs, listen_sock, config_startup_time,
+							config_proxydata_frequency, get_config_forks,
+							config_stats_allowed_ip, config_java_gateway,
+							config_java_gateway_port, config_externalscripts,
+							config_enable_global_scripts, zbx_get_value_internal_ext_server,
+							config_ssh_key_location, config_webdriver_url,
+							.trapper_process_request_func_cb =
+							zbx_trapper_process_request_server,
+							zbx_autoreg_update_host_server};
+	zbx_thread_escalator_args	escalator_args = {zbx_config_tls, get_zbx_program_type, zbx_config_timeout,
+							zbx_config_trapper_timeout, zbx_config_source_ip,
+							config_ssh_key_location, get_config_forks,
+							config_enable_global_scripts};
+	zbx_thread_proxy_poller_args	proxy_poller_args = {zbx_config_tls, &zbx_config_vault, get_zbx_program_type,
+							zbx_config_timeout, zbx_config_trapper_timeout,
+							zbx_config_source_ip, config_ssl_ca_location,
+							config_ssl_cert_location, config_ssl_key_location,
+							&events_cbs, config_proxyconfig_frequency,
+							config_proxydata_frequency};
+	zbx_thread_httppoller_args	httppoller_args = {zbx_config_source_ip, config_ssl_ca_location,
+							config_ssl_cert_location, config_ssl_key_location};
+	zbx_thread_discoverer_args	discoverer_args = {zbx_config_tls, get_zbx_program_type, get_zbx_progname,
+							zbx_config_timeout, config_forks[ZBX_PROCESS_TYPE_DISCOVERER],
+							zbx_config_source_ip, &events_cbs, zbx_discovery_open_server,
+							zbx_discovery_close_server, zbx_discovery_find_host_server,
+							zbx_discovery_update_interface_server,
+							zbx_discovery_update_host_server,
+							zbx_discovery_update_hosts_server,
+							zbx_discovery_update_service_server,
+							zbx_discovery_update_service_down_server,
+							zbx_discovery_update_drule_server};
+	zbx_thread_report_writer_args	report_writer_args = {zbx_config_tls->ca_file, zbx_config_tls->cert_file,
+							zbx_config_tls->key_file, zbx_config_source_ip,
+							zbx_config_webservice_url};
+	zbx_thread_housekeeper_args	housekeeper_args = {&db_version_info, zbx_config_timeout,
+							config_housekeeping_frequency, config_max_housekeeper_delete};
+	zbx_thread_server_trigger_housekeeper_args	trigger_housekeeper_args = {zbx_config_timeout,
+							config_problemhousekeeping_frequency};
+	zbx_thread_taskmanager_args	taskmanager_args = {zbx_config_timeout, config_startup_time};
+	zbx_thread_dbconfig_args	dbconfig_args = {&zbx_config_vault, zbx_config_timeout,
+							config_proxyconfig_frequency, config_proxydata_frequency,
+							config_confsyncer_frequency, zbx_config_source_ip,
+							config_ssl_ca_location, config_ssl_cert_location,
+							config_ssl_key_location};
+	zbx_thread_alerter_args		alerter_args = {zbx_config_source_ip, config_ssl_ca_location,
+							config_sms_devices};
+	zbx_thread_pinger_args		pinger_args = {zbx_config_timeout};
+	zbx_thread_pp_manager_args	preproc_man_args = {
+						.workers_num = config_forks[ZBX_PROCESS_TYPE_PREPROCESSOR],
+						.config_timeout = zbx_config_timeout,
+						zbx_config_source_ip};
 #ifdef HAVE_OPENIPMI
-	zbx_thread_ipmi_manager_args	ipmi_manager_args =
-		{
-			.config_timeout = zbx_config_timeout,
-			.config_unavailable_delay = config_unavailable_delay,
-			.config_unreachable_period = config_unreachable_period,
-			.config_unreachable_delay = config_unreachable_delay,
-			.get_config_forks = get_config_forks
-		};
+	zbx_thread_ipmi_manager_args	ipmi_manager_args = {zbx_config_timeout, config_unavailable_delay,
+							config_unreachable_period, config_unreachable_delay,
+							get_config_forks};
 #endif
-	zbx_thread_connector_worker_args	connector_worker_args =
-		{
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location,
-			.config_ssl_cert_location = config_ssl_cert_location,
-			.config_ssl_key_location = config_ssl_key_location
-		};
+	zbx_thread_connector_worker_args	connector_worker_args = {zbx_config_source_ip, config_ssl_ca_location,
+									config_ssl_cert_location,
+									config_ssl_key_location};
+	zbx_thread_report_manager_args	report_manager_args = {get_config_forks};
+	zbx_thread_alert_syncer_args	alert_syncer_args = {config_confsyncer_frequency};
+	zbx_thread_alert_manager_args	alert_manager_args = {get_config_forks, get_zbx_config_alert_scripts_path,
+								zbx_config_dbhigh, zbx_config_source_ip};
+	zbx_thread_lld_manager_args	lld_manager_args = {get_config_forks};
+	zbx_thread_connector_manager_args	connector_manager_args = {get_config_forks};
+	zbx_thread_dbsyncer_args		dbsyncer_args = {&events_cbs, config_histsyncer_frequency,
+								zbx_config_timeout, config_history_storage_pipelines,
+								get_config_forks(ZBX_PROCESS_TYPE_HISTSYNCER)};
+	zbx_thread_vmware_args			vmware_args = {zbx_config_source_ip, config_vmware_frequency,
+								config_vmware_perf_frequency, config_vmware_timeout};
+	zbx_thread_timer_args		timer_args = {get_config_forks};
+	zbx_thread_snmptrapper_args	snmptrapper_args = {.config_snmptrap_file = zbx_config_snmptrap_file,
+								.config_ha_node_name = CONFIG_HA_NODE_NAME};
+	zbx_thread_service_manager_args	service_manager_args = {.config_timeout = zbx_config_timeout,
+								.config_service_manager_sync_frequency =
+								config_service_manager_sync_frequency};
 
-	zbx_thread_report_manager_args	report_manager_args =
-		{
-			.get_process_forks_cb_arg = get_config_forks
-		};
+	if (SUCCEED != zbx_init_database_cache(get_zbx_program_type, zbx_sync_server_history, config_history_cache_size,
+			config_history_index_cache_size, &config_trends_cache_size, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database cache: %s", error);
+		zbx_free(error);
+		return FAIL;
+	}
 
-	zbx_thread_alert_syncer_args	alert_syncer_args =
-		{
-			.confsyncer_frequency = config_confsyncer_frequency
-		};
+	if (SUCCEED != zbx_init_configuration_cache(get_zbx_program_type, get_config_forks, config_conf_cache_size,
+			NULL, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize configuration cache: %s", error);
+		zbx_free(error);
+		return FAIL;
+	}
 
-	zbx_thread_alert_manager_args	alert_manager_args =
-		{
-			.get_process_forks_cb_arg = get_config_forks,
-			.get_scripts_path_cb_arg = get_zbx_config_alert_scripts_path,
-			.db_config = zbx_db_config,
-			.config_source_ip = zbx_config_source_ip,
-			.config_ssl_ca_location = config_ssl_ca_location
-		};
+	zbx_vps_monitor_init(config_vps_limit, config_vps_overcommit_limit);
 
-	zbx_thread_lld_manager_args	lld_manager_args =
-		{
-			.get_process_forks_cb_arg = get_config_forks
-		};
+	if (0 != config_forks[ZBX_PROCESS_TYPE_VMWARE] && SUCCEED != zbx_vmware_init(&config_vmware_cache_size, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize VMware cache: %s", error);
+		zbx_free(error);
+		return FAIL;
+	}
 
-	zbx_thread_connector_manager_args	connector_manager_args =
-		{
-			.get_process_forks_cb_arg = get_config_forks
-		};
+	if (SUCCEED != zbx_vc_init(config_value_cache_size, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize history value cache: %s", error);
+		zbx_free(error);
+		return FAIL;
+	}
 
-	zbx_thread_dbsyncer_args		dbsyncer_args =
-		{
-			.events_cbs = &events_cbs,
-			.config_histsyncer_frequency = config_histsyncer_frequency,
-			.config_timeout = zbx_config_timeout,
-			.config_history_storage_pipelines = config_history_storage_pipelines,
-			.config_syncer_num = get_config_forks(ZBX_PROCESS_TYPE_HISTSYNCER)
-		};
+	if (SUCCEED != zbx_tfc_init(config_trend_func_cache_size, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize trends read cache: %s", error);
+		zbx_free(error);
+		return FAIL;
+	}
 
-	zbx_thread_vmware_args			vmware_args =
-		{
-			.config_source_ip = zbx_config_source_ip,
-			.config_vmware_frequency = config_vmware_frequency,
-			.config_vmware_perf_frequency = config_vmware_perf_frequency,
-			.config_vmware_timeout = config_vmware_timeout
-		};
+	if (0 != config_forks[ZBX_PROCESS_TYPE_CONNECTORMANAGER])
+		zbx_connector_init();
 
-	zbx_thread_timer_args		timer_args =
-		{
-			.get_process_forks_cb_arg = get_config_forks
-		};
+	if (0 != config_forks[ZBX_PROCESS_TYPE_DISCOVERYMANAGER])
+		zbx_discoverer_init();
 
-	zbx_thread_snmptrapper_args	snmptrapper_args =
-		{
-			.config_snmptrap_file = zbx_config_snmptrap_file,
-			.config_ha_node_name = CONFIG_HA_NODE_NAME
-		};
+	if (0 != config_forks[ZBX_PROCESS_TYPE_TRAPPER])
+	{
+		exit_args->listen_sock = listen_sock;
+		zbx_block_signals(&orig_mask);
 
-	zbx_thread_service_manager_args	service_manager_args =
+		if (FAIL == zbx_tcp_listen(listen_sock, zbx_config_listen_ip, (unsigned short)zbx_config_listen_port,
+				zbx_config_timeout, config_tcp_max_backlog_size))
 		{
-			.config_timeout = zbx_config_timeout,
-			.config_service_manager_sync_frequency = config_service_manager_sync_frequency
-		};
+			zabbix_log(LOG_LEVEL_CRIT, "listener failed: %s", zbx_socket_strerror());
+			return FAIL;
+		}
 
-	zbx_thread_supervisor_args_t	supervisor_args =
+		if (SUCCEED != zbx_init_remote_commands_cache(&error))
 		{
-			.runlevels = runlevels,
-			.config_timeout = zbx_config_timeout,
-			.program_type = zbx_program_type,
-			.unit_defs = {{0}},
-			.config_tls = zbx_config_tls,
-		};
+			zabbix_log(LOG_LEVEL_CRIT, "cannot initialize commands cache: %s", error);
+			zbx_free(error);
+			return FAIL;
+		}
+		zbx_unblock_signals(&orig_mask);
+	}
 
-	zbx_thread_cep_manager_args_t	cep_manager_args =
+	for (zbx_threads_num = 0, i = 0; i < ZBX_PROCESS_TYPE_COUNT; i++)
+	{
+		/* skip HA manager that is started separately and threaded components */
+		switch (i)
 		{
-			.workers_num = config_forks[ZBX_PROCESS_TYPE_CEP_WORKER],
-			.config_timeout = zbx_config_timeout,
-			.config_source_ip = zbx_config_source_ip,
-			.commit_limit = config_forks[ZBX_PROCESS_TYPE_HISTSYNCER]
-		};
+			case ZBX_PROCESS_TYPE_PREPROCESSOR:
+			case ZBX_PROCESS_TYPE_DISCOVERER:
+			case ZBX_PROCESS_TYPE_HA_MANAGER:
+				continue;
+		}
 
-	/* cleanup curl before forking to avoid issues with forked initialized state */
-	zbx_curl_cleanup();
+		zbx_threads_num += config_forks[i];
+	}
+
+	zbx_threads = (pid_t *)zbx_calloc(zbx_threads, (size_t)zbx_threads_num, sizeof(pid_t));
+	threads_flags = (int *)zbx_calloc(threads_flags, (size_t)zbx_threads_num, sizeof(int));
+
+	zabbix_log(LOG_LEVEL_INFORMATION, "server #0 started [main process]");
+
+	zbx_set_exit_on_terminate();
 
 	thread_args.info.program_type = zbx_program_type;
 
-	/* prepare supervisor unit definitions */
+	zbx_set_child_pids(zbx_threads, zbx_threads_num);
 
-	supervisor_args.unit_defs[ZBX_PROCESS_TYPE_PREPROCMAN] = (zbx_supervisor_unit_def_t){
-			.entry = zbx_pp_manager_thread,
-			.args = &preproc_man_args
-	};
-
-	supervisor_args.unit_defs[ZBX_PROCESS_TYPE_CONFSYNCER] = (zbx_supervisor_unit_def_t){
-			.entry = zbx_dbconfig_thread,
-			.args = &dbconfig_args
-	};
-
-	supervisor_args.unit_defs[ZBX_PROCESS_TYPE_CEP_MANAGER] = (zbx_supervisor_unit_def_t){
-		.entry = zbx_cep_manager_thread,
-		.args = &cep_manager_args
-	};
-
-	supervisor_args.unit_defs[ZBX_PROCESS_TYPE_SERVICEMAN] = (zbx_supervisor_unit_def_t){
-		.entry = zbx_service_manager_thread,
-		.args = &service_manager_args
-	};
-
-	zbx_vector_proc_info_t	*processes = &runlevels[runlevel].processes;
-
-	for (int j = 0; j < processes->values_num && ZBX_IS_RUNNING(); j++)
+	for (i = 0; i < zbx_threads_num; i++)
 	{
-		zbx_proc_info_t	*info = &processes->values[j];
-		int		i = info->index - 1;
+		if (FAIL == get_process_info_by_thread(i + 1, &thread_args.info.process_type,
+				&thread_args.info.process_num))
+		{
+			THIS_SHOULD_NEVER_HAPPEN;
+			exit(EXIT_FAILURE);
+		}
 
-		if (PROCESS_OWNER_MAIN != info->owner)
-			continue;
-
-		thread_args.info.process_type = info->type;
-		thread_args.info.process_num = info->num;
-		thread_args.info.server_num = info->index;
+		thread_args.info.server_num = i + 1;
 		thread_args.args = NULL;
 
 		switch (thread_args.info.process_type)
 		{
-			case ZBX_PROCESS_TYPE_SUPERVISOR:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_SUPERVISOR;
-				thread_args.args = &supervisor_args;
-				zbx_thread_start(zbx_supervisor_thread, &thread_args, &zbx_threads[i]);
+			case ZBX_PROCESS_TYPE_SERVICEMAN:
+				threads_flags[i] = ZBX_THREAD_PRIORITY_SECOND;
+				thread_args.args = &service_manager_args;
+				zbx_thread_start(service_manager_thread, &thread_args, &zbx_threads[i]);
+				break;
+			case ZBX_PROCESS_TYPE_CONFSYNCER:
+				zbx_vc_enable();
+				thread_args.args = &dbconfig_args;
+				zbx_thread_start(dbconfig_thread, &thread_args, &zbx_threads[i]);
+
+				/* wait for service manager startup */
+				if (FAIL == (ret = zbx_rtc_wait_for_sync_finish(rtc, rtc_process_request_ex_server)))
+					goto out;
+
+				/* wait for configuration sync */
+				if (FAIL == (ret = zbx_rtc_wait_for_sync_finish(rtc, rtc_process_request_ex_server)))
+					goto out;
+
+				if (SUCCEED != (ret = zbx_ha_get_status(CONFIG_HA_NODE_NAME, ha_stat, ha_failover,
+						&error)))
+				{
+					zabbix_log(LOG_LEVEL_CRIT, "cannot obtain HA status: %s", error);
+					zbx_free(error);
+					goto out;
+				}
+
+				if (ZBX_NODE_STATUS_ACTIVE != *ha_stat)
+					goto out;
+
+				zbx_db_connect(ZBX_DB_CONNECT_NORMAL);
+
+				if (SUCCEED != zbx_check_postinit_tasks(&error))
+				{
+					zabbix_log(LOG_LEVEL_CRIT, "cannot complete post initialization tasks: %s",
+							error);
+					zbx_free(error);
+					zbx_db_close();
+
+					ret = FAIL;
+					goto out;
+				}
+
+				/* update maintenance states */
+				zbx_dc_update_maintenances(MAINTENANCE_TIMER_PENDING);
+
+				zbx_db_close();
 				break;
 			case ZBX_PROCESS_TYPE_POLLER:
 				poller_args.poller_type = ZBX_POLLER_TYPE_NORMAL;
@@ -2035,12 +1816,12 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				zbx_thread_start(zbx_httppoller_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_DISCOVERYMANAGER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_COLLECTOR;
+				threads_flags[i] = ZBX_THREAD_PRIORITY_FIRST;
 				thread_args.args = &discoverer_args;
 				zbx_thread_start(zbx_discoverer_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_HISTSYNCER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_SYNCER;
+				threads_flags[i] = ZBX_THREAD_PRIORITY_FIRST;
 				thread_args.args = &dbsyncer_args;
 				zbx_thread_start(zbx_dbsyncer_thread, &thread_args, &zbx_threads[i]);
 				break;
@@ -2072,6 +1853,11 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				thread_args.args = &taskmanager_args;
 				zbx_thread_start(taskmanager_thread, &thread_args, &zbx_threads[i]);
 				break;
+			case ZBX_PROCESS_TYPE_PREPROCMAN:
+				threads_flags[i] = ZBX_THREAD_PRIORITY_FIRST;
+				thread_args.args = &preproc_man_args;
+				zbx_thread_start(zbx_pp_manager_thread, &thread_args, &zbx_threads[i]);
+				break;
 #ifdef HAVE_OPENIPMI
 			case ZBX_PROCESS_TYPE_IPMIMANAGER:
 				thread_args.args = &ipmi_manager_args;
@@ -2102,11 +1888,11 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				zbx_thread_start(zbx_poller_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_AVAILMAN:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_SYNCER;
+				threads_flags[i] = ZBX_THREAD_PRIORITY_FIRST;
 				zbx_thread_start(zbx_availability_manager_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_CONNECTORMANAGER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_WORKER;
+				threads_flags[i] = ZBX_THREAD_PRIORITY_SECOND;
 				thread_args.args = &connector_manager_args;
 				zbx_thread_start(connector_manager_thread, &thread_args, &zbx_threads[i]);
 				break;
@@ -2115,7 +1901,7 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				zbx_thread_start(connector_worker_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_DBCONFIGWORKER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_WORKER;
+				threads_flags[i] = ZBX_THREAD_PRIORITY_SECOND;
 				zbx_thread_start(zbx_dbconfig_worker_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_REPORTMANAGER:
@@ -2136,25 +1922,16 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				zbx_thread_start(zbx_poller_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_HTTPAGENT_POLLER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_COLLECTOR;
 				poller_args.poller_type = ZBX_POLLER_TYPE_HTTPAGENT;
 				thread_args.args = &poller_args;
 				zbx_thread_start(zbx_async_poller_thread, &thread_args, &zbx_threads[i]);
 				break;
-			case ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_COLLECTOR;
-				poller_args.poller_type = ZBX_POLLER_TYPE_TELEMETRY_QUERY;
-				thread_args.args = &poller_args;
-				zbx_thread_start(zbx_async_poller_thread, &thread_args, &zbx_threads[i]);
-				break;
 			case ZBX_PROCESS_TYPE_AGENT_POLLER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_COLLECTOR;
 				poller_args.poller_type = ZBX_POLLER_TYPE_AGENT;
 				thread_args.args = &poller_args;
 				zbx_thread_start(zbx_async_poller_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_SNMP_POLLER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_COLLECTOR;
 				poller_args.poller_type = ZBX_POLLER_TYPE_SNMP;
 				thread_args.args = &poller_args;
 				zbx_thread_start(zbx_async_poller_thread, &thread_args, &zbx_threads[i]);
@@ -2165,7 +1942,6 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				zbx_thread_start(zbx_poller_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_PG_MANAGER:
-				threads_flags[i] = ZBX_THREAD_PRIORITY_COLLECTOR;
 				poller_args.poller_type = ZBX_PROCESS_TYPE_PG_MANAGER;
 				thread_args.args = &poller_args;
 				zbx_thread_start(pg_manager_thread, &thread_args, &zbx_threads[i]);
@@ -2177,164 +1953,6 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				break;
 		}
 	}
-}
-
-static int	server_startup(zbx_socket_t *listen_sock, int *ha_stat, int *ha_failover, zbx_on_exit_args_t *exit_args)
-{
-	char			*error = NULL;
-	int			ret = FAIL;
-	zbx_proc_startup_t	*runlevels = NULL;
-
-	if (SUCCEED != zbx_init_database_cache(get_zbx_program_type, zbx_sync_history_cache_server,
-			config_history_cache_size, config_history_index_cache_size, &config_trends_cache_size, &error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database cache: %s", error);
-		zbx_free(error);
-		goto out;
-	}
-
-	if (SUCCEED != zbx_init_configuration_cache(get_zbx_program_type, get_config_forks, config_conf_cache_size,
-			NULL, &error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize configuration cache: %s", error);
-		zbx_free(error);
-		goto out;
-	}
-
-	zbx_vps_monitor_init(config_vps_limit, config_vps_overcommit_limit);
-
-	if (0 != config_forks[ZBX_PROCESS_TYPE_VMWARE] && SUCCEED != zbx_vmware_init(&config_vmware_cache_size, &error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize VMware cache: %s", error);
-		zbx_free(error);
-		goto out;
-	}
-
-	if (SUCCEED != zbx_vc_init(config_value_cache_size, &error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize history value cache: %s", error);
-		zbx_free(error);
-		goto out;
-	}
-
-	if (SUCCEED != zbx_tfc_init(config_trend_func_cache_size, &error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize trends read cache: %s", error);
-		zbx_free(error);
-		goto out;
-	}
-
-	if (0 != config_forks[ZBX_PROCESS_TYPE_CONNECTORMANAGER])
-		zbx_connector_init();
-
-	if (0 != config_forks[ZBX_PROCESS_TYPE_DISCOVERYMANAGER])
-		zbx_discoverer_init();
-
-	zbx_block_signals(&orig_mask);
-
-	if (!ZBX_IS_RUNNING())
-		return FAIL;
-
-	if (0 != config_forks[ZBX_PROCESS_TYPE_TRAPPER])
-	{
-		exit_args->listen_sock = listen_sock;
-
-		if (FAIL == zbx_tcp_listen(listen_sock, zbx_config_listen_ip, (unsigned short)zbx_config_listen_port,
-				zbx_config_timeout, config_tcp_max_backlog_size))
-		{
-			zabbix_log(LOG_LEVEL_CRIT, "listener failed: %s", zbx_socket_strerror());
-			zbx_unblock_signals(&orig_mask);
-			return FAIL;
-		}
-
-		if (SUCCEED != zbx_init_remote_commands_cache(&error))
-		{
-			zabbix_log(LOG_LEVEL_CRIT, "cannot initialize commands cache: %s", error);
-			zbx_free(error);
-			zbx_unblock_signals(&orig_mask);
-			return FAIL;
-		}
-	}
-
-	zbx_threads_num = zbx_supervisor_prepare(config_forks);
-	zbx_threads = (pid_t *)zbx_calloc(zbx_threads, (size_t)zbx_threads_num, sizeof(pid_t));
-	threads_flags = (int *)zbx_calloc(threads_flags, (size_t)zbx_threads_num, sizeof(int));
-
-	zabbix_log(LOG_LEVEL_INFORMATION, "server #0 started [main process]");
-
-	zbx_set_child_pids(zbx_threads, zbx_threads_num);
-
-	runlevels = zbx_proc_startup_create(zbx_threads_num, get_process_info_by_thread);
-
-	zbx_unset_child_signal_handler();
-
-	start_processes(listen_sock, runlevels, 0);
-
-	/* prevent from shutdown being initiated before supervisor has started */
-	zbx_unblock_signals(&orig_mask);
-
-	zbx_supervisor_client_t	svc;
-
-	if (FAIL == (ret = zbx_supervisor_client_init(&svc, &error)))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize supervisor client: %s", error);
-		zbx_free(error);
-
-		goto out;
-	}
-
-	for (int i = 1; SUCCEED == ret && i <= ZBX_RUNLEVEL_DEFAULT; i++)
-	{
-		zabbix_log(LOG_LEVEL_DEBUG, "waiting for runlevel %d ...", i);
-
-		while (SUCCEED != (ret = zbx_supervisor_client_poll(&svc, i, &error)))
-		{
-			if (NULL != error)
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "failed to wait for the runlevel %d: %s", i, error);
-				zbx_free(error);
-				break;
-			}
-
-			if (SUCCEED == zbx_waitpid_nohang(zbx_threads, zbx_threads_num))
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "cannot continue server startup because of unexpected"
-						" process termination");
-				break;
-			}
-
-			/* don't check for termination when suppervisor is not yet started (runlevel 1 reached) */
-			if (1 < i && !ZBX_IS_RUNNING())
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "cannot continue server startup because of termination");
-				ret = FAIL;
-				break;
-			}
-
-			if (SUCCEED != (ret = zbx_ha_get_status(CONFIG_HA_NODE_NAME, ha_stat, ha_failover,
-					&error)))
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "cannot obtain HA status: %s", error);
-				zbx_free(error);
-				break;
-			}
-
-			if (ZBX_NODE_STATUS_ACTIVE != *ha_stat)
-			{
-				zabbix_log(LOG_LEVEL_CRIT, "HA node became inactive during server startup");
-				break;
-			}
-		}
-
-		zabbix_log(LOG_LEVEL_DEBUG, "starting processes at runlevel %d", i);
-		start_processes(listen_sock, runlevels, i);
-	}
-
-	zbx_set_child_signal_handler();
-	zbx_supervisor_client_clear(&svc);
-
-	if (FAIL == ret)
-		goto out;
 
 	/* startup/postinit tasks can take a long time, update status */
 	if (SUCCEED != (ret = zbx_ha_get_status(CONFIG_HA_NODE_NAME, ha_stat, ha_failover, &error)))
@@ -2342,11 +1960,8 @@ static int	server_startup(zbx_socket_t *listen_sock, int *ha_stat, int *ha_failo
 		zabbix_log(LOG_LEVEL_CRIT, "cannot obtain HA status: %s", error);
 		zbx_free(error);
 	}
-	else
-		server_has_started = 1;
 out:
-	if (NULL != runlevels)
-		zbx_proc_startup_free(runlevels);
+	zbx_unset_exit_on_terminate();
 
 	return ret;
 }
@@ -2377,8 +1992,6 @@ static void	server_teardown(zbx_rtc_t *rtc, zbx_socket_t *listen_sock)
 	zbx_ha_config_t	*ha_config = zbx_malloc(NULL, sizeof(zbx_ha_config_t));
 
 	/* hard kill all zabbix processes, no logging or other  */
-
-	server_has_started = 0;
 
 	zbx_unset_child_signal_handler();
 
@@ -2418,7 +2031,7 @@ static void	server_teardown(zbx_rtc_t *rtc, zbx_socket_t *listen_sock)
 	{
 		zbx_error("cannot restart logger: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (NULL != listen_sock)
@@ -2429,21 +2042,11 @@ static void	server_teardown(zbx_rtc_t *rtc, zbx_socket_t *listen_sock)
 	zbx_vc_destroy();
 	zbx_vmware_destroy();
 	zbx_free_configuration_cache();
-	zbx_free_database_cache(ZBX_SYNC_NONE, &events_cbs);
+	zbx_free_database_cache(ZBX_SYNC_NONE, &events_cbs, config_history_storage_pipelines);
 	zbx_deinit_remote_commands_cache();
-	zbx_db_deinit();
-
 #ifdef HAVE_PTHREAD_PROCESS_SHARED
 	zbx_locks_enable();
 #endif
-	/* re-initialize database before re-starting HA manager */
-	if (SUCCEED != zbx_db_init(&error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database: %s", error);
-		zbx_free(error);
-		exit(EXIT_FAILURE);
-	}
-
 	ha_config->ha_node_name =	CONFIG_HA_NODE_NAME;
 	ha_config->ha_node_address =	CONFIG_NODE_ADDRESS;
 	ha_config->default_node_ip =	zbx_config_listen_ip;
@@ -2454,7 +2057,7 @@ static void	server_teardown(zbx_rtc_t *rtc, zbx_socket_t *listen_sock)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start HA manager: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 }
 
@@ -2484,7 +2087,7 @@ static void	server_restart_ha(zbx_rtc_t *rtc)
 	{
 		zbx_error("cannot restart logger: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 #ifdef HAVE_PTHREAD_PROCESS_SHARED
@@ -2501,28 +2104,15 @@ static void	server_restart_ha(zbx_rtc_t *rtc)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start HA manager: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	ha_status = ZBX_NODE_STATUS_STANDBY;
 }
 
-static void	zbx_on_exit_rtc(int ret, void *on_exit_args)
-{
-	ZBX_UNUSED(ret);
-
-	if (NULL != on_exit_args)
-	{
-		zbx_on_exit_args_t	*args = (zbx_on_exit_args_t *)on_exit_args;
-
-		if (NULL != args->rtc)
-			zbx_ipc_service_alert(&args->rtc->service);
-	}
-}
-
 int	MAIN_ZABBIX_ENTRY(int flags)
 {
-	char	*error = NULL, *smtp_auth_feature_status = NULL, *old_token = NULL;
+	char	*error = NULL, *smtp_auth_feature_status = NULL;
 	int	i, db_type, ha_status_old;
 	pid_t	pid;
 
@@ -2545,21 +2135,21 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 	{
 		zbx_error("cannot initialize IPC services: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (SUCCEED != zbx_locks_create(&error))
 	{
 		zbx_error("cannot create locks: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (SUCCEED != zbx_open_log(&log_file_cfg, config_log_level, syslog_app_name, NULL, &error))
 	{
 		zbx_error("cannot open log: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_init_library_ha();
@@ -2632,11 +2222,16 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 
 	zabbix_log(LOG_LEVEL_INFORMATION, "using configuration file: %s", config_file);
 
+#ifdef HAVE_ORACLE
+	zabbix_log(LOG_LEVEL_INFORMATION, "Support for Oracle DB is deprecated since Zabbix 7.0 and will be removed in "
+			"future versions");
+#endif
+
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 	if (SUCCEED != zbx_coredump_disable())
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot disable core dump, exiting...");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 #endif
 	zbx_initialize_events();
@@ -2644,14 +2239,16 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 	if (FAIL == zbx_load_modules(CONFIG_LOAD_MODULE_PATH, CONFIG_LOAD_MODULE, zbx_config_timeout, 1))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "loading modules failed, exiting...");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
-	if (SUCCEED != zbx_rtc_init(&rtc, get_zbx_threads, get_zbx_threads_num, get_process_info_by_thread, &error))
+	zbx_free_config();
+
+	if (SUCCEED != zbx_rtc_init(&rtc, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize runtime control service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	exit_args.rtc = &rtc;
@@ -2661,135 +2258,94 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize vault token: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
-	if (SUCCEED == zbx_vault_is_configured(&zbx_config_vault))
+	if (SUCCEED != zbx_vault_init(&zbx_config_vault, &error))
 	{
-		if (SUCCEED != zbx_vault_validate_config(&zbx_config_vault, zbx_db_config->dbuser,
-				zbx_db_config->dbpassword, &error))
-		{
-			zabbix_log(LOG_LEVEL_CRIT, "invalid vault configuration: %s", error);
-			zbx_free(error);
-			zbx_exit(EXIT_FAILURE);
-		}
-
-		zbx_vault_init(zbx_config_vault.name);
-
-		zbx_vault_renew_token(&zbx_config_vault, zbx_config_source_ip, config_ssl_ca_location,
-				config_ssl_cert_location, config_ssl_key_location, ZBX_VAULT_RENEW_TOKEN_NORMAL,
-				&zbx_config_vault.token);
-	}
-
-	zbx_unblock_signals(&orig_mask);
-
-	if (SUCCEED == zbx_vault_is_configured(&zbx_config_vault))
-	{
-		if (SUCCEED != zbx_vault_db_credentials_get(&zbx_config_vault, &zbx_db_config->dbuser,
-				&zbx_db_config->dbpassword, zbx_config_source_ip, config_ssl_ca_location,
-				config_ssl_cert_location, config_ssl_key_location, &error))
-		{
-			zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database credentials from vault: %s", error);
-			zbx_free(error);
-			zbx_exit(EXIT_FAILURE);
-		}
-	}
-
-	if (SUCCEED != zbx_db_library_init(&error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database library: %s", error);
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize vault: %s", error);
 		zbx_free(error);
 		exit(EXIT_FAILURE);
 	}
 
-	if (SUCCEED != zbx_db_init(&error))
+	zbx_unblock_signals(&orig_mask);
+
+	if (SUCCEED != zbx_vault_db_credentials_get(&zbx_config_vault, &zbx_config_dbhigh->config_dbuser,
+			&zbx_config_dbhigh->config_dbpassword, zbx_config_source_ip, config_ssl_ca_location,
+			config_ssl_cert_location, config_ssl_key_location, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database credentials from vault: %s", error);
+		zbx_free(error);
+		exit(EXIT_FAILURE);
+	}
+
+	if (SUCCEED != zbx_db_init(zbx_dc_get_nextid, config_log_slow_queries, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 	zbx_db_connect(ZBX_DB_CONNECT_NORMAL);
 
 	if (ZBX_DB_UNKNOWN == (db_type = zbx_db_get_database_type()))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot use database \"%s\": database is not a Zabbix database",
-				zbx_db_config->dbname);
-		goto out;
+				zbx_config_dbhigh->config_dbname);
+		exit(EXIT_FAILURE);
 	}
 	else if (ZBX_DB_SERVER != db_type)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot use database \"%s\": its \"users\" table is empty (is this the"
-				" Zabbix proxy database?)", zbx_db_config->dbname);
-		goto out;
+				" Zabbix proxy database?)", zbx_config_dbhigh->config_dbname);
+		exit(EXIT_FAILURE);
 	}
 
-	if (SUCCEED != zbx_init_database_cache(get_zbx_program_type, zbx_sync_history_cache_server,
-			config_history_cache_size, config_history_index_cache_size, &config_trends_cache_size, &error))
+	if (SUCCEED != zbx_init_database_cache(get_zbx_program_type, zbx_sync_server_history, config_history_cache_size,
+			config_history_index_cache_size, &config_trends_cache_size, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize database cache: %s", error);
 		zbx_free(error);
-		goto out;
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_db_check_character_set();
-	if (SUCCEED != zbx_check_db())
-		goto out;
-
-	if (SUCCEED != zbx_history_init(config_history_storage_url, config_history_storage_opts,
-			config_history_storage_pipelines, config_history_providers, zbx_db_config->log_slow_queries,
-			zbx_config_source_ip, config_ssl_ca_location, config_ssl_cert_location, config_ssl_key_location,
-			&error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize history storage: %s", error);
-		zbx_free(error);
-		exit(EXIT_FAILURE);
-	}
-
-	if (FAIL == zbx_history_check_version(config_allow_unsupported_db_versions, zbx_program_type))
-		exit(EXIT_FAILURE);
+	zbx_check_db();
 
 	if (1 == config_allow_software_update_check)
 	{
 		if (SUCCEED != zbx_db_update_software_update_checkid())
-			goto out;
+			exit(EXIT_FAILURE);
 	}
-
-	if (SUCCEED != zbx_db_check_serverid())
-		goto out;
 
 	zbx_db_save_server_status();
 
 	if (SUCCEED != zbx_db_check_instanceid())
-		goto out;
-
+		exit(EXIT_FAILURE);
 	zbx_db_close();
 
 	if (FAIL == zbx_init_library_export(&zbx_config_export, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize export: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
+	}
+
+	if (SUCCEED != zbx_history_init(config_history_storage_url, config_history_storage_opts,
+			config_log_slow_queries, &error))
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize history storage: %s", error);
+		zbx_free(error);
+		exit(EXIT_FAILURE);
 	}
 
 	if (SUCCEED != zbx_init_selfmon_collector(get_config_forks, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize self-monitoring: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
-	}
-
-	if (SUCCEED != zbx_apm_db_config_init_local_config(&config_apm_db_config, config_telemetry_providers,
-			zbx_config_source_ip, config_ssl_ca_location, config_ssl_cert_location, config_ssl_key_location,
-			&zbx_config_vault, &error))
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize APM database configuration: %s", error);
-		zbx_free(error);
 		exit(EXIT_FAILURE);
 	}
 
-	zbx_free_config();
-
-	zbx_unset_exit_on_terminate(zbx_on_exit_rtc);
+	zbx_unset_exit_on_terminate();
 
 	ha_config->ha_node_name =	CONFIG_HA_NODE_NAME;
 	ha_config->ha_node_address =	CONFIG_NODE_ADDRESS;
@@ -2801,8 +2357,11 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start HA manager: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
+
+	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_EVENTS))
+		problems_export = zbx_problems_export_init(get_problems_export, "main-process", 0);
 
 	if (SUCCEED == zbx_is_export_enabled(ZBX_FLAG_EXPTYPE_HISTORY))
 		history_export = zbx_history_export_init(get_history_export, "main-process", 0);
@@ -2817,18 +2376,17 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 		zbx_set_exiting_with_fail();
 	}
 
-	zbx_register_stats_ext_get_data_func(zbx_preproc_stats_ext_get_data, NULL);
-	zbx_register_stats_ext_get_data_func(zbx_discovery_stats_ext_get_data, NULL);
-	zbx_register_stats_ext_get_data_func(zbx_stats_ext_get_data_server, NULL);
-	zbx_register_stats_ext_get_data_func(zbx_vps_monitor_stats_ext_get_data, NULL);
-	zbx_register_stats_ext_get_func(zbx_vmware_stats_ext_get, NULL);
-	zbx_register_stats_procinfo_func(ZBX_PROCESS_TYPE_PREPROCESSOR, zbx_preprocessor_stats_procinfo);
-	zbx_register_stats_procinfo_func(ZBX_PROCESS_TYPE_DISCOVERER, zbx_discovery_stats_procinfo);
-	zbx_diag_init(diag_add_section_info_server);
+	zbx_register_stats_data_func(zbx_preproc_stats_ext_get, NULL);
+	zbx_register_stats_data_func(zbx_discovery_stats_ext_get, NULL);
+	zbx_register_stats_data_func(zbx_server_stats_ext_get, NULL);
+	zbx_register_stats_ext_func(zbx_vmware_stats_ext_get, NULL);
+	zbx_register_stats_procinfo_func(ZBX_PROCESS_TYPE_PREPROCESSOR, zbx_preprocessor_get_worker_info);
+	zbx_register_stats_procinfo_func(ZBX_PROCESS_TYPE_DISCOVERER, zbx_discovery_get_worker_info);
+	zbx_diag_init(diag_add_section_info);
 
 	if (ZBX_NODE_STATUS_ACTIVE == ha_status)
 	{
-		if (SUCCEED != server_startup(&listen_sock, &ha_status, &ha_failover_delay, &exit_args))
+		if (SUCCEED != server_startup(&listen_sock, &ha_status, &ha_failover_delay, &rtc, &exit_args))
 		{
 			zbx_set_exiting_with_fail();
 			ha_status = ZBX_NODE_STATUS_ERROR;
@@ -2880,15 +2438,7 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 		}
 		else
 		{
-			if (ZBX_RTC_VAULT_RELOGIN == message->code)
-			{
-				if (NULL != zbx_config_vault.token &&
-					0 == strcmp(zbx_config_vault.token, (char *)message->data))
-				{
-					zbx_free(zbx_config_vault.token);
-				}
-			}
-			else if (ZBX_NODE_STATUS_ACTIVE == ha_status || ZBX_RTC_LOG_LEVEL_DECREASE == message->code ||
+			if (ZBX_NODE_STATUS_ACTIVE == ha_status || ZBX_RTC_LOG_LEVEL_DECREASE == message->code ||
 					ZBX_RTC_LOG_LEVEL_INCREASE == message->code)
 			{
 				zbx_rtc_dispatch(&rtc, client, message, rtc_process_request_ex_server);
@@ -2896,26 +2446,12 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 			else
 			{
 				const char	*result = "Runtime commands can be executed only in active mode\n";
-
 				zbx_ipc_client_send(client, message->code, (const unsigned char *)result,
 						(zbx_uint32_t)strlen(result) + 1);
 			}
 		}
 
 		zbx_ipc_message_free(message);
-
-		zbx_vault_renew_token(&zbx_config_vault, zbx_config_source_ip, config_ssl_ca_location,
-				config_ssl_cert_location, config_ssl_key_location, ZBX_VAULT_RENEW_TOKEN_NORMAL,
-				&zbx_config_vault.token);
-
-		if (0 != zbx_strcmp_null(old_token, zbx_config_vault.token) && NULL != zbx_config_vault.token)
-		{
-			old_token = zbx_strdup(old_token, zbx_config_vault.token);
-
-			zbx_rtc_notify(&rtc, ZBX_PROCESS_TYPE_UNKNOWN, 0, ZBX_RTC_VAULT_NEW_TOKEN,
-					(const char *)zbx_config_vault.token,
-					(zbx_uint32_t)strlen(zbx_config_vault.token) + 1);
-		}
 
 		if (NULL != client)
 			zbx_ipc_client_release(client);
@@ -2942,18 +2478,7 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 			switch (ha_status)
 			{
 				case ZBX_NODE_STATUS_ACTIVE:
-					if (NULL != zbx_config_vault.app_role_id)
-					{
-						/* force AppRole re-login to get a fresh token after standby */
-						zbx_free(zbx_config_vault.token);
-						zbx_vault_renew_token(&zbx_config_vault, zbx_config_source_ip,
-								config_ssl_ca_location, config_ssl_cert_location,
-								config_ssl_key_location, ZBX_VAULT_RENEW_TOKEN_FORCE,
-								&zbx_config_vault.token);
-					}
-
-					if (SUCCEED != server_startup(&listen_sock, &ha_status, &ha_failover_delay,
-							&exit_args))
+					if (SUCCEED != server_startup(&listen_sock, &ha_status, &ha_failover_delay, &rtc, &exit_args))
 					{
 						zbx_set_exiting_with_fail();
 						ha_status = ZBX_NODE_STATUS_ERROR;
@@ -2997,7 +2522,7 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 
 		if (0 < (pid = waitpid((pid_t)-1, &i, WNOHANG)))
 		{
-			if (SUCCEED == zbx_child_cleanup(pid, zbx_threads, zbx_threads_num))
+			if (SUCCEED == zbx_is_child_pid(pid, zbx_threads, zbx_threads_num))
 			{
 				zbx_set_exiting_with_fail();
 				break;
@@ -3013,12 +2538,16 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 			break;
 		}
 
+		zbx_vault_renew_token(&zbx_config_vault, zbx_config_source_ip, config_ssl_ca_location,
+				config_ssl_cert_location, config_ssl_key_location);
+
 		__zbx_update_env(zbx_time());
 	}
 
 	zbx_log_exit_signal();
 
-	zbx_rtc_shutdown_subs(&rtc);
+	if (SUCCEED == ZBX_EXIT_STATUS())
+		zbx_rtc_shutdown_subs(&rtc);
 
 	if (SUCCEED != zbx_ha_pause(&error))
 	{
@@ -3028,12 +2557,7 @@ int	MAIN_ZABBIX_ENTRY(int flags)
 
 	zbx_db_version_info_clear(&db_version_info);
 
-	zbx_apm_db_config_clear(&config_apm_db_config);
-
 	zbx_on_exit(ZBX_EXIT_STATUS(), &exit_args);
 
 	return SUCCEED;
-out:
-	zbx_db_close();
-	zbx_exit(EXIT_FAILURE);
 }

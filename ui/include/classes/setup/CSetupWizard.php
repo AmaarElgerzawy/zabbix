@@ -181,30 +181,7 @@ class CSetupWizard extends CForm {
 						$this->getConfig('DB_VAULT_DB_PATH', '')
 					));
 
-					$this->setConfig('DB_VAULT_AUTH_TYPE', getRequest('vault_auth_type',
-						$this->getConfig('DB_VAULT_AUTH_TYPE', DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN)
-					));
-
-					if ($this->getConfig('DB_VAULT_AUTH_TYPE') == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN) {
-						$this->setConfig('DB_VAULT_TOKEN', getRequest('vault_token',
-							$this->getConfig('DB_VAULT_TOKEN', '')
-						));
-
-						$this->setConfig('DB_VAULT_APP_ROLE_ID', '');
-
-						$this->setConfig('DB_VAULT_APP_SECRET_ID', '');
-					}
-					else {
-						$this->setConfig('DB_VAULT_TOKEN', '');
-
-						$this->setConfig('DB_VAULT_APP_ROLE_ID', getRequest('vault_app_role_id',
-							$this->getConfig('DB_VAULT_APP_ROLE_ID', '')
-						));
-
-						$this->setConfig('DB_VAULT_APP_SECRET_ID', getRequest('vault_app_secret_id',
-							$this->getConfig('DB_VAULT_APP_SECRET_ID', '')
-						));
-					}
+					$this->setConfig('DB_VAULT_TOKEN', getRequest('vault_token', $this->getConfig('DB_VAULT_TOKEN')));
 
 					$this->unsetConfig(['DB_USER', 'DB_PASSWORD', 'DB_VAULT_CERTIFICATES', 'DB_VAULT_CERT_FILE',
 						'DB_VAULT_KEY_FILE'
@@ -239,17 +216,15 @@ class CSetupWizard extends CForm {
 						: '';
 					$this->setConfig('DB_VAULT_KEY_FILE', $vault_key_file);
 
-					$this->unsetConfig(['DB_USER', 'DB_PASSWORD', 'DB_VAULT_TOKEN', 'DB_VAULT_APP_ROLE_ID',
-						'DB_VAULT_APP_SECRET_ID'
-					]);
+					$this->unsetConfig(['DB_USER', 'DB_PASSWORD', 'DB_VAULT_TOKEN']);
 					break;
 
 				default:
 					$this->setConfig('DB_USER', getRequest('user', $this->getConfig('DB_USER', 'root')));
 					$this->setConfig('DB_PASSWORD', getRequest('password', $this->getConfig('DB_PASSWORD', '')));
 
-					$this->unsetConfig(['DB_VAULT_URL', 'DB_VAULT_DB_PATH', 'DB_VAULT_TOKEN', 'DB_VAULT_APP_ROLE_ID',
-						'DB_VAULT_APP_SECRET_ID', 'DB_VAULT_CERTIFICATES', 'DB_VAULT_CERT_FILE', 'DB_VAULT_KEY_FILE'
+					$this->unsetConfig(['DB_VAULT_URL', 'DB_VAULT_DB_PATH', 'DB_VAULT_TOKEN', 'DB_VAULT_CERTIFICATES',
+						'DB_VAULT_CERT_FILE', 'DB_VAULT_KEY_FILE'
 					]);
 					break;
 			}
@@ -261,15 +236,10 @@ class CSetupWizard extends CForm {
 			if (hasRequest('next') && array_key_exists(self::STAGE_DB_CONNECTION, getRequest('next'))) {
 				switch ($this->getConfig('DB_CREDS_STORAGE')) {
 					case DB_STORE_CREDS_VAULT_HASHICORP:
-						$vault_token = $this->getConfig('DB_VAULT_AUTH_TYPE') == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN
-							? $this->getConfig('DB_VAULT_TOKEN')
-							: null;
-
 						$vault_provider = new CVaultHashiCorp($this->getConfig('DB_VAULT_URL'),
-							$this->getConfig('DB_VAULT_PREFIX'), $this->getConfig('DB_VAULT_DB_PATH'), $vault_token,
-							$this->getConfig('DB_VAULT_APP_ROLE_ID'), $this->getConfig('DB_VAULT_APP_SECRET_ID')
+							$this->getConfig('DB_VAULT_PREFIX'), $this->getConfig('DB_VAULT_DB_PATH'),
+							$this->getConfig('DB_VAULT_TOKEN')
 						);
-
 						break;
 
 					case DB_STORE_CREDS_VAULT_CYBERARK:
@@ -325,36 +295,8 @@ class CSetupWizard extends CForm {
 		elseif ($this->getStep() == self::STAGE_SETTINGS) {
 			$this->setConfig('ZBX_SERVER_NAME', getRequest('zbx_server_name', $this->getConfig('ZBX_SERVER_NAME', '')));
 
-			$this->setConfig('ZBX_SERVER_TLS', (bool) getRequest('zbx_server_tls',
-				$this->getConfig('ZBX_SERVER_TLS', false)
-			));
-			$this->setConfig('ZBX_SERVER_TLS_CA_FILE', getRequest('zbx_server_tls_ca_file',
-				$this->getConfig('ZBX_SERVER_TLS_CA_FILE', '')
-			));
-			$this->setConfig('ZBX_SERVER_TLS_KEY_FILE', getRequest('zbx_server_tls_key_file',
-				$this->getConfig('ZBX_SERVER_TLS_KEY_FILE', '')
-			));
-			$this->setConfig('ZBX_SERVER_TLS_CERT_FILE', getRequest('zbx_server_tls_cert_file',
-				$this->getConfig('ZBX_SERVER_TLS_CERT_FILE', '')
-			));
-			$this->setConfig('ZBX_SERVER_TLS_CERTIFICATE_CHECK', (bool) getRequest('zbx_server_tls_certificate_check',
-				$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_CHECK', false)
-			));
-			$this->setConfig('ZBX_SERVER_TLS_CERTIFICATE_ISSUER', getRequest('zbx_server_tls_certificate_issuer',
-				$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_ISSUER', '')
-			));
-			$this->setConfig('ZBX_SERVER_TLS_CERTIFICATE_SUBJECT', getRequest('zbx_server_tls_certificate_subject',
-				$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_SUBJECT', '')
-			));
-
 			if (hasRequest('next') && array_key_exists(self::STAGE_SETTINGS, getRequest('next'))) {
-				if (!$this->checkServerTLSConfiguration()) {
-					$this->step_failed = true;
-					unset($_REQUEST['next']);
-				}
-				else {
-					$this->doNext();
-				}
+				$this->doNext();
 			}
 		}
 		elseif ($this->getStep() == self::STAGE_INSTALL) {
@@ -365,8 +307,6 @@ class CSetupWizard extends CForm {
 					'VAULT_PREFIX' => '',
 					'VAULT_DB_PATH' => '',
 					'VAULT_TOKEN' => '',
-					'VAULT_APP_ROLE_ID' => '',
-					'VAULT_APP_SECRET_ID' => '',
 					'VAULT_CERT_FILE' => '',
 					'VAULT_KEY_FILE' => ''
 				];
@@ -382,14 +322,7 @@ class CSetupWizard extends CForm {
 						$vault_config['VAULT_URL'] = $this->getConfig('DB_VAULT_URL');
 						$vault_config['VAULT_PREFIX'] = $this->getConfig('DB_VAULT_PREFIX');
 						$vault_config['VAULT_DB_PATH'] = $this->getConfig('DB_VAULT_DB_PATH');
-
-						if ($this->getConfig('DB_VAULT_AUTH_TYPE') == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN) {
-							$vault_config['VAULT_TOKEN'] = $this->getConfig('DB_VAULT_TOKEN');
-						}
-						else {
-							$vault_config['VAULT_APP_ROLE_ID'] = $this->getConfig('DB_VAULT_APP_ROLE_ID');
-							$vault_config['VAULT_APP_SECRET_ID'] = $this->getConfig('DB_VAULT_APP_SECRET_ID');
-						}
+						$vault_config['VAULT_TOKEN'] = $this->getConfig('DB_VAULT_TOKEN');
 						break;
 
 					case DB_STORE_CREDS_VAULT_CYBERARK:
@@ -405,27 +338,6 @@ class CSetupWizard extends CForm {
 						$db_creds_config['USER'] = $this->getConfig('DB_USER');
 						$db_creds_config['PASSWORD'] = $this->getConfig('DB_PASSWORD');
 						break;
-				}
-
-				if ($this->getConfig('ZBX_SERVER_TLS', false)) {
-					$server_tls_config = [
-						'ACTIVE' => true,
-						'CA_FILE' => $this->getConfig('ZBX_SERVER_TLS_CA_FILE', ''),
-						'KEY_FILE' => $this->getConfig('ZBX_SERVER_TLS_KEY_FILE', ''),
-						'CERT_FILE' => $this->getConfig('ZBX_SERVER_TLS_CERT_FILE', ''),
-						'CERTIFICATE_ISSUER' => $this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_ISSUER', ''),
-						'CERTIFICATE_SUBJECT' => $this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_SUBJECT', '')
-					];
-				}
-				else {
-					$server_tls_config = [
-						'ACTIVE' => false,
-						'CA_FILE' => '',
-						'KEY_FILE' => '',
-						'CERT_FILE' => '',
-						'CERTIFICATE_ISSUER' => '',
-						'CERTIFICATE_SUBJECT' => ''
-					];
 				}
 
 				// make zabbix.conf.php downloadable
@@ -446,8 +358,7 @@ class CSetupWizard extends CForm {
 						'CA_FILE' => $this->getConfig('DB_CA_FILE'),
 						'CIPHER_LIST' => $this->getConfig('DB_CIPHER_LIST')
 					] + $db_creds_config + $vault_config,
-					'ZBX_SERVER_NAME' => $this->getConfig('ZBX_SERVER_NAME'),
-					'ZBX_SERVER_TLS' => $server_tls_config
+					'ZBX_SERVER_NAME' => $this->getConfig('ZBX_SERVER_NAME')
 				];
 				die($config->getString());
 			}
@@ -631,6 +542,7 @@ class CSetupWizard extends CForm {
 
 	private function stageDbConnection(): array {
 		$DB['TYPE'] = $this->getConfig('DB_TYPE', key(CFrontendSetup::getSupportedDatabases()));
+		$db_warning = _('Support for Oracle DB is deprecated since Zabbix 7.0 and will be removed in future versions.');
 
 		$config = new CConfigFile(APP::getRootDir().CConfigFile::CONFIG_FILE_PATH);
 
@@ -640,30 +552,22 @@ class CSetupWizard extends CForm {
 				(new CVar('verify_certificate', 0))->removeId(),
 				(new CVar('verify_host', 0))->removeId()
 			])
-			->addRow(new CLabel(_('Database type'), 'label-type'),
+			->addRow(new CLabel(_('Database type'), 'label-type'), [
 				(new CSelect('type'))
 					->setId('type')
 					->setFocusableElementId('label-type')
 					->setValue($DB['TYPE'])
-					->addOptions(CSelect::createOptionsFromArray(CFrontendSetup::getSupportedDatabases()))
-			)
-			->addRow(new CLabel([
-					_('Database host'),
-					makeHelpIcon([
-						_('Enter one or more values as host:port or [host]:port (IPv6), separated by commas.'),
-						BR(),
-						_('If no port is specified, the "Database port" value is used.')
-					])
-				], 'server'),
+					->addOptions(CSelect::createOptionsFromArray(CFrontendSetup::getSupportedDatabases())),
+				makeWarningIcon($db_warning)->setId('db_warning')
+			])
+			->addRow(_('Database host'),
 				(new CTextBox('server', $this->getConfig('DB_SERVER', $config->config['DB']['SERVER'])))
 					->setAttribute('placeholder', $config->config['DB']['SERVER'])
-					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH),
-				'db_host_row'
+					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
 			)
 			->addRow(_('Database port'), [
-				(new CNumericBox('port', $this->getConfig('DB_PORT', $config->config['DB']['PORT']), 5, false, false,
-					false
-				))->setWidth(ZBX_TEXTAREA_SMALL_WIDTH),
+				(new CNumericBox('port', $this->getConfig('DB_PORT', $config->config['DB']['PORT']), 5, false, false))
+					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH),
 				(new CDiv())->addClass(ZBX_STYLE_FORM_INPUT_MARGIN),
 				(new CSpan(_('0 - use default port')))->addClass(ZBX_STYLE_GREY)
 			])
@@ -679,7 +583,6 @@ class CSetupWizard extends CForm {
 			);
 
 		$db_creds_storage = (int) $this->getConfig('DB_CREDS_STORAGE', DB_STORE_CREDS_CONFIG);
-		$hashicorp_auth_type = (int) $this->getConfig('DB_VAULT_AUTH_TYPE', DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN);
 
 		$table
 			->addRow(_('Store credentials in'),
@@ -738,47 +641,12 @@ class CSetupWizard extends CForm {
 				'vault_db_path_row',
 				$db_creds_storage != DB_STORE_CREDS_VAULT_HASHICORP ? ZBX_STYLE_DISPLAY_NONE : null
 			)
-			->addRow(
-				_('Vault authentication type'),
-				(new CRadioButtonList('vault_auth_type', $hashicorp_auth_type))
-					->addValue(_('Token'), DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN)
-					->addValue(_('AppRole'), DB_VAULT_HASHICORP_AUTH_TYPE_APP_ROLE)
-					->setModern(true),
-				'vault_auth_type_row',
-				$db_creds_storage != DB_STORE_CREDS_VAULT_HASHICORP ? ZBX_STYLE_DISPLAY_NONE : null
-			)
-			->addRow(
-				(new CLabel(_('Vault authentication token'), 'vault_token'))->setAsteriskMark(),
+			->addRow(_('Vault authentication token'),
 				(new CTextBox('vault_token', $this->getConfig('DB_VAULT_TOKEN')))
 					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
 					->setAttribute('maxlength', 2048),
 				'vault_token_row',
-				$db_creds_storage != DB_STORE_CREDS_VAULT_HASHICORP
-						|| $hashicorp_auth_type == DB_VAULT_HASHICORP_AUTH_TYPE_APP_ROLE
-					? ZBX_STYLE_DISPLAY_NONE
-					: null
-			)
-			->addRow(
-				(new CLabel(_('Vault authentication role ID'), 'vault_app_role_id'))->setAsteriskMark(),
-				(new CTextBox('vault_app_role_id', $this->getConfig('DB_VAULT_APP_ROLE_ID')))
-					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
-					->setAttribute('maxlength', 2048),
-				'vault_app_role_id_row',
-				$db_creds_storage != DB_STORE_CREDS_VAULT_HASHICORP
-						|| $hashicorp_auth_type == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN
-					? ZBX_STYLE_DISPLAY_NONE
-					: null
-			)
-			->addRow(
-				(new CLabel(_('Vault authentication secret ID'), 'vault_app_secret_id'))->setAsteriskMark(),
-				(new CTextBox('vault_app_secret_id', $this->getConfig('DB_VAULT_APP_SECRET_ID')))
-					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
-					->setAttribute('maxlength', 2048),
-				'vault_app_secret_id_row',
-				$db_creds_storage != DB_STORE_CREDS_VAULT_HASHICORP
-						|| $hashicorp_auth_type == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN
-					? ZBX_STYLE_DISPLAY_NONE
-					: null
+				$db_creds_storage != DB_STORE_CREDS_VAULT_HASHICORP ? ZBX_STYLE_DISPLAY_NONE : null
 			)
 			// CyberArk Vault - related fields.
 			->addRow(
@@ -904,109 +772,32 @@ class CSetupWizard extends CForm {
 		$timezones[ZBX_DEFAULT_TIMEZONE] = CTimezoneHelper::getTitle(CTimezoneHelper::getSystemTimezone(), _('System'));
 		$timezones += CTimezoneHelper::getList();
 
-		$table = (new CFormGrid())
-			->addItem([
-				new CLabel(_('Zabbix server name')),
+		$table = (new CFormList())
+			->addRow(
+				_('Zabbix server name'),
 				(new CTextBox('zbx_server_name', $this->getConfig('ZBX_SERVER_NAME', '')))
 					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
-			])
-			->addItem([
+			)
+			->addRow(
 				new CLabel(_('Default time zone'), 'label-default-timezone'),
 				(new CSelect('default_timezone'))
 					->setValue($this->getConfig('default_timezone', ZBX_DEFAULT_TIMEZONE))
 					->addOptions(CSelect::createOptionsFromArray($timezones))
 					->setFocusableElementId('label-default-timezone')
-					->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
 					->setAttribute('autofocus', 'autofocus')
-			])
-			->addItem([
-				new CLabel(_('Default theme'), 'label-default-theme'),
+			)
+			->addRow(new CLabel(_('Default theme'), 'label-default-theme'),
 				(new CSelect('default_theme'))
 					->setId('default-theme')
 					->setFocusableElementId('label-default-theme')
 					->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
 					->setValue($this->getConfig('default_theme'))
 					->addOptions(CSelect::createOptionsFromArray(APP::getThemes()))
-			])
-			->addItem([
-				(new CLabel(_('Encrypt connections from Web interface')))
-					->setFor('zbx_server_tls'),
-				new CFormField(
-					(new CCheckBox('zbx_server_tls'))
-						->setChecked($this->getConfig('ZBX_SERVER_TLS', false))
-						->setUncheckedValue(0)
-				)
-			])
-			->addItem([
-				(new CLabel(_('TLS CA file')))
-					->setAsteriskMark()
-					->setFor('zbx_server_tls_ca_file')
-					->addClass(ZBX_STYLE_DISPLAY_NONE),
-				(new CFormField(
-					(new CTextBox('zbx_server_tls_ca_file', $this->getConfig('ZBX_SERVER_TLS_CA_FILE', '')))
-						->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-				))->addClass(ZBX_STYLE_DISPLAY_NONE)
-			])
-			->addItem([
-				(new CLabel(_('TLS key file')))
-					->setAsteriskMark()->setFor('zbx_server_tls_key_file')->addClass(ZBX_STYLE_DISPLAY_NONE),
-				(new CFormField(
-					(new CTextBox('zbx_server_tls_key_file', $this->getConfig('ZBX_SERVER_TLS_KEY_FILE', '')))
-						->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-				))->addClass(ZBX_STYLE_DISPLAY_NONE)
-			])
-			->addItem([
-				(new CLabel(_('TLS certificate file')))
-					->setAsteriskMark()->setFor('zbx_server_tls_cert_file')->addClass(ZBX_STYLE_DISPLAY_NONE),
-				(new CFormField(
-					(new CTextBox('zbx_server_tls_cert_file', $this->getConfig('ZBX_SERVER_TLS_CERT_FILE', '')))
-						->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-				))->addClass(ZBX_STYLE_DISPLAY_NONE)
-			])
-			->addItem([
-				(new CLabel(_('Verify server certificate issuer and subject')))
-					->setFor('zbx_server_tls_certificate_check')->addClass(ZBX_STYLE_DISPLAY_NONE),
-				(new CFormField(
-					(new CCheckBox('zbx_server_tls_certificate_check'))
-						->setChecked($this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_CHECK', false))
-						->setUncheckedValue(0)
-				))->addClass(ZBX_STYLE_DISPLAY_NONE)
-			])
-			->addItem([
-				(new CLabel(_('Server TLS certificate issuer')))
-					->setFor('zbx_server_tls_certificate_issuer')
-					->addClass(ZBX_STYLE_DISPLAY_NONE),
-				(new CFormField(
-					(new CTextBox('zbx_server_tls_certificate_issuer',
-						$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_ISSUER', '')))->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-				))->addClass(ZBX_STYLE_DISPLAY_NONE)
-			])
-			->addItem([
-				(new CLabel(_('Server TLS certificate subject')))
-					->setFor('zbx_server_tls_certificate_subject')
-					->addClass(ZBX_STYLE_DISPLAY_NONE),
-				(new CFormField(
-					(new CTextBox('zbx_server_tls_certificate_subject',
-						$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_SUBJECT', '')))
-							->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-				))->addClass(ZBX_STYLE_DISPLAY_NONE)
-			]);
-
-		if ($this->step_failed) {
-			$message_box = makeMessageBox(ZBX_STYLE_MSG_BAD, CMessageHelper::getMessages(),
-				_('TLS fields are misconfigured or the files are not accessible.'), false, true
 			);
-		}
-		else {
-			$message_box = null;
-		}
 
 		return [
 			new CTag('h1', true, _('Settings')),
-			(new CDiv([
-				$message_box,
-				$table
-			]))->addClass(ZBX_STYLE_SETUP_RIGHT_BODY)
+			(new CDiv($table))->addClass(ZBX_STYLE_SETUP_RIGHT_BODY)
 		];
 	}
 
@@ -1061,8 +852,6 @@ class CSetupWizard extends CForm {
 		}
 
 		if ($this->getConfig('DB_CREDS_STORAGE', DB_STORE_CREDS_CONFIG) == DB_STORE_CREDS_VAULT_HASHICORP) {
-			$auth_type = $this->getConfig('DB_VAULT_AUTH_TYPE');
-
 			$table
 				->addRow(
 					(new CSpan(_('Vault API endpoint')))->addClass(ZBX_STYLE_GREY),
@@ -1077,27 +866,9 @@ class CSetupWizard extends CForm {
 					$this->getConfig('DB_VAULT_DB_PATH')
 				)
 				->addRow(
-					(new CSpan(_('Vault authentication type')))->addClass(ZBX_STYLE_GREY),
-					$auth_type == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN ? _('Token') : _('AppRole')
-				);
-
-			if ($auth_type == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN) {
-				$table->addRow(
 					(new CSpan(_('Vault authentication token')))->addClass(ZBX_STYLE_GREY),
 					$this->getConfig('DB_VAULT_TOKEN')
 				);
-			}
-			else {
-				$table
-					->addRow(
-						(new CSpan(_('Vault authentication role ID')))->addClass(ZBX_STYLE_GREY),
-						$this->getConfig('DB_VAULT_APP_ROLE_ID')
-					)
-					->addRow(
-						(new CSpan(_('Vault authentication secret ID')))->addClass(ZBX_STYLE_GREY),
-						$this->getConfig('DB_VAULT_APP_SECRET_ID')
-					);
-			}
 		}
 
 		if ($this->getConfig('DB_CREDS_STORAGE', DB_STORE_CREDS_CONFIG) == DB_STORE_CREDS_VAULT_CYBERARK) {
@@ -1175,39 +946,6 @@ class CSetupWizard extends CForm {
 				);
 		}
 
-		$server_tls = $this->getConfig('ZBX_SERVER_TLS');
-
-		$table->addRow(
-			(new CSpan(_('Encrypt connections from Web interface')))->addClass(ZBX_STYLE_GREY),
-			$server_tls ? 'true' : 'false'
-		);
-
-		if ($server_tls) {
-			$table->addRow(
-				(new CSpan(_('Server TLS CA file')))->addClass(ZBX_STYLE_GREY),
-				$this->getConfig('ZBX_SERVER_TLS_CA_FILE')
-			)
-			->addRow(
-				(new CSpan(_('Web interface TLS key file')))->addClass(ZBX_STYLE_GREY),
-				$this->getConfig('ZBX_SERVER_TLS_KEY_FILE')
-			)
-			->addRow(
-				(new CSpan(_('Web interface TLS certificate file')))->addClass(ZBX_STYLE_GREY),
-				$this->getConfig('ZBX_SERVER_TLS_CERT_FILE')
-			);
-
-			if ($this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_CHECK', false)) {
-				$table->addRow(
-						(new CSpan(_('Server TLS certificate issuer')))->addClass(ZBX_STYLE_GREY),
-						$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_ISSUER')
-					)
-					->addRow(
-						(new CSpan(_('Server TLS certificate subject')))->addClass(ZBX_STYLE_GREY),
-						$this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_SUBJECT')
-					);
-			}
-		}
-
 		return [
 			new CTag('h1', true, _('Pre-installation summary')),
 			(new CDiv([
@@ -1238,8 +976,6 @@ class CSetupWizard extends CForm {
 			'VAULT_PREFIX' => '',
 			'VAULT_DB_PATH' => '',
 			'VAULT_TOKEN' => '',
-			'VAULT_APP_ROLE_ID' => '',
-			'VAULT_APP_SECRET_ID' => '',
 			'VAULT_CERT_FILE' => '',
 			'VAULT_KEY_FILE' => ''
 		];
@@ -1257,18 +993,10 @@ class CSetupWizard extends CForm {
 			$vault_config['VAULT_URL'] = $this->getConfig('DB_VAULT_URL');
 			$vault_config['VAULT_PREFIX'] = $this->getConfig('DB_VAULT_PREFIX');
 			$vault_config['VAULT_DB_PATH'] = $this->getConfig('DB_VAULT_DB_PATH');
-
-			if ($this->getConfig('DB_VAULT_AUTH_TYPE') == DB_VAULT_HASHICORP_AUTH_TYPE_TOKEN){
-				$vault_config['VAULT_TOKEN'] = $this->getConfig('DB_VAULT_TOKEN');
-			}
-			else {
-				$vault_config['VAULT_APP_ROLE_ID'] = $this->getConfig('DB_VAULT_APP_ROLE_ID');
-				$vault_config['VAULT_APP_SECRET_ID'] = $this->getConfig('DB_VAULT_APP_SECRET_ID');
-			}
+			$vault_config['VAULT_TOKEN'] = $this->getConfig('DB_VAULT_TOKEN');
 
 			$vault_provider = new CVaultHashiCorp($vault_config['VAULT_URL'], $vault_config['VAULT_PREFIX'],
-				$vault_config['VAULT_DB_PATH'], $vault_config['VAULT_TOKEN'], $vault_config['VAULT_APP_ROLE_ID'],
-				$vault_config['VAULT_APP_SECRET_ID']
+				$vault_config['VAULT_DB_PATH'], $vault_config['VAULT_TOKEN']
 			);
 
 			$db_credentials = $vault_provider->getCredentials();
@@ -1312,43 +1040,14 @@ class CSetupWizard extends CForm {
 
 		$this->dbConnect($db_user, $db_password);
 
-		DB::update('settings', [
-			'values' => ['value_str' => $this->getConfig('default_lang')],
-			'where' => ['name' => 'default_lang']
-		]);
-		DB::update('settings', [
-			'values' => ['value_str' => $this->getConfig('default_timezone')],
-			'where' => ['name' => 'default_timezone']
-		]);
-		DB::update('settings', [
-			'values' => ['value_str' => $this->getConfig('default_theme')],
-			'where' => ['name' => 'default_theme']
-		]);
-
+		$update = [];
+		foreach (['default_lang', 'default_timezone', 'default_theme'] as $key) {
+			$update[] = $key.'='.zbx_dbstr($this->getConfig($key));
+		}
+		DBexecute('UPDATE config SET '.implode(',', $update));
 		$this->dbClose();
 
 		$this->setConfig('ZBX_CONFIG_FILE_CORRECT', true);
-
-		if ($this->getConfig('ZBX_SERVER_TLS', false)) {
-			$server_tls_config = [
-				'ACTIVE' => true,
-				'CA_FILE' => $this->getConfig('ZBX_SERVER_TLS_CA_FILE', ''),
-				'KEY_FILE' => $this->getConfig('ZBX_SERVER_TLS_KEY_FILE', ''),
-				'CERT_FILE' => $this->getConfig('ZBX_SERVER_TLS_CERT_FILE', ''),
-				'CERTIFICATE_ISSUER' => $this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_ISSUER', ''),
-				'CERTIFICATE_SUBJECT' => $this->getConfig('ZBX_SERVER_TLS_CERTIFICATE_SUBJECT', '')
-			];
-		}
-		else {
-			$server_tls_config = [
-				'ACTIVE' => false,
-				'CA_FILE' => '',
-				'KEY_FILE' => '',
-				'CERT_FILE' => '',
-				'CERTIFICATE_ISSUER' => '',
-				'CERTIFICATE_SUBJECT' => ''
-			];
-		}
 
 		$config_file_name = APP::getRootDir().CConfigFile::CONFIG_FILE_PATH;
 		$config = new CConfigFile($config_file_name);
@@ -1366,18 +1065,23 @@ class CSetupWizard extends CForm {
 				'VERIFY_HOST' => $this->getConfig('DB_VERIFY_HOST'),
 				'CIPHER_LIST' => $this->getConfig('DB_CIPHER_LIST')
 			] + $db_creds_config + $vault_config,
-			'ZBX_SERVER_NAME' => $this->getConfig('ZBX_SERVER_NAME'),
-			'ZBX_SERVER_TLS' => $server_tls_config
+			'ZBX_SERVER_NAME' => $this->getConfig('ZBX_SERVER_NAME')
 		];
 
 		$error = false;
 
-		if ($this->dbConnect($db_user, $db_password)) {
-			if (CWebUser::$data === null) {
-				CEncryptHelper::updateKey(CEncryptHelper::generateKey());
-			}
-		}
-		else {
+		/*
+		 * Create session secret key for first installation. If installation already exists, don't make a new key
+		 * because that will terminate the existing session.
+		 */
+		$db_connected = $this->dbConnect($db_user, $db_password);
+		$is_superadmin = (CWebUser::$data && CWebUser::getType() == USER_TYPE_SUPER_ADMIN);
+
+		$session_key_update_failed = $db_connected && !$is_superadmin
+			? !CEncryptHelper::updateKey(CEncryptHelper::generateKey())
+			: false;
+
+		if (!$db_connected || $session_key_update_failed) {
 			$this->step_failed = true;
 			$this->setConfig('step', self::STAGE_DB_CONNECTION);
 
@@ -1481,8 +1185,8 @@ class CSetupWizard extends CForm {
 		$DB['USER'] = $username ?? $this->getConfig('DB_USER', 'root');
 		$DB['PASSWORD'] = $password ?? $this->getConfig('DB_PASSWORD', '');
 		$DB['SCHEMA'] = $this->getConfig('DB_SCHEMA', '');
-		$DB['ENCRYPTION'] = $this->getConfig('DB_ENCRYPTION', true);
-		$DB['VERIFY_HOST'] = $this->getConfig('DB_VERIFY_HOST', true);
+		$DB['ENCRYPTION'] = (bool) $this->getConfig('DB_ENCRYPTION', true);
+		$DB['VERIFY_HOST'] = (bool) $this->getConfig('DB_VERIFY_HOST', true);
 		$DB['KEY_FILE'] = $this->getConfig('DB_KEY_FILE', '');
 		$DB['CERT_FILE'] = $this->getConfig('DB_CERT_FILE', '');
 		$DB['CA_FILE'] = $this->getConfig('DB_CA_FILE', '');
@@ -1491,7 +1195,7 @@ class CSetupWizard extends CForm {
 		$error = '';
 
 		// Check certificate files exists.
-		if ($DB['ENCRYPTION']) {
+		if ($DB['ENCRYPTION'] && ($DB['TYPE'] === ZBX_DB_MYSQL || $DB['TYPE'] === ZBX_DB_POSTGRESQL)) {
 			if (($this->getConfig('DB_ENCRYPTION_ADVANCED') || $DB['CA_FILE'] !== '') && !file_exists($DB['CA_FILE'])) {
 				error(_s('Incorrect file path for "%1$s": %2$s.', _('Database TLS CA file'), $DB['CA_FILE']));
 
@@ -1553,44 +1257,5 @@ class CSetupWizard extends CForm {
 		}
 
 		return $result;
-	}
-
-	private function checkServerTLSConfiguration(): bool {
-		if (!$this->getConfig('ZBX_SERVER_TLS')) {
-			return true;
-		}
-
-		$configFields = [
-			'ZBX_SERVER_TLS_CA_FILE' => _('TLS CA file'),
-			'ZBX_SERVER_TLS_KEY_FILE' => _('TLS key file'),
-			'ZBX_SERVER_TLS_CERT_FILE' => _('TLS certificate file')
-		];
-		$has_error = false;
-
-		foreach ($configFields as $field => $field_label) {
-			$path = $this->getConfig($field, '');
-			$error_message = null;
-
-			if ($path === '') {
-				$error_message = _s('%1$s: %2$s.', $field_label, _('cannot be empty'));
-			}
-			elseif (!file_exists($path)) {
-				$error_message = _s('%1$s: invalid path or file not found.', $field_label);
-			}
-			elseif (!is_readable($path)) {
-				$error_message = _s('%1$s: file is not readable.', $field_label);
-			}
-
-			if ($error_message !== null) {
-				$has_error = true;
-				CMessageHelper::addMessage([
-					'type' => CMessageHelper::MESSAGE_TYPE_ERROR,
-					'message' => $error_message,
-					'is_technical_error' => false
-				]);
-			}
-		}
-
-		return !$has_error;
 	}
 }

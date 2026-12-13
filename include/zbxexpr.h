@@ -16,13 +16,9 @@
 #define ZABBIX_EXPR_H
 
 #include "zbxcommon.h"
-#include "zbxstr.h"
-
-#define ZBX_MACRO_EXPAND_NO			0
-#define ZBX_MACRO_EXPAND_YES			1
 
 int	zbx_is_hostname_char(unsigned char c);
-int	zbx_is_key_char(int c);
+int	zbx_is_key_char(unsigned char c);
 int	zbx_is_function_char(unsigned char c);
 int	zbx_is_macro_char(unsigned char c);
 int	zbx_is_discovery_macro(const char *name);
@@ -31,7 +27,6 @@ int	zbx_parse_key(const char **exp);
 int	zbx_parse_host_key(char *exp, char **host, char **key);
 void	zbx_make_hostname(char *host);
 int	zbx_check_hostname(const char *hostname, char **error);
-int	zbx_check_prototype_hostname(const char *hostname, char **error);
 
 int	zbx_function_validate(const char *expr, size_t *par_l, size_t *par_r, char *error, int max_error_len);
 int	zbx_function_validate_parameters(const char *expr, size_t *length);
@@ -105,10 +100,15 @@ int	zbx_uint64match_condition(zbx_uint64_t value, zbx_uint64_t pattern, unsigned
 #define ZBX_TOKEN_STR_REPLACE	0x0800000
 #define ZBX_TOKEN_STRING	0x1000000
 
-/* lld macro context */
-#define ZBX_MACRO_ANY		(ZBX_TOKEN_LLD_MACRO | ZBX_TOKEN_LLD_FUNC_MACRO | ZBX_TOKEN_USER_MACRO)
-#define ZBX_MACRO_JSON		(ZBX_MACRO_ANY | ZBX_TOKEN_JSON)
-#define ZBX_MACRO_FUNC		(ZBX_MACRO_ANY | ZBX_TOKEN_FUNC_MACRO | ZBX_TOKEN_USER_FUNC_MACRO)
+/* location of a substring */
+typedef struct
+{
+	/* left position */
+	size_t	l;
+	/* right position */
+	size_t	r;
+}
+zbx_strloc_t;
 
 /* data used by macros, lld macros and objectid tokens */
 typedef struct
@@ -214,7 +214,6 @@ int	zbx_token_parse_objectid(const char *expression, const char *macro, zbx_toke
 int	zbx_token_parse_lld_macro(const char *expression, const char *macro, zbx_token_t *token);
 int	zbx_token_parse_nested_macro(const char *expression, const char *macro, zbx_token_search_t token_search,
 		zbx_token_t *token);
-int	zbx_token_is_user_macro(const char *macro, const zbx_token_t *token);
 /* token END */
 
 /* report scheduling */
@@ -259,6 +258,8 @@ int	zbx_get_report_nextcheck(int now, unsigned char cycle, unsigned char weekday
 #define ZBX_CONDITION_OPERATOR_EXIST		12
 #define ZBX_CONDITION_OPERATOR_NOT_EXIST		13
 
+int	zbx_strloc_cmp(const char *src, const zbx_strloc_t *loc, const char *text, size_t text_len);
+
 typedef struct
 {
 	zbx_token_search_t	token_search;
@@ -281,30 +282,13 @@ typedef int (*zbx_macro_resolv_func_t)(zbx_macro_resolv_data_t *p, va_list args,
 
 int		zbx_is_indexed_macro(const char *str, const zbx_token_t *token);
 const char	*zbx_macro_in_list(const char *str, zbx_strloc_t strloc, const char **macros, int *N_functionid);
-char		*zbx_get_macro_from_func(const char *str, zbx_token_func_macro_t *fm, int *N_functionid);
+char		*zbx_get_macro_from_func(const char *str, const zbx_token_func_macro_t *fm, int *N_functionid);
 const char	**zbx_get_indexable_macros(void);
 
-typedef void (*zbx_rem_create_func_t)(void *);
-typedef void (*zbx_rem_destroy_func_t)(void *);
-
-void	*zbx_expr_rem(const void *obj, size_t sz, zbx_rem_create_func_t create_func,
-		zbx_rem_destroy_func_t destroy_func);
-
 int	zbx_substitute_macros(char **data, char *error, size_t maxerrlen, zbx_macro_resolv_func_t resolver, ...);
-int	zbx_substitute_macros_ext_search(zbx_token_search_t search, char **data, char *error, size_t maxerrlen,
-		zbx_macro_resolv_func_t resolver, ...);
-int	zbx_substitute_macros_args(zbx_token_search_t search, char **data, char *error, size_t maxerrlen,
-		zbx_macro_resolv_func_t resolver, va_list args);
-
-/* macro function calculation */
-int	zbx_calculate_macro_function(const char *expression, const zbx_token_func_macro_t *func_macro, char **out);
 
 void	zbx_url_encode(const char *source, char **result);
 int	zbx_url_decode(const char *source, char **result);
 
-typedef int (*zbx_subst_func_t)(const char *data, int level, int num, int quoted, char **param, va_list args);
-
-int	zbx_substitute_snmp_oid_params(char **data, char *error, size_t maxerrlen, zbx_subst_func_t cb, ...);
-int	zbx_substitute_item_key_params(char **data, char *error, size_t maxerrlen, zbx_subst_func_t cb, ...);
-
+int	zbx_calculate_macro_function(const char *expression, const zbx_token_func_macro_t *func_macro, char **out);
 #endif /* ZABBIX_EXPR_H */

@@ -19,226 +19,142 @@
  */
 ?>
 
-<script>
-const view = new class {
-	init({rules, default_values}) {
-		this.form_element = document.getElementById('housekeeping-form');
-		this.form = new CForm(this.form_element, rules);
-		this.rules = rules;
-		this.default_values = default_values;
+<script type="text/javascript">
+	$(document).ready(function() {
+		const $form = jQuery('#housekeeping-form');
 
-		this.#initEvents();
-	}
-
-	#initEvents() {
-		this.form_element.addEventListener('submit', (e) => this.#submit(e));
-
-		document.getElementById('hk_events_mode').addEventListener('change', (e) => {
-			document.getElementById('hk_events_trigger').disabled = !e.target.checked;
-			document.getElementById('hk_events_service').disabled = !e.target.checked;
-			document.getElementById('hk_events_internal').disabled = !e.target.checked;
-			document.getElementById('hk_events_discovery').disabled = !e.target.checked;
-			document.getElementById('hk_events_autoreg').disabled = !e.target.checked;
+		$form.on('submit', () => {
+			$form.trimValues(['#hk_events_trigger', '#hk_events_service', '#hk_events_internal', '#hk_events_discovery',
+				'#hk_events_autoreg', '#hk_services', '#hk_sessions', '#hk_history', '#hk_trends'
+			]);
 		});
 
-		document.getElementById('hk_services_mode').addEventListener('change', (e) => {
-			document.getElementById('hk_services').disabled = !e.target.checked;
+		$('#hk_events_mode').change(function() {
+			$('#hk_events_trigger').prop('disabled', !this.checked);
+			$('#hk_events_service').prop('disabled', !this.checked);
+			$('#hk_events_internal').prop('disabled', !this.checked);
+			$('#hk_events_discovery').prop('disabled', !this.checked);
+			$('#hk_events_autoreg').prop('disabled', !this.checked);
 		});
 
-		document.getElementById('hk_sessions_mode').addEventListener('change', (e) => {
-			document.getElementById('hk_sessions').disabled = !e.target.checked;
+		$('#hk_services_mode').change(function() {
+			$('#hk_services').prop('disabled', !this.checked);
 		});
 
-		document.getElementById('hk_history_global').addEventListener('change', (e) => {
-			document.getElementById('hk_history').disabled = !e.target.checked;
-			this.#checkVisibilityHistoryWarning();
+		$('#hk_sessions_mode').change(function() {
+			$('#hk_sessions').prop('disabled', !this.checked);
 		});
 
-		document.getElementById('hk_history_mode').addEventListener('change', (e) => {
-			this.#checkVisibilityHistoryWarning();
+		$('#hk_history_global').change(function() {
+			$('#hk_history').prop('disabled', !this.checked);
 		});
 
-		document.getElementById('hk_trends_global').addEventListener('change', (e) => {
-			document.getElementById('hk_trends').disabled = !e.target.checked;
-			this.#checkVisibilityTrendsWarning();
+		$('#hk_trends_global').change(function() {
+			$('#hk_trends').prop('disabled', !this.checked);
 		});
 
-		document.getElementById('hk_trends_mode').addEventListener('change', (e) => {
-			this.#checkVisibilityTrendsWarning();
-		})
+		$('#compression_status').change(function() {
+			$('#compress_older').prop('disabled', !this.checked);
+		});
 
-		const compression_status_input = document.getElementById('compression_status');
+		$('#hk_history_mode, #hk_history_global')
+			.change(function() {
+				$('.js-hk-history-warning').toggle(document.getElementById('hk_history_mode').checked
+					&& !document.getElementById('hk_history_global').checked
+				)
+			})
+			.trigger('change');
 
-		if (compression_status_input) {
-			compression_status_input.addEventListener('change', (e) => {
-				document.getElementById('compress_older').disabled = !e.target.checked;
-			});
-		}
+		$('#hk_trends_mode, #hk_trends_global')
+			.change(function() {
+				$('.js-hk-trends-warning').toggle(document.getElementById('hk_trends_mode').checked
+					&& !document.getElementById('hk_trends_global').checked
+				)
+			})
+			.trigger('change');
 
-		this.form_element.querySelector('.table-forms .tfoot-buttons .js-reset-defaults')
-			.addEventListener('click', (e) => this.#resetDefaults(e.target));
+		$("#resetDefaults").click(function() {
+			const overlay = overlayDialogue({
+				'title': <?= json_encode(_('Reset confirmation')) ?>,
+				'class': 'position-middle',
+				'content': $('<span>').text(<?= json_encode(_('Reset all fields to default values?')) ?>),
+				'buttons': [
+					{
+						'title': <?= json_encode(_('Cancel')) ?>,
+						'cancel': true,
+						'class': '<?= ZBX_STYLE_BTN_ALT ?>',
+						'action': function() {}
+					},
+					{
+						'title': <?= json_encode(_('Reset defaults')) ?>,
+						'focused': true,
+						'action': function() {
+							$('main')
+								.prev('.msg-bad')
+								.remove();
 
-		this.#checkVisibilityHistoryWarning();
-		this.#checkVisibilityTrendsWarning();
-	}
+							// events and alerts
+							$('#hk_events_mode')
+								.prop('checked',
+									<?= (DB::getDefault('config', 'hk_events_mode') == 1) ? 'true' : 'false' ?>
+								)
+								.change();
+							$('#hk_events_trigger').val("<?= DB::getDefault('config', 'hk_events_trigger') ?>");
+							$('#hk_events_service').val("<?= DB::getDefault('config', 'hk_events_service') ?>");
+							$('#hk_events_internal').val("<?= DB::getDefault('config', 'hk_events_internal') ?>");
+							$('#hk_events_discovery').val("<?= DB::getDefault('config', 'hk_events_discovery') ?>");
+							$('#hk_events_autoreg').val("<?= DB::getDefault('config', 'hk_events_autoreg') ?>");
+							$('#hk_services_mode')
+								.prop('checked',
+									<?= (DB::getDefault('config', 'hk_services_mode') == 1) ? 'true' : 'false' ?>
+								)
+								.change();
+							$('#hk_services').val("<?= DB::getDefault('config', 'hk_services') ?>");
 
-	#checkVisibilityHistoryWarning() {
-		const warning = this.form_element.querySelector('.js-hk-history-warning');
+							// user sessions
+							$('#hk_sessions_mode')
+								.prop('checked',
+									<?= (DB::getDefault('config', 'hk_sessions_mode') == 1) ? 'true' : 'false' ?>
+								)
+								.change();
+							$('#hk_sessions').val("<?= DB::getDefault('config', 'hk_sessions') ?>");
 
-		if (warning != null) {
-			if  (document.getElementById('hk_history_mode').checked
-					&& !document.getElementById('hk_history_global').checked) {
-				warning.style.display = '';
-			}
-			else {
-				warning.style.display = 'none';
-			}
-		}
-	}
+							// history
+							$('#hk_history_mode').prop('checked',
+								<?= (DB::getDefault('config', 'hk_history_mode') == 1) ? 'true' : 'false' ?>
+							);
+							$('#hk_history_global')
+								.prop('checked',
+									<?= (DB::getDefault('config', 'hk_history_global') == 1) ? 'true' : 'false' ?>
+								)
+								.change();
+							$('#hk_history').val("<?= DB::getDefault('config', 'hk_history') ?>");
 
-	#checkVisibilityTrendsWarning() {
-		const warning = this.form_element.querySelector('.js-hk-trends-warning');
+							// trends
+							$('#hk_trends_mode').prop('checked',
+								<?= (DB::getDefault('config', 'hk_trends_mode') == 1) ? 'true' : 'false' ?>
+							);
+							$('#hk_trends_global')
+								.prop('checked',
+									<?= (DB::getDefault('config', 'hk_trends_global') == 1) ? 'true' : 'false' ?>
+								)
+								.change();
+							$('#hk_trends').val("<?= DB::getDefault('config', 'hk_trends') ?>");
 
-		if (warning != null) {
-			if (document.getElementById('hk_trends_mode').checked
-					&& !document.getElementById('hk_trends_global').checked) {
-				warning.style.display = '';
-			}
-			else {
-				warning.style.display = 'none';
-			}
-		}
-	}
-
-	#resetDefaults(reset_button) {
-		const overlay = overlayDialogue({
-			title: <?= json_encode(_('Reset confirmation')) ?>,
-			content: document.createElement('span').innerText = <?= json_encode(
-				_('Reset all fields to default values?')
-			) ?>,
-			buttons: [
-				{
-					title: <?= json_encode(_('Cancel')) ?>,
-					cancel: true,
-					class: '<?= ZBX_STYLE_BTN_ALT ?>',
-					action: () => {}
-				},
-				{
-					title: <?= json_encode(_('Reset defaults')) ?>,
-					focused: true,
-					action: () => {
-						clearMessages();
-
-						Object.entries(this.default_values).forEach(([key, value]) => {
-							const input = document.getElementById(key);
-							if (input) {
-								if (input.getAttribute('type') === 'checkbox') {
-									input.checked = value;
-									input.dispatchEvent(new Event('change'));
-								}
-								else {
-									input.value = value;
-								}
-							}
-						});
-
-						this.form.reload(this.rules);
-						this.#checkVisibilityHistoryWarning();
-						this.#checkVisibilityTrendsWarning();
+							// history and trends compression
+							$('#compression_status')
+								.prop('checked',
+									<?= (DB::getDefault('config', 'compression_status') == 1) ? 'true' : 'false' ?>
+								)
+								.change();
+							$('#compress_older').val("<?= DB::getDefault('config', 'compress_older') ?>");
+						}
 					}
-				}
-			]
-		}, {
-			position: Overlay.prototype.POSITION_CENTER,
-			trigger_element: reset_button
+				]
+			}, this);
+
+			// Display the close button after the screen reader announces the dialog title.
+			overlay.$dialogue.$close_btn.show();
 		});
-
-		// Display the close button after the screen reader announces the dialog title.
-		overlay.$dialogue.$head.$close_button.show();
-	}
-
-	#submit(e) {
-		e.preventDefault();
-		this.#setLoadingStatus('js-submit');
-		clearMessages();
-		const fields = this.form.getAllValues();
-
-		this.form.validateSubmit(fields)
-			.then((result) => {
-				if (!result) {
-					this.#unsetLoadingStatus();
-					return;
-				}
-
-				const curl = new Curl('zabbix.php');
-				curl.setArgument('action', 'housekeeping.update');
-
-				fetch(curl.getUrl(), {
-					method: 'POST',
-					headers: {'Content-Type': 'application/json'},
-					body: JSON.stringify(fields)
-				})
-					.then((response) => response.json())
-					.then((response) => {
-						if ('error' in response) {
-							throw {error: response.error};
-						}
-
-						if ('form_errors' in response) {
-							this.form.setErrors(response.form_errors, true, true);
-							this.form.renderErrors();
-
-							return;
-						}
-
-						if ('success' in response) {
-							postMessageOk(response.success.title);
-
-							if ('messages' in response.success) {
-								postMessageDetails('success', response.success.messages);
-							}
-
-							location.href = location.href;
-						}
-					})
-					.catch((exception) => this.#ajaxExceptionHandler(exception))
-					.finally(() => this.#unsetLoadingStatus());
-			});
-	}
-
-	#ajaxExceptionHandler(exception) {
-		let title, messages;
-
-		if (typeof exception === 'object' && 'error' in exception) {
-			title = exception.error.title;
-			messages = exception.error.messages;
-		}
-		else {
-			messages = [<?= json_encode(_('Unexpected server error.')) ?>];
-		}
-
-		addMessage(makeMessageBox('bad', messages, title)[0]);
-	}
-
-	#setLoadingStatus(loading_btn_class) {
-		this.form_element.classList.add('is-loading', 'is-loading-fadein');
-
-		this.form_element.querySelectorAll('.table-forms .tfoot-buttons button').forEach(button => {
-			button.disabled = true;
-
-			if (button.classList.contains(loading_btn_class)) {
-				button.classList.add('is-loading');
-			}
-		});
-	}
-
-	#unsetLoadingStatus() {
-		this.form_element.querySelectorAll('.table-forms .tfoot-buttons button').forEach(button => {
-			button.classList.remove('is-loading');
-			button.disabled = false;
-		});
-
-		this.form_element.classList.remove('is-loading', 'is-loading-fadein');
-	}
-};
+	});
 </script>

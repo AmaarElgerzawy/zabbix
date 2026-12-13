@@ -13,21 +13,21 @@
 **/
 
 #include "pg_manager.h"
-
+#include "zbxcommon.h"
 #include "pg_cache.h"
 #include "pg_service.h"
-
-#include "zbxtimekeeper.h"
 #include "zbx_host_constants.h"
 #include "zbxalgo.h"
 #include "zbxcacheconfig.h"
 #include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxnix.h"
+#include "zbxnum.h"
 #include "zbxself.h"
 #include "zbxstr.h"
 #include "zbxtime.h"
+#include "zbxtypes.h"
 #include "zbxlog.h"
-
 /******************************************************************************
  *                                                                            *
  * Purpose: initialize proxy group manager                                    *
@@ -172,9 +172,8 @@ static void	pgm_db_flush_group_updates(char **sql, size_t *sql_alloc, size_t *sq
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset,
 				"update proxy_group_rtdata set state=%d where proxy_groupid=" ZBX_FS_UI64 ";\n",
 				group_updates->values[i].state, group_updates->values[i].objectid);
+		zbx_db_execute_overflowed_sql(sql, sql_alloc, sql_offset);
 	}
-
-	zbx_db_execute_overflowed_sql(sql, sql_alloc, sql_offset);
 }
 
 /******************************************************************************
@@ -453,12 +452,17 @@ static void	pgm_rebalance_and_flush_updates(zbx_pg_cache_t *cache)
 
 			zbx_db_begin();
 
+			zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 			pgm_db_flush_group_updates(&sql, &sql_alloc, &sql_offset, &group_updates);
 			pgm_db_flush_proxy_updates(&sql, &sql_alloc, &sql_offset, &proxy_updates);
 			pgm_db_flush_host_proxy_updates(&sql, &sql_alloc, &sql_offset, &hosts_mod);
 			pgm_db_flush_host_proxy_deletes(&sql, &sql_alloc, &sql_offset, &hosts_del);
 
-			(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+			zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+			if (16 < sql_offset)
+				zbx_db_execute("%s", sql);
 
 			pgm_db_flush_host_proxy_inserts(&hosts_new);
 
@@ -515,18 +519,12 @@ ZBX_THREAD_ENTRY(pg_manager_thread, args)
 
 	pgm_init(&cache);
 
-	sigset_t	orig_mask;
-
-	zbx_block_thread_signals(&orig_mask);
-
 	if (FAIL == pg_service_init(&pgs, &cache, &error))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start proxy group manager service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
-
-	zbx_unblock_signals(&orig_mask);
 
 	pgm_update(&cache);
 	pgm_db_get_hosts(&cache);
@@ -566,5 +564,6 @@ ZBX_THREAD_ENTRY(pg_manager_thread, args)
 
 	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(info->process_type), info->process_num);
 
-	zbx_exit(SUCCEED == ZBX_EXIT_STATUS() ? EXIT_SUCCESS : EXIT_FAILURE);
+	while (1)
+		zbx_sleep(SEC_PER_MIN);
 }

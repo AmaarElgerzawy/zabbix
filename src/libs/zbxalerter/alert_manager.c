@@ -16,9 +16,6 @@
 #include "alerter_defs.h"
 
 #include "alerter_protocol.h"
-#include "alerter_internal.h"
-
-#include "zbxtimekeeper.h"
 #include "zbxlog.h"
 #include "zbxalgo.h"
 #include "zbxdb.h"
@@ -32,10 +29,11 @@
 #include "zbxstr.h"
 #include "zbxthreads.h"
 #include "zbxtime.h"
+#include "zbxtypes.h"
 #include "zbxxml.h"
 #include "zbxjson.h"
-#include "audit/zbxaudit.h"
 #include "zbxexpr.h"
+#include "zbxcacheconfig.h"
 #include "zbx_expression_constants.h"
 #include "zbx_rtc_constants.h"
 #include "zbxrtc.h"
@@ -108,26 +106,22 @@ typedef struct
 	zbx_uint64_t		eventid;
 	/* problem event id for recovery events */
 	zbx_uint64_t		p_eventid;
-	zbx_uint64_t		actionid;
-	zbx_uint64_t		min_alertid;
+	int			nextsend;
 
 	/* alert data */
 	char			*sendto;
 	char			*subject;
 	zbx_shared_str_t	message;
 	char			*params;
+	unsigned char		message_format;
+	int			status;
+	int			retries;
 	char			*expression;
 	char			*recovery_expression;
 
 	zbx_uint64_t		objectid;
 	int			object;
 	int			source;
-
-	int 			message_type;
-	int			nextsend;
-	int			status;
-	int			retries;
-	unsigned char		message_format;
 }
 zbx_am_alert_t;
 
@@ -418,19 +412,18 @@ static void	zbx_am_update_webhook(zbx_am_t *manager, zbx_am_mediatype_t *mediaty
  *                                                                            *
  * Purpose: updates media type object, creating one if necessary              *
  *                                                                            *
- * Parameters: manager                - [IN]                                  *
- *             ...                    - [IN] media type properties            *
- *             config_source_ip       - [IN]                                  *
- *             config_ssl_ca_location - [IN]                                  *
+ * Parameters: manager          - [IN]                                        *
+ *             ...              - [IN] media type properties                  *
+ *             config_source_ip - [IN]                                        *
  *                                                                            *
  ******************************************************************************/
-static void	am_update_mediatype(zbx_am_t *manager, zbx_uint64_t mediatypeid, unsigned char type, const char *name,
+static void	am_update_mediatype(zbx_am_t *manager, zbx_uint64_t mediatypeid, unsigned char type,
 		const char *smtp_server, const char *smtp_helo, const char *smtp_email, const char *exec_path,
 		const char *gsm_modem, const char *username, const char *passwd, unsigned short smtp_port,
 		unsigned char smtp_security, unsigned char smtp_verify_peer, unsigned char smtp_verify_host,
 		unsigned char smtp_authentication, int maxsessions, int maxattempts, const char *attempt_interval,
 		unsigned char message_format, const char *script, const char *timeout, unsigned char flags,
-		const char *config_source_ip, const char *config_ssl_ca_location)
+		const char *config_source_ip)
 {
 	zbx_am_mediatype_t	*mediatype;
 
@@ -458,7 +451,6 @@ static void	am_update_mediatype(zbx_am_t *manager, zbx_uint64_t mediatypeid, uns
 	mediatype->type = type;
 
 	zbx_free(mediatype->error);
-	ZBX_UPDATE_STR(mediatype->name, name);
 	ZBX_UPDATE_STR(mediatype->smtp_server, smtp_server);
 	ZBX_UPDATE_STR(mediatype->smtp_helo, smtp_helo);
 	ZBX_UPDATE_STR(mediatype->smtp_email, smtp_email);
@@ -486,15 +478,6 @@ static void	am_update_mediatype(zbx_am_t *manager, zbx_uint64_t mediatypeid, uns
 
 	if (MEDIA_TYPE_WEBHOOK == mediatype->type)
 		zbx_am_update_webhook(manager, mediatype, script, timeout, config_source_ip);
-	else if (MEDIA_TYPE_EMAIL == mediatype->type && SMTP_AUTHENTICATION_OAUTH == mediatype->smtp_authentication)
-	{
-		zbx_oauth_get(mediatype->mediatypeid, mediatype->name, mediatype->timeout, mediatype->maxattempts,
-				SEC_PER_MIN, config_source_ip, config_ssl_ca_location, &mediatype->passwd,
-				&mediatype->passwd_expires, &mediatype->error);
-
-		/* OAuth uses e-mail address as username */
-		mediatype->username = zbx_strdup(mediatype->username, mediatype->smtp_email);
-	}
 }
 
 /******************************************************************************
@@ -560,7 +543,6 @@ static void	am_remove_mediatype(zbx_am_t *manager, zbx_am_mediatype_t *mediatype
 {
 	zabbix_log(LOG_LEVEL_DEBUG, "%s() mediatypeid:" ZBX_FS_UI64, __func__, mediatype->mediatypeid);
 
-	zbx_free(mediatype->name);
 	zbx_free(mediatype->smtp_server);
 	zbx_free(mediatype->smtp_helo);
 	zbx_free(mediatype->smtp_email);
@@ -601,7 +583,6 @@ static int	am_release_mediatype(zbx_am_t *manager, zbx_am_mediatype_t *mediatype
 static zbx_uint64_t	am_calc_alertpoolid(int source, int object, zbx_uint64_t objectid)
 {
 	zbx_uint64_t	alertpoolid;
-	zbx_hash_t	id_hash;
 
 	if (source < 0 || source > 0xffff)
 		THIS_SHOULD_NEVER_HAPPEN;
@@ -613,9 +594,7 @@ static zbx_uint64_t	am_calc_alertpoolid(int source, int object, zbx_uint64_t obj
 	alertpoolid <<= 16;
 	alertpoolid |= object & 0xffff;
 	alertpoolid <<= 32;
-
-	id_hash = ZBX_DEFAULT_UINT64_HASH_FUNC(&objectid);
-	alertpoolid |= ((id_hash ^ (id_hash >> 32)) & 0xffffffff);
+	alertpoolid |= ZBX_DEFAULT_UINT64_HASH_FUNC(&objectid);
 
 	return alertpoolid;
 }
@@ -739,9 +718,8 @@ static int	am_release_alertpool(zbx_am_t *manager, zbx_am_alertpool_t *alertpool
  *                                                                            *
  ******************************************************************************/
 static zbx_am_alert_t	*am_create_alert(zbx_uint64_t alertid, zbx_uint64_t mediatypeid, int source, int object,
-		zbx_uint64_t objectid, zbx_uint64_t eventid, zbx_uint64_t p_eventid, int message_type,
-		const char *sendto, const char *subject, zbx_shared_str_t message, const char *params,
-		unsigned char message_format, int status, int retries, int nextsend)
+		zbx_uint64_t objectid, const char *sendto, const char *subject, zbx_shared_str_t message,
+		const char *params, unsigned char message_format, int status, int retries, int nextsend)
 {
 	zbx_am_alert_t	*alert;
 
@@ -751,10 +729,8 @@ static zbx_am_alert_t	*am_create_alert(zbx_uint64_t alertid, zbx_uint64_t mediat
 	alert->alertpoolid = am_calc_alertpoolid(source, object, objectid);
 	alert->objectid = objectid;
 	alert->message_format = message_format;
-	alert->eventid = eventid;
-	alert->p_eventid = p_eventid;
-	alert->actionid = 0;
-	alert->min_alertid = 0;
+	alert->eventid = 0;
+	alert->p_eventid = 0;
 
 	if (NULL != sendto)
 		alert->sendto = zbx_strdup(NULL, sendto);
@@ -773,7 +749,6 @@ static zbx_am_alert_t	*am_create_alert(zbx_uint64_t alertid, zbx_uint64_t mediat
 	else
 		alert->params = NULL;
 
-	alert->message_type = message_type;
 	alert->status = status;
 	alert->retries = retries;
 	alert->nextsend = nextsend;
@@ -808,8 +783,6 @@ static zbx_am_alert_t	*am_copy_db_alert(zbx_am_db_alert_t *db_alert)
 	alert->objectid = db_alert->objectid;
 	alert->eventid = db_alert->eventid;
 	alert->p_eventid = db_alert->p_eventid;
-	alert->actionid = db_alert->actionid;
-	alert->min_alertid = db_alert->min_alertid;
 	alert->objectid = db_alert->objectid;
 	alert->object = db_alert->object;
 	alert->source = db_alert->source;
@@ -825,7 +798,6 @@ static zbx_am_alert_t	*am_copy_db_alert(zbx_am_db_alert_t *db_alert)
 	alert->expression = db_alert->expression;
 	alert->recovery_expression = db_alert->recovery_expression;
 
-	alert->message_type = db_alert->message_type;
 	alert->status = db_alert->status;
 	alert->retries = db_alert->retries;
 	alert->nextsend = 0;
@@ -1010,7 +982,7 @@ static void	am_register_alerter(zbx_am_t *manager, zbx_ipc_client_t *client, zbx
 		if (manager->next_alerter_index == manager->alerters.values_num)
 		{
 			THIS_SHOULD_NEVER_HAPPEN;
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		alerter = (zbx_am_alerter_t *)manager->alerters.values[manager->next_alerter_index++];
@@ -1067,7 +1039,7 @@ static zbx_am_alerter_t	*am_get_alerter_by_client(zbx_am_t *manager, zbx_ipc_cli
 	if (NULL == alerter)
 	{
 		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	return *alerter;
@@ -1075,6 +1047,8 @@ static zbx_am_alerter_t	*am_get_alerter_by_client(zbx_am_t *manager, zbx_ipc_cli
 
 #if defined(HAVE_MYSQL)
 #	define ZBX_DATABASE_TYPE "MySQL"
+#elif defined(HAVE_ORACLE)
+#	define ZBX_DATABASE_TYPE "Oracle"
 #elif defined(HAVE_POSTGRESQL)
 #	define ZBX_DATABASE_TYPE "PostgreSQL"
 #else
@@ -1089,33 +1063,25 @@ static zbx_am_alerter_t	*am_get_alerter_by_client(zbx_am_t *manager, zbx_ipc_cli
  * Return value: full database error message is allocated.                    *
  *                                                                            *
  ******************************************************************************/
-static char	*am_create_db_alert_message(const zbx_db_config_t *db_config)
+static char	*am_create_db_alert_message(const zbx_config_dbhigh_t *config_dbhigh)
 {
 	const char	*error;
 	char		*alert_message = NULL;
 	size_t		alert_message_alloc = 0, alert_message_offset = 0;
 
 	zbx_snprintf_alloc(&alert_message, &alert_message_alloc, &alert_message_offset, "%s database \"%s\"",
-			ZBX_DATABASE_TYPE, db_config->dbname);
+			ZBX_DATABASE_TYPE, config_dbhigh->config_dbname);
 
-	if ('\0' != *db_config->dbhost)
+	if ('\0' != *config_dbhigh->config_dbhost)
 	{
 		zbx_snprintf_alloc(&alert_message, &alert_message_alloc, &alert_message_offset, " on \"%s",
-				db_config->dbhost);
+				config_dbhigh->config_dbhost);
 
-#if defined(HAVE_POSTGRESQL)
-		if (NULL != db_config->dbports)
+		if (0 != config_dbhigh->config_dbport)
 		{
-			zbx_snprintf_alloc(&alert_message, &alert_message_alloc, &alert_message_offset, " ports:%s\"",
-					db_config->dbports);
+			zbx_snprintf_alloc(&alert_message, &alert_message_alloc, &alert_message_offset, ":%d\"",
+					config_dbhigh->config_dbport);
 		}
-#else
-		if (0 != db_config->dbport)
-		{
-			zbx_snprintf_alloc(&alert_message, &alert_message_alloc, &alert_message_offset, ":%u\"",
-					db_config->dbport);
-		}
-#endif
 		else
 			zbx_chrcpy_alloc(&alert_message, &alert_message_alloc, &alert_message_offset, '\"');
 	}
@@ -1200,7 +1166,7 @@ static char	*am_substitute_mediatype_params(const char *mediatype_params, const 
  * Purpose: queues 'database down' watchdog alerts                            *
  *                                                                            *
  ******************************************************************************/
-static void	am_queue_watchdog_alerts(zbx_am_t *manager, const zbx_db_config_t *db_config)
+static void	am_queue_watchdog_alerts(zbx_am_t *manager, const zbx_config_dbhigh_t *config_dbhigh)
 {
 	zbx_am_media_t		*media;
 	zbx_hashset_iter_t	iter;
@@ -1225,7 +1191,7 @@ static void	am_queue_watchdog_alerts(zbx_am_t *manager, const zbx_db_config_t *d
 
 		mediatype->refcount++;
 
-		alert_message = am_create_db_alert_message(db_config);
+		alert_message = am_create_db_alert_message(config_dbhigh);
 
 		if (ZBX_MEDIA_MESSAGE_FORMAT_HTML == mediatype->message_format)
 		{
@@ -1238,8 +1204,8 @@ static void	am_queue_watchdog_alerts(zbx_am_t *manager, const zbx_db_config_t *d
 
 		alert_params = am_substitute_mediatype_params(media->mediatype_params, alert_subject, alert_message);
 
-		alert = am_create_alert(0, media->mediatypeid, 0, 0, 0, 0, 0, ZBX_ALERT_MESSAGE_WATCHDOG, media->sendto,
-			alert_subject, shared_str_new(alert_message), alert_params, mediatype->message_format, 0, 0, 0);
+		alert = am_create_alert(0, media->mediatypeid, 0, 0, 0, media->sendto, alert_subject,
+				shared_str_new(alert_message), alert_params, mediatype->message_format, 0, 0, 0);
 
 		alertpool = am_get_alertpool(manager, alert->mediatypeid, alert->alertpoolid);
 		alertpool->refcount++;
@@ -1315,17 +1281,11 @@ static void	am_deinit(zbx_am_t *manager)
 		zbx_am_alerter_t	*alerter = manager->alerters.values[i];
 
 		if (NULL != alerter->client)
-		{
-			zbx_ipc_client_send(alerter->client, ZBX_RTC_SHUTDOWN, NULL, 0);
 			zbx_ipc_client_close(alerter->client);
-		}
 	}
 
 	if (NULL != manager->syncer_client)
-	{
-		zbx_ipc_client_send(manager->syncer_client, ZBX_RTC_SHUTDOWN, NULL, 0);
 		zbx_ipc_client_close(manager->syncer_client);
-	}
 
 	zbx_ipc_service_close(&manager->ipc);
 
@@ -1412,15 +1372,12 @@ static void	am_external_alert_send_response(const zbx_ipc_service_t *alerter_ser
  *                                                                            *
  * Purpose: synchronizes watchdog alert recipients                            *
  *                                                                            *
- * Parameters: manager                - [IN]                                  *
- *             medias                 - [IN] new watchdog media list          *
- *             medias_num             - [IN] number of watchdog medias        *
- *             config_source_ip       - [IN]                                  *
- *             config_ssl_ca_location - [IN]                                  *
+ * Parameters: manager    - [IN]                                              *
+ *             medias     - [IN] new watchdog media list                      *
+ *             medias_num - [IN] number of watchdog medias                    *
  *                                                                            *
  ******************************************************************************/
-static void	am_sync_watchdog(zbx_am_t *manager, zbx_am_media_t **medias, int medias_num,
-		const char *config_source_ip, const char *config_ssl_ca_location)
+static void	am_sync_watchdog(zbx_am_t *manager, zbx_am_media_t **medias, int medias_num)
 {
 	zbx_hashset_t			mediaids;
 	zbx_am_media_t			*media;
@@ -1444,27 +1401,11 @@ static void	am_sync_watchdog(zbx_am_t *manager, zbx_am_media_t **medias, int med
 
 			zbx_vector_am_media_ptr_append(&media_new, media);
 		}
+
 		media->mediatypeid = medias[i]->mediatypeid;
 		ZBX_UPDATE_STR(media->sendto,  medias[i]->sendto);
 		media->mediatype_type = medias[i]->mediatype_type;
 		ZBX_UPDATE_STR(media->mediatype_params, medias[i]->mediatype_params);
-
-		zbx_am_mediatype_t	*mediatype = am_get_mediatype(manager, media->mediatypeid);
-
-		if (NULL != mediatype && SMTP_AUTHENTICATION_OAUTH == mediatype->smtp_authentication)
-		{
-			/* make sure that in case of database down we will have valid OAuth bearer */
-			zbx_free(mediatype->error);
-
-			zbx_audit_prepare(ZBX_AUDIT_ALL_CONTEXT);
-
-			zbx_oauth_get(mediatype->mediatypeid, mediatype->name, mediatype->timeout,
-					mediatype->maxattempts, ZBX_WATCHDOG_EXPIRE_PERIOD, config_source_ip,
-					config_ssl_ca_location, &mediatype->passwd, &mediatype->passwd_expires,
-					&mediatype->error);
-
-			zbx_audit_flush(ZBX_AUDIT_ALL_CONTEXT);
-		}
 
 		zbx_hashset_insert(&mediaids, &media->mediaid, sizeof(media->mediaid));
 	}
@@ -1671,25 +1612,18 @@ static int	am_process_alert(zbx_am_t *manager, zbx_am_alerter_t *alerter, zbx_am
 	{
 		case MEDIA_TYPE_EMAIL:
 			command = ZBX_IPC_ALERTER_EMAIL;
-			if (0 != alert->p_eventid)
-				p_eventid = alert->p_eventid;
-			else if (alert->alertid != alert->min_alertid)
-				p_eventid = alert->eventid;
-			else
-				p_eventid = 0;
+			p_eventid = (0 == alert->p_eventid ? alert->eventid : alert->p_eventid);
 
 			if (ZBX_MEDIA_MESSAGE_FORMAT_DEFAULT == (message_format = alert->message_format))
 				message_format = mediatype->message_format;
 
 			data_len = zbx_alerter_serialize_email(&data, alert->alertid, alert->mediatypeid,
-					mediatype->name, mediatype->maxattempts, alert->eventid, p_eventid,
-					alert->actionid, alert->source, alert->object, alert->objectid,
-					alert->message_type, alert->sendto, alert->subject, alert->message,
-					mediatype->smtp_server, mediatype->smtp_port, mediatype->smtp_helo,
-					mediatype->smtp_email, mediatype->smtp_security, mediatype->smtp_verify_peer,
-					mediatype->smtp_verify_host, mediatype->smtp_authentication,
-					mediatype->username, mediatype->passwd, message_format, alert->expression,
-					alert->recovery_expression);
+					p_eventid, alert->source, alert->object, alert->objectid, alert->sendto,
+					alert->subject, alert->message, mediatype->smtp_server, mediatype->smtp_port,
+					mediatype->smtp_helo, mediatype->smtp_email, mediatype->smtp_security,
+					mediatype->smtp_verify_peer, mediatype->smtp_verify_host,
+					mediatype->smtp_authentication, mediatype->username, mediatype->passwd,
+					message_format, alert->expression, alert->recovery_expression);
 			break;
 		case MEDIA_TYPE_SMS:
 			command = ZBX_IPC_ALERTER_SMS;
@@ -1722,10 +1656,6 @@ static int	am_process_alert(zbx_am_t *manager, zbx_am_alerter_t *alerter, zbx_am
 
 			data_len = zbx_alerter_serialize_webhook(&data, mediatype->script_bin, mediatype->script_bin_sz,
 					mediatype->timeout, alert->params, debug);
-			break;
-		case MEDIA_TYPE_PUSH:
-			command = ZBX_IPC_ALERTER_PUSH;
-			data_len = zbx_alerter_serialize_push(&data, alert->alertid, alert->params);
 			break;
 		default:
 			error = "unsupported media type";
@@ -1875,8 +1805,7 @@ static int	am_check_queue(zbx_am_t *manager, int now)
  * Purpose: updates cached media types                                        *
  *                                                                            *
  ******************************************************************************/
-static void	am_update_mediatypes(zbx_am_t *manager, zbx_ipc_message_t *message, const char *config_source_ip,
-		const char *config_ssl_ca_location)
+static void	am_update_mediatypes(zbx_am_t *manager, zbx_ipc_message_t *message, const char *config_source_ip)
 {
 	zbx_am_db_mediatype_t	**mediatypes;
 	int			mediatypes_num;
@@ -1887,24 +1816,20 @@ static void	am_update_mediatypes(zbx_am_t *manager, zbx_ipc_message_t *message, 
 
 	zabbix_log(LOG_LEVEL_DEBUG, "update %d media types", mediatypes_num);
 
-	zbx_audit_prepare(ZBX_AUDIT_ALL_CONTEXT);
-
 	for (int i = 0; i < mediatypes_num; i++)
 	{
 		zbx_am_db_mediatype_t	*mt = mediatypes[i];
 
-		am_update_mediatype(manager, mt->mediatypeid, mt->type, mt->name, mt->smtp_server, mt->smtp_helo,
-				mt->smtp_email, mt->exec_path, mt->gsm_modem, mt->username, mt->passwd, mt->smtp_port,
-				mt->smtp_security, mt->smtp_verify_peer, mt->smtp_verify_host, mt->smtp_authentication,
-				mt->maxsessions, mt->maxattempts, mt->attempt_interval, mt->message_format, mt->script,
-				mt->timeout, ZBX_AM_MEDIATYPE_FLAG_NONE, config_source_ip, config_ssl_ca_location);
+		am_update_mediatype(manager, mt->mediatypeid, mt->type, mt->smtp_server, mt->smtp_helo, mt->smtp_email,
+				mt->exec_path, mt->gsm_modem, mt->username, mt->passwd, mt->smtp_port, mt->smtp_security,
+				mt->smtp_verify_peer, mt->smtp_verify_host, mt->smtp_authentication, mt->maxsessions,
+				mt->maxattempts, mt->attempt_interval, mt->message_format, mt->script, mt->timeout,
+				ZBX_AM_MEDIATYPE_FLAG_NONE, config_source_ip);
 
 		zbx_am_db_mediatype_clear(mt);
 		zbx_free(mt);
 	}
 	zbx_free(mediatypes);
-
-	zbx_audit_flush(ZBX_AUDIT_ALL_CONTEXT);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1977,22 +1902,13 @@ static void	am_queue_alerts(zbx_am_t *manager, zbx_ipc_message_t *message, int n
  * Purpose: updates 'database down' watchdog alert recipients                 *
  *                                                                            *
  ******************************************************************************/
-static void	am_update_watchdog(zbx_am_t *manager, zbx_ipc_message_t *message, const char *config_source_ip,
-		const char *config_ssl_ca_location)
+static void	am_update_watchdog(zbx_am_t *manager, zbx_ipc_message_t *message)
 {
 	zbx_am_media_t	**medias;
 	int		medias_num;
 
 	zbx_alerter_deserialize_medias(message->data, &medias, &medias_num);
-
-	if (0 == medias_num)
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "watchdog is not expected to receive 0 medias");
-		THIS_SHOULD_NEVER_HAPPEN;
-		return;
-	}
-
-	am_sync_watchdog(manager, medias, medias_num, config_source_ip, config_ssl_ca_location);
+	am_sync_watchdog(manager, medias, medias_num);
 
 	for (int i = 0; i < medias_num; i++)
 		zbx_am_media_free(medias[i]);
@@ -2089,36 +2005,32 @@ out:
  *                                                                                *
  **********************************************************************************/
 static void	am_process_external_alert_request(zbx_am_t *manager, zbx_uint64_t id, const unsigned char *data,
-		const char *config_source_ip, const char *config_ssl_ca_location)
+		const char *config_source_ip)
 {
 	zbx_uint64_t	mediatypeid;
 	char		*sendto, *subject, *message, *params, *smtp_server, *smtp_helo, *smtp_email, *exec_path,
-			*gsm_modem, *username, *passwd, *attempt_interval, *script, *timeout, *name;
+			*gsm_modem, *username, *passwd, *attempt_interval, *script, *timeout;
 	unsigned short	smtp_port;
-	int		maxsessions, maxattempts, message_type;
+	int		maxsessions, maxattempts;
 	unsigned char	type, smtp_security, smtp_verify_peer, smtp_verify_host, smtp_authentication, message_format;
 
 	zbx_am_alert_t		*alert;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	zbx_alerter_deserialize_alert_send(data, &mediatypeid, &type, &name, &smtp_server, &smtp_helo, &smtp_email,
-			&exec_path, &gsm_modem, &username, &passwd, &smtp_port, &smtp_security, &smtp_verify_peer,
+	zbx_alerter_deserialize_alert_send(data, &mediatypeid, &type, &smtp_server, &smtp_helo, &smtp_email, &exec_path,
+			&gsm_modem, &username, &passwd, &smtp_port, &smtp_security, &smtp_verify_peer,
 			&smtp_verify_host, &smtp_authentication, &maxsessions, &maxattempts, &attempt_interval,
-			&message_format, &script, &timeout, &message_type, &sendto, &subject, &message, &params);
-
-	zbx_audit_prepare(ZBX_AUDIT_ALL_CONTEXT);
+			&message_format, &script, &timeout, &sendto, &subject, &message, &params);
 
 	/* update with initial 'remove' flag so the mediatype is removed if it's not used by other alerts */
-	am_update_mediatype(manager, mediatypeid, type, name, smtp_server, smtp_helo, smtp_email, exec_path, gsm_modem,
+	am_update_mediatype(manager, mediatypeid, type, smtp_server, smtp_helo, smtp_email, exec_path, gsm_modem,
 			username, passwd, smtp_port, smtp_security, smtp_verify_peer, smtp_verify_host,
 			smtp_authentication, maxsessions, maxattempts, attempt_interval, message_format, script, timeout,
-			ZBX_AM_MEDIATYPE_FLAG_REMOVE, config_source_ip, config_ssl_ca_location);
+			ZBX_AM_MEDIATYPE_FLAG_REMOVE, config_source_ip);
 
-	zbx_audit_flush(ZBX_AUDIT_ALL_CONTEXT);
-
-	alert = am_create_alert(id, mediatypeid, ALERT_SOURCE_EXTERNAL, 0, id, 0, 0, message_type, sendto, subject,
-			shared_str_new(message), params, message_format, 0, 0, 0);
+	alert = am_create_alert(id, mediatypeid, ALERT_SOURCE_EXTERNAL, 0, id, sendto, subject, shared_str_new(message),
+			params, message_format, 0, 0, 0);
 
 	if (FAIL == am_queue_alert(manager, alert, 0))
 	{
@@ -2126,7 +2038,6 @@ static void	am_process_external_alert_request(zbx_am_t *manager, zbx_uint64_t id
 		am_alert_free(alert);
 	}
 
-	zbx_free(name);
 	zbx_free(params);
 	zbx_free(smtp_server);
 	zbx_free(smtp_helo);
@@ -2220,14 +2131,13 @@ static void	am_prepare_dispatch_message(zbx_am_dispatch_t *dispatch, zbx_db_medi
  *                                                                                  *
  ************************************************************************************/
 static void	am_process_send_dispatch(zbx_am_t *manager, zbx_ipc_client_t *client, const unsigned char *data,
-		const char *config_source_ip, const char *config_ssl_ca_location)
+		const char *config_source_ip)
 {
 	zbx_vector_str_t	recipients;
 	zbx_db_mediatype	mt;
 	zbx_shared_str_t	message;
 	unsigned char		message_format;
-	zbx_uint64_t		id, reportid;
-	int			message_type;
+	zbx_uint64_t		id;
 	zbx_am_dispatch_t	*dispatch;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() clientid:" ZBX_FS_UI64, __func__, zbx_ipc_client_id(client));
@@ -2244,27 +2154,22 @@ static void	am_process_send_dispatch(zbx_am_t *manager, zbx_ipc_client_t *client
 
 	zbx_vector_str_create(&recipients);
 
-	zbx_alerter_deserialize_send_dispatch(data, &mt, &recipients, &reportid, &message_type);
-
-	zbx_audit_prepare(ZBX_AUDIT_ALL_CONTEXT);
+	zbx_alerter_deserialize_send_dispatch(data, &mt, &recipients);
 
 	/* update with initial 'remove' flag so the mediatype is removed */
 	/* if it's not used by other test alerts/dispatches              */
-	am_update_mediatype(manager, mt.mediatypeid, mt.type, mt.name, mt.smtp_server, mt.smtp_helo, mt.smtp_email,
-			mt.exec_path, mt.gsm_modem, mt.username, mt.passwd, mt.smtp_port, mt.smtp_security,
-			mt.smtp_verify_peer, mt.smtp_verify_host, mt.smtp_authentication, mt.maxsessions,
-			mt.maxattempts, mt.attempt_interval, mt.message_format, mt.script, mt.timeout,
-			ZBX_AM_MEDIATYPE_FLAG_REMOVE, config_source_ip, config_ssl_ca_location);
-
-	zbx_audit_flush(ZBX_AUDIT_ALL_CONTEXT);
+	am_update_mediatype(manager, mt.mediatypeid, mt.type, mt.smtp_server, mt.smtp_helo, mt.smtp_email, mt.exec_path,
+			mt.gsm_modem, mt.username, mt.passwd, mt.smtp_port, mt.smtp_security, mt.smtp_verify_peer,
+			mt.smtp_verify_host, mt.smtp_authentication, mt.maxsessions, mt.maxattempts,
+			mt.attempt_interval, mt.message_format, mt.script, mt.timeout, ZBX_AM_MEDIATYPE_FLAG_REMOVE,
+			config_source_ip);
 
 	am_prepare_dispatch_message(dispatch, &mt, &message, &message_format);
 
 	for (int i = 0; i < recipients.values_num; i++)
 	{
-		zbx_am_alert_t	*alert = am_create_alert(id, mt.mediatypeid, ALERT_SOURCE_EXTERNAL, 0, id, reportid,
-				reportid, message_type, recipients.values[i], dispatch->subject, message, NULL,
-				message_format, 0, 0, 0);
+		zbx_am_alert_t	*alert = am_create_alert(id, mt.mediatypeid, ALERT_SOURCE_EXTERNAL, 0, id,
+				recipients.values[i], dispatch->subject, message, NULL, message_format, 0, 0, 0);
 
 		if (FAIL == am_queue_alert(manager, alert, 0))
 		{
@@ -2497,7 +2402,11 @@ static int	am_check_dbstatus(void)
 	int		ret = ZBX_DB_OK;
 	zbx_db_result_t	res;
 
-	res = zbx_db_select("select null");
+#ifdef HAVE_ORACLE
+	res = zbx_db_select_once("select null from dual");
+#else
+	res = zbx_db_select_once("select null");
+#endif
 
 	if ((zbx_db_result_t)ZBX_DB_DOWN == res || NULL == res)
 	{
@@ -2512,7 +2421,8 @@ static int	am_check_dbstatus(void)
 
 ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 {
-#define ZBX_AM_MEDIATYPE_CLEANUP_PERIOD	SEC_PER_HOUR
+#define ZBX_DB_PING_FREQUENCY			SEC_PER_MIN
+#define ZBX_AM_MEDIATYPE_CLEANUP_FREQUENCY	SEC_PER_HOUR
 	zbx_thread_alert_manager_args	*alert_manager_args_in = (zbx_thread_alert_manager_args *)
 							(((zbx_thread_args_t *)args)->args);
 	zbx_am_t			manager;
@@ -2535,7 +2445,7 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize alert manager: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	manager.dbstatus = zbx_db_connect(ZBX_DB_CONNECT_ONCE);
@@ -2559,7 +2469,7 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 		time_now = zbx_time();
 		now = (int)time_now;
 
-		if ((time_ping + ZBX_DB_PING_PERIOD) < now)
+		if ((time_ping + ZBX_DB_PING_FREQUENCY) < now)
 		{
 			manager.dbstatus = am_check_dbstatus();
 			time_ping = now;
@@ -2569,9 +2479,9 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 			if (0 == time_watchdog)
 				zabbix_log(LOG_LEVEL_ERR, "database connection lost");
 
-			if (time_watchdog + ZBX_WATCHDOG_ALERT_PERIOD <= now)
+			if (time_watchdog + ZBX_WATCHDOG_ALERT_FREQUENCY <= now)
 			{
-				am_queue_watchdog_alerts(&manager, alert_manager_args_in->db_config);
+				am_queue_watchdog_alerts(&manager, alert_manager_args_in->config_dbhigh);
 				time_watchdog = now;
 			}
 		}
@@ -2613,7 +2523,7 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 				zbx_queue_ptr_push(&manager.free_alerters, alerter);
 		}
 
-		if (time_mediatype + ZBX_AM_MEDIATYPE_CLEANUP_PERIOD < now)
+		if (time_mediatype + ZBX_AM_MEDIATYPE_CLEANUP_FREQUENCY < now)
 		{
 			am_remove_unused_mediatypes(&manager);
 			time_mediatype = now;
@@ -2655,20 +2565,17 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 					break;
 				case ZBX_IPC_ALERTER_SEND_ALERT:
 					am_process_external_alert_request(&manager, zbx_ipc_client_id(client),
-							message->data, alert_manager_args_in->config_source_ip,
-							alert_manager_args_in->config_ssl_ca_location);
+							message->data, alert_manager_args_in->config_source_ip);
 					break;
 				case ZBX_IPC_ALERTER_MEDIATYPES:
 					am_update_mediatypes(&manager, message,
-							alert_manager_args_in->config_source_ip,
-							alert_manager_args_in->config_ssl_ca_location);
+							alert_manager_args_in->config_source_ip);
 					break;
 				case ZBX_IPC_ALERTER_ALERTS:
 					am_queue_alerts(&manager, message, now);
 					break;
 				case ZBX_IPC_ALERTER_WATCHDOG:
-					am_update_watchdog(&manager, message, alert_manager_args_in->config_source_ip,
-							alert_manager_args_in->config_ssl_ca_location);
+					am_update_watchdog(&manager, message);
 					break;
 				case ZBX_IPC_ALERTER_RESULTS:
 					am_flush_results(&manager, client);
@@ -2690,8 +2597,7 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 					break;
 				case ZBX_IPC_ALERTER_SEND_DISPATCH:
 					am_process_send_dispatch(&manager, client, message->data,
-							alert_manager_args_in->config_source_ip,
-							alert_manager_args_in->config_ssl_ca_location);
+							alert_manager_args_in->config_source_ip);
 					break;
 				case ZBX_IPC_ALERTER_END_DISPATCH:
 					am_process_end_dispatch(client);
@@ -2718,5 +2624,6 @@ ZBX_THREAD_ENTRY(zbx_alert_manager_thread, args)
 
 	while (1)
 		zbx_sleep(SEC_PER_MIN);
-#undef ZBX_AM_MEDIATYPE_CLEANUP_PERIOD
+#undef ZBX_DB_PING_FREQUENCY
+#undef ZBX_AM_MEDIATYPE_CLEANUP_FREQUENCY
 }

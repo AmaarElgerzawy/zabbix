@@ -16,6 +16,8 @@
 
 #ifdef HAVE_OPENIPMI
 
+#include "zbxexpression.h"
+
 #include "zbxipcservice.h"
 #include "ipmi_protocol.h"
 #include "checks_ipmi.h"
@@ -43,12 +45,11 @@
  ******************************************************************************/
 int	zbx_ipmi_port_expand_macros(zbx_uint64_t hostid, const char *port_orig, unsigned short *port, char **error)
 {
-	char			*tmp = zbx_strdup(NULL, port_orig);
-	int			ret = SUCCEED;
-	zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros_masked();
+	char	*tmp = zbx_strdup(NULL, port_orig);
+	int	ret = SUCCEED;
 
-	zbx_dc_expand_user_and_func_macros(um_handle, &tmp, &hostid, 1, NULL);
-	zbx_dc_close_user_macros(um_handle);
+	zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &hostid, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+			&tmp, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 	if (FAIL == zbx_is_ushort(tmp, port) || 0 == *port)
 	{
@@ -93,7 +94,7 @@ int	zbx_ipmi_execute_command(const zbx_dc_host_t *host, const char *command, cha
 	if (FAIL == zbx_ipc_socket_open(&ipmi_socket, ZBX_IPC_SERVICE_IPMI, SEC_PER_MIN, &errmsg))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot connect to IPMI service: %s", errmsg);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_ipc_message_init(&message);
@@ -177,7 +178,7 @@ int	zbx_ipmi_test_item(const zbx_dc_item_t *item, char **info)
 	if (FAIL == zbx_ipc_socket_open(&ipmi_socket, ZBX_IPC_SERVICE_IPMI, SEC_PER_MIN, &errmsg))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot connect to IPMI service: %s", errmsg);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	data_len = zbx_ipmi_serialize_request(&data, item->host.hostid, item->host.hostid, item->interface.addr,

@@ -210,8 +210,7 @@ class testDashboardCopyWidgets extends CWebTest {
 			$dashboard->pasteWidget();
 		}
 
-		/*
-		 * On the dashboard the widget has a unique name, except when copied/pasted within the same dashboard.
+		/* On the dashboard the widget has a unique name, except when copied/pasted within the same dashboard.
 		 * $new_dashboard contains widget with name 'Test copy Map navigation tree' so name index should be 2 for this case.
 		 */
 		if ($new_page || $new_dashboard) {
@@ -221,10 +220,15 @@ class testDashboardCopyWidgets extends CWebTest {
 			$name_index = '[2]';
 		}
 
+		/* At the moment this is the only option how to wait for the loading spinner to disappear after pasting the widget,
+		 * since the widget header and the content block without the loading appear first,
+		 * and only after that the loading appears.
+		 * Sleep is not removed because ZBX-26280 is not fixed for 7.0.
+		 */
 		$copied_widget = $dashboard->query('xpath:(.//div[contains(@class, "dashboard-grid-widget-header") or'.
 				' contains(@class, "dashboard-grid-iterator-header")]/h4[text()='.
-				CXPathHelper::escapeQuotes($widget_name).'])'.$name_index.'/../../..')
-				->waitUntilPresent()->asWidget()->one();
+				CXPathHelper::escapeQuotes($widget_name).'])'.$name_index.'/../../..')->waitUntilPresent()->asWidget()->one();
+		sleep(1);
 		$copied_widget->waitUntilReady();
 
 		// For Other dashboard and Map from Navigation tree case - add map source, because it is not being copied by design.
@@ -239,8 +243,7 @@ class testDashboardCopyWidgets extends CWebTest {
 
 		// The widget can briefly re-render with an empty header after copy; wait for the name before asserting.
 		$copied_widget->query('xpath:.//div[contains(@class, "dashboard-grid-widget-header") or'.
-				' contains(@class, "dashboard-grid-iterator-header")]/h4'
-		)->waitUntilTextPresent($widget_name);
+				' contains(@class, "dashboard-grid-iterator-header")]/h4')->waitUntilTextPresent($widget_name);
 		$this->assertEquals($widget_name, $copied_widget->getHeaderText());
 		$copied_fields = $copied_widget->edit()->getFields()->filter(CElementFilter::VISIBLE);
 
@@ -335,18 +338,6 @@ class testDashboardCopyWidgets extends CWebTest {
 			],
 			[
 				[
-					'name' => 'Host card widget',
-					'copy to' => 'same page'
-				]
-			],
-			[
-				[
-					'name' => 'Item card widget',
-					'copy to' => 'same page'
-				]
-			],
-			[
-				[
 					'name' => 'Web monitoring widget',
 					'copy to' => 'same page'
 				]
@@ -425,18 +416,6 @@ class testDashboardCopyWidgets extends CWebTest {
 			],
 			[
 				[
-					'name' => 'Host card widget',
-					'copy to' => 'another page'
-				]
-			],
-			[
-				[
-					'name' => 'Item card widget',
-					'copy to' => 'another page'
-				]
-			],
-			[
-				[
 					'name' => 'Web monitoring widget',
 					'copy to' => 'another page'
 				]
@@ -474,19 +453,7 @@ class testDashboardCopyWidgets extends CWebTest {
 			[
 				[
 					'name' => 'Honeycomb widget',
-					'copy to' => 'another dashboard'
-				]
-			],
-			[
-				[
-					'name' => 'Host card widget',
-					'copy to' => 'another dashboard'
-				]
-			],
-			[
-				[
-					'name' => 'Item card widget',
-					'copy to' => 'another dashboard'
+					'copy to' => 'another page'
 				]
 			],
 			[
@@ -546,18 +513,6 @@ class testDashboardCopyWidgets extends CWebTest {
 			[
 				[
 					'name' => 'Honeycomb widget',
-					'copy to' => 'another template'
-				]
-			],
-			[
-				[
-					'name' => 'Host card widget',
-					'copy to' => 'another template'
-				]
-			],
-			[
-				[
-					'name' => 'Item card widget',
 					'copy to' => 'another template'
 				]
 			]

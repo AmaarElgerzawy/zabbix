@@ -4,12 +4,9 @@ $theme-name: 'dark';
 $red: #e45959;
 $lighter-red: #433131;
 
-$error: #ff5555;
-$error-focus: #ff9b9b;
-
 $dark-yellow: #e99003;
 $yellow: #a78820;
-$lighter-yellow: #252525;
+$lighter-yellow: #2f280a;
 
 $green: #59db8f;
 $lighter-green: #32453a;
@@ -19,10 +16,6 @@ $blue: #429ae3;
 $disabled-bg-color: #2b2b2b;
 $disabled-item-color: #808080;
 $disabled-item-bg-color: #383838;
-
-$progress-complete-color: #69818d;
-$progress-current-color: #4f4f4f;
-$progress-default-color: #3d3d3d;
 
 // Layout
 $header-bg-color: #2b2b2b;
@@ -76,14 +69,9 @@ $ui-tab-bg-selected-color: #69808d;
 // Forms
 $form-font-color: #e1e3ed;
 $form-bg-color: #383838;
-$form-dark-bg-color: #383838;
-$form-darker-bg-color: #202020;
 $form-border-color: #4f4f4f;
 $form-focus-border-color: #768d99;
 $form-fields-group-border-color: #383838;
-$form-field-hint-color: #737373;
-$form-radio-selected-color: #69818d;
-$form-description-border-color: #69818d;
 
 $form-disabled-font-color: #525252;
 $form-disabled-bg-color: #2b2b2b;
@@ -95,8 +83,6 @@ $scrollbar-track-color: #1f1f1f;
 $scrollbar-thumb-color: #383838;
 
 $input-disabled-placeholder-color: #404040;
-
-$form-radio-list-checked-color: $action-hover-color;
 
 // Search form
 $form-search-bg-color: #191919;
@@ -177,10 +163,6 @@ $status-disabled-border-color: rgba(#f2f2f2, .2);
 
 $status-grey-border-color: #3d3d3d;
 
-$btn-plus-more: #f2f2f2;
-$btn-plus-more-bg-color: #383838;
-$btn-plus-more-border-color: #4f4f4f;
-
 // Multiselect
 $multiselect-selected-bg-color: #696969;
 
@@ -201,15 +183,8 @@ $compact-view-tag-bg-color: $ui-bg-selected-color;
 $toc-title-color: #f2f2f2;
 $toc-title-bg-color: #4f4f4f;
 
-// Datatable.
-$datatable-overlay-color: rgba(#383838, .4);
-$datatable-resizer-border-color: #69808d;
-
-// Trace.
-$trace-datatable-duration-bar-bg-color: $ui-bg-selected-color;
-
 // Important! @import string should come after variables
-@import 'screen';
+@import 'screen.scss';
 
 .sidebar {
 	&.is-compact:not(.is-opened) {
@@ -291,84 +266,6 @@ $trace-datatable-duration-bar-bg-color: $ui-bg-selected-color;
 	&.sticky-footer {
 		tfoot tr:first-of-type td {
 			border-color: lighten($table-border-color, 3%);
-		}
-	}
-}
-
-// Datatables.
-.datatable {
-	&.has-highlighted-rows .datatable-body .row {
-		&.row-selected .cell.cell-data {
-			&.na-bg,
-			&.info-bg,
-			&.warning-bg,
-			&.average-bg,
-			&.high-bg,
-			&.disaster-bg {
-				a.link-action {
-					color: $font-color;
-
-					&:hover {
-						color: $link-color;
-					}
-				}
-			}
-		}
-
-		&:not(.row-disabled):not(.row-selected) {
-			.cell.cell-data {
-				color: #000000;
-
-				a {
-					color: #000000;
-				}
-
-				&.na-bg,
-				&.info-bg,
-				&.warning-bg,
-				&.average-bg,
-				&.high-bg,
-				&.disaster-bg {
-					color: #000000;
-
-					a.link-action {
-						color: #000000;
-					}
-				}
-			}
-
-			&:hover .cell.cell-data {
-				a {
-					color: $font-color;
-
-					&:hover {
-						color: $link-color;
-					}
-				}
-
-				.timeline-date a {
-					color: $link-color;
-				}
-
-				&.na-bg,
-				&.info-bg,
-				&.warning-bg,
-				&.average-bg,
-				&.high-bg,
-				&.disaster-bg {
-					&:not(.cell-bg) {
-						color: $font-color;
-					}
-
-					a.link-action {
-						color: $font-color;
-
-						&:hover {
-							color: $link-color;
-						}
-					}
-				}
-			}
 		}
 	}
 }

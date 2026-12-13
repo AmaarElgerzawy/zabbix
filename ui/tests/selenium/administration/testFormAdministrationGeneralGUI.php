@@ -17,14 +17,14 @@
 require_once __DIR__.'/../common/testFormAdministrationGeneral.php';
 
 /**
- * @backup settings
+ * @backup config
  *
  * @dataSource GlobalMacros
  */
 class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 
 	public $config_link = 'zabbix.php?action=gui.edit';
-	public $form_selector = 'id:gui-form';
+	public $form_selector = 'xpath://form[contains(@action, "gui.update")]';
 
 	public $default_values = [
 		'Default language' => 'English (en_US)',
@@ -307,14 +307,14 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 			[
 				[
 					'fields' => [
-						'Max history display period' => '1w',
-						'Time filter default period' => '521w',
-						'Max period for time selector' => '521w'
+						'Max history display period' => '7d',
+						'Time filter default period' => '3650d',
+						'Max period for time selector' => '3650d'
 					],
 					'db' => [
-						'history_period' => '1w',
-						'period_default' => '521w',
-						'max_period' => '521w'
+						'history_period' => '7d',
+						'period_default' => '3650d',
+						'max_period' => '3650d'
 					]
 				]
 			],
@@ -369,14 +369,14 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0',
 						'Max period for time selector' => '0'
 					],
-					'inline_errors' => [
-						'Limit for search and filter results' => 'Value must be greater than or equal to 1.',
-						'Max number of columns and rows in overview tables' => 'Value must be greater than or equal to 5.',
-						'Max count of elements to show inside table cell' => 'Value must be greater than or equal to 1.',
-						'Working time' => 'Invalid time period.',
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "search_limit": value must be no less than "1".',
+						'Incorrect value for field "max_overview_table_size": value must be no less than "5".',
+						'Incorrect value for field "max_in_table": value must be no less than "1".',
+						'Incorrect value for field "work_period": a time period is expected.',
+						'Incorrect value for field "history_period": value must be one of 86400-604800.',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -389,10 +389,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0s',
 						'Max period for time selector' => '0s'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800.',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -409,14 +409,14 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '',
 						'Max period for time selector' => ''
 					],
-					'inline_errors' => [
-						'Limit for search and filter results' => 'Value must be greater than or equal to 1.',
-						'Max number of columns and rows in overview tables' => 'Value must be greater than or equal to 5.',
-						'Max count of elements to show inside table cell' => 'Value must be greater than or equal to 1.',
-						'Working time' => 'This field cannot be empty.',
-						'Max history display period' => 'This field cannot be empty.',
-						'Time filter default period' => 'This field cannot be empty.',
-						'Max period for time selector' => 'This field cannot be empty.'
+					'details' => [
+						'Incorrect value for field "search_limit": value must be no less than "1".',
+						'Incorrect value for field "max_overview_table_size": value must be no less than "5".',
+						'Incorrect value for field "max_in_table": value must be no less than "1".',
+						'Incorrect value for field "work_period": a time period is expected.',
+						'Incorrect value for field "history_period": a time unit is expected.',
+						'Incorrect value for field "period_default": a time unit is expected.',
+						'Incorrect value for field "max_period": a time unit is expected.'
 					]
 				]
 			],
@@ -433,14 +433,14 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => 'text',
 						'Max period for time selector' => 'text'
 					],
-					'inline_errors' => [
-						'Limit for search and filter results' => 'Value must be greater than or equal to 1.',
-						'Max number of columns and rows in overview tables' => 'Value must be greater than or equal to 5.',
-						'Max count of elements to show inside table cell' => 'Value must be greater than or equal to 1.',
-						'Working time' => 'Invalid time period.',
-						'Max history display period' => 'A time unit is expected.',
-						'Time filter default period' => 'A time unit is expected.',
-						'Max period for time selector' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "search_limit": value must be no less than "1".',
+						'Incorrect value for field "max_overview_table_size": value must be no less than "5".',
+						'Incorrect value for field "max_in_table": value must be no less than "1".',
+						'Incorrect value for field "work_period": a time period is expected.',
+						'Incorrect value for field "history_period": a time unit is expected.',
+						'Incorrect value for field "period_default": a time unit is expected.',
+						'Incorrect value for field "max_period": a time unit is expected.'
 					]
 				]
 			],
@@ -457,14 +457,14 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '!@#$%^&*()_+',
 						'Max period for time selector' => '!@#$%^&*()_+'
 					],
-					'inline_errors' => [
-						'Limit for search and filter results' => 'Value must be greater than or equal to 1.',
-						'Max number of columns and rows in overview tables' => 'Value must be greater than or equal to 5.',
-						'Max count of elements to show inside table cell' => 'Value must be greater than or equal to 1.',
-						'Working time' => 'Invalid time period.',
-						'Max history display period' => 'A time unit is expected.',
-						'Time filter default period' => 'A time unit is expected.',
-						'Max period for time selector' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "search_limit": value must be no less than "1".',
+						'Incorrect value for field "max_overview_table_size": value must be no less than "5".',
+						'Incorrect value for field "max_in_table": value must be no less than "1".',
+						'Incorrect value for field "work_period": a time period is expected.',
+						'Incorrect value for field "history_period": a time unit is expected.',
+						'Incorrect value for field "period_default": a time unit is expected.',
+						'Incorrect value for field "max_period": a time unit is expected.'
 					]
 				]
 			],
@@ -478,11 +478,11 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '59s',
 						'Max period for time selector' => '31535999s'
 					],
-					'inline_errors' => [
-						'Max number of columns and rows in overview tables' => 'Value must be greater than or equal to 5.',
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "max_overview_table_size": value must be no less than "5".',
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -495,10 +495,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '59',
 						'Max period for time selector' => '31535999'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -511,10 +511,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0m',
 						'Max period for time selector' => '525599m'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -527,10 +527,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0h',
 						'Max period for time selector' => '8759h'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -543,10 +543,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0w',
 						'Max period for time selector' => '52w'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -559,10 +559,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0M',
 						'Max period for time selector' => '12M'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'A time unit is expected.',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": a time unit is expected.',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -574,9 +574,9 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '0y',
 						'Max period for time selector' => '0y'
 					],
-					'inline_errors' => [
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -589,10 +589,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '315360001',
 						'Max period for time selector' => '315360001'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -605,10 +605,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '315360001s',
 						'Max period for time selector' => '315360001s'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -621,10 +621,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '5256001m',
 						'Max period for time selector' => '5256001m'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -637,10 +637,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '87601h',
 						'Max period for time selector' => '87601h'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -653,10 +653,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '3651d',
 						'Max period for time selector' => '3651d'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -669,10 +669,10 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '522w',
 						'Max period for time selector' => '522w'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -684,9 +684,9 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '122M',
 						'Max period for time selector' => '122M'
 					],
-					'inline_errors' => [
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -698,9 +698,9 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '11y',
 						'Max period for time selector' => '11y'
 					],
-					'inline_errors' => [
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
@@ -713,15 +713,14 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '99999999999999999999999999999999',
 						'Max period for time selector' => '99999999999999999999999999999999'
 					],
-					'inline_errors' => [
-						'Max history display period' => 'Value must be between 86400s (1d) and 604800s (7d).',
-						'Time filter default period' => 'Value must be between 60s (1m) and 315360000s (10y).',
-						'Max period for time selector' => 'Value must be between 31536000s (1y) and 315360000s (10y).'
+					'details' => [
+						'Incorrect value for field "history_period": value must be one of 86400-604800',
+						'Incorrect value for field "period_default": value must be one of 60-315360000.',
+						'Incorrect value for field "max_period": value must be one of 31536000-315360000.'
 					]
 				]
 			],
 			// #36 Default period value larger than Max period.
-			// TODO: Move this check to inline validation once DEV-4632 is fixed.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -741,9 +740,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-7 09:00-24:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #38.
@@ -753,9 +750,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '0-7,09:00-24:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #39.
@@ -765,9 +760,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-5,09:00-18:00,6-7,10:00-16:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #40.
@@ -777,9 +770,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-8,09:00-24:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #41.
@@ -789,9 +780,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-7,09:00-25:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #42.
@@ -801,9 +790,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-7,24:00-00:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #43.
@@ -813,9 +800,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-7,14:00-13:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #44.
@@ -825,9 +810,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-7,25:00-26:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #45.
@@ -837,9 +820,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-7,13:60-14:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #46.
@@ -849,9 +830,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '1-0'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #47.
@@ -861,9 +840,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '09:00-24:00'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #48.
@@ -873,9 +850,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 					'fields' => [
 						'Working time' => '{WORKING_HOURS}'
 					],
-					'inline_errors' => [
-						'Working time' => 'Invalid time period.'
-					]
+					'details' => 'Incorrect value for field "work_period": a time period is expected.'
 				]
 			],
 			// #49 Negative values.
@@ -891,12 +866,12 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 						'Time filter default period' => '-1',
 						'Max period for time selector' => '-1'
 					],
-					'inline_errors' => [
-						'Max number of columns and rows in overview tables' => 'Value must be greater than or equal to 5.',
-						'Working time' => 'Invalid time period.',
-						'Max history display period' => 'A time unit is expected.',
-						'Time filter default period' => 'A time unit is expected.',
-						'Max period for time selector' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "max_overview_table_size": value must be no less than "5".',
+						'Incorrect value for field "work_period": a time period is expected.',
+						'Incorrect value for field "history_period": a time unit is expected.',
+						'Incorrect value for field "period_default": a time unit is expected.',
+						'Incorrect value for field "max_period": a time unit is expected.'
 					]
 				]
 			],
@@ -1028,7 +1003,7 @@ class testFormAdministrationGeneralGUI extends testFormAdministrationGeneral {
 
 			case 'Limit for search and filter results':
 			case 'Max number of columns and rows in overview tables':
-				$table = $this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady();
+				$table = $this->query('class:list-table')->waitUntilPresent()->asTable()->one();
 				$this->assertEquals($data['row_count'], $table->getRows()->count());
 				break;
 

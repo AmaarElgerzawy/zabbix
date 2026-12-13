@@ -65,8 +65,7 @@ class testEscalations extends CIntegrationTest {
 			'name' => self::TRAPPER_ITEM_NAME,
 			'key_' => self::TRAPPER_ITEM_NAME,
 			'type' => ITEM_TYPE_TRAPPER,
-			'value_type' => ITEM_VALUE_TYPE_UINT64,
-			'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+			'value_type' => ITEM_VALUE_TYPE_UINT64
 		]);
 		$this->assertArrayHasKey('itemids', $response['result']);
 		$this->assertEquals(1, count($response['result']['itemids']));
@@ -179,6 +178,7 @@ class testEscalations extends CIntegrationTest {
 	 * @backup actions,alerts,history_uint,history,problem,events
 	 */
 	public function testEscalations_disabledAction() {
+		$this->clearLog(self::COMPONENT_SERVER);
 		$response = $this->call('action.update', [
 			'actionid' => self::$trigger_actionid,
 			'status' => 1
@@ -204,7 +204,7 @@ class testEscalations extends CIntegrationTest {
 	 * @backup alerts,triggers,history_uint,history,problem,events
 	 */
 	public function testEscalations_disabledTrigger() {
-		$this->skipLog(self::COMPONENT_SERVER);
+		$this->clearLog(self::COMPONENT_SERVER);
 		$response = $this->call('trigger.update', [
 			'triggerid' => self::$triggerid,
 			'status' => 1
@@ -236,7 +236,7 @@ class testEscalations extends CIntegrationTest {
 	 * @backup alerts,history,history_uint,maintenances,events,problem
 	 */
 	public function testEscalations_checkScenario1() {
-		$this->skipLog(self::COMPONENT_SERVER);
+		$this->clearLog(self::COMPONENT_SERVER);
 		$this->reloadConfigurationCache();
 		// Create maintenance period
 		self::$maint_start_tm = time();
@@ -628,7 +628,6 @@ class testEscalations extends CIntegrationTest {
 				'name' => $name,
 				'key_' => $key,
 				'type' => ITEM_TYPE_TRAPPER,
-				'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}',
 				'value_type' => ITEM_VALUE_TYPE_UINT64
 			]);
 			$this->assertArrayHasKey('itemids', $response['result']);
@@ -894,6 +893,7 @@ HEREDOC;
 		$this->reloadConfigurationCache();
 
 		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_NAME, 8);
+		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_NAME, 0);
 
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, 'In escalation_execute()', true, 95, 3);
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, 'End of escalation_execute()', true, 10, 3);
@@ -901,10 +901,7 @@ HEREDOC;
 		$response = $this->callUntilDataIsPresent('alert.get', [
 			'actionids' => $actionid
 		], 5, 2);
-
 		$this->assertCount(1, $response['result']);
-
-		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_NAME, 0);
 
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, 'In escalation_recover()', true, 200);
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, 'End of escalation_recover()', true);

@@ -17,13 +17,12 @@
 #include "pp_queue.h"
 #include "pp_execute.h"
 
+#include "zbxcommon.h"
+#include "zbxself.h"
 #include "zbxpreproc.h"
 #include "zbxalgo.h"
-#include "zbxprof.h"
 #include "zbxregexp.h"
 #include "zbxthreads.h"
-#include "zbxnix.h"
-#include "zbxlog.h"
 
 #define PP_WORKER_INIT_NONE	0x00
 #define PP_WORKER_INIT_THREAD	0x01
@@ -105,17 +104,29 @@ static void	*pp_worker_entry(void *args)
 	zbx_pp_worker_t		*worker = (zbx_pp_worker_t *)args;
 	zbx_pp_queue_t		*queue = worker->queue;
 	zbx_pp_task_t		*in;
-	char			*error = NULL, component[ZBX_LOG_COMPONENT_NAME_LEN];
-	sigjmp_buf		jmp_ret;
+	char			*error = NULL, component[MAX_ID_LEN + 1];
+	sigset_t		mask;
+	int			err;
 
-	zbx_snprintf(component, sizeof(component), "preprocessing worker #%d", worker->id);
+	zbx_snprintf(component, sizeof(component), "%d", worker->id);
 	zbx_set_log_component(component, &worker->logger);
 
-	ZBX_INIT_THREAD_OR_RETURN(jmp_ret, NULL);
+	zabbix_log(LOG_LEVEL_INFORMATION, "thread started [%s #%d]",
+			get_process_type_string(ZBX_PROCESS_TYPE_PREPROCESSOR), worker->id);
 
 	zbx_init_regexp_env();
 
-	zabbix_log(LOG_LEVEL_INFORMATION, "thread started");
+	sigemptyset(&mask);
+	sigaddset(&mask, SIGTERM);
+	sigaddset(&mask, SIGUSR1);
+	sigaddset(&mask, SIGUSR2);
+	sigaddset(&mask, SIGHUP);
+	sigaddset(&mask, SIGQUIT);
+	sigaddset(&mask, SIGINT);
+
+	if (0 != (err = pthread_sigmask(SIG_BLOCK, &mask, NULL)))
+		zabbix_log(LOG_LEVEL_WARNING, "cannot block signals: %s", zbx_strerror(err));
+
 	worker->stop = 0;
 
 	pp_context_init(&worker->execute_ctx);
@@ -155,15 +166,15 @@ static void	*pp_worker_entry(void *args)
 			pp_task_queue_lock(queue);
 			pp_task_queue_push_finished(queue, in);
 
-			if (NULL != worker->pp_finished_task_cb)
-				worker->pp_finished_task_cb(worker->pp_finished_task_data);
+			if (NULL != worker->finished_cb)
+				worker->finished_cb(worker->finished_data);
 
 			continue;
 		}
 
 		if (SUCCEED != pp_task_queue_wait(queue, &error))
 		{
-			zabbix_log(LOG_LEVEL_WARNING, "cannot wait for preprocessing tasks: %s", error);
+			zabbix_log(LOG_LEVEL_WARNING, "[%d] %s", worker->id, error);
 			zbx_free(error);
 			worker->stop = 1;
 		}
@@ -172,13 +183,11 @@ static void	*pp_worker_entry(void *args)
 			pp_task_queue_notify(queue);
 	}
 
-	zbx_prof_destroy();
-
 	pp_task_queue_deregister_worker(queue);
 	pp_task_queue_unlock(queue);
-	zbx_deinit_regexp_env();
 
-	zabbix_log(LOG_LEVEL_INFORMATION, "thread stopped");
+	zabbix_log(LOG_LEVEL_INFORMATION, "thread stopped [%s #%d]",
+			get_process_type_string(ZBX_PROCESS_TYPE_PREPROCESSOR), worker->id);
 
 	return NULL;
 }
@@ -260,15 +269,14 @@ void	pp_worker_destroy(zbx_pp_worker_t *worker)
  *                                                                            *
  * Purpose: set callback to call after task is processed                      *
  *                                                                            *
- * Parameters: worker                - [IN] preprocessing worker              *
- *             pp_finished_task_cb   - [IN] callback to call after finishing  *
- *                                          task                              *
- *             pp_finished_task_data - [IN] callback data                     *
+ * Parameters: worker         - [IN] the preprocessing worker                 *
+ *             finished_cb   - [IN] a callback to call after finishing        *
+ *                                     task                                   *
+ *             finished_data - [IN] the callback data                         *
  *                                                                            *
  ******************************************************************************/
-void	pp_worker_set_finished_task_cb(zbx_pp_worker_t *worker, zbx_pp_finished_task_cb_t pp_finished_task_cb,
-		void *pp_finished_task_data)
+void	pp_worker_set_finished_cb(zbx_pp_worker_t *worker, zbx_pp_notify_cb_t finished_cb, void *finished_data)
 {
-	worker->pp_finished_task_cb = pp_finished_task_cb;
-	worker->pp_finished_task_data = pp_finished_task_data;
+	worker->finished_cb = finished_cb;
+	worker->finished_data = finished_data;
 }

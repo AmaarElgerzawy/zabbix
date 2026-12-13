@@ -84,7 +84,7 @@ class CImportDataAdapter {
 
 				$templates[] = CArrayHelper::getByKeys($template, [
 					'uuid', 'groups', 'macros', 'templates', 'host', 'status', 'name', 'description', 'tags',
-					'valuemaps', 'vendor_name', 'vendor_version', 'wizard_ready', 'readme'
+					'valuemaps', 'vendor_name', 'vendor_version'
 				]);
 			}
 		}
@@ -366,35 +366,6 @@ class CImportDataAdapter {
 	}
 
 	/**
-	 * Get global dashboards from the imported data.
-	 *
-	 * @return array
-	 */
-	public function getDashboards(): array {
-		$dashboards = [];
-
-		if (array_key_exists('dashboards', $this->data)) {
-			foreach ($this->data['dashboards'] as $dashboard) {
-				foreach ($dashboard['pages'] as &$dashboard_page) {
-					// Rename hide_header to view_mode in widgets.
-					if (array_key_exists('widgets', $dashboard_page)) {
-						$dashboard_page['widgets'] = array_map(function (array $widget): array {
-							$widget = CArrayHelper::renameKeys($widget, ['hide_header' => 'view_mode']);
-
-							return $widget;
-						}, $dashboard_page['widgets']);
-					}
-				}
-				unset($dashboard_page);
-
-				$dashboards[$dashboard['name']] = $dashboard;
-			}
-		}
-
-		return $dashboards;
-	}
-
-	/**
 	 * Get media types from the imported data.
 	 *
 	 * @return array
@@ -428,29 +399,6 @@ class CImportDataAdapter {
 		}
 
 		return $media_types;
-	}
-
-	/**
-	 * Get global regexes from the imported data.
-	 *
-	 * @return array
-	 */
-	public function getGlobalRegexes(): array {
-		$global_regexes = [];
-
-		if (array_key_exists('global_regexes', $this->data)) {
-			foreach ($this->data['global_regexes'] as $global_regex) {
-				foreach ($global_regex['expressions'] as &$expression) {
-					$expression['expression_type'] = $expression['type'];
-					unset($expression['type']);
-				}
-				unset($expression);
-
-				$global_regexes[$global_regex['name']] = $global_regex;
-			}
-		}
-
-		return $global_regexes;
 	}
 
 	/**
@@ -590,16 +538,6 @@ class CImportDataAdapter {
 							}
 							if (array_key_exists('inventory_mode', $operation) && $operation['inventory_mode'] !== '') {
 								$operation['opinventory']['inventory_mode'] = $operation['inventory_mode'];
-							}
-							break;
-
-						case OPERATION_OBJECT_LLD_RULE_PROTOTYPE:
-							if (array_key_exists('status', $operation) && $operation['status'] !== '') {
-								$operation['opstatus']['status'] = $operation['status'];
-							}
-
-							if (array_key_exists('delay', $operation) && $operation['delay'] !== '') {
-								$operation['opperiod']['delay'] = $operation['delay'];
 							}
 							break;
 					}

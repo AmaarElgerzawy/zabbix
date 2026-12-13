@@ -69,8 +69,7 @@
 				data.push({
 					id: id,
 					name: item.name,
-					prefix: item.prefix === undefined ? '' : item.prefix,
-					isNew: item.isNew !== undefined && item.isNew
+					prefix: (typeof item.prefix === 'undefined') ? '' : item.prefix
 				});
 			}
 
@@ -142,15 +141,15 @@
 				var $obj = $(this),
 					ms = $obj.data('multiSelect');
 
-				$obj.removeAttr('aria-disabled');
-				$('.multiselect-list', $obj).removeClass('disabled');
-				$('.multiselect-button', $obj.parent()).prop('disabled', false);
-				$('.multiselect-optional-select-button', $obj.parent()).prop('disabled', false);
-				$('input', $obj).prop('disabled', false);
-
 				if (ms.options.disabled === true) {
-					ms.options.disabled = false;
+					$obj.removeAttr('aria-disabled');
+					$('.multiselect-list', $obj).removeClass('disabled');
+					$('.multiselect-button', $obj.parent()).prop('disabled', false);
+					$('.multiselect-optional-select-button', $obj.parent()).prop('disabled', false);
+					$('input', $obj).prop('disabled', false);
 					$obj.append(makeMultiSelectInput($obj));
+
+					ms.options.disabled = false;
 
 					cleanSearch($obj);
 				}
@@ -167,15 +166,15 @@
 				var $obj = $(this),
 					ms = $obj.data('multiSelect');
 
-				$obj.attr('aria-disabled', true);
-				$('.multiselect-list', $obj).addClass('disabled');
-				$('.multiselect-button', $obj.parent()).prop('disabled', true);
-				$('.multiselect-optional-select-button', $obj.parent()).prop('disabled', true);
-				$('input', $obj).prop('disabled', true);
-
 				if (ms.options.disabled === false) {
-					ms.options.disabled = true;
+					$obj.attr('aria-disabled', true);
+					$('.multiselect-list', $obj).addClass('disabled');
+					$('.multiselect-button', $obj.parent()).prop('disabled', true);
+					$('.multiselect-optional-select-button', $obj.parent()).prop('disabled', true);
 					$('input[type="text"]', $obj).remove();
+					$('input', $obj).prop('disabled', true);
+
+					ms.options.disabled = true;
 
 					cleanSearch($obj);
 				}
@@ -250,11 +249,8 @@
 					 *      Note: hidden and disabled items will not submit to the server.
 					 *   3. The "change" trigger must fire.
 					 */
-					const new_item_pattern = ms.options.newItemName
-						? `input[name="${ms.options.newItemName}"]`
-						: 'input[name*="[new]"]';
 
-					$(new_item_pattern, $obj)
+					$('input[name*="[new]"]', $obj)
 						.prop('disabled', !ms.options['addNew'])
 						.each(function() {
 							var id = $(this).val();
@@ -447,7 +443,6 @@
 			custom_suggest_list: null,
 			suggest_list_modifier: null,
 			custom_suggest_select_handler: null,
-			ms_list_of_string_mode: false,
 			disabled: false,
 			readonly: false,
 			selectedLimit: 0,
@@ -466,24 +461,7 @@
 			const options = $.extend({}, defaults, JSON.parse(this.dataset.params));
 
 			options.required_str = $obj.attr('aria-required') === undefined ? 'false' : $obj.attr('aria-required');
-
-			if (options.ms_list_of_string_mode) {
-				if (options.custom_suggest_list !== null) {
-					throw 'Unsupported options combination ms_list_of_string_mode and custom_suggest_list.';
-				}
-
-				options.custom_suggest_list = () => {
-					const name = $obj.data('multiSelect').values.search;
-					const list = new Map();
-
-					list.set(name, {name, id: name});
-
-					return list;
-				};
-			}
-
 			$obj.removeAttr('aria-required');
-			$obj.attr('data-field-type', 'multiselect');
 
 			var ms = {
 				options: options,
@@ -996,11 +974,9 @@
 		var prefix = (item.prefix || ''),
 			item_disabled = (typeof item.disabled !== 'undefined' && item.disabled);
 
-		const new_item_name = ms.options.newItemName ?? ms.options.name + '[new]';
-
 		$obj.append($('<input>', {
 			type: 'hidden',
-			name: (ms.options.addNew && item.isNew) ? new_item_name : ms.options.name,
+			name: (ms.options.addNew && item.isNew) ? ms.options.name + '[new]' : ms.options.name,
 			value: item.id,
 			'data-name': item.name,
 			'data-prefix': prefix
@@ -1453,7 +1429,7 @@
 	function updateSearchFieldVisibility($obj) {
 		var ms = $obj.data('multiSelect'),
 			visible_now = !$obj.hasClass('search-disabled'),
-			visible = !ms.options.disabled && !ms.options.readonly
+			visible = !ms.options.disabled
 				&& (ms.options.selectedLimit == 0 || $('.selected li', $obj).length < ms.options.selectedLimit);
 
 		if (visible === visible_now) {

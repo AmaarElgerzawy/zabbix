@@ -22,7 +22,6 @@
 #include "zbxtime.h"
 #include "zbxeval.h"
 #include "zbxjson.h"
-#include "zbxvariant.h"
 
 static int	trapper_parse_expressions_evaluate(const struct zbx_json_parse *jp, zbx_vector_str_t *expressions,
 				char **error)
@@ -143,15 +142,11 @@ out:
 	return ret;
 }
 
-int	zbx_trapper_expressions_evaluate(zbx_socket_t *sock, const struct zbx_json_parse *jp, int config_timeout,
-		const zbx_config_tls_t *config_tls, const char *config_frontend_allowed_ip)
+int	zbx_trapper_expressions_evaluate(zbx_socket_t *sock, const struct zbx_json_parse *jp, int config_timeout)
 {
 	char		*error = NULL;
 	int		ret;
 	struct zbx_json	json;
-
-	if (SUCCEED != zbx_check_frontend_conn_accept(sock, config_tls, config_frontend_allowed_ip))
-		return FAIL;
 
 	zbx_json_init(&json, 1024);
 

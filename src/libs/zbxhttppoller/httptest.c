@@ -15,12 +15,15 @@
 #include "httptest.h"
 
 #include "zbxnix.h"
+#include "zbxexpression.h"
+#include "zbxregexp.h"
 #include "zbxhttp.h"
 #include "httpmacro.h"
 #include "zbxnum.h"
 #include "zbx_host_constants.h"
 #include "zbx_item_constants.h"
 #include "zbxpreproc.h"
+#include "zbxcurl.h"
 #include "zbxalgo.h"
 #include "zbxcacheconfig.h"
 #include "zbxdb.h"
@@ -31,10 +34,6 @@
 #include "zbxexpr.h"
 
 #ifdef HAVE_LIBCURL
-
-#include "zbxregexp.h"
-
-#include "zbxcurl.h"
 
 typedef struct
 {
@@ -153,8 +152,8 @@ static void	process_test_data(zbx_uint64_t httptestid, int lastfailedstep, doubl
 			}
 
 			items[i].state = ITEM_STATE_NORMAL;
-			zbx_preprocess_item_value(items[i].itemid, items[i].value_type, 0, items[i].preprocessing,
-					&value, ts, items[i].state, NULL);
+			zbx_preprocess_item_value(items[i].itemid, items[i].host.hostid, items[i].value_type, 0,
+					items[i].preprocessing, &value, ts, items[i].state, NULL);
 
 			zbx_free_agent_result(&value);
 		}
@@ -210,81 +209,6 @@ static void	httppairs_free(zbx_vector_ptr_pair_t *pairs)
 	}
 
 	zbx_vector_ptr_pair_destroy(pairs);
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: resolves macros in HTTP test field context                        *
- *                                                                            *
- * Parameters: p            - [IN] macro resolver data structure              *
- *             args         - [IN] list of variadic parameters                *
- *                                 Expected content:                          *
- *                                  - zbx_dc_um_handle_t *um_handle: user     *
- *                                      macro cache handle                    *
- *                                  - const zbx_dc_host_t *dc_host: host      *
- *                                      information                           *
- *             replace_with - [OUT] pointer to value to replace macro with    *
- *             data         - [IN/OUT] pointer to original input raw string   *
- *                                  (for macro in macro resolving), not used  *
- *             error        - [OUT] pointer to pre-allocated error message    *
- *                                  buffer (can be NULL), not used            *
- *             maxerrlen    - [IN] size of error message buffer (can be 0 if  *
- *                                 'error' is NULL), not used                 *
- *                                                                            *
- * Return value: SUCCEED if macro data were resolved successfully.            *
- *               Otherwise FAIL.                                              *
- *                                                                            *
- ******************************************************************************/
-static int	macro_httptest_field_resolv(zbx_macro_resolv_data_t *p, va_list args, char **replace_with, char **data,
-		char *error, size_t maxerrlen)
-{
-	int			ret = SUCCEED;
-	zbx_dc_interface_t	interface;
-
-	/* Passed arguments */
-	zbx_dc_um_handle_t	*um_handle = va_arg(args, zbx_dc_um_handle_t *);
-	const zbx_dc_host_t	*dc_host = va_arg(args, const zbx_dc_host_t *);
-
-	ZBX_UNUSED(data);
-	ZBX_UNUSED(error);
-	ZBX_UNUSED(maxerrlen);
-
-	if (ZBX_TOKEN_USER_MACRO == p->token.type || (ZBX_TOKEN_USER_FUNC_MACRO == p->token.type &&
-				0 == strncmp(p->macro, MVAR_USER_MACRO, ZBX_CONST_STRLEN(MVAR_USER_MACRO))))
-	{
-		zbx_dc_get_user_macro(um_handle, p->macro, &dc_host->hostid, 1, replace_with);
-		p->pos = p->token.loc.r;
-	}
-	else if (0 == strcmp(p->macro, MVAR_HOST_HOST))
-	{
-		*replace_with = zbx_strdup(*replace_with, dc_host->host);
-	}
-	else if (0 == strcmp(p->macro, MVAR_HOST_NAME))
-	{
-		*replace_with = zbx_strdup(*replace_with, dc_host->name);
-	}
-	else if (0 == strcmp(p->macro, MVAR_HOST_IP))
-	{
-		if (SUCCEED == (ret = zbx_dc_config_get_interface(&interface, dc_host->hostid, 0)))
-			*replace_with = zbx_strdup(*replace_with, interface.ip_orig);
-	}
-	else if	(0 == strcmp(p->macro, MVAR_HOST_DNS))
-	{
-		if (SUCCEED == (ret = zbx_dc_config_get_interface(&interface, dc_host->hostid, 0)))
-			*replace_with = zbx_strdup(*replace_with, interface.dns_orig);
-	}
-	else if (0 == strcmp(p->macro, MVAR_HOST_CONN))
-	{
-		if (SUCCEED == (ret = zbx_dc_config_get_interface(&interface, dc_host->hostid, 0)))
-			*replace_with = zbx_strdup(*replace_with, interface.addr);
-	}
-	else if (0 == strcmp(p->macro, MVAR_HOST_PORT))
-	{
-		if (SUCCEED == (ret = zbx_dc_config_get_interface(&interface, dc_host->hostid, 0)))
-			*replace_with = zbx_strdup(*replace_with, interface.port_orig);
-	}
-
-	return ret;
 }
 
 #ifdef HAVE_LIBCURL
@@ -361,8 +285,8 @@ static void	process_step_data(zbx_uint64_t httpstepid, zbx_httpstat_t *stat, zbx
 			}
 
 			items[i].state = ITEM_STATE_NORMAL;
-			zbx_preprocess_item_value(items[i].itemid, items[i].value_type, 0, items[i].preprocessing,
-					&value, ts, items[i].state, NULL);
+			zbx_preprocess_item_value(items[i].itemid, items[i].host.hostid, items[i].value_type, 0,
+					items[i].preprocessing, &value, ts, items[i].state, NULL);
 
 			zbx_free_agent_result(&value);
 		}
@@ -417,12 +341,8 @@ static int	httpstep_load_pairs(zbx_dc_host_t *host, zbx_httpstep_t *httpstep)
 		value = zbx_strdup(NULL, row[1]);
 
 		/* from now on variable values can contain macros so proper URL encoding can be performed */
-
-		zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros_secure();
-		ret = zbx_substitute_macros(&value, NULL, 0, &macro_httptest_field_resolv, um_handle, host);
-		zbx_dc_close_user_macros(um_handle);
-
-		if (SUCCEED != ret)
+		if (SUCCEED != (ret = zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, NULL, host, NULL,
+				NULL, NULL, NULL, NULL, NULL, &value, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0)))
 		{
 			zbx_free(value);
 			goto out;
@@ -432,23 +352,16 @@ static int	httpstep_load_pairs(zbx_dc_host_t *host, zbx_httpstep_t *httpstep)
 
 		/* variable names cannot contain macros, and both variable names and variable values cannot contain */
 		/* another variables */
-		if (ZBX_HTTPFIELD_VARIABLE != type)
+		if (ZBX_HTTPFIELD_VARIABLE != type &&
+				(SUCCEED != (ret = zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, host,
+				NULL, NULL, NULL, NULL, NULL, NULL, &key, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0)) ||
+				SUCCEED != (ret = http_substitute_variables(httpstep->httptest, &key)) ||
+				SUCCEED != (ret = http_substitute_variables(httpstep->httptest, &value))))
 		{
-			um_handle = zbx_dc_open_user_macros();
-
-			if ((SUCCEED != (ret = zbx_substitute_macros(&key, NULL, 0, &macro_httptest_field_resolv,
-					um_handle, host)) ||
-					SUCCEED != (ret = http_substitute_variables(httpstep->httptest, &key)) ||
-					SUCCEED != (ret = http_substitute_variables(httpstep->httptest, &value))))
-			{
-				zbx_dc_close_user_macros(um_handle);
-				httppairs_free(&httpstep->variables);
-				zbx_free(key);
-				zbx_free(value);
-				goto out;
-			}
-
-			zbx_dc_close_user_macros(um_handle);
+			httppairs_free(&httpstep->variables);
+			zbx_free(key);
+			zbx_free(value);
+			goto out;
 		}
 
 		/* keys and values of query fields / post fields should be encoded */
@@ -609,11 +522,8 @@ static int	httptest_load_pairs(zbx_dc_host_t *host, zbx_httptest_t *httptest)
 		value = zbx_strdup(NULL, row[1]);
 
 		/* from now on variable values can contain macros so proper URL encoding can be performed */
-		zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros_secure();
-		ret = zbx_substitute_macros(&value, NULL, 0, &macro_httptest_field_resolv, um_handle, host);
-		zbx_dc_close_user_macros(um_handle);
-
-		if (SUCCEED != ret)
+		if (SUCCEED != (ret = zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, NULL, host, NULL,
+				NULL, NULL, NULL, NULL, NULL, &value, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0)))
 		{
 			zbx_free(value);
 			goto out;
@@ -623,21 +533,14 @@ static int	httptest_load_pairs(zbx_dc_host_t *host, zbx_httptest_t *httptest)
 
 		/* variable names cannot contain macros, and both variable names and variable values cannot contain */
 		/* another variables */
-		if (ZBX_HTTPFIELD_VARIABLE != type)
+		if (ZBX_HTTPFIELD_VARIABLE != type && SUCCEED != (ret = zbx_substitute_simple_macros(NULL, NULL, NULL,
+				NULL, NULL, host, NULL, NULL, NULL, NULL, NULL, NULL, &key,
+				ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0)))
 		{
-			um_handle = zbx_dc_open_user_macros();
-
-			if (SUCCEED != (ret = zbx_substitute_macros(&key, NULL, 0, &macro_httptest_field_resolv,
-					um_handle, host)))
-			{
-				zbx_dc_close_user_macros(um_handle);
-				httppairs_free(&httptest->variables);
-				zbx_free(key);
-				zbx_free(value);
-				goto out;
-			}
-
-			zbx_dc_close_user_macros(um_handle);
+			httppairs_free(&httptest->variables);
+			zbx_free(key);
+			zbx_free(value);
+			goto out;
 		}
 
 		switch (type)
@@ -705,10 +608,8 @@ static void	process_httptest(zbx_dc_host_t *host, zbx_httptest_t *httptest, int 
 			httptest->httptest.httptestid);
 
 	buffer = zbx_strdup(buffer, httptest->httptest.delay);
-
-	zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros_masked();
-	zbx_dc_expand_user_and_func_macros(um_handle, &buffer, &host->hostid, 1, NULL);
-	zbx_dc_close_user_macros(um_handle);
+	zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &host->hostid, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+				&buffer, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 	/* Avoid the potential usage of uninitialized values when: */
 	/* 1) compile without libCURL support */
@@ -768,47 +669,39 @@ static void	process_httptest(zbx_dc_host_t *host, zbx_httptest_t *httptest, int 
 		db_httpstep.name = row[2];
 
 		db_httpstep.url = zbx_strdup(NULL, row[3]);
-
-		zbx_dc_um_handle_t	*um_handle_masked = zbx_dc_open_user_macros_masked();
-		zbx_dc_um_handle_t	*um_handle_secure = zbx_dc_open_user_macros_secure();
-
-		zbx_substitute_macros(&db_httpstep.url, NULL, 0, &macro_httptest_field_resolv, um_handle_secure, host);
-
+		zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, NULL, host, NULL, NULL, NULL, NULL, NULL,
+				NULL, &db_httpstep.url, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0);
 		http_substitute_variables(httptest, &db_httpstep.url);
 
 		db_httpstep.required = zbx_strdup(NULL, row[6]);
-
-		zbx_substitute_macros(&db_httpstep.required, NULL, 0, &macro_httptest_field_resolv, um_handle_masked,
-				host);
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, host, NULL, NULL, NULL, NULL, NULL, NULL,
+				&db_httpstep.required, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0);
 
 		db_httpstep.status_codes = zbx_strdup(NULL, row[7]);
-		zbx_dc_expand_user_and_func_macros(um_handle_masked, &db_httpstep.status_codes, &host->hostid, 1, NULL);
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &host->hostid, NULL, NULL, NULL, NULL, NULL, NULL,
+				NULL, &db_httpstep.status_codes, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 		db_httpstep.post_type = atoi(row[8]);
 
 		if (ZBX_POSTTYPE_RAW == db_httpstep.post_type)
 		{
 			db_httpstep.posts = zbx_strdup(NULL, row[5]);
-
-			zbx_substitute_macros(&db_httpstep.posts, NULL, 0, &macro_httptest_field_resolv,
-					um_handle_secure, host);
-
+			zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, NULL, host, NULL, NULL, NULL,
+					NULL, NULL, NULL, &db_httpstep.posts, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0);
 			http_substitute_variables(httptest, &db_httpstep.posts);
 		}
 		else
 			db_httpstep.posts = NULL;
-
-		buffer = zbx_strdup(buffer, row[4]);
-		zbx_dc_expand_user_and_func_macros(um_handle_masked, &buffer, &host->hostid, 1, NULL);
-
-		zbx_dc_close_user_macros(um_handle_secure);
-		zbx_dc_close_user_macros(um_handle_masked);
 
 		if (SUCCEED != httpstep_load_pairs(host, &httpstep))
 		{
 			err_str = zbx_strdup(err_str, "cannot load web scenario step data");
 			goto httpstep_error;
 		}
+
+		buffer = zbx_strdup(buffer, row[4]);
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &host->hostid, NULL, NULL, NULL, NULL, NULL, NULL,
+				NULL, &buffer, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 		if (SUCCEED != zbx_is_time_suffix(buffer, &db_httpstep.timeout, ZBX_LENGTH_UNLIMITED))
 		{
@@ -1134,11 +1027,14 @@ int	process_httptests(int now, const char *config_source_ip, const char *config_
 	zbx_httptest_t		httptest;
 	zbx_dc_host_t		host;
 	int			httptests_count = 0;
+	zbx_dc_um_handle_t	*um_handle;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (SUCCEED != zbx_dc_httptest_next(now, &httptestid, nextcheck))
 		goto out;
+
+	um_handle = zbx_dc_open_user_macros();
 
 	/* create macro cache to use in HTTP tests */
 	zbx_vector_ptr_pair_create(&httptest.macros);
@@ -1172,34 +1068,32 @@ int	process_httptests(int now, const char *config_source_ip, const char *config_
 						"cannot load web scenario data", httptest.httptest.name, host.name);
 				zbx_db_free_result(result);
 				THIS_SHOULD_NEVER_HAPPEN;
-
-				zbx_dc_httptest_requeue(now, httptestid);
 				continue;
 			}
 
-			zbx_dc_um_handle_t	*um_handle_masked = zbx_dc_open_user_macros_masked();
-			zbx_dc_um_handle_t	*um_handle_secure = zbx_dc_open_user_macros_secure();
-
 			httptest.httptest.agent = zbx_strdup(NULL, row[5]);
-			zbx_dc_expand_user_and_func_macros(um_handle_masked, &httptest.httptest.agent, &host.hostid, 1,
-					NULL);
+			zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &host.hostid, NULL, NULL, NULL, NULL, NULL,
+					NULL, NULL, &httptest.httptest.agent, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 			if (HTTPTEST_AUTH_NONE != (httptest.httptest.authentication = atoi(row[6])))
 			{
 				httptest.httptest.http_user = zbx_strdup(NULL, row[7]);
-				zbx_dc_expand_user_and_func_macros(um_handle_secure, &httptest.httptest.http_user,
-						&host.hostid, 1, NULL);
+				zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, &host.hostid, NULL, NULL,
+						NULL, NULL, NULL, NULL, NULL, &httptest.httptest.http_user,
+						ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 				httptest.httptest.http_password = zbx_strdup(NULL, row[8]);
-				zbx_dc_expand_user_and_func_macros(um_handle_secure, &httptest.httptest.http_password,
-						&host.hostid, 1, NULL);
+				zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, &host.hostid, NULL, NULL,
+						NULL, NULL, NULL, NULL, NULL, &httptest.httptest.http_password,
+						ZBX_MACRO_TYPE_COMMON, NULL, 0);
 			}
 
 			if ('\0' != *row[9])
 			{
 				httptest.httptest.http_proxy = zbx_strdup(NULL, row[9]);
-				zbx_dc_expand_user_and_func_macros(um_handle_masked, &httptest.httptest.http_proxy,
-						&host.hostid, 1, NULL);
+				zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, &host.hostid, NULL, NULL, NULL,
+						NULL, NULL, NULL, NULL, &httptest.httptest.http_proxy,
+						ZBX_MACRO_TYPE_COMMON, NULL, 0);
 			}
 			else
 				httptest.httptest.http_proxy = NULL;
@@ -1207,19 +1101,17 @@ int	process_httptests(int now, const char *config_source_ip, const char *config_
 			httptest.httptest.retries = atoi(row[10]);
 
 			httptest.httptest.ssl_cert_file = zbx_strdup(NULL, row[11]);
-			httptest.httptest.ssl_key_file = zbx_strdup(NULL, row[12]);
+			zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, &host, NULL, NULL, NULL, NULL, NULL,
+					NULL, &httptest.httptest.ssl_cert_file, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0);
 
-			zbx_substitute_macros(&httptest.httptest.ssl_cert_file, NULL, 0, &macro_httptest_field_resolv,
-					um_handle_masked, &host);
-			zbx_substitute_macros(&httptest.httptest.ssl_key_file, NULL, 0, &macro_httptest_field_resolv,
-					um_handle_masked, &host);
+			httptest.httptest.ssl_key_file = zbx_strdup(NULL, row[12]);
+			zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, &host, NULL, NULL, NULL, NULL, NULL,
+					NULL, &httptest.httptest.ssl_key_file, ZBX_MACRO_TYPE_HTTPTEST_FIELD, NULL, 0);
 
 			httptest.httptest.ssl_key_password = zbx_strdup(NULL, row[13]);
-			zbx_dc_expand_user_and_func_macros(um_handle_secure, &httptest.httptest.ssl_key_password,
-					&host.hostid, 1, NULL);
-
-			zbx_dc_close_user_macros(um_handle_secure);
-			zbx_dc_close_user_macros(um_handle_masked);
+			zbx_substitute_simple_macros_unmasked(NULL, NULL, NULL, NULL, &host.hostid, NULL, NULL, NULL,
+					NULL, NULL, NULL, NULL, &httptest.httptest.ssl_key_password,
+					ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 			httptest.httptest.verify_peer = atoi(row[14]);
 			httptest.httptest.verify_host = atoi(row[15]);
@@ -1252,15 +1144,14 @@ int	process_httptests(int now, const char *config_source_ip, const char *config_
 
 			httptests_count++;	/* performance metric */
 		}
-		else
-			zbx_dc_httptest_requeue(now, httptestid);
-
 		zbx_db_free_result(result);
 	}
 	while (ZBX_IS_RUNNING() && SUCCEED == zbx_dc_httptest_next(now, &httptestid, nextcheck));
 
 	/* destroy the macro cache used in HTTP tests */
 	zbx_vector_ptr_pair_destroy(&httptest.macros);
+
+	zbx_dc_close_user_macros(um_handle);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 

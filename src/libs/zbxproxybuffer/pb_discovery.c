@@ -13,9 +13,8 @@
 **/
 
 #include "pb_discovery.h"
-#include "proxybuffer.h"
 #include "zbxcachehistory.h"
-#include "zbxstr.h"
+#include "zbxcommon.h"
 #include "zbxdb.h"
 #include "zbxdbhigh.h"
 #include "zbxjson.h"

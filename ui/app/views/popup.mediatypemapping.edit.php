@@ -19,7 +19,11 @@
  * @var array $data
  */
 
-$form = (new CForm())
+$form_action = (new CUrl('zabbix.php'))
+	->setArgument('action', 'popup.mediatypemapping.check')
+	->getUrl();
+
+$form = (new CForm('post', $form_action))
 	->setId('media-type-mapping-edit-form')
 	->setName('media-type-mapping-edit-form');
 
@@ -87,11 +91,15 @@ $form
 					new CFormField(
 						(new CCheckBox('active', MEDIA_STATUS_ACTIVE))
 							->setChecked($data['active'] == MEDIA_STATUS_ACTIVE)
-							->setUncheckedValue(MEDIA_STATUS_DISABLED)
 					)
 				]
 			]))->addClass(CFormGrid::ZBX_STYLE_FIELDS_GROUP))
 		])
+	)
+	->addItem(
+		(new CScriptTag('
+			media_type_mapping_edit_popup.init();
+		'))->setOnDocumentReady()
 	);
 
 if ($data['add_media_type_mapping']) {
@@ -99,9 +107,10 @@ if ($data['add_media_type_mapping']) {
 	$buttons = [
 		[
 			'title' => _('Add'),
-			'class' => 'js-submit',
+			'class' => 'js-add',
 			'keepOpen' => true,
-			'isSubmit' => true
+			'isSubmit' => true,
+			'action' => 'media_type_mapping_edit_popup.submit();'
 		]
 	];
 }
@@ -110,20 +119,17 @@ else {
 	$buttons = [
 		[
 			'title' => _('Update'),
-			'class' => 'js-submit',
+			'class' => 'js-update',
 			'keepOpen' => true,
-			'isSubmit' => true
+			'isSubmit' => true,
+			'action' => 'media_type_mapping_edit_popup.submit();'
 		]
 	];
 }
 
 $output = [
 	'header' => $title,
-	'script_inline' => getPagePostJs().
-		$this->readJsFile('popup.mediatypemapping.edit.js.php').
-		'media_type_mapping_edit_popup.init('.json_encode([
-			'rules' => $data['js_validation_rules']
-		]).');',
+	'script_inline' => $this->readJsFile('popup.mediatypemapping.edit.js.php'),
 	'body' => $form->toString(),
 	'buttons' => $buttons
 ];

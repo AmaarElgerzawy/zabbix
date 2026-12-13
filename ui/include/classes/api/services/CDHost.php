@@ -59,7 +59,7 @@ class CDHost extends CApiService {
 
 		$sqlParts = [
 			'select'	=> ['dhosts' => 'dh.dhostid'],
-			'from'		=> 'dhosts dh',
+			'from'		=> ['dhosts' => 'dhosts dh'],
 			'where'		=> [],
 			'group'		=> [],
 			'order'		=> [],
@@ -118,8 +118,9 @@ class CDHost extends CApiService {
 		if (!is_null($options['dserviceids'])) {
 			zbx_value2array($options['dserviceids']);
 
-			$sqlParts['join']['ds'] = ['table' => 'dservices', 'using' => 'dhostid'];
+			$sqlParts['from']['dservices'] = 'dservices ds';
 			$sqlParts['where'][] = dbConditionInt('ds.dserviceid', $options['dserviceids']);
+			$sqlParts['where']['dhds'] = 'dh.dhostid=ds.dhostid';
 
 			if ($options['groupCount']) {
 				$sqlParts['group']['dserviceids'] = 'ds.dserviceid';
@@ -139,15 +140,6 @@ class CDHost extends CApiService {
 // limit
 		if (zbx_ctype_digit($options['limit']) && $options['limit']) {
 			$sqlParts['limit'] = $options['limit'];
-		}
-
-		if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN && !$options['nopermissions']) {
-			$sqlParts['join']['dr'] = ['table' => 'drules', 'using' => 'druleid'];
-			$sqlParts['join']['p'] = ['type' => 'left', 'left_table' => 'dr', 'table' => 'proxy', 'using' => 'proxyid'];
-			$sqlParts['where'][] = '('.
-				'dr.proxyid IS NULL'.
-				' OR '.CApiUserGroupHelper::getProxyPermissionsCondition('p').
-			')';
 		}
 //-------
 
@@ -175,10 +167,11 @@ class CDHost extends CApiService {
 		if ($result) {
 			$result = $this->addRelatedObjects($options, $result);
 			$result = $this->unsetExtraFields($result, ['druleid'], $options['output']);
+		}
 
-			if (!$options['preservekeys']) {
-				$result = array_values($result);
-			}
+		// removing keys (hash -> array)
+		if (!$options['preservekeys']) {
+			$result = zbx_cleanHashes($result);
 		}
 
 		return $result;

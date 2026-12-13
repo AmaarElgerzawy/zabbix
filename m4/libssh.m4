@@ -72,39 +72,26 @@ AS_HELP_STRING([--with-ssh@<:@=DIR@:>@],[use SSH package @<:@default=no@:>@, DIR
   if test "x$want_ssh" = "xyes"; then
      AC_MSG_CHECKING(for SSH support)
      if test "x$_libssh_dir" = "xno"; then
-       if test -f /usr/local/include/libssh/libssh_version.h; then
-         SSH_CFLAGS=-I/usr/local/include
-         SSH_LDFLAGS=-L/usr/local/lib
-         SSH_LIBS="-lssh"
-         found_ssh="yes"
-	 LIBSSH_ACCEPT_VERSION([/usr/local/include/libssh/libssh_version.h])
-       fi
-
-       if test "x$accept_ssh_version" == xno && test -f /usr/local/include/libssh/libssh.h; then
-         SSH_CFLAGS=-I/usr/local/include
-         SSH_LDFLAGS=-L/usr/local/lib
-         SSH_LIBS="-lssh"
-         found_ssh="yes"
-	 LIBSSH_ACCEPT_VERSION([/usr/local/include/libssh/libssh.h])
-       fi
-
-       if test "x$accept_ssh_version" == xno && test -f /usr/include/libssh/libssh_version.h; then
+       if test -f /usr/include/libssh/libssh_version.h; then
          SSH_CFLAGS=-I/usr/include
          SSH_LDFLAGS=-L/usr/lib
          SSH_LIBS="-lssh"
          found_ssh="yes"
 	 LIBSSH_ACCEPT_VERSION([/usr/include/libssh/libssh_version.h])
-       fi
-
-       if test "x$accept_ssh_version" == xno && test -f /usr/include/libssh/libssh.h; then
+       elif test -f /usr/include/libssh/libssh.h; then
          SSH_CFLAGS=-I/usr/include
          SSH_LDFLAGS=-L/usr/lib
          SSH_LIBS="-lssh"
          found_ssh="yes"
 	 LIBSSH_ACCEPT_VERSION([/usr/include/libssh/libssh.h])
-       fi
+       elif test -f /usr/local/include/libssh/libssh.h; then
+         SSH_CFLAGS=-I/usr/local/include
+         SSH_LDFLAGS=-L/usr/local/lib
+         SSH_LIBS="-lssh"
+         found_ssh="yes"
+	 LIBSSH_ACCEPT_VERSION([/usr/local/include/libssh/libssh.h])
+       else #libraries are not found in default directories
 
-       if test "x$accept_ssh_version" == xno; then
         m4_ifdef([PKG_PROG_PKG_CONFIG], [
           PKG_PROG_PKG_CONFIG()
           if test -z "$PKG_CONFIG"; then
@@ -126,28 +113,19 @@ AS_HELP_STRING([--with-ssh@<:@=DIR@:>@],[use SSH package @<:@default=no@:>@, DIR
           accept_ssh_version="yes"
           found_ssh="yes"
         fi
-       fi
-     else # test "x$_libssh_dir" = "xno"; then
-       if test -f $_libssh_dir/include/libssh/libssh_version.h; then
-         SSH_CFLAGS=-I$_libssh_dir/include
-         SSH_LDFLAGS=-L$_libssh_dir/lib
-         SSH_LIBS="-lssh"
-         found_ssh="yes"
-         LIBSSH_ACCEPT_VERSION([$_libssh_dir/include/libssh/libssh_version.h])
-       fi
 
-       if test "x$accept_ssh_version" == xno && test -f $_libssh_dir/include/libssh/libssh.h; then
+       fi # test -f /usr/include/libssh/libssh.h; then
+     else # test "x$_libssh_dir" = "xno"; then
+       if test -f $_libssh_dir/include/libssh/libssh.h; then
 	 SSH_CFLAGS=-I$_libssh_dir/include
          SSH_LDFLAGS=-L$_libssh_dir/lib
          SSH_LIBS="-lssh"
          found_ssh="yes"
 	 LIBSSH_ACCEPT_VERSION([$_libssh_dir/include/libssh/libssh.h])
-       fi
-
-       if test "x$accept_ssh_version" == xno; then
-          found_ssh="no"
-          AC_MSG_RESULT(no)
-       fi
+       else #if test -f $_libssh_dir/include/libssh/libssh.h; then
+         found_ssh="no"
+         AC_MSG_RESULT(no)
+       fi #test -f $_libssh_dir/include/libssh/libssh.h; then
      fi #if test "x$_libssh_dir" = "xno"; then
   fi # if test "x$want_ssh" != "xno"; then
 
@@ -177,7 +155,6 @@ AS_HELP_STRING([--with-ssh@<:@=DIR@:>@],[use SSH package @<:@default=no@:>@, DIR
       ENUM_CHECK([SSH_OPTIONS_CIPHERS_S_C],[libssh/libssh.h])
       ENUM_CHECK([SSH_OPTIONS_HMAC_C_S],[libssh/libssh.h])
       ENUM_CHECK([SSH_OPTIONS_HMAC_S_C],[libssh/libssh.h])
-      ENUM_CHECK([SSH_OPTIONS_PUBLICKEY_ACCEPTED_TYPES],[libssh/libssh.h])
     else
       AC_MSG_RESULT(no)
       SSH_CFLAGS=""

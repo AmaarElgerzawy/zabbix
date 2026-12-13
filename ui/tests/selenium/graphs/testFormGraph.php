@@ -27,9 +27,7 @@ require_once __DIR__.'/../common/testFormGraphs.php';
  */
 class testFormGraph extends testFormGraphs {
 
-	protected $url = 'zabbix.php?action=graph.list&filter_set=1&filter_hostids%5B0%5D='.self::HOSTID.'&context=host';
-
-	protected $formid = 'graph-form';
+	protected $url = 'graphs.php?filter_set=1&filter_hostids%5B0%5D='.self::HOSTID.'&context=host';
 
 	public function prepareGraphsData() {
 		self::$update_graph = 'Graph for update';
@@ -110,6 +108,23 @@ class testFormGraph extends testFormGraphs {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
+						'Name' => 'Empty color'
+					],
+					'items' => [
+						[
+							'item' => 'testFormItem',
+							'color' => ''
+						]
+					],
+					'details' => [
+						'Empty colour.'
+					]
+				]
+			],
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
 						'Name' => 'Duplicated graph'
 					],
 					'items' => [
@@ -117,8 +132,8 @@ class testFormGraph extends testFormGraphs {
 							'item' => 'testFormItem'
 						]
 					],
-					'inline_errors' => [
-						'Name' => 'This object already exists.'
+					'details' => [
+						'Graph "Duplicated graph" already exists on the host "Simple form test host".'
 					]
 				]
 			],
@@ -127,7 +142,7 @@ class testFormGraph extends testFormGraphs {
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Name' => 'Exploded graph duplicated Graph sum type',
-						'Graph type' => 'Exploded',
+						'Graph type' => CFormElement::RELOADABLE_FILL('Exploded'),
 						'Show legend' => false,
 						'3D view' => true
 					],
@@ -157,19 +172,18 @@ class testFormGraph extends testFormGraphs {
 							]
 						]
 					],
-					'inline_errors' => [
-						'xpath:.//z-select[@name="items[2][type]"]' => 'Cannot add more than one item with type "Graph sum"'
+					'details' => [
+						'Cannot add more than one item with type "Graph sum" on graph "Exploded graph duplicated Graph sum type".'
 					]
 				]
 			],
-			// TODO: Move this check to inline validation once DEV-4632 is fixed.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Name' => 'Max equals min value'.($this->prototype ? ' {#KEY}' : NULL),
-						'id:ymin_type' => 'Fixed',
-						'id:ymax_type' => 'Fixed',
+						'id:ymin_type' => CFormElement::RELOADABLE_FILL('Fixed'),
+						'id:ymax_type' => CFormElement::RELOADABLE_FILL('Fixed'),
 						'id:yaxismin' => 0.1,
 						'id:yaxismax' => 0.1
 					],
@@ -183,14 +197,13 @@ class testFormGraph extends testFormGraphs {
 					]
 				]
 			],
-			// TODO: Move this check to inline validation once DEV-4632 is fixed.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Name' => 'Max less than min'.($this->prototype ? ' {#KEY}' : NULL),
-						'id:ymin_type' => 'Fixed',
-						'id:ymax_type' => 'Fixed',
+						'id:ymin_type' => CFormElement::RELOADABLE_FILL('Fixed'),
+						'id:ymax_type' => CFormElement::RELOADABLE_FILL('Fixed'),
 						'id:yaxismin' => 0.2,
 						'id:yaxismax' => 0.1
 					],
@@ -208,9 +221,9 @@ class testFormGraph extends testFormGraphs {
 				[
 					'fields' => [
 						'Name' => 'Normal graph items in Y axis values',
-						'Width' => 8000,
-						'Height' => 4500,
-						'Graph type' => 'Normal',
+						'Width' => 65535,
+						'Height' => 65535,
+						'Graph type' => CFormElement::RELOADABLE_FILL('Normal'),
 						'Show legend' => false,
 						'Show working time' => false,
 						'Show triggers' => false,
@@ -218,8 +231,8 @@ class testFormGraph extends testFormGraphs {
 						'id:visible_percent_right' => true,
 						'id:percent_left' => 5.5,
 						'id:percent_right' => 99.9,
-						'id:ymin_type' => 'Item',
-						'id:ymax_type' => 'Item'
+						'id:ymin_type' => CFormElement::RELOADABLE_FILL('Item'),
+						'id:ymax_type' => CFormElement::RELOADABLE_FILL('Item')
 					],
 					'yaxis_items' => [
 						'min' => 'Failed step of scenario "Scenario for Clone".',
@@ -281,12 +294,12 @@ class testFormGraph extends testFormGraphs {
 						'Name' => 'Stacked graph fixed Y axis values',
 						'Width' => 20,
 						'Height' => 20,
-						'Graph type' => 'Stacked',
+						'Graph type' => CFormElement::RELOADABLE_FILL('Stacked'),
 						'Show legend' => true,
 						'Show working time' => true,
 						'Show triggers' => true,
-						'id:ymin_type' => 'Fixed',
-						'id:ymax_type' => 'Fixed',
+						'id:ymin_type' => CFormElement::RELOADABLE_FILL('Fixed'),
+						'id:ymax_type' => CFormElement::RELOADABLE_FILL('Fixed'),
 						'id:yaxismin' => 0.1,
 						'id:yaxismax' => 0.99
 					],
@@ -322,7 +335,7 @@ class testFormGraph extends testFormGraphs {
 				[
 					'fields' => [
 						'Name' => 'Pie graph 3D false',
-						'Graph type' => 'Pie',
+						'Graph type' => CFormElement::RELOADABLE_FILL('Pie'),
 						'Show legend' => true,
 						'3D view' => false
 					],
@@ -350,7 +363,7 @@ class testFormGraph extends testFormGraphs {
 				[
 					'fields' => [
 						'Name' => 'Pie graph 3D true',
-						'Graph type' => 'Pie',
+						'Graph type' => CFormElement::RELOADABLE_FILL('Pie'),
 						'Show legend' => false,
 						'3D view' => true
 					],
@@ -378,7 +391,7 @@ class testFormGraph extends testFormGraphs {
 				[
 					'fields' => [
 						'Name' => 'Exploded graph 3D true',
-						'Graph type' => 'Exploded',
+						'Graph type' => CFormElement::RELOADABLE_FILL('Exploded'),
 						'Show legend' => false,
 						'3D view' => true
 					],
@@ -406,7 +419,7 @@ class testFormGraph extends testFormGraphs {
 				[
 					'fields' => [
 						'Name' => 'Exploded graph 3D false',
-						'Graph type' => 'Exploded',
+						'Graph type' => CFormElement::RELOADABLE_FILL('Exploded'),
 						'Show legend' => true,
 						'3D view' => false
 					],
@@ -538,7 +551,7 @@ class testFormGraph extends testFormGraphs {
 	 */
 	public function testFormGraph_CheckAvailableItems() {
 		$hostid = CDBHelper::getValue('SELECT hostid FROM hosts WHERE name='.zbx_dbstr(self::HOST_WITH_ITEMS));
-		$url = 'zabbix.php?action=popup&popup=graph.edit&context=host&hostid='.$hostid;
+		$url = 'graphs.php?hostid='.$hostid.'&form=create&context=host';
 
 		$this->checkAvailableItems($url);
 	}
@@ -547,8 +560,8 @@ class testFormGraph extends testFormGraphs {
 		$data = [
 			'fields' => [
 				'Name' => 'Graph of text items',
-				'id:ymin_type' => 'Item',
-				'id:ymax_type' => 'Item'
+				'id:ymin_type' => CFormElement::RELOADABLE_FILL('Item'),
+				'id:ymax_type' => CFormElement::RELOADABLE_FILL('Item')
 			],
 			'yaxis_items' => [
 				'min' => 'graph_trap_text',

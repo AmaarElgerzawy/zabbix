@@ -13,6 +13,7 @@
 **/
 
 #include "lld.h"
+#include "zbxexpression.h"
 
 #include "zbxdbwrap.h"
 #include "audit/zbxaudit.h"
@@ -20,9 +21,9 @@
 #include "zbxnum.h"
 #include "zbxstr.h"
 #include "zbxalgo.h"
+#include "zbxcacheconfig.h"
 #include "zbxdb.h"
 #include "zbxdbhigh.h"
-#include "zbxexpr.h"
 
 typedef struct
 {
@@ -96,7 +97,6 @@ typedef struct
 	double				percent_right_orig;
 	unsigned char			ymin_type_orig;
 	unsigned char			ymax_type_orig;
-	unsigned char			discover_orig;
 	zbx_vector_lld_gitem_ptr_t	gitems;
 #define ZBX_FLAG_LLD_GRAPH_UNSET			__UINT64_C(0x00000000)
 #define ZBX_FLAG_LLD_GRAPH_DISCOVERED			__UINT64_C(0x00000001)
@@ -116,7 +116,6 @@ typedef struct
 #define ZBX_FLAG_LLD_GRAPH_UPDATE_YMIN_ITEMID		__UINT64_C(0x00004000)
 #define ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_TYPE		__UINT64_C(0x00008000)
 #define ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_ITEMID		__UINT64_C(0x00010000)
-#define ZBX_FLAG_LLD_GRAPH_UPDATE_DISCOVER		__UINT64_C(0x00020000)
 #define ZBX_FLAG_LLD_GRAPH_UPDATE									\
 		(ZBX_FLAG_LLD_GRAPH_UPDATE_NAME | ZBX_FLAG_LLD_GRAPH_UPDATE_WIDTH |			\
 		ZBX_FLAG_LLD_GRAPH_UPDATE_HEIGHT | ZBX_FLAG_LLD_GRAPH_UPDATE_YAXISMIN |			\
@@ -125,8 +124,7 @@ typedef struct
 		ZBX_FLAG_LLD_GRAPH_UPDATE_SHOW_LEGEND | ZBX_FLAG_LLD_GRAPH_UPDATE_SHOW_3D |		\
 		ZBX_FLAG_LLD_GRAPH_UPDATE_PERCENT_LEFT | ZBX_FLAG_LLD_GRAPH_UPDATE_PERCENT_RIGHT |	\
 		ZBX_FLAG_LLD_GRAPH_UPDATE_YMIN_TYPE | ZBX_FLAG_LLD_GRAPH_UPDATE_YMIN_ITEMID |		\
-		ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_TYPE | ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_ITEMID |		\
-		ZBX_FLAG_LLD_GRAPH_UPDATE_DISCOVER)
+		ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_TYPE | ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_ITEMID)
 	zbx_uint64_t			flags;
 	int				lastcheck;
 	unsigned char			discovery_status;
@@ -136,58 +134,6 @@ zbx_lld_graph_t;
 
 ZBX_PTR_VECTOR_DECL(lld_graph_ptr, zbx_lld_graph_t*)
 ZBX_PTR_VECTOR_IMPL(lld_graph_ptr, zbx_lld_graph_t*)
-
-typedef struct
-{
-	zbx_uint64_t			itemid;
-	zbx_vector_lld_graph_ptr_t	graphs;
-}
-zbx_lld_item_graphs_t;
-
-
-static void	item_graphs_clear(void *d)
-{
-	zbx_lld_item_graphs_t	*ig = (zbx_lld_item_graphs_t *)d;
-
-	zbx_vector_lld_graph_ptr_destroy(&ig->graphs);
-}
-
-typedef struct
-{
-	zbx_lld_graph_t	*graph;
-}
-zbx_lld_graph_ref_t;
-
-static zbx_hash_t	lld_graph_ref_name_hash(const void *d)
-{
-	const zbx_lld_graph_ref_t	*ref = (zbx_lld_graph_ref_t *)d;
-
-	return ZBX_DEFAULT_STRING_HASH_FUNC(ref->graph->name);
-}
-
-static int	lld_graph_ref_name_compare(const void *d1, const void *d2)
-{
-	const zbx_lld_graph_ref_t	*ref1 = (zbx_lld_graph_ref_t *)d1;
-	const zbx_lld_graph_ref_t	*ref2 = (zbx_lld_graph_ref_t *)d2;
-
-	return strcmp(ref1->graph->name, ref2->graph->name);
-}
-
-static zbx_hash_t	lld_graph_ref_id_hash(const void *d)
-{
-	const zbx_lld_graph_ref_t	*ref = (zbx_lld_graph_ref_t *)d;
-
-	return ZBX_DEFAULT_UINT64_HASH_FUNC(&ref->graph->graphid);
-}
-
-static int	lld_graph_ref_id_compare(const void *d1, const void *d2)
-{
-	const zbx_lld_graph_ref_t	*ref1 = (zbx_lld_graph_ref_t *)d1;
-	const zbx_lld_graph_ref_t	*ref2 = (zbx_lld_graph_ref_t *)d2;
-
-	ZBX_RETURN_IF_NOT_EQUAL(ref1->graph->graphid, ref2->graph->graphid);
-	return 0;
-}
 
 static int	lld_graph_compare_func(const void *d1, const void *d2)
 {
@@ -251,42 +197,22 @@ static void	lld_graphs_free(zbx_vector_lld_graph_ptr_t *graphs)
 static void	lld_graphs_get(zbx_uint64_t parent_graphid, zbx_vector_lld_graph_ptr_t *graphs, int width, int height,
 		double yaxismin, double yaxismax, unsigned char show_work_period, unsigned char show_triggers,
 		unsigned char graphtype, unsigned char show_legend, unsigned char show_3d, double percent_left,
-		double percent_right, unsigned char ymin_type, unsigned char ymax_type, unsigned char discover,
-		const zbx_vector_uint64_t *ruleids)
+		double percent_right, unsigned char ymin_type, unsigned char ymax_type)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	char		*sql = NULL;
-	size_t		sql_alloc = 0, sql_offset = 0;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-		"select g.graphid,g.name,g.width,g.height,g.yaxismin,g.yaxismax,g.show_work_period,"
-			"g.show_triggers,g.graphtype,g.show_legend,g.show_3d,g.percent_left,g.percent_right,"
-			"g.ymin_type,g.ymin_itemid,g.ymax_type,g.ymax_itemid,gd.lastcheck,gd.status,"
-			"gd.ts_delete,g.discover"
-		" from graphs g,graph_discovery gd"
-		" where g.graphid=gd.graphid"
-			" and gd.parent_graphid=" ZBX_FS_UI64,
-		parent_graphid);
-
-	if (NULL != ruleids)
-	{
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and exists"
-				" (select null from graphs_items gi,item_discovery id"
-				" where g.graphid=gi.graphid"
-					" and gi.itemid=id.itemid"
-					" and");
-
-		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "id.lldruleid", ruleids->values,
-				ruleids->values_num);
-
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ")");
-	}
-
-	result = zbx_db_select("%s", sql);
-	zbx_free(sql);
+	result = zbx_db_select(
+			"select g.graphid,g.name,g.width,g.height,g.yaxismin,g.yaxismax,g.show_work_period,"
+				"g.show_triggers,g.graphtype,g.show_legend,g.show_3d,g.percent_left,g.percent_right,"
+				"g.ymin_type,g.ymin_itemid,g.ymax_type,g.ymax_itemid,gd.lastcheck,gd.status,"
+				"gd.ts_delete"
+			" from graphs g,graph_discovery gd"
+			" where g.graphid=gd.graphid"
+				" and gd.parent_graphid=" ZBX_FS_UI64,
+			parent_graphid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -360,10 +286,6 @@ static void	lld_graphs_get(zbx_uint64_t parent_graphid, zbx_vector_lld_graph_ptr
 		ZBX_STR2UCHAR(graph->discovery_status, row[18]);
 		graph->ts_delete = atoi(row[19]);
 
-		ZBX_STR2UCHAR(graph->discover_orig, row[20]);
-		if (graph->discover_orig != discover)
-			graph->flags |= ZBX_FLAG_LLD_GRAPH_UPDATE_DISCOVER;
-
 		zbx_vector_lld_gitem_ptr_create(&graph->gitems);
 
 		zbx_vector_lld_graph_ptr_append(graphs, graph);
@@ -386,28 +308,21 @@ static void	lld_gitems_get(zbx_uint64_t parent_graphid, zbx_vector_lld_gitem_ptr
 {
 	zbx_lld_graph_t		*graph;
 	zbx_vector_uint64_t	graphids;
-	zbx_db_large_query_t	query;
+	zbx_db_result_t		result;
 	zbx_db_row_t		row;
 	char			*sql = NULL;
 	size_t			sql_alloc = 256, sql_offset = 0;
-	zbx_hashset_t		graph_index;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	zbx_hashset_create(&graph_index, (size_t)graphs->values_num, lld_graph_ref_id_hash, lld_graph_ref_id_compare);
 	zbx_vector_uint64_create(&graphids);
 	zbx_vector_uint64_append(&graphids, parent_graphid);
 
 	for (int i = 0; i < graphs->values_num; i++)
 	{
-		zbx_lld_graph_ref_t	ref_local;
-
 		graph = graphs->values[i];
 
 		zbx_vector_uint64_append(&graphids, graph->graphid);
-
-		ref_local.graph = graph;
-		zbx_hashset_insert(&graph_index, &ref_local, sizeof(ref_local));
 	}
 
 	zbx_vector_uint64_sort(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
@@ -418,14 +333,18 @@ static void	lld_gitems_get(zbx_uint64_t parent_graphid, zbx_vector_lld_gitem_ptr
 			"select gitemid,graphid,itemid,drawtype,sortorder,color,yaxisside,calc_fnc,type"
 			" from graphs_items"
 			" where");
+	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "graphid",
+			graphids.values, graphids.values_num);
 
-	zbx_db_large_query_prepare_uint(&query, &sql, &sql_alloc, &sql_offset, "graphid", &graphids);
+	result = zbx_db_select("%s", sql);
 
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
+	zbx_free(sql);
+
+	while (NULL != (row = zbx_db_fetch(result)))
 	{
+		int			index;
 		zbx_uint64_t		graphid;
 		zbx_lld_gitem_t		*gitem = (zbx_lld_gitem_t *)zbx_malloc(NULL, sizeof(zbx_lld_gitem_t));
-		zbx_lld_graph_ref_t	*ref;
 
 		ZBX_STR2UINT64(gitem->gitemid, row[0]);
 		ZBX_STR2UINT64(graphid, row[1]);
@@ -447,30 +366,25 @@ static void	lld_gitems_get(zbx_uint64_t parent_graphid, zbx_vector_lld_gitem_ptr
 
 		gitem->flags = ZBX_FLAG_LLD_GITEM_UNSET;
 
+		zbx_lld_graph_t	cmp = {.graphid = graphid};
+
 		if (graphid == parent_graphid)
 		{
 			zbx_vector_lld_gitem_ptr_append(gitems_proto, gitem);
 		}
+		else if (FAIL != (index = zbx_vector_lld_graph_ptr_bsearch(graphs, &cmp, lld_graph_compare_func)))
+		{
+			graph = graphs->values[index];
+
+			zbx_vector_lld_gitem_ptr_append(&graph->gitems, gitem);
+		}
 		else
 		{
-			zbx_lld_graph_t		cmp = {.graphid = graphid};
-			zbx_lld_graph_ref_t	ref_local = {.graph = &cmp};
-
-			if (NULL != (ref = (zbx_lld_graph_ref_t *)zbx_hashset_search(&graph_index, &ref_local)))
-			{
-				zbx_vector_lld_gitem_ptr_append(&ref->graph->gitems, gitem);
-			}
-			else
-			{
-				THIS_SHOULD_NEVER_HAPPEN;
-				lld_gitem_free(gitem);
-			}
+			THIS_SHOULD_NEVER_HAPPEN;
+			lld_gitem_free(gitem);
 		}
 	}
-
-	zbx_db_large_query_clear(&query);
-
-	zbx_free(sql);
+	zbx_db_free_result(result);
 
 	zbx_vector_lld_gitem_ptr_sort(gitems_proto, lld_gitem_compare_func);
 
@@ -482,7 +396,6 @@ static void	lld_gitems_get(zbx_uint64_t parent_graphid, zbx_vector_lld_gitem_ptr
 	}
 
 	zbx_vector_uint64_destroy(&graphids);
-	zbx_hashset_destroy(&graph_index);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -497,7 +410,7 @@ static void	lld_gitems_get(zbx_uint64_t parent_graphid, zbx_vector_lld_gitem_ptr
  *             items             - [OUT] sorted list of items                 *
  *                                                                            *
  ******************************************************************************/
-static void	lld_graph_items_get(const zbx_vector_lld_gitem_ptr_t *gitems_proto, zbx_uint64_t ymin_itemid_proto,
+static void	lld_items_get(const zbx_vector_lld_gitem_ptr_t *gitems_proto, zbx_uint64_t ymin_itemid_proto,
 		zbx_uint64_t ymax_itemid_proto, zbx_vector_lld_item_ptr_t *items)
 {
 	zbx_db_result_t		result;
@@ -556,7 +469,35 @@ static void	lld_graph_items_get(const zbx_vector_lld_gitem_ptr_t *gitems_proto, 
 
 	zbx_vector_uint64_destroy(&itemids);
 
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s(): items:%d", __func__, items->values_num);
+	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: Finds already existing graph, using item.                         *
+ *                                                                            *
+ * Return value: upon successful completion returns pointer to graph          *
+ *                                                                            *
+ ******************************************************************************/
+static zbx_lld_graph_t	*lld_graph_by_item(const zbx_vector_lld_graph_ptr_t *graphs, zbx_uint64_t itemid)
+{
+	for (int i = 0; i < graphs->values_num; i++)
+	{
+		zbx_lld_graph_t	*graph = graphs->values[i];
+
+		if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
+			continue;
+
+		for (int j = 0; j < graph->gitems.values_num; j++)
+		{
+			zbx_lld_gitem_t	*gitem = graph->gitems.values[j];
+
+			if (gitem->itemid == itemid)
+				return graph;
+		}
+	}
+
+	return NULL;
 }
 
 /******************************************************************************
@@ -567,57 +508,20 @@ static void	lld_graph_items_get(const zbx_vector_lld_gitem_ptr_t *gitems_proto, 
  * Return value: upon successful completion returns pointer to graph          *
  *                                                                            *
  ******************************************************************************/
-static zbx_lld_graph_t	*lld_graph_get(zbx_hashset_t *graph_index, const zbx_vector_lld_item_link_ptr_t *item_links,
-		const char *name)
+static zbx_lld_graph_t	*lld_graph_get(const zbx_vector_lld_graph_ptr_t *graphs,
+		const zbx_vector_lld_item_link_ptr_t *item_links)
 {
-	zbx_lld_item_graphs_t	*ig = NULL;
-	zbx_lld_graph_t		*graph = NULL;
+	zbx_lld_graph_t	*graph;
 
-	for (int i = 0; i < item_links->values_num && NULL == graph; i++)
+	for (int i = 0; i < item_links->values_num; i++)
 	{
 		const zbx_lld_item_link_t	*item_link = item_links->values[i];
 
-		if (NULL != (ig = (zbx_lld_item_graphs_t *)zbx_hashset_search(graph_index, &item_link->itemid)))
-		{
-			for (int j = 0; j < ig->graphs.values_num; j++)
-			{
-				if (0 == strcmp(ig->graphs.values[j]->name, name))
-				{
-					graph = ig->graphs.values[j];
-					break;
-				}
-			}
-		}
+		if (NULL != (graph = lld_graph_by_item(graphs, item_link->itemid)))
+			return graph;
 	}
 
-	if (NULL == ig)
-		return NULL;
-
-	if (NULL == graph)
-		graph = ig->graphs.values[0];
-
-	for (int i = 0; i < graph->gitems.values_num; i++)
-	{
-		ig = (zbx_lld_item_graphs_t *)zbx_hashset_search(graph_index, &graph->gitems.values[i]->itemid);
-
-		if (NULL == ig)
-			continue;
-
-		for (int j = 0; j < ig->graphs.values_num; j++)
-		{
-			if (ig->graphs.values[j] == graph)
-			{
-				zbx_vector_lld_graph_ptr_remove_noorder(&ig->graphs, j);
-				if (0 == ig->graphs.values_num)
-					zbx_hashset_remove_direct(graph_index, ig);
-
-				break;
-			}
-		}
-
-	}
-
-	return graph;
+	return NULL;
 }
 
 /******************************************************************************
@@ -779,14 +683,13 @@ out:
  *                                                                            *
  ******************************************************************************/
 static void	lld_graph_make(const zbx_vector_lld_gitem_ptr_t *gitems_proto, zbx_vector_lld_graph_ptr_t *graphs,
-		zbx_vector_lld_item_ptr_t *items, zbx_hashset_t *graph_index, const char *name_proto,
-		zbx_uint64_t ymin_itemid_proto, zbx_uint64_t ymax_itemid_proto, unsigned char discover_proto,
-		int lastcheck, const zbx_lld_row_t *lld_row, int dflags)
+		zbx_vector_lld_item_ptr_t *items, const char *name_proto, zbx_uint64_t ymin_itemid_proto,
+		zbx_uint64_t ymax_itemid_proto, unsigned char discover_proto, int lastcheck,
+		const zbx_lld_row_t *lld_row, const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths)
 {
 	zbx_lld_graph_t			*graph = NULL;
-	const zbx_lld_entry_t		*lld_obj = lld_row->data;
+	const struct zbx_json_parse	*jp_row = &lld_row->jp_row;
 	zbx_uint64_t			ymin_itemid, ymax_itemid;
-	char				*name;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
@@ -800,29 +703,27 @@ static void	lld_graph_make(const zbx_vector_lld_gitem_ptr_t *gitems_proto, zbx_v
 	else if (SUCCEED != lld_item_get(ymax_itemid_proto, items, &lld_row->item_links, &ymax_itemid))
 		goto out;
 
-	name = zbx_strdup(NULL, name_proto);
-	zbx_substitute_lld_macros(&name, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(name, ZBX_WHITESPACE);
-
-	if (NULL != (graph = lld_graph_get(graph_index, &lld_row->item_links, name)))
+	if (NULL != (graph = lld_graph_get(graphs, &lld_row->item_links)))
 	{
-		if (0 != strcmp(graph->name, name))
+		char	*buffer = zbx_strdup(NULL, name_proto);
+
+		zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
+		zbx_lrtrim(buffer, ZBX_WHITESPACE);
+
+		if (0 != strcmp(graph->name, buffer))
 		{
-			zbx_free(graph->name_orig);
 			graph->name_orig = graph->name;
-			graph->name = name;
+			graph->name = buffer;
+			buffer = NULL;
 			graph->flags |= ZBX_FLAG_LLD_GRAPH_UPDATE_NAME;
 		}
 		else
-			zbx_free(name);
+			zbx_free(buffer);
 
-		if (0 == (dflags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-		{
-			lld_override_graph(&lld_row->overrides, graph->name, &discover_proto);
+		lld_override_graph(&lld_row->overrides, graph->name, &discover_proto);
 
-			if (ZBX_PROTOTYPE_NO_DISCOVER == discover_proto)
-				goto out;
-		}
+		if (ZBX_PROTOTYPE_NO_DISCOVER == discover_proto)
+			goto out;
 
 		if (graph->ymin_itemid != ymin_itemid)
 		{
@@ -847,19 +748,18 @@ static void	lld_graph_make(const zbx_vector_lld_gitem_ptr_t *gitems_proto, zbx_v
 		graph->discovery_status = ZBX_LLD_DISCOVERY_STATUS_NORMAL;
 		graph->ts_delete = 0;
 
-		graph->name = name;
+		graph->name = zbx_strdup(NULL, name_proto);
 		graph->name_orig = NULL;
+		zbx_substitute_lld_macros(&graph->name, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
+		zbx_lrtrim(graph->name, ZBX_WHITESPACE);
 
-		if (0 == (dflags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
+		lld_override_graph(&lld_row->overrides, graph->name, &discover_proto);
+
+		if (ZBX_PROTOTYPE_NO_DISCOVER == discover_proto)
 		{
-			lld_override_graph(&lld_row->overrides, graph->name, &discover_proto);
-
-			if (ZBX_PROTOTYPE_NO_DISCOVER == discover_proto)
-			{
-				zbx_free(graph->name);
-				zbx_free(graph);
-				goto out;
-			}
+			zbx_free(graph->name);
+			zbx_free(graph);
+			goto out;
 		}
 
 		graph->ymin_itemid = ymin_itemid;
@@ -880,70 +780,37 @@ out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
-static void	lld_graph_index_update(zbx_hashset_t *graph_index, zbx_lld_graph_t *graph)
-{
-	for (int i = 0; i < graph->gitems.values_num; i++)
-	{
-		if (0 == graph->gitems.values[i]->itemid)
-			continue;
-
-		zbx_lld_item_graphs_t	*ig, ig_local = {.itemid = graph->gitems.values[i]->itemid};
-
-		if (NULL == (ig = (zbx_lld_item_graphs_t *)zbx_hashset_search(graph_index, &ig_local)))
-		{
-			ig = (zbx_lld_item_graphs_t *)zbx_hashset_insert(graph_index, &ig_local, sizeof(ig_local));
-
-			zbx_vector_lld_graph_ptr_create(&ig->graphs);
-		}
-
-		zbx_vector_lld_graph_ptr_append(&ig->graphs, graph);
-	}
-}
-
 static void	lld_graphs_make(const zbx_vector_lld_gitem_ptr_t *gitems_proto, zbx_vector_lld_graph_ptr_t *graphs,
 		zbx_vector_lld_item_ptr_t *items, const char *name_proto, zbx_uint64_t ymin_itemid_proto,
 		zbx_uint64_t ymax_itemid_proto, unsigned char discover_proto, int lastcheck,
-		const zbx_vector_lld_row_ptr_t *lld_rows, int dflags)
+		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths)
 {
-	zbx_hashset_t	graph_index;
-
-	zbx_hashset_create_ext(&graph_index, (size_t)graphs->values_num, ZBX_DEFAULT_UINT64_HASH_FUNC,
-			ZBX_DEFAULT_UINT64_COMPARE_FUNC, item_graphs_clear, ZBX_DEFAULT_MEM_MALLOC_FUNC,
-			ZBX_DEFAULT_MEM_REALLOC_FUNC, ZBX_DEFAULT_MEM_FREE_FUNC);
-
-	for (int i = 0; i < graphs->values_num; i++)
-		lld_graph_index_update(&graph_index, graphs->values[i]);
-
 	for (int i = 0; i < lld_rows->values_num; i++)
 	{
 		zbx_lld_row_t	*lld_row = lld_rows->values[i];
 
-		lld_graph_make(gitems_proto, graphs, items, &graph_index, name_proto, ymin_itemid_proto,
-				ymax_itemid_proto, discover_proto, lastcheck, lld_row, dflags);
+		lld_graph_make(gitems_proto, graphs, items, name_proto, ymin_itemid_proto, ymax_itemid_proto,
+				discover_proto, lastcheck, lld_row, lld_macro_paths);
 	}
 
 	zbx_vector_lld_graph_ptr_sort(graphs, lld_graph_compare_func);
-
-	zbx_hashset_destroy(&graph_index);
 }
 
 static void	lld_validate_graph_field(zbx_lld_graph_t *graph, char **field, char **field_orig, zbx_uint64_t flag,
-		size_t field_len, int dflags, char **error)
+		size_t field_len, char **error)
 {
-	const char	*kind = "";
+	if (0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
+		return;
 
 	/* only new graphs or graphs with changed data will be validated */
 	if (0 != graph->graphid && 0 == (graph->flags & flag))
 		return;
 
-	if (0 != (dflags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-		kind = " prototype";
-
 	if (SUCCEED != zbx_is_utf8(*field))
 	{
 		zbx_replace_invalid_utf8(*field);
-		*error = zbx_strdcatf(*error, "Cannot %s graph%s \"%s\": value \"%s\" has invalid UTF-8 sequence.\n",
-				(0 != graph->graphid ? "update" : "create"), kind, graph->name, *field);
+		*error = zbx_strdcatf(*error, "Cannot %s graph \"%s\": value \"%s\" has invalid UTF-8 sequence.\n",
+				(0 != graph->graphid ? "update" : "create"), graph->name, *field);
 	}
 	else if (zbx_strlen_utf8(*field) > field_len)
 	{
@@ -953,25 +820,19 @@ static void	lld_validate_graph_field(zbx_lld_graph_t *graph, char **field, char 
 
 		if (0 != (flag & ZBX_FLAG_LLD_GRAPH_UPDATE_NAME))
 		{
-			*error = zbx_strdcatf(*error, "Cannot %s graph%s \"%s\": name is too long.\n",
-					(0 != graph->graphid ? "update" : "create"), kind, value_short);
+			*error = zbx_strdcatf(*error, "Cannot %s graph \"%s\": name is too long.\n",
+					(0 != graph->graphid ? "update" : "create"), value_short);
 		}
 		else
 		{
-			*error = zbx_strdcatf(*error, "Cannot %s graph%s \"%s\": value \"%s\" is too long.\n",
-					(0 != graph->graphid ? "update" : "create"), kind, graph->name, value_short);
+			*error = zbx_strdcatf(*error, "Cannot %s graph \"%s\": value \"%s\" is too long.\n",
+					(0 != graph->graphid ? "update" : "create"), graph->name, value_short);
 		}
 	}
 	else if (ZBX_FLAG_LLD_GRAPH_UPDATE_NAME == flag && '\0' == **field)
 	{
-		*error = zbx_strdcatf(*error, "Cannot %s graph%s: name is empty.\n",
-				(0 != graph->graphid ? "update" : "create"), kind);
-	}
-	else if (ZBX_FLAG_LLD_GRAPH_UPDATE_NAME == flag && 0 != (dflags & ZBX_FLAG_DISCOVERY_PROTOTYPE) &&
-			SUCCEED != lld_text_has_lld_macro(graph->name))
-	{
-		*error = zbx_strdcatf(*error, "Cannot %s graph%s \"%s\": name does not contain LLD macro(s).\n",
-				(0 != graph->graphid ? "update" : "create"), kind, graph->name);
+		*error = zbx_strdcatf(*error, "Cannot %s graph: name is empty.\n",
+				(0 != graph->graphid ? "update" : "create"));
 	}
 	else
 		return;
@@ -984,105 +845,23 @@ static void	lld_validate_graph_field(zbx_lld_graph_t *graph, char **field, char 
 
 /******************************************************************************
  *                                                                            *
- * Purpose: check for duplicated keys in database                             *
- *                                                                            *
- *****************************************************************************/
-static void	lld_graphs_validate_db_name(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t *graphs,
-		zbx_hashset_t *name_index, char **error)
-{
-	zbx_db_large_query_t	query;
-	zbx_db_row_t		row;
-	zbx_vector_str_t	names;
-	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0;
-
-	zbx_vector_str_create(&names);		/* list of item keys */
-
-	for (int i = 0; i < graphs->values_num; i++)
-	{
-		zbx_lld_graph_t		*graph;
-
-		graph = graphs->values[i];
-
-		if (0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
-			continue;
-
-		if (0 == graph->graphid || 0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_NAME))
-			zbx_vector_str_append(&names, graph->name);
-	}
-
-	if (0 == names.values_num)
-		goto out;
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select g.graphid,g.name"
-			" from graphs g,graphs_items gi,items i"
-			" where g.graphid=gi.graphid"
-				" and gi.itemid=i.itemid"
-				" and i.hostid=" ZBX_FS_UI64
-				" and",
-			hostid);
-
-	zbx_db_large_query_prepare_str(&query, &sql, &sql_alloc, &sql_offset, "g.name", &names);
-
-	while (NULL != (row = zbx_db_large_query_fetch(&query)))
-	{
-		zbx_lld_graph_t		*graph, graph_stub;
-		zbx_lld_graph_ref_t	*ref, ref_local = {.graph = &graph_stub};
-
-		ZBX_STR2UINT64(graph_stub.graphid, row[0]);
-		graph_stub.name = row[1];
-
-		if (NULL == (ref = (zbx_lld_graph_ref_t *)zbx_hashset_search(name_index, &ref_local)) ||
-				ref->graph->graphid == ref_local.graph->graphid ||
-				0 == (ref->graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
-		{
-			continue;
-		}
-
-		graph = ref->graph;
-
-		*error = zbx_strdcatf(*error, "Cannot %s graph:"
-				" graph with the same name \"%s\" already exists.\n",
-				(0 != graph->graphid ? "update" : "create"), graph->name);
-
-		if (0 != graph->graphid)
-		{
-			lld_field_str_rollback(&graph->name, &graph->name_orig, &graph->flags,
-					ZBX_FLAG_LLD_GRAPH_UPDATE_NAME);
-		}
-		else
-			graph->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
-	}
-
-	zbx_db_large_query_clear(&query);
-
-	zbx_free(sql);
-out:
-	zbx_vector_str_destroy(&names);
-}
-
-/******************************************************************************
- *                                                                            *
  * Purpose: validates sorted graph                                            *
  *                                                                            *
  * Parameters: hostid - [IN]                                                  *
  *             graphs - [IN] sorted list of graphs                            *
- *             dflags - [IN] discovery flags                                  *
  *             error  - [OUT]                                                 *
  *                                                                            *
  ******************************************************************************/
-static void	lld_graphs_validate(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t *graphs, int dflags, char **error)
+static void	lld_graphs_validate(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t *graphs, char **error)
 {
-	zbx_lld_graph_t		*graph;
-	zbx_hashset_t		name_index;
-	zbx_lld_graph_ref_t	ref_local, *ref;
+	zbx_lld_graph_t		*graph, *graph_b;
+	zbx_vector_uint64_t	graphids;
+	zbx_vector_str_t	names;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	zbx_hashset_create(&name_index, graphs->values_num, lld_graph_ref_name_hash, lld_graph_ref_name_compare);
+	zbx_vector_uint64_create(&graphids);
+	zbx_vector_str_create(&names);		/* list of graph names */
 
 	/* checking a validity of the fields */
 
@@ -1090,18 +869,8 @@ static void	lld_graphs_validate(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t 
 	{
 		graph = graphs->values[i];
 
-		if (0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
-			continue;
-
 		lld_validate_graph_field(graph, &graph->name, &graph->name_orig,
-				ZBX_FLAG_LLD_GRAPH_UPDATE_NAME, ZBX_GRAPH_NAME_LEN, dflags, error);
-
-		/* index existing graphs without pending name updates */
-		if (0 != graph->graphid && 0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_NAME))
-		{
-			ref_local.graph = graph;
-			(void)zbx_hashset_insert(&name_index, &ref_local, sizeof(ref_local));
-		}
+				ZBX_FLAG_LLD_GRAPH_UPDATE_NAME, ZBX_GRAPH_NAME_LEN, error);
 	}
 
 	/* checking duplicated graph names */
@@ -1116,11 +885,16 @@ static void	lld_graphs_validate(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t 
 		if (0 != graph->graphid && 0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_NAME))
 			continue;
 
-		ref_local.graph = graph;
-		ref = (zbx_lld_graph_ref_t *)zbx_hashset_insert(&name_index, &ref_local, sizeof(ref_local));
-
-		if (ref->graph != graph)	/* another graph with the same name was already indexed */
+		for (int j = 0; j < graphs->values_num; j++)
 		{
+			graph_b = graphs->values[j];
+
+			if (0 == (graph_b->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED) || i == j)
+				continue;
+
+			if (0 != strcmp(graph->name, graph_b->name))
+				continue;
+
 			*error = zbx_strdcatf(*error, "Cannot %s graph:"
 						" graph with the same name \"%s\" already exists.\n",
 						(0 != graph->graphid ? "update" : "create"), graph->name);
@@ -1132,12 +906,95 @@ static void	lld_graphs_validate(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t 
 			}
 			else
 				graph->flags &= ~ZBX_FLAG_LLD_GRAPH_DISCOVERED;
+
+			break;
 		}
 	}
 
-	lld_graphs_validate_db_name(hostid, graphs, &name_index, error);
+	/* checking duplicated graphs in DB */
 
-	zbx_hashset_destroy(&name_index);
+	for (int i = 0; i < graphs->values_num; i++)
+	{
+		graph = graphs->values[i];
+
+		if (0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
+			continue;
+
+		if (0 != graph->graphid)
+		{
+			zbx_vector_uint64_append(&graphids, graph->graphid);
+
+			if (0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_NAME))
+				continue;
+		}
+
+		zbx_vector_str_append(&names, graph->name);
+	}
+
+	if (0 != names.values_num)
+	{
+		zbx_db_result_t	result;
+		zbx_db_row_t	row;
+		char		*sql = NULL;
+		size_t		sql_alloc = 256, sql_offset = 0;
+
+		sql = (char *)zbx_malloc(sql, sql_alloc);
+
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+				"select g.name"
+				" from graphs g,graphs_items gi,items i"
+				" where g.graphid=gi.graphid"
+					" and gi.itemid=i.itemid"
+					" and i.hostid=" ZBX_FS_UI64
+					" and",
+				hostid);
+		zbx_db_add_str_condition_alloc(&sql, &sql_alloc, &sql_offset, "g.name",
+				(const char **)names.values, names.values_num);
+
+		if (0 != graphids.values_num)
+		{
+			zbx_vector_uint64_sort(&graphids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and not");
+			zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "g.graphid",
+					graphids.values, graphids.values_num);
+		}
+
+		result = zbx_db_select("%s", sql);
+
+		while (NULL != (row = zbx_db_fetch(result)))
+		{
+			for (int i = 0; i < graphs->values_num; i++)
+			{
+				graph = graphs->values[i];
+
+				if (0 == (graph->flags & ZBX_FLAG_LLD_GRAPH_DISCOVERED))
+					continue;
+
+				if (0 == strcmp(graph->name, row[0]))
+				{
+					*error = zbx_strdcatf(*error, "Cannot %s graph:"
+							" graph with the same name \"%s\" already exists.\n",
+							(0 != graph->graphid ? "update" : "create"), graph->name);
+
+					if (0 != graph->graphid)
+					{
+						lld_field_str_rollback(&graph->name, &graph->name_orig, &graph->flags,
+								ZBX_FLAG_LLD_GRAPH_UPDATE_NAME);
+					}
+					else
+						graph->flags &= ~ZBX_FLAG_LLD_GRAPH_DISCOVERED;
+
+					continue;
+				}
+			}
+		}
+		zbx_db_free_result(result);
+
+		zbx_free(sql);
+	}
+
+	zbx_vector_str_destroy(&names);
+	zbx_vector_uint64_destroy(&graphids);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1154,8 +1011,7 @@ static void	lld_graphs_validate(zbx_uint64_t hostid, zbx_vector_lld_graph_ptr_t 
 static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx_vector_lld_graph_ptr_t *graphs,
 		int width, int height, double yaxismin, double yaxismax, unsigned char show_work_period,
 		unsigned char show_triggers, unsigned char graphtype, unsigned char show_legend, unsigned char show_3d,
-		double percent_left, double percent_right, unsigned char ymin_type, unsigned char ymax_type,
-		unsigned char discover_proto, int dflags)
+		double percent_left, double percent_right, unsigned char ymin_type, unsigned char ymax_type)
 {
 	int				ret = SUCCEED, new_graphs = 0, upd_graphs = 0, new_gitems = 0;
 	zbx_vector_lld_gitem_ptr_t	upd_gitems;	/* the ordered list of graphs_items which will be updated */
@@ -1187,7 +1043,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 		{
 			zbx_audit_graph_create_entry(ZBX_AUDIT_LLD_CONTEXT,ZBX_AUDIT_ACTION_UPDATE, graph->graphid,
 					(NULL == graph->name_orig) ? graph->name : graph->name_orig,
-					dflags);
+					ZBX_FLAG_DISCOVERY_CREATED);
 		}
 
 		for (int j = 0; j < graph->gitems.values_num; j++)
@@ -1199,7 +1055,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				zbx_vector_uint64_append(&del_gitemids, gitem->gitemid);
 
 				zbx_audit_graph_update_json_delete_gitems(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, gitem->gitemid);
+						ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid);
 				continue;
 			}
 
@@ -1238,7 +1094,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 		zbx_db_insert_prepare(&db_insert, "graphs", "graphid", "name", "width", "height", "yaxismin",
 				"yaxismax", "show_work_period", "show_triggers", "graphtype", "show_legend", "show_3d",
 				"percent_left", "percent_right", "ymin_type", "ymin_itemid", "ymax_type",
-				"ymax_itemid", "flags", "discover", (char *)NULL);
+				"ymax_itemid", "flags", (char *)NULL);
 
 		zbx_db_insert_prepare(&db_insert_gdiscovery, "graph_discovery", "graphid", "parent_graphid",
 				"lastcheck", (char *)NULL);
@@ -1252,9 +1108,10 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				"sortorder", "color", "yaxisside", "calc_fnc", "type", (char *)NULL);
 	}
 
-	if (0 != upd_graphs || 0 != upd_gitems.values_num)
+	if (0 != upd_graphs || 0 != upd_gitems.values_num || 0 != del_gitemids.values_num)
 	{
 		sql = (char *)zbx_malloc(sql, sql_alloc);
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 	}
 
 	for (int i = 0; i < graphs->values_num; i++)
@@ -1269,17 +1126,16 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			zbx_db_insert_add_values(&db_insert, graphid, graph->name, width, height, yaxismin, yaxismax,
 					(int)show_work_period, (int)show_triggers, (int)graphtype, (int)show_legend,
 					(int)show_3d, percent_left, percent_right, (int)ymin_type, graph->ymin_itemid,
-					(int)ymax_type, graph->ymax_itemid, (int)(ZBX_FLAG_DISCOVERY_CREATED | dflags),
-					(int)discover_proto);
+					(int)ymax_type, graph->ymax_itemid, (int)ZBX_FLAG_DISCOVERY_CREATED);
 
 			zbx_audit_graph_create_entry(ZBX_AUDIT_LLD_CONTEXT, ZBX_AUDIT_ACTION_ADD, graphid, graph->name,
-					dflags);
+					ZBX_FLAG_DISCOVERY_CREATED);
 
 			zbx_audit_graph_update_json_add_data(ZBX_AUDIT_LLD_CONTEXT, graphid, graph->name, width,
 					height, yaxismin, yaxismax, 0, (int)show_work_period, (int)show_triggers,
 					(int)graphtype, (int)show_legend, (int)show_3d, percent_left, percent_right,
 					(int)ymin_type, (int)ymax_type, graph->ymin_itemid, graph->ymax_itemid,
-					dflags, discover_proto);
+					ZBX_FLAG_DISCOVERY_CREATED, 0);
 
 			zbx_db_insert_add_values(&db_insert_gdiscovery, graphid, parent_graphid, graph->lastcheck);
 
@@ -1300,7 +1156,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_name(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->name_orig, graph->name);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->name_orig, graph->name);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_WIDTH))
@@ -1309,7 +1165,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_width(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->width_orig, width);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->width_orig, width);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_HEIGHT))
@@ -1318,7 +1174,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_height(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->height_orig, height);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->height_orig, height);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_YAXISMIN))
@@ -1328,7 +1184,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_yaxismin(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->yaxismin_orig, yaxismin);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->yaxismin_orig, yaxismin);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_YAXISMAX))
@@ -1338,7 +1194,7 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_yaxismax(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->yaxismax_orig, yaxismax);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->yaxismax_orig, yaxismax);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_SHOW_WORK_PERIOD))
@@ -1348,8 +1204,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_show_work_period(ZBX_AUDIT_LLD_CONTEXT,
-						graph->graphid, dflags, graph->show_work_period_orig,
-						(int)show_work_period);
+						graph->graphid, (int)ZBX_FLAG_DISCOVERY_CREATED,
+						graph->show_work_period_orig, (int)show_work_period);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_SHOW_TRIGGERS))
@@ -1359,7 +1215,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_show_triggers(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->show_triggers_orig, (int)show_triggers);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->show_triggers_orig,
+						(int)show_triggers);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_GRAPHTYPE))
@@ -1369,7 +1226,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_graphtype(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, (int)graph->graphtype_orig, (int)graphtype);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, (int)graph->graphtype_orig,
+						(int)graphtype);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_SHOW_LEGEND))
@@ -1379,7 +1237,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_show_legend(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, (int)graph->show_legend_orig, (int)show_legend);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, (int)graph->show_legend_orig,
+						(int)show_legend);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_SHOW_3D))
@@ -1388,7 +1247,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_show_3d(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, (int)graph->show_3d_orig, (int)show_3d);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, (int)graph->show_3d_orig,
+						(int)show_3d);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_PERCENT_LEFT))
@@ -1398,7 +1258,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_percent_left(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->percent_left_orig, percent_left);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->percent_left_orig,
+						percent_left);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_PERCENT_RIGHT))
@@ -1408,7 +1269,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_percent_right(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->percent_right_orig, percent_right);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->percent_right_orig,
+						percent_right);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_YMIN_TYPE))
@@ -1418,7 +1280,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_ymin_type(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, (int)graph->ymin_type_orig, (int)ymin_type);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, (int)graph->ymin_type_orig,
+						(int)ymin_type);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_YMIN_ITEMID))
@@ -1428,7 +1291,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_ymin_itemid(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->ymin_itemid_orig, graph->ymin_itemid);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->ymin_itemid_orig,
+						graph->ymin_itemid);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_TYPE))
@@ -1438,25 +1302,18 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 				d = ",";
 
 				zbx_audit_graph_update_json_update_ymax_type(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, (int)graph->ymax_type_orig, (int)ymax_type);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, (int)graph->ymax_type_orig,
+						(int)ymax_type);
 			}
 
 			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_YMAX_ITEMID))
 			{
 				zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%symax_itemid=%s", d,
 						zbx_db_sql_id_ins(graph->ymax_itemid));
-				d = ",";
 
 				zbx_audit_graph_update_json_update_ymax_itemid(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, graph->ymax_itemid_orig, graph->ymax_itemid);
-			}
-
-			if (0 != (graph->flags & ZBX_FLAG_LLD_GRAPH_UPDATE_DISCOVER))
-			{
-				zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%sdiscover=%d", d, discover_proto);
-
-				zbx_audit_graph_update_json_update_discover(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, (int)graph->discover_orig, (int)discover_proto);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, graph->ymax_itemid_orig,
+						graph->ymax_itemid);
 			}
 
 			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " where graphid=" ZBX_FS_UI64 ";\n",
@@ -1480,9 +1337,9 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 						(int)gitem->yaxisside, (int)gitem->calc_fnc, (int)gitem->type);
 
 				zbx_audit_graph_update_json_add_gitems(ZBX_AUDIT_LLD_CONTEXT, graph->graphid,
-						dflags, gitemid, (int)gitem->drawtype, gitem->sortorder, gitem->color,
-						(int)gitem->yaxisside, (int)gitem->calc_fnc, (int)gitem->type,
-						gitem->itemid);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, gitemid, (int)gitem->drawtype,
+						gitem->sortorder, gitem->color, (int)gitem->yaxisside,
+						(int)gitem->calc_fnc, (int)gitem->type, gitem->itemid);
 
 				gitem->gitemid = gitemid++;
 			}
@@ -1502,7 +1359,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			d = ",";
 
 			zbx_audit_graph_update_json_update_gitem_update_itemid(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, gitem->itemid_orig, gitem->itemid);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, gitem->itemid_orig,
+					gitem->itemid);
 		}
 
 		if (0 != (gitem->flags & ZBX_FLAG_LLD_GITEM_UPDATE_DRAWTYPE))
@@ -1511,7 +1369,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			d = ",";
 
 			zbx_audit_graph_update_json_update_gitem_update_drawtype(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, (int)gitem->drawtype_orig, (int)gitem->drawtype);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, (int)gitem->drawtype_orig,
+					(int)gitem->drawtype);
 		}
 
 		if (0 != (gitem->flags & ZBX_FLAG_LLD_GITEM_UPDATE_SORTORDER))
@@ -1520,7 +1379,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			d = ",";
 
 			zbx_audit_graph_update_json_update_gitem_update_sortorder(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, gitem->sortorder_orig, gitem->sortorder);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, gitem->sortorder_orig,
+					gitem->sortorder);
 		}
 
 		if (0 != (gitem->flags & ZBX_FLAG_LLD_GITEM_UPDATE_COLOR))
@@ -1532,7 +1392,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			d = ",";
 
 			zbx_audit_graph_update_json_update_gitem_update_color(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, gitem->color_orig, gitem->color);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, gitem->color_orig,
+					gitem->color);
 		}
 
 		if (0 != (gitem->flags & ZBX_FLAG_LLD_GITEM_UPDATE_YAXISSIDE))
@@ -1542,7 +1403,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			d = ",";
 
 			zbx_audit_graph_update_json_update_gitem_update_yaxisside(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, (int)gitem->yaxisside_orig, (int)gitem->yaxisside);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, (int)gitem->yaxisside_orig,
+					(int)gitem->yaxisside);
 		}
 
 		if (0 != (gitem->flags & ZBX_FLAG_LLD_GITEM_UPDATE_CALC_FNC))
@@ -1551,7 +1413,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			d = ",";
 
 			zbx_audit_graph_update_json_update_gitem_update_calc_fnc(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, (int)gitem->calc_fnc_orig, (int)gitem->calc_fnc);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, (int)gitem->calc_fnc_orig,
+					(int)gitem->calc_fnc);
 		}
 
 		if (0 != (gitem->flags & ZBX_FLAG_LLD_GITEM_UPDATE_TYPE))
@@ -1559,7 +1422,8 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%stype=%d", d, (int)gitem->type);
 
 			zbx_audit_graph_update_json_update_gitem_update_type(ZBX_AUDIT_LLD_CONTEXT, gitem->graphid,
-					dflags, gitem->gitemid, (int)gitem->type_orig, (int)gitem->type);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, gitem->gitemid, (int)gitem->type_orig,
+					(int)gitem->type);
 		}
 
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " where gitemid=" ZBX_FS_UI64 ";\n",
@@ -1569,11 +1433,16 @@ static int	lld_graphs_save(zbx_uint64_t hostid, zbx_uint64_t parent_graphid, zbx
 	if (0 != del_gitemids.values_num)
 	{
 		zbx_vector_uint64_sort(&del_gitemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_db_execute_multiple_query("delete from graphs_items where", "gitemid", &del_gitemids);
+
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from graphs_items where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "gitemid",
+				del_gitemids.values, del_gitemids.values_num);
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 	}
 
-	if (0 != upd_graphs || 0 != upd_gitems.values_num)
+	if (0 != upd_graphs || 0 != upd_gitems.values_num || 0 != del_gitemids.values_num)
 	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
 		zbx_db_execute("%s", sql);
 		zbx_free(sql);
 	}
@@ -1605,7 +1474,7 @@ out:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: process lost graph resources                                      *
+ * Purpose: process lost graph resources                                    *
  *                                                                            *
  ******************************************************************************/
 static void	lld_process_lost_graphs(zbx_vector_lld_graph_ptr_t *graphs, const zbx_lld_lifetime_t *lifetime, int now)
@@ -1651,8 +1520,8 @@ static void	lld_process_lost_graphs(zbx_vector_lld_graph_ptr_t *graphs, const zb
  *                                                                            *
  ******************************************************************************/
 int	lld_update_graphs(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, const zbx_vector_lld_row_ptr_t *lld_rows,
-		char **error, const zbx_lld_lifetime_t *lifetime, int lastcheck, int dflags,
-		const zbx_vector_uint64_t *ruleids, int auditlog_enabled, int auditlog_mode)
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **error,
+		const zbx_lld_lifetime_t *lifetime, int lastcheck)
 {
 	int				ret = SUCCEED;
 	zbx_db_result_t			result;
@@ -1668,16 +1537,15 @@ int	lld_update_graphs(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, const zbx_ve
 	zbx_vector_lld_gitem_ptr_create(&gitems_proto);	/* list of graphs_items which are used by the graph prototype */
 	zbx_vector_lld_item_ptr_create(&items);		/* list of items which are related to the graph prototype */
 
-	zbx_audit_init(auditlog_enabled, auditlog_mode, ZBX_AUDIT_LLD_CONTEXT);
-
 	result = zbx_db_select(
 			"select distinct g.graphid,g.name,g.width,g.height,g.yaxismin,g.yaxismax,g.show_work_period,"
 				"g.show_triggers,g.graphtype,g.show_legend,g.show_3d,g.percent_left,g.percent_right,"
 				"g.ymin_type,g.ymin_itemid,g.ymax_type,g.ymax_itemid,g.discover"
-			" from graphs g,graphs_items gi,item_discovery id"
+			" from graphs g,graphs_items gi,items i,item_discovery id"
 			" where g.graphid=gi.graphid"
-				" and gi.itemid=id.itemid"
-				" and id.lldruleid=" ZBX_FS_UI64,
+				" and gi.itemid=i.itemid"
+				" and i.itemid=id.itemid"
+				" and id.parent_itemid=" ZBX_FS_UI64,
 			lld_ruleid);
 
 	while (SUCCEED == ret && NULL != (row = zbx_db_fetch(result)))
@@ -1710,23 +1578,18 @@ int	lld_update_graphs(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, const zbx_ve
 
 		lld_graphs_get(parent_graphid, &graphs, width, height, yaxismin, yaxismax, show_work_period,
 				show_triggers, graphtype, show_legend, show_3d, percent_left, percent_right,
-				ymin_type, ymax_type, discover_proto, ruleids);
-
+				ymin_type, ymax_type);
 		lld_gitems_get(parent_graphid, &gitems_proto, &graphs);
-
-		lld_graph_items_get(&gitems_proto, ymin_itemid_proto, ymax_itemid_proto, &items);
+		lld_items_get(&gitems_proto, ymin_itemid_proto, ymax_itemid_proto, &items);
 
 		/* making graphs */
 
 		lld_graphs_make(&gitems_proto, &graphs, &items, name_proto, ymin_itemid_proto, ymax_itemid_proto,
-				discover_proto, lastcheck, lld_rows, dflags);
-
-		lld_graphs_validate(hostid, &graphs, dflags, error);
-
+				discover_proto, lastcheck, lld_rows, lld_macro_paths);
+		lld_graphs_validate(hostid, &graphs, error);
 		ret = lld_graphs_save(hostid, parent_graphid, &graphs, width, height, yaxismin, yaxismax,
 				show_work_period, show_triggers, graphtype, show_legend, show_3d, percent_left,
-				percent_right, ymin_type, ymax_type, discover_proto,
-				dflags | ZBX_FLAG_DISCOVERY_CREATED);
+				percent_right, ymin_type, ymax_type);
 
 		lld_process_lost_graphs(&graphs, lifetime, lastcheck);
 
@@ -1735,8 +1598,6 @@ int	lld_update_graphs(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, const zbx_ve
 		lld_graphs_free(&graphs);
 	}
 	zbx_db_free_result(result);
-
-	zbx_audit_flush(ZBX_AUDIT_LLD_CONTEXT);
 
 	zbx_vector_lld_item_ptr_destroy(&items);
 	zbx_vector_lld_gitem_ptr_destroy(&gitems_proto);

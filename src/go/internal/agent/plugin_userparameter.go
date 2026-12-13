@@ -22,13 +22,11 @@ import (
 	"time"
 	"unicode"
 
+	"golang.zabbix.com/agent2/pkg/itemutil"
 	"golang.zabbix.com/agent2/pkg/zbxcmd"
 	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/plugin"
-	"golang.zabbix.com/sdk/plugin/itemutil"
 )
-
-const notAllowedCharacters = "\\'\"`*?[]{}~$!&;()<>|#@%\n"
 
 type parameterInfo struct {
 	cmd      string
@@ -46,24 +44,6 @@ type UserParameterPlugin struct {
 }
 
 var userParameter UserParameterPlugin
-
-func specialCharsNotAllowedMessage() string {
-	parts := make([]string, 0, len(notAllowedCharacters))
-
-	for i := range len(notAllowedCharacters) {
-		c := notAllowedCharacters[i]
-
-		if !unicode.IsPrint(rune(c)) {
-			parts = append(parts, fmt.Sprintf("0x%02x", c))
-
-			continue
-		}
-
-		parts = append(parts, string(c))
-	}
-
-	return strings.Join(parts, ", ")
-}
 
 func (p *UserParameterPlugin) cmd(key string, params []string) (string, error) {
 	var b bytes.Buffer
@@ -93,11 +73,12 @@ func (p *UserParameterPlugin) cmd(key string, params []string) (string, error) {
 				if int(s[i]-'0') <= len(params) {
 					param := params[s[i]-'0'-1]
 					if p.unsafeUserParameters == 0 {
-						if j := strings.IndexAny(param, notAllowedCharacters); j != -1 {
-							return "", errs.Errorf(
-								"Special characters \"%s\" are not allowed in the "+
-									"parameters.",
-								specialCharsNotAllowedMessage())
+						if j := strings.IndexAny(param, "\\'\"`*?[]{}~$!&;()<>|#@\n"); j != -1 {
+							if unicode.IsPrint(rune(param[j])) {
+								return "", fmt.Errorf("Character \"%c\" is not allowed", param[j])
+							}
+
+							return "", fmt.Errorf("Character 0x%02x is not allowed", param[j])
 						}
 					}
 					b.WriteString(param)

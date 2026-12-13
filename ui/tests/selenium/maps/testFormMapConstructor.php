@@ -263,7 +263,6 @@ class testFormMapConstructor extends CLegacyWebTest {
 	 * @dataProvider possibleGridOptions
 	 */
 	public function testFormMapConstructor_UpdateGridOptions($gridSize, $showGrid, $autoAlign) {
-
 		$map_name = self::MAP_NAME;
 
 		// getting map options from DB as they are at the beginning of the test
@@ -387,7 +386,7 @@ class testFormMapConstructor extends CLegacyWebTest {
 		];
 
 		foreach ($objects as $object) {
-			$this->assertEquals($object['label'], $this->query('xpath://*[@id="map-area"]/*[1]/*[2]/*[4]/*['.$object['id'].']')
+			$this->assertEquals($object['label'], $this->query('xpath://*[@id="map-area"]/*[1]/*[2]/*[7]/*['.$object['id'].']')
 					->waitUntilVisible()->one()->getText(), 'Object expected label does not match, id='.$object['id']
 			);
 		}

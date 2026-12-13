@@ -15,9 +15,8 @@
 #include "dbupgrade_macros.h"
 #include "dbupgrade.h"
 
-#include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxnum.h"
-#include "zbxstr.h"
 
 /* Function argument descriptors.                                                */
 /* Used in varargs list to describe following parameter mapping to old position. */
@@ -123,6 +122,8 @@ int	db_rename_macro(zbx_db_result_t result, const char *table, const char *pkey,
 
 	sql = zbx_malloc(NULL, sql_alloc);
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		old_offset = sql_offset;
@@ -163,7 +164,9 @@ int	db_rename_macro(zbx_db_result_t result, const char *table, const char *pkey,
 		}
 	}
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset && ZBX_DB_OK > zbx_db_execute("%s", sql))
 		ret = FAIL;
 out:
 	zbx_free(value);

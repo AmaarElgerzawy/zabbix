@@ -18,9 +18,9 @@
 #include "zbxdbschema.h"
 #include "zbxtime.h"
 #include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxstr.h"
 #include "zbx_ha_constants.h"
-#include "zbxdbhigh.h"
 
 #ifdef HAVE_MYSQL
 #	define ZBX_DB_TABLE_OPTIONS	" engine=innodb"
@@ -42,29 +42,45 @@
 #	define ZBX_DB_SET_TYPE		""
 #endif
 
+/* NOTE: Do not forget to sync changes in ZBX_TYPE_*_STR defines for Oracle with zbx_oracle_column_type()! */
+
 #if defined(HAVE_MYSQL)
 #	define ZBX_TYPE_ID_STR			"bigint unsigned"
 #	define ZBX_TYPE_FLOAT_STR		"double precision"
 #	define ZBX_TYPE_UINT_STR		"bigint unsigned"
 #	define ZBX_TYPE_LONGTEXT_STR		"longtext"
 #	define ZBX_TYPE_BLOB_STR		"longblob"
-#	define ZBX_TYPE_JSON_STR		"json"
 #	define ZBX_TYPE_SERIAL_STR		"bigint unsigned"
 #	define ZBX_TYPE_SERIAL_SUFFIX_STR	"auto_increment"
+#elif defined(HAVE_ORACLE)
+#	define ZBX_TYPE_ID_STR			"number(20)"
+#	define ZBX_TYPE_FLOAT_STR		"binary_double"
+#	define ZBX_TYPE_UINT_STR		"number(20)"
+#	define ZBX_TYPE_LONGTEXT_STR		"nclob"
+#	define ZBX_TYPE_BLOB_STR		"blob"
+#	define ZBX_TYPE_SERIAL_STR		"number(20)"
+#	define ZBX_TYPE_SERIAL_SUFFIX_STR	""
 #elif defined(HAVE_POSTGRESQL)
 #	define ZBX_TYPE_ID_STR			"bigint"
 #	define ZBX_TYPE_FLOAT_STR		"double precision"
 #	define ZBX_TYPE_UINT_STR		"numeric(20)"
 #	define ZBX_TYPE_LONGTEXT_STR		"text"
 #	define ZBX_TYPE_BLOB_STR		"bytea"
-#	define ZBX_TYPE_JSON_STR		"jsonb"
 #	define ZBX_TYPE_SERIAL_STR		"bigserial"
 #	define ZBX_TYPE_SERIAL_SUFFIX_STR	""
 #endif
 
-#define ZBX_TYPE_INT_STR	"integer"
-#define ZBX_TYPE_CHAR_STR	"varchar"
-#define ZBX_TYPE_TEXT_STR	"text"
+#if defined(HAVE_ORACLE)
+#	define ZBX_TYPE_INT_STR		"number(10)"
+#	define ZBX_TYPE_CHAR_STR	"nvarchar2"
+#	define ZBX_TYPE_SHORTTEXT_STR	"nvarchar2(2048)"
+#	define ZBX_TYPE_TEXT_STR	"nclob"
+#else
+#	define ZBX_TYPE_INT_STR		"integer"
+#	define ZBX_TYPE_CHAR_STR	"varchar"
+#	define ZBX_TYPE_SHORTTEXT_STR	"text"
+#	define ZBX_TYPE_TEXT_STR	"text"
+#endif
 
 #define ZBX_FIRST_DB_VERSION		2010000
 
@@ -91,14 +107,14 @@ static void	DBfield_type_string(char **sql, size_t *sql_alloc, size_t *sql_offse
 		case ZBX_TYPE_LONGTEXT:
 			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_TYPE_LONGTEXT_STR);
 			break;
+		case ZBX_TYPE_SHORTTEXT:
+			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_TYPE_SHORTTEXT_STR);
+			break;
 		case ZBX_TYPE_TEXT:
 			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_TYPE_TEXT_STR);
 			break;
 		case ZBX_TYPE_BLOB:
 			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_TYPE_BLOB_STR);
-			break;
-		case ZBX_TYPE_JSON:
-			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_TYPE_JSON_STR);
 			break;
 		case ZBX_TYPE_CUID:
 			zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s(%d)", ZBX_TYPE_CHAR_STR, CUID_LEN - 1);
@@ -123,9 +139,9 @@ static void	DBfield_type_suffix_string(char **sql, size_t *sql_alloc, size_t *sq
 		case ZBX_TYPE_FLOAT:
 		case ZBX_TYPE_UINT:
 		case ZBX_TYPE_LONGTEXT:
+		case ZBX_TYPE_SHORTTEXT:
 		case ZBX_TYPE_TEXT:
 		case ZBX_TYPE_BLOB:
-		case ZBX_TYPE_JSON:
 		case ZBX_TYPE_CUID:
 			return;
 		case ZBX_TYPE_SERIAL:
@@ -136,6 +152,52 @@ static void	DBfield_type_suffix_string(char **sql, size_t *sql_alloc, size_t *sq
 			assert(0);
 	}
 }
+
+#ifdef HAVE_ORACLE
+typedef enum
+{
+	ZBX_ORACLE_COLUMN_TYPE_NUMERIC,
+	ZBX_ORACLE_COLUMN_TYPE_CHARACTER,
+	ZBX_ORACLE_COLUMN_TYPE_DOUBLE,
+	ZBX_ORACLE_COLUMN_TYPE_UNKNOWN
+}
+zbx_oracle_column_type_t;
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: determine whether column type is character or numeric             *
+ *                                                                            *
+ * Parameters: field_type - [IN] column type in Zabbix definitions            *
+ *                                                                            *
+ * Return value: column type (character/raw, numeric) in Oracle definitions   *
+ *                                                                            *
+ * Comments: The size of a character or raw column or the precision of a      *
+ *           numeric column can be changed, whether or not all the rows       *
+ *           contain nulls. Otherwise in order to change the datatype of a    *
+ *           column all rows of the column must contain nulls.                *
+ *                                                                            *
+ ******************************************************************************/
+static zbx_oracle_column_type_t	zbx_oracle_column_type(unsigned char field_type)
+{
+	switch (field_type)
+	{
+		case ZBX_TYPE_ID:
+		case ZBX_TYPE_INT:
+		case ZBX_TYPE_UINT:
+			return ZBX_ORACLE_COLUMN_TYPE_NUMERIC;
+		case ZBX_TYPE_CHAR:
+		case ZBX_TYPE_LONGTEXT:
+		case ZBX_TYPE_SHORTTEXT:
+		case ZBX_TYPE_TEXT:
+			return ZBX_ORACLE_COLUMN_TYPE_CHARACTER;
+		case ZBX_TYPE_FLOAT:
+			return ZBX_ORACLE_COLUMN_TYPE_DOUBLE;
+		default:
+			THIS_SHOULD_NEVER_HAPPEN;
+			return ZBX_ORACLE_COLUMN_TYPE_UNKNOWN;
+	}
+}
+#endif
 
 static void	DBfield_definition_string(char **sql, size_t *sql_alloc, size_t *sql_offset,
 		const zbx_db_field_t *field)
@@ -151,24 +213,14 @@ static void	DBfield_definition_string(char **sql, size_t *sql_alloc, size_t *sql
 		{
 			case ZBX_TYPE_BLOB:
 			case ZBX_TYPE_TEXT:
+			case ZBX_TYPE_SHORTTEXT:
 			case ZBX_TYPE_LONGTEXT:
 				/* MySQL: BLOB and TEXT columns cannot be assigned a default value */
 				break;
 			default:
 #endif
 				default_value_esc = zbx_db_dyn_escape_string(field->default_value);
-
-				if (field->type == ZBX_TYPE_JSON)
-				{
-					zbx_snprintf_alloc(sql, sql_alloc, sql_offset, " default '%s'::json",
-							default_value_esc);
-				}
-				else
-				{
-					zbx_snprintf_alloc(sql, sql_alloc, sql_offset, " default '%s'",
-							default_value_esc);
-				}
-
+				zbx_snprintf_alloc(sql, sql_alloc, sql_offset, " default '%s'", default_value_esc);
 				zbx_free(default_value_esc);
 #if defined(HAVE_MYSQL)
 		}
@@ -177,7 +229,22 @@ static void	DBfield_definition_string(char **sql, size_t *sql_alloc, size_t *sql
 
 	if (0 != (field->flags & ZBX_NOTNULL))
 	{
+#if defined(HAVE_ORACLE)
+		switch (field->type)
+		{
+			case ZBX_TYPE_INT:
+			case ZBX_TYPE_FLOAT:
+			case ZBX_TYPE_BLOB:
+			case ZBX_TYPE_UINT:
+			case ZBX_TYPE_ID:
+				zbx_strcpy_alloc(sql, sql_alloc, sql_offset, " not null");
+				break;
+			default:	/* ZBX_TYPE_CHAR, ZBX_TYPE_TEXT, ZBX_TYPE_SHORTTEXT or ZBX_TYPE_LONGTEXT */
+				/* nothing to do */;
+		}
+#else
 		zbx_strcpy_alloc(sql, sql_alloc, sql_offset, " not null");
+#endif
 	}
 
 	DBfield_type_suffix_string(sql, sql_alloc, sql_offset, field);
@@ -220,6 +287,8 @@ static void	DBset_default_sql(char **sql, size_t *sql_alloc, size_t *sql_offset,
 
 #if defined(HAVE_MYSQL)
 	DBfield_definition_string(sql, sql_alloc, sql_offset, field);
+#elif defined(HAVE_ORACLE)
+	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s default '%s'", field->name, field->default_value);
 #else
 	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s set default '%s'", field->name, field->default_value);
 #endif
@@ -232,6 +301,8 @@ static void	DBdrop_default_sql(char **sql, size_t *sql_alloc, size_t *sql_offset
 
 #if defined(HAVE_MYSQL)
 	DBfield_definition_string(sql, sql_alloc, sql_offset, field);
+#elif defined(HAVE_ORACLE)
+	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s default null", field->name);
 #else
 	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s drop default", field->name);
 #endif
@@ -265,6 +336,8 @@ static void	DBdrop_not_null_sql(char **sql, size_t *sql_alloc, size_t *sql_offse
 
 #if defined(HAVE_MYSQL)
 	DBfield_definition_string(sql, sql_alloc, sql_offset, field);
+#elif defined(HAVE_ORACLE)
+	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s null", field->name);
 #else
 	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s drop not null", field->name);
 #endif
@@ -277,6 +350,8 @@ static void	DBset_not_null_sql(char **sql, size_t *sql_alloc, size_t *sql_offset
 
 #if defined(HAVE_MYSQL)
 	DBfield_definition_string(sql, sql_alloc, sql_offset, field);
+#elif defined(HAVE_ORACLE)
+	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s not null", field->name);
 #else
 	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%s set not null", field->name);
 #endif
@@ -337,7 +412,7 @@ static void	DBrename_index_sql(char **sql, size_t *sql_alloc, size_t *sql_offset
 	zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ";\n");
 	DBdrop_index_sql(sql, sql_alloc, sql_offset, table_name, old_name);
 	zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ";\n");
-#elif defined(HAVE_POSTGRESQL)
+#elif defined(HAVE_ORACLE) || defined(HAVE_POSTGRESQL)
 	ZBX_UNUSED(table_name);
 	ZBX_UNUSED(fields);
 	ZBX_UNUSED(unique);
@@ -443,6 +518,92 @@ int	DBrename_field(const char *table_name, const char *field_name, const zbx_db_
 	return ret;
 }
 
+#ifdef HAVE_ORACLE
+static int	DBmodify_field_type_with_copy(const char *table_name, const zbx_db_field_t *field)
+{
+#define ZBX_OLD_FIELD	"zbx_old_tmp"
+
+	char	*sql = NULL;
+	size_t	sql_alloc = 0, sql_offset = 0;
+	int	ret = FAIL;
+
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "alter table %s rename column %s to " ZBX_OLD_FIELD,
+			table_name, field->name);
+
+	if (ZBX_DB_OK > zbx_db_execute("%s", sql))
+		goto out;
+
+	if (ZBX_DB_OK > DBadd_field(table_name, field))
+		goto out;
+
+	sql_offset = 0;
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update %s set %s=" ZBX_OLD_FIELD, table_name,
+			field->name);
+
+	if (ZBX_DB_OK > zbx_db_execute("%s", sql))
+		goto out;
+
+	ret = DBdrop_field(table_name, ZBX_OLD_FIELD);
+out:
+	zbx_free(sql);
+
+	return ret;
+
+#undef ZBX_OLD_FIELD
+}
+
+#define ZBX_FS_DB_SEQUENCE	"%s_seq"
+#define ZBX_FS_DB_TRIGGER	"%s_tr"
+
+int	DBcreate_serial_sequence(const char *table_name)
+{
+	if (ZBX_DB_OK > zbx_db_execute("create sequence " ZBX_FS_DB_SEQUENCE " start with 1 increment by 1 nomaxvalue",
+			table_name))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
+static int	DBdrop_serial_sequence(const char *table_name)
+{
+	if (ZBX_DB_OK > zbx_db_execute("drop sequence " ZBX_FS_DB_SEQUENCE, table_name))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
+int	DBcreate_serial_trigger(const char *table_name, const char *field_name)
+{
+	if (ZBX_DB_OK > zbx_db_execute("create trigger " ZBX_FS_DB_TRIGGER " before insert on %s for each row\n"
+					"begin\n"
+						"select " ZBX_FS_DB_SEQUENCE ".nextval into :new.%s from dual;\n"
+					"end;",
+				table_name, table_name, table_name, field_name))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
+static int	DBdrop_serial_trigger(const char *table_name)
+{
+	if (ZBX_DB_OK > zbx_db_execute("drop trigger " ZBX_FS_DB_TRIGGER, table_name))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
+
+#endif
+
+
 #if defined(HAVE_POSTGRESQL)
 int	DBcheck_field_type(const char *table_name, const zbx_db_field_t *field)
 {
@@ -477,7 +638,23 @@ int	DBmodify_field_type(const char *table_name, const zbx_db_field_t *field, con
 	size_t	sql_alloc = 0, sql_offset = 0;
 	int	ret = FAIL;
 
+#ifndef HAVE_ORACLE
 	ZBX_UNUSED(old_field);
+#else
+	/* Oracle cannot change column type in a general case if column contents are not null. Conversions like   */
+	/* number -> nvarchar2 or nvarchar2 -> nclob need special processing. New column is created with desired  */
+	/* datatype and data from old column is copied there. Then old column is dropped. This method does not    */
+	/* preserve column order.                                                                                 */
+	/* NOTE: Existing column indexes and constraints are not respected by the current implementation!         */
+
+	if (NULL != old_field && (zbx_oracle_column_type(old_field->type) != zbx_oracle_column_type(field->type) ||
+			ZBX_ORACLE_COLUMN_TYPE_DOUBLE == zbx_oracle_column_type(field->type) ||
+			((ZBX_TYPE_TEXT == field->type || ZBX_TYPE_LONGTEXT == field->type) &&
+				(ZBX_TYPE_SHORTTEXT == old_field->type || ZBX_TYPE_CHAR == old_field->type))))
+	{
+		return DBmodify_field_type_with_copy(table_name, field);
+	}
+#endif
 	DBmodify_field_type_sql(&sql, &sql_alloc, &sql_offset, table_name, field);
 
 	if (ZBX_DB_OK <= zbx_db_execute("%s", sql))
@@ -500,6 +677,17 @@ int	DBdrop_field_autoincrement(const char *table_name, const zbx_db_field_t *fie
 		return FAIL;
 
 	if (ZBX_DB_OK > zbx_db_execute("drop sequence if exists %s_%s_seq", table_name, field->name))
+		return FAIL;
+
+	return SUCCEED;
+
+#else /* ORACLE */
+	ZBX_UNUSED(field);
+
+	if (SUCCEED != DBdrop_serial_sequence(table_name))
+		return FAIL;
+
+	if (SUCCEED != DBdrop_serial_trigger(table_name))
 		return FAIL;
 
 	return SUCCEED;
@@ -744,12 +932,6 @@ DBPATCHES_ARRAY_DECL(6030);
 DBPATCHES_ARRAY_DECL(6040);
 DBPATCHES_ARRAY_DECL(6050);
 DBPATCHES_ARRAY_DECL(7000);
-DBPATCHES_ARRAY_DECL(7010);
-DBPATCHES_ARRAY_DECL(7020);
-DBPATCHES_ARRAY_DECL(7030);
-DBPATCHES_ARRAY_DECL(7040);
-DBPATCHES_ARRAY_DECL(7050);
-DBPATCHES_ARRAY_DECL(8000);
 
 static zbx_dbpatch_t *dbversions[] = {
 	DBPATCH_VERSION(2010), /* 2.2 development */
@@ -782,12 +964,6 @@ static zbx_dbpatch_t *dbversions[] = {
 	DBPATCH_VERSION(6040), /* 6.4 maintenance */
 	DBPATCH_VERSION(6050), /* 7.0 development */
 	DBPATCH_VERSION(7000), /* 7.0 maintenance */
-	DBPATCH_VERSION(7010), /* 7.2 development */
-	DBPATCH_VERSION(7020), /* 7.2 maintenance */
-	DBPATCH_VERSION(7030), /* 7.4 development */
-	DBPATCH_VERSION(7040), /* 7.4 maintenance */
-	DBPATCH_VERSION(7050), /* 8.0 development */
-	DBPATCH_VERSION(8000), /* 8.0 maintenance */
 	NULL
 };
 
@@ -811,7 +987,7 @@ static void	DBget_version(int *mandatory, int *optional)
 	if (-1 == *mandatory)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "Cannot get the database version. Exiting ...");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 }
 
@@ -835,28 +1011,12 @@ void	zbx_init_library_dbupgrade(zbx_get_program_type_f get_program_type_cb,
 static int	DBcheck_nodes(void)
 {
 	zbx_db_result_t	result;
-	zbx_db_row_t	row;
+	zbx_db_row_t		row;
 	int		ret = SUCCEED, db_time = 0, failover_delay = ZBX_HA_DEFAULT_FAILOVER_DELAY;
 
 	zbx_db_begin();
 
-	/* pre 7.4 has config table */
-	if (SUCCEED == zbx_db_table_exists("config"))
-	{
-		result = zbx_db_select("select " ZBX_DB_TIMESTAMP() ",ha_failover_delay from config");
-	}
-	else if (SUCCEED == zbx_db_table_exists("settings"))
-	{
-		result = zbx_db_select("select " ZBX_DB_TIMESTAMP()
-				", value_str from settings where name='ha_failover_delay'");
-	}
-	else
-	{
-		zbx_db_rollback();
-		THIS_SHOULD_NEVER_HAPPEN;
-		return FAIL;
-	}
-
+	result = zbx_db_select("select " ZBX_DB_TIMESTAMP() ",ha_failover_delay from config");
 	if (NULL != (row = zbx_db_fetch(result)))
 	{
 		db_time = atoi(row[0]);
@@ -940,9 +1100,7 @@ int	zbx_db_check_version_and_upgrade(zbx_ha_mode_t ha_mode)
 #ifndef HAVE_SQLITE3
 		zabbix_log(LOG_LEVEL_DEBUG, "%s() \"%s\" does not exist", __func__, dbversion_table_name);
 
-		if (SUCCEED != zbx_db_field_exists("config", "server_check_interval") &&
-			SUCCEED != zbx_db_table_exists("settings") &&
-			SUCCEED != zbx_db_setting_exists("server_check_interval"))
+		if (SUCCEED != zbx_db_field_exists("config", "server_check_interval"))
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "Cannot upgrade database: the database must"
 					" correspond to version 2.0 or later. Exiting ...");
@@ -1141,19 +1299,6 @@ static int	DBget_changelog_table_by_name(const char *table_name)
 	return FAIL;
 }
 
-static int	DBget_housekeeper_object_by_name(const char *table_name)
-{
-	const zbx_db_table_housekeeper_t	*table;
-
-	for (table = zbx_dbschema_get_housekeeper_tables(); NULL != table->table_name; table++)
-	{
-		if (0 == strcmp(table_name, table->table_name))
-			return table->object_type;
-	}
-
-	return FAIL;
-}
-
 int	DBcreate_changelog_insert_trigger(const char *table_name, const char *field_name)
 {
 	char	*sql = NULL;
@@ -1166,7 +1311,16 @@ int	DBcreate_changelog_insert_trigger(const char *table_name, const char *field_
 		return FAIL;
 	}
 
-#if HAVE_MYSQL
+#ifdef HAVE_ORACLE
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+			"create trigger %s_insert after insert on %s\n"
+				"for each row\n"
+				"begin\n"
+					"insert into changelog (object,objectid,operation,clock)\n"
+						"values (%d,:new.%s,%d,(cast(sys_extract_utc(systimestamp) as date)"
+						"-date'1970-01-01')*86400);\n"
+				"end;", table_name, table_name, table_type, field_name, ZBX_CHANGELOG_OP_INSERT);
+#elif HAVE_MYSQL
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 			"create trigger %s_insert after insert on %s\n"
 				"for each row\n"
@@ -1209,7 +1363,16 @@ int	DBcreate_changelog_update_trigger(const char *table_name, const char *field_
 		return FAIL;
 	}
 
-#if HAVE_MYSQL
+#ifdef HAVE_ORACLE
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+			"create trigger %s_update after update on %s\n"
+				"for each row\n"
+				"begin\n"
+					"insert into changelog (object,objectid,operation,clock)\n"
+						"values (%d,:old.%s,%d,(cast(sys_extract_utc(systimestamp) as date)"
+						"-date'1970-01-01')*86400);\n"
+				"end;", table_name, table_name, table_type, field_name, ZBX_CHANGELOG_OP_UPDATE);
+#elif HAVE_MYSQL
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 			"create trigger %s_update after update on %s\n"
 				"for each row\n"
@@ -1240,47 +1403,6 @@ int	DBcreate_changelog_update_trigger(const char *table_name, const char *field_
 	return ret;
 }
 
-int	DBcreate_housekeeper_trigger(const char *table_name, const char *field_name)
-{
-	char	*sql = NULL;
-	size_t	sql_alloc = 0, sql_offset = 0;
-	int	object_type, ret = FAIL;
-
-	if (FAIL == (object_type = DBget_housekeeper_object_by_name(table_name)))
-	{
-		THIS_SHOULD_NEVER_HAPPEN;
-		return FAIL;
-	}
-
-#if HAVE_MYSQL
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"create trigger %s_housekeeping before delete on %s\n"
-				"for each row\n"
-					"insert into housekeeper (object,objectid)\n"
-						"values (%d,old.%s)",
-				table_name, table_name, object_type, field_name);
-#elif HAVE_POSTGRESQL
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"create or replace function %s_housekeeping_proc() returns trigger as $$\n"
-			"begin\n"
-				"insert into housekeeper (object,objectid) values (%d,old.%s);\n"
-				"return old;\n"
-			"end;\n"
-			"$$ language plpgsql;\n"
-			"create trigger %s_housekeeping before delete on %s\n"
-				"for each row\n"
-					"execute procedure %s_housekeeping_proc();",
-				table_name, object_type, field_name, table_name, table_name, table_name);
-#endif
-
-	if (ZBX_DB_OK <= zbx_db_execute("%s", sql))
-		ret = SUCCEED;
-
-	zbx_free(sql);
-
-	return ret;
-}
-
 int	DBcreate_changelog_delete_trigger(const char *table_name, const char *field_name)
 {
 	char	*sql = NULL;
@@ -1293,7 +1415,16 @@ int	DBcreate_changelog_delete_trigger(const char *table_name, const char *field_
 		return FAIL;
 	}
 
-#if HAVE_MYSQL
+#ifdef HAVE_ORACLE
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+			"create trigger %s_delete before delete on %s\n"
+				"for each row\n"
+				"begin\n"
+					"insert into changelog (object,objectid,operation,clock)\n"
+						"values (%d,:old.%s,%d,(cast(sys_extract_utc(systimestamp) as date)"
+						"-date'1970-01-01')*86400);\n"
+				"end;", table_name, table_name, table_type, field_name, ZBX_CHANGELOG_OP_DELETE);
+#elif HAVE_MYSQL
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 			"create trigger %s_delete before delete on %s\n"
 				"for each row\n"
@@ -1331,7 +1462,18 @@ int	zbx_dbupgrade_attach_trigger_with_function_on_insert(const char *table_name,
 	char	*sql = NULL;
 	size_t	sql_alloc = 0, sql_offset = 0;
 	int	ret = FAIL;
-#if HAVE_MYSQL
+#ifdef HAVE_ORACLE
+	ZBX_UNUSED(idname);
+
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+			"create trigger %s_%s_insert\n"
+			"before insert on %s for each row\n"
+			"begin\n"
+				":new.%s:=%s(:new.%s);\n"
+			"end;",
+			table_name, indexed_column_name, table_name, indexed_column_name, function,
+			original_column_name);
+#elif HAVE_MYSQL
 	ZBX_UNUSED(idname);
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
@@ -1372,7 +1514,21 @@ int	zbx_dbupgrade_attach_trigger_with_function_on_update(const char *table_name,
 	char	*sql = NULL;
 	size_t	sql_alloc = 0, sql_offset = 0;
 	int	ret = FAIL;
-#if HAVE_MYSQL
+#ifdef HAVE_ORACLE
+	ZBX_UNUSED(idname);
+
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+			"create trigger %s_%s_update\n"
+			"before update on %s for each row\n"
+			"begin\n"
+				"if :new.%s<>:old.%s\n"
+				"then\n"
+					":new.%s:=%s(:new.%s);\n"
+				"end if;\n"
+			"end;",
+			table_name, indexed_column_name, table_name, original_column_name,
+			original_column_name, indexed_column_name, function, original_column_name);
+#elif HAVE_MYSQL
 	ZBX_UNUSED(idname);
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,

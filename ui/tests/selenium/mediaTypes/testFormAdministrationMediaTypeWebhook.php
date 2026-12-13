@@ -15,7 +15,6 @@
 
 
 require_once __DIR__.'/../../include/CWebTest.php';
-require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 
 use Facebook\WebDriver\Exception\ElementNotInteractableException;
 
@@ -24,22 +23,13 @@ use Facebook\WebDriver\Exception\ElementNotInteractableException;
  */
 class testFormAdministrationMediaTypeWebhook extends CWebTest {
 
-	/**
-	 * Attach MessageBehavior to the test.
-	 *
-	 * @return array
-	 */
-	public function getBehaviors() {
-		return ['class' => CMessageBehavior::class];
-	}
-
 	// SQL query to get media_type and media_type_param tables to compare hash values.
 	private $sql = 'SELECT * FROM media_type mt INNER JOIN media_type_param mtp ON mt.mediatypeid=mtp.mediatypeid'.
 			' ORDER BY mt.mediatypeid, mtp.mediatype_paramid, mtp.name';
 
 	public function getValidationWebhookData() {
 		return [
-			// #0 Attempt to add a webhook media type with default values and only space in script field.
+			// Attempt to add a webhook media type with default values and only space in script field.
 			[
 				[
 					'fields' => [
@@ -47,12 +37,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Type' => 'Webhook',
 						'Script' => ' '
 					],
-					'inline_errors' => [
-						'Script' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/script": cannot be empty.'
 				]
 			],
-			// #1 Attempt to add a webhook media type with a name that is already taken.
+			// Attempt to add a webhook media type with a name that is already taken.
 			[
 				[
 					'fields' => [
@@ -60,12 +48,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Type' => 'Webhook',
 						'Script' => 'occupied name webhook'
 					],
-					'inline_errors' => [
-						'Name' => 'This object already exists.'
-					]
+					'error_message' => 'Media type "Email" already exists.'
 				]
 			],
-			// #2 Attempt to add a webhook media type with a blank name.
+			// Attempt to add a webhook media type with a blank name.
 			[
 				[
 					'fields' => [
@@ -73,12 +59,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Type' => 'Webhook',
 						'Script' => 'blank name webhook'
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
-			// #3 Attempt to add a webhook with a blank parameter name.
+			// Attempt to add a webhook with a blank parameter name.
 			[
 				[
 					'fields' => [
@@ -92,24 +76,20 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 							'Value' => '{BLANK.NAME}'
 						]
 					],
-					'inline_errors' => [
-						'name:parameters_webhook[5][name]' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/parameters/6/name": cannot be empty.'
 				]
 			],
-			// #4 Attempt to add a webhook without specifying the script field.
+			// Attempt to add a webhook without specifying the script field.
 			[
 				[
 					'fields' => [
 						'Name' => 'Webhook with empty script field',
 						'Type' => 'Webhook'
 					],
-					'inline_errors' => [
-						'Script' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/script": cannot be empty.'
 				]
 			],
-			// #5 Attempt to add a webhook with timeout equal to zero.
+			// Attempt to add a webhook with timeout equal to zero.
 			[
 				[
 					'fields' => [
@@ -118,12 +98,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'Zero timeout',
 						'Timeout' => '0'
 					],
-					'inline_errors' => [
-						'Timeout' => 'Value must be between 1s and 60s (1m).'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": value must be one of 1-60.'
 				]
 			],
-			// #6 Attempt to add a webhook with too large timeout.
+			// Attempt to add a webhook with too large timeout.
 			[
 				[
 					'fields' => [
@@ -132,12 +110,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'Large timeout',
 						'Timeout' => '61s'
 					],
-					'inline_errors' => [
-						'Timeout' => 'Value must be between 1s and 60s (1m).'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": value must be one of 1-60.'
 				]
 			],
-			// #7 Attempt to add a webhook with too large timeout #2.
+			// Attempt to add a webhook with too large timeout #2.
 			[
 				[
 					'fields' => [
@@ -146,12 +122,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'Large timeout',
 						'Timeout' => '2m'
 					],
-					'inline_errors' => [
-						'Timeout' => 'Value must be between 1s and 60s (1m).'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": value must be one of 1-60.'
 				]
 			],
-			// #8 Attempt to add a webhook with a string in the timeout field.
+			// Attempt to add a webhook with a string in the timeout field.
 			[
 				[
 					'fields' => [
@@ -160,12 +134,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'String in timeout',
 						'Timeout' => '30seconds'
 					],
-					'inline_errors' => [
-						'Timeout' => 'A time unit is expected.'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": a time unit is expected.'
 				]
 			],
-			// #9 Attempt to add a webhook with empty menu entry name.
+			// Attempt to add a webhook with empty menu entry name.
 			[
 				[
 					'fields' => [
@@ -175,12 +147,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Include event menu entry' => true,
 						'Menu entry URL' => 'https://zabbix.com/{EVENT.TAGS."Returned value"}'
 					],
-					'inline_errors' => [
-						'Menu entry name' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/event_menu_name": cannot be empty.'
 				]
 			],
-			// #10 Attempt to add a webhook with empty menu entry URL.
+			// Attempt to add a webhook with empty menu entry URL.
 			[
 				[
 					'fields' => [
@@ -190,12 +160,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Include event menu entry' => true,
 						'Menu entry name' => '{EVENT.TAGS."Returned tag"}'
 					],
-					'inline_errors' => [
-						'Menu entry URL' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/event_menu_url": cannot be empty.'
 				]
 			],
-			// #11 Attempt to add a webhook with empty Attempts field.
+			// Attempt to add a webhook with empty Attempts field.
 			[
 				[
 					'fields' => [
@@ -206,12 +174,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => ''
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #12 Attempt to add a webhook with 0 in Attempts field.
+			// Attempt to add a webhook with 0 in Attempts field.
 			[
 				[
 					'fields' => [
@@ -222,12 +188,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => '0'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #13 Attempt to add a webhook with too many Attempts.
+			// Attempt to add a webhook with too many Attempts.
 			[
 				[
 					'fields' => [
@@ -238,12 +202,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => '101'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be less than or equal to 100.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #14 Attempt to add a webhook with empty Attempt interval field.
+			// Attempt to add a webhook with empty Attempt interval field.
 			[
 				[
 					'fields' => [
@@ -255,12 +217,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Attempts' => '5',
 						'Attempt interval' => ''
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/attempt_interval": cannot be empty.'
 				]
 			],
-			// #15 Attempt to add a webhook with Attempt interval out of range.
+			// Attempt to add a webhook with Attempt interval out of range.
 			[
 				[
 					'fields' => [
@@ -272,12 +232,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Attempts' => '5',
 						'Attempt interval' => '3601'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'Value must be between 0 and 3600s (1h).'
-					]
+					'error_message' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #16 Attempt to add a webhook with custom concurrent sessions number out of range.
+			// Attempt to add a webhook with custom concurrent sessions number out of range.
 			[
 				[
 					'fields' => [
@@ -292,12 +250,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'concurrent_sessions' => [
 						'Custom' => '101'
 					],
-					'inline_errors' => [
-						'id:maxsessions' => 'Value must be less than or equal to 100.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxsessions": value must be one of 0-100.'
 				]
 			],
-			// #17 Adding a parameter with a blank name to the media type.
+			// Adding a parameter with a blank name to the media type.
 			[
 				[
 					'update' => true,
@@ -313,12 +269,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 							'Value' => '{BLANK.NAME}'
 						]
 					],
-					'inline_errors' => [
-						'name:parameters_webhook[1][name]' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/parameters/2/name": cannot be empty.'
 				]
 			],
-			// #18. Removing the value of field script.
+			// Removing the value of field script.
 			[
 				[
 					'update' => true,
@@ -326,12 +280,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Type' => 'Webhook',
 						'Script' => ''
 					],
-					'inline_errors' => [
-						'Script' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/script": cannot be empty.'
 				]
 			],
-			// #19. Changing the value of timeout field to zero.
+			// Changing the value of timeout field to zero.
 			[
 				[
 					'update' => true,
@@ -340,12 +292,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'Zero timeout',
 						'Timeout' => '0'
 					],
-					'inline_errors' => [
-						'Timeout' => 'Value must be between 1s and 60s (1m).'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": value must be one of 1-60.'
 				]
 			],
-			// #20. Increasing timeout too high.
+			// Increasing timeout too high.
 			[
 				[
 					'update' => true,
@@ -354,12 +304,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'Large timeout',
 						'Timeout' => '3d'
 					],
-					'inline_errors' => [
-						'Timeout' => 'Value must be between 1s and 60s (1m).'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": value must be one of 1-60.'
 				]
 			],
-			// #21 Changing value of field timeout to a string
+			// Changing value of field timeout to a string
 			[
 				[
 					'update' => true,
@@ -368,12 +316,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Script' => 'String in timeout',
 						'Timeout' => '1minute'
 					],
-					'inline_errors' => [
-						'Timeout' => 'A time unit is expected.'
-					]
+					'error_message' => 'Invalid parameter "/1/timeout": a time unit is expected.'
 				]
 			],
-			// #22 Add a menu entry URL without a menu entry name.
+			// Add a menu entry URL without a menu entry name.
 			[
 				[
 					'update' => true,
@@ -383,12 +329,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Include event menu entry' => true,
 						'Menu entry URL' => '{EVENT.TAGS.Address}'
 					],
-					'inline_errors' => [
-						'Menu entry name' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/event_menu_name": cannot be empty.'
 				]
 			],
-			// #23 Add a menu entry name without a menu entry URL.
+			// Add a menu entry name without a menu entry URL.
 			[
 				[
 					'update' => true,
@@ -398,12 +342,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Include event menu entry' => true,
 						'Menu entry name' => '{EVENT.TAGS."Returned tag"}'
 					],
-					'inline_errors' => [
-						'Menu entry URL' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/event_menu_url": cannot be empty.'
 				]
 			],
-			// #24 Remove the value of the attempts field.
+			// Remove the value of the attempts field.
 			[
 				[
 					'update' => true,
@@ -414,12 +356,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => ''
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #25 Set the value of Attempts field to 0.
+			// Set the value of Attempts field to 0.
 			[
 				[
 					'update' => true,
@@ -430,12 +370,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => '0'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #26 Set the value of Attempts field too high.
+			// Set the value of Attempts field too high.
 			[
 				[
 					'update' => true,
@@ -446,12 +384,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => '101'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be less than or equal to 100.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #27 Set the value of Attempts field to some string.
+			// Set the value of Attempts field to some string.
 			[
 				[
 					'update' => true,
@@ -462,12 +398,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 					'options' => [
 						'Attempts' => 'five'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error_message' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #28 Remove the value of the attempt interval field.
+			// Remove the value of the attempt interval field.
 			[
 				[
 					'update' => true,
@@ -479,12 +413,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Attempts' => '1',
 						'Attempt interval' => ''
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Invalid parameter "/1/attempt_interval": cannot be empty.'
 				]
 			],
-			// #29 Set a value of the attempt interval that is out of range.
+			// Set a value of the attempt interval that is out of range.
 			[
 				[
 					'update' => true,
@@ -496,12 +428,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Attempts' => '5',
 						'Attempt interval' => '3601'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'Value must be between 0 and 3600s (1h).'
-					]
+					'error_message' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #30 Set a string value in the attempt interval field.
+			// Set a string value in the attempt interval field.
 			[
 				[
 					'update' => true,
@@ -513,12 +443,10 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Attempts' => '5',
 						'Attempt interval' => '10seconds'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'A time unit is expected.'
-					]
+					'error_message' => 'Invalid parameter "/1/attempt_interval": a time unit is expected.'
 				]
 			],
-			// #31 Removing the name of a webhook media type.
+			// Removing the name of a webhook media type.
 			[
 				[
 					'update' => true,
@@ -527,9 +455,7 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Type' => 'Webhook',
 						'Script' => 'blank name webhook'
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.'
-					]
+					'error_message' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
 			// Changing the name of a webhook media type to a name that is already taken.
@@ -541,9 +467,7 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 						'Type' => 'Webhook',
 						'Script' => 'blank name webhook'
 					],
-					'inline_errors' => [
-						'Name' => 'This object already exists.'
-					]
+					'error_message' => 'Media type "Email" already exists.'
 				]
 			]
 		];
@@ -571,10 +495,8 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 			$this->fillOperationsTab($data, $form);
 		}
 
-		/*
-		 * Changing the media type re-renders the form and can shift the footer button while it is being clicked.
-		 * Retry the click if that happens.
-		 */
+		// Changing the media type re-renders the form and can shift the footer button while it is being clicked.
+		// Retry the click if that happens.
 		$submit = $overlay->getFooter()->query('button', CTestArrayHelper::get($data, 'update', false) ? 'Update' : 'Add')
 				->one();
 		try {
@@ -584,7 +506,11 @@ class testFormAdministrationMediaTypeWebhook extends CWebTest {
 			$submit->click();
 		}
 
-		$this->assertInlineError($form, $data['inline_errors']);
+		// Check media type creation or update message.
+		$message_title = CTestArrayHelper::get($data, 'update', false) ? 'Cannot update media type' : 'Cannot add media type';
+		$message = CMessageElement::find()->one();
+		$this->assertEquals($message_title, $message->getTitle());
+		$this->assertTrue($message->hasLine($data['error_message']));
 
 		// Check that no DB changes took place.
 		$this->assertEquals($old_hash, CDBHelper::getHash($this->sql));

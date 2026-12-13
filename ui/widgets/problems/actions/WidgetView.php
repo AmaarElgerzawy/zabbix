@@ -21,7 +21,6 @@ use CControllerDashboardWidgetView,
 	CRoleHelper,
 	CScreenProblem,
 	CSettingsHelper,
-	CTagHelper,
 	API;
 
 class WidgetView extends CControllerDashboardWidgetView {
@@ -63,8 +62,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'acknowledgement_status' => $this->fields_values['acknowledgement_status'],
 				'acknowledged_by_me' => $this->fields_values['acknowledgement_status'] == ZBX_ACK_STATUS_ACK
 					? $this->fields_values['acknowledged_by_me']
-					: 0
-			], [
+					: 0,
 				'show_opdata' => $this->fields_values['show_opdata']
 			], $search_limit);
 
@@ -84,7 +82,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 			$data['problems'] = array_slice($data['problems'], 0, $this->fields_values['show_lines'], true);
 
-			$data = CScreenProblem::makeData($data, ['show' => $this->fields_values['show']], [
+			$data = CScreenProblem::makeData($data, [
+				'show' => $this->fields_values['show'],
 				'details' => 0,
 				'show_opdata' => $this->fields_values['show_opdata']
 			]);
@@ -150,10 +149,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 							'show_symptoms' => true,
 							'show_suppressed' => true,
 							'cause_eventid' => $cause_eventid,
-							'show' => $this->fields_values['show']
-						], [
+							'show' => $this->fields_values['show'],
 							'show_opdata' => $this->fields_values['show_opdata']
-						], ZBX_PROBLEM_SYMPTOM_LIMIT);
+						], ZBX_PROBLEM_SYMPTOM_LIMIT, true);
 
 						if ($_symptom_data['problems']) {
 							$_symptom_data = CScreenProblem::sortData($_symptom_data, ZBX_PROBLEM_SYMPTOM_LIMIT,
@@ -171,11 +169,10 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 							// Filter does not matter.
 							$_symptom_data = CScreenProblem::makeData($_symptom_data, [
-								'show' => $this->fields_values['show']
-							], [
-								'details' => 0,
-								'show_opdata' => $this->fields_values['show_opdata']
-							]);
+								'show' => $this->fields_values['show'],
+								'show_opdata' => $this->fields_values['show_opdata'],
+								'details' => 0
+							], true);
 
 							$data['users'] += $_symptom_data['users'];
 							$data['correlations'] += $_symptom_data['correlations'];
@@ -209,16 +206,10 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 
 			if ($this->fields_values['show_tags']) {
-				$object_type = $this->fields_values['show'] == TRIGGERS_OPTION_ALL
-					? ZBX_TAG_OBJECT_EVENT
-					: ZBX_TAG_OBJECT_PROBLEM;
-
-				$data['tags'] = CTagHelper::getTagsHtml($data['problems'] + $symptom_data['problems'], $object_type, [
-					'filter_tags' => $this->fields_values['tags'],
-					'tag_priority' => $this->fields_values['tag_priority'],
-					'show_tags_limit' => $this->fields_values['show_tags'],
-					'tag_name_format' => $this->fields_values['tag_name_format']
-				]);
+				$data['tags'] = makeTags($data['problems'] + $symptom_data['problems'], true, 'eventid',
+					$this->fields_values['show_tags'], $this->fields_values['tags'], null,
+					$this->fields_values['tag_name_format'], $this->fields_values['tag_priority']
+				);
 			}
 
 			$this->setResponse(new CControllerResponseData($data + [
@@ -230,7 +221,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 					'show_lines' => $this->fields_values['show_lines'],
 					'show_tags' => $this->fields_values['show_tags'],
 					'show_timeline' => $this->fields_values['show_timeline'],
-					'highlight_row' => $this->fields_values['highlight_row'] ?? ZBX_HIGHLIGHT_OFF,
+					'highlight_row' => $this->fields_values['highlight_row'],
 					'tags' => $this->fields_values['tags'],
 					'tag_name_format' => $this->fields_values['tag_name_format'],
 					'tag_priority' => $this->fields_values['tag_priority'],

@@ -15,7 +15,7 @@
 
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
+require_once __DIR__.'/../behaviors/CTableBehavior.php';
 require_once __DIR__.'/../behaviors/CTagBehavior.php';
 
 /**
@@ -28,12 +28,12 @@ require_once __DIR__.'/../behaviors/CTagBehavior.php';
 class testPageHosts extends CLegacyWebTest {
 
 	/**
-	 * Attach MessageBehavior, DatatableBehavior and TagBehavior to the test.
+	 * Attach MessageBehavior, TableBehavior and TagBehavior to the test.
 	 */
 	public function getBehaviors() {
 		return [
 			CMessageBehavior::class,
-			CDatatableBehavior::class,
+			CTableBehavior::class,
 			CTagBehavior::class
 		];
 	}
@@ -43,7 +43,7 @@ class testPageHosts extends CLegacyWebTest {
 	public $HostIp = '127.0.0.1';
 	public $HostPort = '10050';
 
-	public function prepareHostsData() {
+	public static function prepareHostsData() {
 		CDataHelper::createHosts([
 			[
 				'host' => 'Disabled status',
@@ -81,15 +81,13 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestCheckHeader('Hosts');
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
 		$filter->query('button:Reset')->one()->click();
+		$table = $this->query('class:list-table')->asTable()->one();
 		$filter->getField('Host groups')->select($this->HostGroup);
 		$filter->submit();
-		$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
-
-		// Wait for all datatable rows to load.
-		$count = (int) CDataHelper::call('host.get', ['countOutput' => true, 'groupids' => 4]);
-		$table->waitUntilRowsCount($count);
+		$table->waitUntilReloaded();
 
 		$this->zbxTestTextPresent($this->HostName);
+		$this->zbxTestTextPresent('Simple form test host');
 		$this->zbxTestTextNotPresent('Empty host');
 
 		// Check display of proxy and proxy group multiselects based on value of Monitored by field.
@@ -109,11 +107,19 @@ class testPageHosts extends CLegacyWebTest {
 			}
 		}
 
-		$headers = ['', 'Name', 'Items', 'Triggers', 'Graphs', 'Discovery', 'Web', 'Interface', 'Proxy', 'Templates',
-			'Status', 'Availability', 'Agent encryption', 'Info', 'Tags'
-		];
-		$table->invalidate();
-		$this->assertEquals($headers, $table->getHeadersText());
+		$this->zbxTestAssertElementPresentXpath("//thead//th/a[text()='Name']");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Items')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Triggers')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Graphs')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Discovery')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Web')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Interface')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Proxy')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Templates')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th/a[contains(text(),'Status')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Availability')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Agent encryption')]");
+		$this->zbxTestAssertElementPresentXpath("//thead//th[contains(text(),'Info')]");
 
 		$this->zbxTestTextNotPresent('Displaying 0 of 0 found');
 		$this->zbxTestAssertElementPresentXpath("//div[@class='table-stats'][contains(text(),'Displaying')]");
@@ -159,14 +165,13 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->zbxTestCheckHeader('Hosts');
 
-		$datatable = $this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
-		$this->query('link', $name)->waitUntilVisible()->one()->scrollIntoView(50)->click();
+		$this->zbxTestTextPresent($name);
+		$this->zbxTestClickLinkText($name);
 		$form = COverlayDialogElement::find()->asForm()->one()->waitUntilReady();
 		$form->submit();
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Host updated');
-		$datatable->waitUntilReady();
-		$this->assertTrue($this->query('link', $name)->waitUntilPresent()->one()->isValid());
+		$this->zbxTestTextPresent($name);
 
 		$this->assertEquals($oldHashHosts, CDBHelper::getHash($sqlHosts));
 		$this->assertEquals($oldHashItems, CDBHelper::getHash($sqlItems));
@@ -234,22 +239,22 @@ class testPageHosts extends CLegacyWebTest {
 	 */
 	public function testPageHosts_FilterByStatus($data) {
 		$this->page->login()->open('zabbix.php?action=host.list');
+		$table = $this->query('class:list-table')->asTable()->one();
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
 
 		// Apply filtering parameters.
 		$form->fill($data['filter']);
-		$table = $this->query('id:datatable-hosts')->asDatatable()->one();
 		$form->submit();
 		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
 
 		if (array_key_exists('expected', $data)) {
 			// Using column Name check that only the expected Hosts are returned in the list.
-			$this->assertDatatableDataColumn($data['expected']);
+			$this->assertTableDataColumn($data['expected']);
 		}
 		else {
 			// Check that 'No data found' string is returned if no results are expected.
-			$this->assertDatatableData();
+			$this->assertTableData();
 		}
 
 		// Reset filter due to not influence further tests.
@@ -262,7 +267,6 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->query('button:Reset')->one()->click();
-		$this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
 
 		$this->zbxTestCheckboxSelect('all_hosts');
 		$this->zbxTestClickButtonText('Disable');
@@ -287,7 +291,6 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->query('button:Reset')->one()->click();
-		$this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
 
 		$this->zbxTestCheckboxSelect('hostids_'.$hostid);
 		$this->zbxTestClickButtonText('Disable');
@@ -311,7 +314,6 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->query('button:Reset')->one()->click();
-		$this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
 
 		$this->zbxTestCheckboxSelect('hostids_'.$hostid);
 		$this->zbxTestClickButtonText('Enable');
@@ -331,7 +333,6 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->query('button:Reset')->one()->click();
 
-		$this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
 		$this->zbxTestCheckboxSelect('all_hosts');
 		$this->zbxTestClickButtonText('Enable');
 		$this->zbxTestAcceptAlert();
@@ -346,28 +347,27 @@ class testPageHosts extends CLegacyWebTest {
 
 	public function testPageHosts_FilterByName() {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
-		$datatable = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
 		$filter->query('button:Reset')->one()->click();
 		$filter->getField('Name')->fill($this->HostName);
+		$table = $this->query('class:list-table')->asTable()->one();
 		$filter->submit();
-		$datatable->waitUntilReady();
-		$this->query('xpath://div[@class="datatable-body"]//a[text()="'.$this->HostName.'"]')->waitUntilPresent();
+		$table->waitUntilReloaded();
+		$this->zbxTestTextPresent($this->HostName);
 		$this->zbxTestTextNotPresent('Displaying 0 of 0 found');
 	}
 
 	public function testPageHosts_FilterByTemplates() {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
-		$table = $this->getDatatable();
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
 		$filter->query('button:Reset')->one()->click();
 		$filter->fill(['Templates' => ['values' =>'Template for web scenario testing', 'context' => 'Templates']]);
+		$table = $this->getTable();
 		$filter->submit();
-		$table->waitUntilReady();
-		$table->waitUntilRowsCount(1);
+		$table->waitUntilReloaded();
 		$this->zbxTestWaitForPageToLoad();
-		$this->zbxTestAssertElementPresentXpath('//div[@class="datatable-body"]//a[text()="Simple form test host"]');
-		$this->assertDatatableStats(1);
+		$this->zbxTestAssertElementPresentXpath("//tbody//a[text()='Simple form test host']");
+		$this->assertTableStats(1);
 	}
 
 	public function getProxyFilterData() {
@@ -429,13 +429,14 @@ class testPageHosts extends CLegacyWebTest {
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
 		$filter->query('button:Reset')->one()->click();
 		$filter->fill($data['filter']);
+		$table = $this->getTable();
 		$filter->submit();
+		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
-		$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
-		$table->waitUntilRowsCount(count($data['expected']));
 
-		$this->assertDatatableStats(count($data['expected']));
-		$this->assertEquals(array_keys($data['expected']), $this->getDatatableColumnData('Name'));
+		$this->assertTableStats(count($data['expected']));
+		$table = $this->query('class:list-table')->asTable()->one();
+		$this->assertEquals(array_keys($data['expected']), $this->getTableColumnData('Name'));
 
 		foreach($data['expected'] as $host => $proxy) {
 			$this->assertEquals($proxy, $table->findRow('Name', $host)->getColumn('Proxy')->getText());
@@ -446,18 +447,17 @@ class testPageHosts extends CLegacyWebTest {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
 		$filter->query('button:Reset')->one()->click();
+		$table = $this->query('class:list-table')->asTable()->waitUntilPresent()->one();
 		$filter->getField('Name')->fill('1928379128ksdhksdjfh');
-		$table = $this->query('class:datatable')->asDatatable()->one();
 		$filter->submit();
 		$table->waitUntilReloaded();
-		$this->page->waitUntilReady();
-		$this->assertDatatableStats();
+		$this->assertTableStats();
 		$filter->invalidate();
 		$filter->getField('Name')->fill('%');
 		$filter->submit();
 		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
-		$this->assertDatatableStats();
+		$this->assertTableStats();
 	}
 
 	public function testPageHosts_FilterByAllFields() {
@@ -468,18 +468,16 @@ class testPageHosts extends CLegacyWebTest {
 		$filter->getField('Name')->fill($this->HostName);
 		$filter->getField('IP')->fill($this->HostIp);
 		$filter->getField('Port')->fill($this->HostPort);
+		$table = $this->query('class:list-table')->asTable()->one();
 		$filter->submit();
-		$this->page->waitUntilReady();
-		$this->query('class:datatable')->asDatatable()->one()->waitUntilReady()->waitUntilRowsCount(1);
+		$table->waitUntilReloaded();
 		$this->zbxTestTextPresent($this->HostName);
-		$this->assertDatatableStats(1);
+		$this->assertTableStats(1);
 	}
 
 	public function testPageHosts_FilterReset() {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
-		$this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
 		$this->zbxTestTextNotPresent('Displaying 0 of 0 found');
 	}
 
@@ -498,7 +496,7 @@ class testPageHosts extends CLegacyWebTest {
 							'Name' => 'Host for tags filtering',
 							'Tags' => [
 								'selector' => 'class:tag',
-								'text' => ['action: simple', 'tag: HOST', 'tag: TEMPLATE']
+								'text' => ['tag: HOST', 'test: test_tag', 'action: simple']
 							]
 						]
 					]
@@ -516,21 +514,21 @@ class testPageHosts extends CLegacyWebTest {
 							'Name' => 'Host for tags filtering',
 							'Tags' => [
 								'selector' => 'class:tag',
-								'text' => ['action: simple', 'tag: HOST', 'tag: TEMPLATE']
+								'text' => ['tag: HOST', 'test: test_tag', 'action: simple']
 							]
 						],
 						[
 							'Name' => 'Host for tags filtering - clone',
 							'Tags' => [
 								'selector' => 'class:tag',
-								'text' => ['action: clone', 'tag: host']
+								'text' => ['tag: host', 'action: clone']
 							]
 						],
 						[
 							'Name' => 'Host for tags filtering - update',
 							'Tags' => [
 								'selector' => 'class:tag',
-								'text' => ['action: update', 'tag: host']
+								'text' => ['tag: host', 'action: update']
 							]
 						]
 					]
@@ -871,14 +869,14 @@ class testPageHosts extends CLegacyWebTest {
 			->getUrl()
 		);
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
+		$table = $this->getTable();
 		$form->fill(['id:filter_evaltype' => $data['evaluation_type']]);
 		$this->setTags($data['tags']);
-		$table = $this->query('class:datatable')->asDatatable()->one();
 		$form->submit();
 		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
 		// Check filtered result.
-		$this->assertDatatableData(CTestArrayHelper::get($data, 'result', []));
+		$this->assertTableData(CTestArrayHelper::get($data, 'result', []));
 
 		// Reset filter due to not influence further tests.
 		$form->query('button:Reset')->one()->click();
@@ -890,35 +888,32 @@ class testPageHosts extends CLegacyWebTest {
 	public function testPageHosts_EnableDisableLink() {
 		// Reset the filter (filter_rst=1) so a filter left over from a previous test does not hide the host.
 		$this->page->login()->open('zabbix.php?action=host.list&filter_rst=1')->waitUntilReady();
-		$host_row = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady()->findRow('Name', 'Enabled status');
+		$host_row = $this->query('class:list-table')->asTable()->one()->findRow('Name', 'Enabled status');
 
 		foreach (['Disabled' => HOST_STATUS_NOT_MONITORED, 'Enabled' => HOST_STATUS_MONITORED] as $status => $id) {
-			$host_row->invalidate();
-			$status_link = $host_row->getColumn('Status')->query('tag:a')->one();
-			$status_link->scrollIntoView(50)->click();
+			$host_row->getColumn('Status')->click();
+			$this->assertTrue($this->page->isAlertPresent());
+			$this->page->acceptAlert();
 			$this->page->waitUntilReady();
-			$status_link->waitUntilStalled();
 			$this->assertMessage(TEST_GOOD, 'Host '.strtolower($status));
-			$status_link->invalidate();
-			$this->assertEquals($status, $status_link->getText());
+			$this->assertEquals($status, $host_row->getColumn('Status')->getText());
 			$this->assertEquals($id, CDBHelper::getValue('SELECT status FROM hosts WHERE host='.zbx_dbstr('Enabled status')));
 			CMessageElement::find()->one()->close();
 		}
-
-		$this->query('tag:h1')->one()->click();
 	}
 
 	public function testPageHosts_Delete() {
 		$this->page->login()->open('zabbix.php?action=host.list')->waitUntilReady();
+
 		$filter = $this->query('name:zbx_filter')->asForm()->one();
 		$filter->query('button:Reset')->one()->click();
 		$filter->getField('Name')->fill('Host for t');
-		$table = $this->query('id:datatable-hosts')->asDatatable()->one();
+		$table = $this->query('class:list-table')->asTable()->one();
 		$filter->submit();
 		$table->waitUntilReloaded();
 
-		$table_rows_count = $table->waitUntilReady()->getRows()->count();
-		$this->assertDatatableStats($table_rows_count);
+		$table_rows_count = $table->getRows()->count();
+		$this->assertTableStats($table_rows_count);
 		$delete_button = $this->query('button:Delete')->one();
 
 		// Cancel delete.
@@ -926,7 +921,7 @@ class testPageHosts extends CLegacyWebTest {
 		$all_hosts->check();
 		$delete_button->click();
 		$this->page->dismissAlert();
-		$this->assertDatatableStats($table_rows_count);
+		$this->assertTableStats($table_rows_count);
 		$this->assertSelectedCount($table_rows_count);
 		$all_hosts->uncheck();
 
@@ -938,14 +933,14 @@ class testPageHosts extends CLegacyWebTest {
 		// Delete single/multiple hosts.
 		foreach ($delete_hosts as $selection) {
 			$host_count = count($selection);
-			$this->selectDatatableRows($selection);
+			$this->selectTableRows($selection);
 			$delete_button->click();
 			$this->page->acceptAlert();
 			$this->page->waitUntilReady();
 			$this->assertMessage(TEST_GOOD, ($host_count > 1) ? 'Hosts deleted' : 'Host deleted');
 			CMessageElement::find()->one()->close();
 			$table_rows_count = $table_rows_count - $host_count;
-			$this->assertDatatableStats($table_rows_count);
+			$this->assertTableStats($table_rows_count);
 			$this->assertSelectedCount(0);
 		}
 	}

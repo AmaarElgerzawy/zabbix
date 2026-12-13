@@ -42,13 +42,13 @@ class CUser extends CApiService {
 	protected $sortColumns = ['userid', 'username'];
 
 	public const OUTPUT_FIELDS = ['userid', 'username', 'name', 'surname', 'url', 'autologin', 'autologout',
-		'lang', 'default_maintenance_period', 'refresh', 'theme', 'attempt_failed', 'attempt_ip', 'attempt_clock',
-		'rows_per_page', 'timezone', 'roleid', 'userdirectoryid', 'ts_provisioned', 'provisioned'
+		'lang', 'refresh', 'theme', 'attempt_failed', 'attempt_ip', 'attempt_clock', 'rows_per_page', 'timezone',
+		'roleid', 'userdirectoryid', 'ts_provisioned', 'provisioned'
 	];
 
 	public const OWN_LIMITED_OUTPUT_FIELDS = ['userid', 'username', 'name', 'surname', 'url', 'autologin',
-		'autologout', 'lang', 'default_maintenance_period', 'refresh', 'theme', 'attempt_failed', 'attempt_ip',
-		'attempt_clock', 'rows_per_page', 'timezone', 'roleid', 'provisioned'
+		'autologout', 'lang', 'refresh', 'theme', 'attempt_failed', 'attempt_ip', 'attempt_clock', 'rows_per_page',
+		'timezone', 'roleid', 'provisioned'
 	];
 
 	public const LIMITED_OUTPUT_FIELDS = ['userid', 'username', 'name', 'surname'];
@@ -79,133 +79,149 @@ class CUser extends CApiService {
 	 * Get users data.
 	 *
 	 * @param array  $options
+	 * @param array  $options['usrgrpids']		filter by UserGroup IDs
+	 * @param array  $options['userids']		filter by User IDs
+	 * @param bool   $options['type']			filter by User type [USER_TYPE_ZABBIX_USER: 1, USER_TYPE_ZABBIX_ADMIN: 2, USER_TYPE_SUPER_ADMIN: 3]
+	 * @param bool   $options['selectUsrgrps']	extend with UserGroups data for each User
+	 * @param bool   $options['getAccess']		extend with access data for each User
+	 * @param bool   $options['count']			output only count of objects in result. (result returned in property 'rowscount')
+	 * @param string $options['pattern']		filter by Host name containing only give pattern
+	 * @param int    $options['limit']			output will be limited to given number
+	 * @param string $options['sortfield']		output will be sorted by given property ['userid', 'username']
+	 * @param string $options['sortorder']		output will be sorted in given order ['ASC', 'DESC']
 	 *
 	 * @return array
 	 */
 	public function get($options = []) {
-		if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
-			$user_output_fields = self::OUTPUT_FIELDS;
-			$usrgrps_output_fields = CUserGroup::OUTPUT_FIELDS;
-			$mediatype_output_fields = CMediatype::OUTPUT_FIELDS;
-			$media_output_fields = self::OUTPUT_MEDIA_FIELDS;
-		}
-		else {
-			$user_output_fields = self::OWN_LIMITED_OUTPUT_FIELDS;
-			$usrgrps_output_fields = CUserGroup::LIMITED_OUTPUT_FIELDS;
-			$mediatype_output_fields = CMediatype::LIMITED_OUTPUT_FIELDS;
-			$media_output_fields = self::LIMITED_OUTPUT_MEDIA_FIELDS;
+		$result = [];
 
-			$limited_output_fields = array_flip(self::LIMITED_OUTPUT_FIELDS);
-		}
-
-		$api_input_rules = ['type' => API_OBJECT, 'fields' => [
-			// filter
-			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => array_merge(DB::getFilterFields($this->tableName, $user_output_fields), ['provisioned'])],
-			'search' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => DB::getSearchFields($this->tableName, $user_output_fields)],
-			'userids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
-			'usrgrpids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
-			'mediaids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
-			'mediatypeids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
-			'current' =>				['type' => API_BOOLEAN, 'default' => false],
-			'searchByAny' =>			['type' => API_BOOLEAN, 'default' => false],
-			'startSearch' =>			['type' => API_FLAG, 'default' => false],
-			'excludeSearch' =>			['type' => API_FLAG, 'default' => false],
-			'searchWildcardsEnabled' =>	['type' => API_BOOLEAN, 'default' => false],
-			// output
-			'output' =>					['type' => API_OUTPUT, 'in' => implode(',', $user_output_fields), 'default' => API_OUTPUT_EXTEND],
-			'selectUsrgrps' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', $usrgrps_output_fields), 'default' => null],
-			'selectMedias' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', $media_output_fields), 'default' => null],
-			'selectMediatypes' =>		['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', $mediatype_output_fields), 'default' => null],
-			'selectRole' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', CRole::OUTPUT_FIELDS), 'default' => null],
-			'countOutput' =>			['type' => API_FLAG, 'default' => false],
-			// sort and limit
-			'sortfield' =>				['type' => API_STRINGS_UTF8, 'flags' => API_NORMALIZE, 'in' => implode(',', $this->sortColumns), 'uniq' => true, 'default' => []],
-			'sortorder' =>				['type' => API_SORTORDER, 'default' => []],
-			'limit' =>					['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '1:'.ZBX_MAX_INT32, 'default' => null],
-			// flags
-			'editable' =>				['type' => API_BOOLEAN, 'default' => false],
-			'getAccess' =>				['type' => API_BOOLEAN, 'default' => false],
-			'preservekeys' =>			['type' => API_BOOLEAN, 'default' => false]
-		]];
-
-		if (!CApiInputValidator::validate($api_input_rules, $options, '/', $error)) {
-			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
-		}
-
-		if (!$options['countOutput'] && $options['output'] === API_OUTPUT_EXTEND) {
-			$options['output'] = $user_output_fields;
-		}
-
-		$sql_parts = [
+		$sqlParts = [
 			'select'	=> ['users' => 'u.userid'],
-			'from'		=> 'users u',
+			'from'		=> ['users' => 'users u'],
 			'where'		=> [],
-			'group'		=> [],
 			'order'		=> [],
 			'limit'		=> null
 		];
 
+		$defOptions = [
+			'usrgrpids'					=> null,
+			'userids'					=> null,
+			'mediaids'					=> null,
+			'mediatypeids'				=> null,
+			// filter
+			'filter'					=> null,
+			'search'					=> null,
+			'searchByAny'				=> null,
+			'startSearch'				=> false,
+			'excludeSearch'				=> false,
+			'searchWildcardsEnabled'	=> null,
+			// output
+			'output'					=> API_OUTPUT_EXTEND,
+			'editable'					=> false,
+			'selectUsrgrps'				=> null,
+			'selectMedias'				=> null,
+			'selectMediatypes'			=> null,
+			'selectRole'				=> null,
+			'getAccess'					=> null,
+			'countOutput'				=> false,
+			'preservekeys'				=> false,
+			'sortfield'					=> '',
+			'sortorder'					=> '',
+			'limit'						=> null
+		];
+		$options = zbx_array_merge($defOptions, $options);
+
+		// permission check
 		if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
 			if (self::$userData['ugsetid'] != 0 && !$options['editable']) {
-				$sql_parts['join']['ug'] = ['table' => 'users_groups', 'using' => 'userid'];
-				$sql_parts['where'][] = 'ug.usrgrpid IN ('.
+				$sqlParts['from']['users_groups'] = 'users_groups ug';
+				$sqlParts['where']['uug'] = 'u.userid=ug.userid';
+				$sqlParts['where'][] = 'ug.usrgrpid IN ('.
 					' SELECT uug.usrgrpid'.
 					' FROM users_groups uug'.
 					' WHERE uug.userid='.self::$userData['userid'].
 				')';
 			}
 			else {
-				$sql_parts['where']['userid'] = 'u.userid='.self::$userData['userid'];
+				$sqlParts['where']['userid'] = 'u.userid='.self::$userData['userid'];
 			}
 		}
 
+		// output
+		if (!$options['countOutput']) {
+			$user_output_fields = self::$userData['type'] == USER_TYPE_SUPER_ADMIN
+				? self::OUTPUT_FIELDS
+				: self::OWN_LIMITED_OUTPUT_FIELDS;
+
+			if (is_array($options['output'])) {
+				$options['output'] = array_intersect($options['output'], $user_output_fields);
+			}
+			elseif ($options['output'] == API_OUTPUT_EXTEND) {
+				$options['output'] = $user_output_fields;
+			}
+		}
+
+		// userids
 		if ($options['userids'] !== null) {
-			$sql_parts['where'][] = dbConditionId('u.userid', $options['userids']);
+			zbx_value2array($options['userids']);
+
+			$sqlParts['where'][] = dbConditionInt('u.userid', $options['userids']);
 		}
 
+		// usrgrpids
 		if ($options['usrgrpids'] !== null) {
-			$sql_parts['join']['ug'] = ['table' => 'users_groups', 'using' => 'userid'];
-			$sql_parts['where'][] = dbConditionId('ug.usrgrpid', $options['usrgrpids']);
+			zbx_value2array($options['usrgrpids']);
+
+			$sqlParts['from']['users_groups'] = 'users_groups ug';
+			$sqlParts['where'][] = dbConditionInt('ug.usrgrpid', $options['usrgrpids']);
+			$sqlParts['where']['uug'] = 'u.userid=ug.userid';
 		}
 
+		// mediaids
 		if ($options['mediaids'] !== null) {
-			$sql_parts['join']['m'] = ['table' => 'media', 'using' => 'userid'];
-			$sql_parts['where'][] = dbConditionId('m.mediaid', $options['mediaids']);
+			zbx_value2array($options['mediaids']);
+
+			$sqlParts['from']['media'] = 'media m';
+			$sqlParts['where'][] = dbConditionInt('m.mediaid', $options['mediaids']);
+			$sqlParts['where']['mu'] = 'm.userid=u.userid';
 
 			if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
-				$sql_parts['where']['userid'] = 'u.userid='.self::$userData['userid'];
+				$sqlParts['where']['userid'] = 'u.userid='.self::$userData['userid'];
 			}
 		}
 
+		// mediatypeids
 		if ($options['mediatypeids'] !== null) {
-			$sql_parts['join']['m'] = ['table' => 'media', 'using' => 'userid'];
-			$sql_parts['where'][] = dbConditionId('m.mediatypeid', $options['mediatypeids']);
+			zbx_value2array($options['mediatypeids']);
+
+			$sqlParts['from']['media'] = 'media m';
+			$sqlParts['where'][] = dbConditionInt('m.mediatypeid', $options['mediatypeids']);
+			$sqlParts['where']['mu'] = 'm.userid=u.userid';
 
 			if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
-				$sql_parts['where']['userid'] = 'u.userid='.self::$userData['userid'];
+				$sqlParts['where']['userid'] = 'u.userid='.self::$userData['userid'];
 			}
 		}
 
-		if ($options['current']) {
-			$sql_parts['where']['userid'] = 'u.userid='.self::$userData['userid'];
-		}
+		$limited_output_fields = array_flip(self::LIMITED_OUTPUT_FIELDS);
 
-		if ($options['filter'] !== null) {
+		// filter
+		if (is_array($options['filter'])) {
 			if (array_key_exists('userid', $options['filter']) && $options['filter']['userid'] !== null
-					&& !$options['searchByAny']) {
-				$sql_parts['where'][] = dbConditionId('u.userid', $options['filter']['userid']);
+					&& ($options['searchByAny'] === null || $options['searchByAny'] === false)) {
+				zbx_value2array($options['filter']['userid']);
+
+				$sqlParts['where'][] = dbConditionId('u.userid', $options['filter']['userid']);
 
 				unset($options['filter']['userid']);
 			}
 
-			if (array_key_exists('autologout', $options['filter']) && $options['filter']['autologout'] !== null) {
-				$options['filter']['autologout'] = getTimeUnitFilters($options['filter']['autologout']);
+			if (isset($options['filter']['passwd'])) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _('It is not possible to filter by user password.'));
 			}
 
-			if (array_key_exists('default_maintenance_period', $options['filter'])
-					&& $options['filter']['default_maintenance_period'] !== null) {
-				$options['filter']['default_maintenance_period'] =
-					getTimeUnitFilters($options['filter']['default_maintenance_period']);
+			if (array_key_exists('autologout', $options['filter']) && $options['filter']['autologout'] !== null) {
+				$options['filter']['autologout'] = getTimeUnitFilters($options['filter']['autologout']);
 			}
 
 			if (array_key_exists('refresh', $options['filter']) && $options['filter']['refresh'] !== null) {
@@ -219,7 +235,8 @@ class CUser extends CApiService {
 					? 'u.userdirectoryid IS NOT NULL'
 					: 'u.userdirectoryid IS NULL';
 
-				if ($options['searchByAny'] && self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
+				if ($options['searchByAny'] !== null && $options['searchByAny'] !== false
+						&& self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
 					$provisioned_condition =
 						'(u.userid='.self::$userData['userid'].' AND '.$provisioned_condition.')';
 				}
@@ -227,40 +244,54 @@ class CUser extends CApiService {
 				unset($options['filter']['provisioned']);
 			}
 
+			$filter_within_own_user = false;
+
 			if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
 				$private_fields_filter = array_diff_key($options['filter'], $limited_output_fields);
 
 				if ($private_fields_filter) {
-					if ($options['searchByAny']) {
+					if ($options['searchByAny'] !== null && $options['searchByAny'] !== false) {
 						$options['filter'] = array_intersect_key($options['filter'], $limited_output_fields);
 
-						$this->dbFilter('users u', ['filter' => $private_fields_filter] + $options, $sql_parts);
+						$this->dbFilter('users u', ['filter' => $private_fields_filter] + $options, $sqlParts);
 
-						if (array_key_exists('filter', $sql_parts['where'])) {
-							$sql_parts['where']['filter'] =
-								'(u.userid='.self::$userData['userid'].' AND '.$sql_parts['where']['filter'].')';
+						if (array_key_exists('filter', $sqlParts['where'])) {
+							$sqlParts['where']['filter'] =
+								'(u.userid='.self::$userData['userid'].' AND '.$sqlParts['where']['filter'].')';
 						}
 					}
 					else {
-						$sql_parts['where']['userid'] = 'u.userid='.self::$userData['userid'];
+						$filter_within_own_user = true;
 					}
 				}
 			}
 
-			$this->dbFilter('users u', $options, $sql_parts);
+			$this->dbFilter('users u', $options, $sqlParts);
 
 			if ($provisioned_condition !== null) {
-				if ($options['searchByAny'] && array_key_exists('filter', $sql_parts['where'])) {
-					$sql_parts['where']['filter'] =
-						'('. $sql_parts['where']['filter'].' OR '.$provisioned_condition.')';
+				if ($options['searchByAny'] !== null && $options['searchByAny'] !== false
+						&& array_key_exists('filter', $sqlParts['where'])) {
+					$sqlParts['where']['filter'] =
+						'('. $sqlParts['where']['filter'].' OR '.$provisioned_condition.')';
 				}
 				else {
-					$sql_parts['where'][] = $provisioned_condition;
+					$sqlParts['where'][] = $provisioned_condition;
 				}
+			}
+
+			if ($filter_within_own_user && array_key_exists('filter', $sqlParts['where'])) {
+				$sqlParts['where']['userid'] = 'u.userid='.self::$userData['userid'];
 			}
 		}
 
-		if ($options['search'] !== null) {
+		// search
+		if (is_array($options['search'])) {
+			if (isset($options['search']['passwd'])) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _('It is not possible to search by user password.'));
+			}
+
+			$search_within_own_user = false;
+
 			if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
 				$private_fields_search = array_diff_key($options['search'], $limited_output_fields);
 
@@ -268,90 +299,94 @@ class CUser extends CApiService {
 					if ($options['searchByAny']) {
 						$options['search'] = array_intersect_key($options['search'], $limited_output_fields);
 
-						zbx_db_search('users u', ['search' => $private_fields_search] + $options, $sql_parts);
+						zbx_db_search('users u', ['search' => $private_fields_search] + $options, $sqlParts);
 
-						if (array_key_exists('search', $sql_parts['where'])) {
-							$sql_parts['where']['search'] =
-								'(u.userid='.self::$userData['userid'].' AND '.$sql_parts['where']['search'].')';
+						if (array_key_exists('search', $sqlParts['where'])) {
+							$sqlParts['where']['search'] =
+								'(u.userid='.self::$userData['userid'].' AND '.$sqlParts['where']['search'].')';
 						}
 					}
 					else {
-						$sql_parts['where']['userid'] = 'u.userid='.self::$userData['userid'];
+						$search_within_own_user = true;
 					}
 				}
 			}
 
-			zbx_db_search('users u', $options, $sql_parts);
+			zbx_db_search('users u', $options, $sqlParts);
+
+			if ($search_within_own_user && array_key_exists('search', $sqlParts['where'])) {
+				$sqlParts['where']['userid'] = 'u.userid='.self::$userData['userid'];
+			}
 		}
 
-		if ($options['limit'] !== null) {
-			$sql_parts['limit'] = $options['limit'];
+		// limit
+		if (zbx_ctype_digit($options['limit']) && $options['limit']) {
+			$sqlParts['limit'] = $options['limit'];
 		}
 
-		$sql_parts = $this->applyQueryOutputOptions($this->tableName(), $this->tableAlias(), $options, $sql_parts);
-		$sql_parts = $this->applyQuerySortOptions($this->tableName(), $this->tableAlias(), $options, $sql_parts);
-		$resource = DBselect(self::createSelectQueryFromParts($sql_parts), $sql_parts['limit']);
+		$sqlParts = $this->applyQueryOutputOptions($this->tableName(), $this->tableAlias(), $options, $sqlParts);
+		$sqlParts = $this->applyQuerySortOptions($this->tableName(), $this->tableAlias(), $options, $sqlParts);
+		$res = DBselect(self::createSelectQueryFromParts($sqlParts), $sqlParts['limit']);
 
 		if ($options['countOutput']) {
-			return DBfetch($resource)['rowscount'];
+			return DBfetch($res)['rowscount'];
 		}
 
-		$db_users = [];
-
 		if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
-			while ($user = DBfetch($resource)) {
-				$db_users[$user['userid']] = $user;
+			while ($user = DBfetch($res)) {
+				$result[$user['userid']] = $user;
 			}
 		}
 		else {
-			while ($user = DBfetch($resource)) {
-				$db_users[$user['userid']] = bccomp($user['userid'], self::$userData['userid']) == 0
+			while ($user = DBfetch($res)) {
+				$result[$user['userid']] = bccomp($user['userid'], self::$userData['userid']) == 0
 					? $user
 					: array_intersect_key($user, $limited_output_fields);
 			}
 		}
 
-		if ($db_users) {
-			self::addRelatedAccessFields($options, $db_users);
-
-			$db_users = $this->addRelatedObjects($options, $db_users);
-
-			$db_users = $this->unsetExtraFields($db_users, ['userid', 'roleid'], $options['output']);
-		}
-
-		return $options['preservekeys'] ? $db_users : array_values($db_users);
-	}
-
-	private static function addRelatedAccessFields(array $options, array &$db_users): void {
-		if (!$options['getAccess']
-				|| (self::$userData['type'] != USER_TYPE_SUPER_ADMIN
-					&& !array_key_exists(self::$userData['userid'], $db_users))) {
-			return;
-		}
-
-		if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
-			foreach ($db_users as $userid => $foo) {
-				$db_users[$userid] += ['gui_access' => 0, 'debug_mode' => 0, 'users_status' => 0];
+		/*
+		 * Adding objects
+		 */
+		if ($options['getAccess'] !== null
+				&& (self::$userData['type'] == USER_TYPE_SUPER_ADMIN
+					|| array_key_exists(self::$userData['userid'], $result))) {
+			if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
+				foreach ($result as $userid => $foo) {
+					$result[$userid] += ['gui_access' => 0, 'debug_mode' => 0, 'users_status' => 0];
+				}
+				$userids = array_keys($result);
 			}
-			$userids = array_keys($db_users);
-		}
-		else {
-			$db_users[self::$userData['userid']] += ['gui_access' => 0, 'debug_mode' => 0, 'users_status' => 0];
-			$userids = [self::$userData['userid']];
+			else {
+				$result[self::$userData['userid']] += ['gui_access' => 0, 'debug_mode' => 0, 'users_status' => 0];
+				$userids = [self::$userData['userid']];
+			}
+
+			$access = DBselect(
+				'SELECT ug.userid,MAX(g.gui_access) AS gui_access,MAX(g.debug_mode) AS debug_mode,'.
+					' MAX(g.users_status) AS users_status'.
+				' FROM usrgrp g'.
+				' JOIN users_groups ug ON g.usrgrpid=ug.usrgrpid'.
+				' WHERE '.dbConditionId('ug.userid', $userids).
+				' GROUP BY ug.userid'
+			);
+
+			while ($userAccess = DBfetch($access)) {
+				$result[$userAccess['userid']] = zbx_array_merge($result[$userAccess['userid']], $userAccess);
+			}
 		}
 
-		$resource = DBselect(
-			'SELECT ug.userid,MAX(g.gui_access) AS gui_access,MAX(g.debug_mode) AS debug_mode,'.
-				' MAX(g.users_status) AS users_status'.
-			' FROM usrgrp g'.
-			' JOIN users_groups ug ON g.usrgrpid=ug.usrgrpid'.
-			' WHERE '.dbConditionId('ug.userid', $userids).
-			' GROUP BY ug.userid'
-		);
-
-		while ($access = DBfetch($resource)) {
-			$db_users[$access['userid']] = array_merge($db_users[$access['userid']], $access);
+		if ($result) {
+			$result = $this->addRelatedObjects($options, $result);
+			$result = $this->unsetExtraFields($result, ['roleid'], $options['output']);
 		}
+
+		// removing keys
+		if (!$options['preservekeys']) {
+			$result = zbx_cleanHashes($result);
+		}
+
+		return $result;
 	}
 
 	protected function applyQueryOutputOptions($table_name, $table_alias, array $options, array $sql_parts): array {
@@ -361,11 +396,11 @@ class CUser extends CApiService {
 			return $sql_parts;
 		}
 
-		if ($options['selectRole'] !== null && !in_array('u.roleid', $sql_parts['select'])) {
-			$sql_parts['select'][] = 'u.roleid';
+		if ($options['selectRole'] !== null) {
+			$sql_parts = $this->addQuerySelect($this->fieldId('roleid'), $sql_parts);
 		}
 
-		if (in_array('provisioned', $options['output'])) {
+		if (is_array($options['output']) && in_array('provisioned', $options['output'])) {
 			$sql_parts['select'][] =
 				'CASE WHEN u.userdirectoryid IS NOT NULL'.
 				' THEN '.self::PROVISION_STATUS_YES.
@@ -435,33 +470,22 @@ class CUser extends CApiService {
 		$themes = THEME_DEFAULT.','.implode(',', array_keys(APP::getThemes()));
 
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY | API_NORMALIZE, 'uniq' => [['username']], 'fields' => [
-			'username' =>					['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('users', 'username')],
-			'name' =>						['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'name')],
-			'surname' =>					['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'surname')],
-			'passwd' =>						['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => 255],
-			'url' =>						['type' => API_FRONTEND_ACTION, 'length' => DB::getFieldLength('users', 'url')],
-			'autologin' =>					['type' => API_INT32, 'in' => '0,1'],
-			'autologout' =>					['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0,90:'.SEC_PER_DAY],
-			'lang' =>						['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'in' => $locales, 'length' => DB::getFieldLength('users', 'lang')],
-			'default_maintenance_period' =>	['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => implode(':', [5 * SEC_PER_MIN, CMaintenanceHelper::MAX_TIMEPERIOD]), 'length' => DB::getFieldLength('users', 'default_maintenance_period')],
-			'refresh' =>					['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0:'.SEC_PER_HOUR],
-			'theme' =>						['type' => API_STRING_UTF8, 'in' => $themes, 'length' => DB::getFieldLength('users', 'theme')],
-			'rows_per_page' =>				['type' => API_INT32, 'in' => '1:999999'],
-			'timezone' =>					['type' => API_STRING_UTF8, 'in' => $timezones, 'length' => DB::getFieldLength('users', 'timezone')],
-			'roleid' =>						['type' => API_ID],
-			'usrgrps' =>					['type' => API_OBJECTS, 'uniq' => [['usrgrpid']], 'fields' => [
-				'usrgrpid' =>					['type' => API_ID, 'flags' => API_REQUIRED]
+			'username' =>		['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('users', 'username')],
+			'name' =>			['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'name')],
+			'surname' =>		['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'surname')],
+			'passwd' =>			['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => 255],
+			'url' =>			['type' => API_URL, 'length' => DB::getFieldLength('users', 'url')],
+			'autologin' =>		['type' => API_INT32, 'in' => '0,1'],
+			'autologout' =>		['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0,90:'.SEC_PER_DAY],
+			'lang' =>			['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'in' => $locales, 'length' => DB::getFieldLength('users', 'lang')],
+			'refresh' =>		['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0:'.SEC_PER_HOUR],
+			'theme' =>			['type' => API_STRING_UTF8, 'in' => $themes, 'length' => DB::getFieldLength('users', 'theme')],
+			'rows_per_page' =>	['type' => API_INT32, 'in' => '1:999999'],
+			'timezone' =>		['type' => API_STRING_UTF8, 'in' => $timezones, 'length' => DB::getFieldLength('users', 'timezone')],
+			'roleid' =>			['type' => API_ID],
+			'usrgrps' =>		['type' => API_OBJECTS, 'uniq' => [['usrgrpid']], 'fields' => [
+				'usrgrpid' =>		['type' => API_ID, 'flags' => API_REQUIRED]
 			]],
-			'medias' =>						['type' => API_ANY]
-		]];
-
-		if (!CApiInputValidator::validate($api_input_rules, $users, '/', $error)) {
-			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
-		}
-
-		self::canEditMedia($users);
-
-		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_ALLOW_UNEXPECTED, 'fields' => [
 			'medias' =>			['type' => API_OBJECTS, 'fields' => self::getMediaValidationFields()]
 		]];
 
@@ -488,44 +512,11 @@ class CUser extends CApiService {
 		$db_roles = self::getDbRoles($users);
 		self::checkRoles($users, $db_roles);
 		self::addRoleType($users, $db_roles);
-		self::checkRedirectUrlEnforce($users);
 
 		self::checkUserGroups($users, $db_user_groups);
 		self::checkEmptyPassword($users, $db_user_groups);
 		self::checkMediaTypes($users, $db_mediatypes);
 		self::checkMediaRecipients($users, $db_mediatypes);
-
-		self::normalizeDefaultMaintenancePeriod($users);
-	}
-
-	private static function canEditMedia(array $users, bool $is_update = false): void {
-		$can_edit_own_media = self::checkAccess(CRoleHelper::ACTIONS_EDIT_OWN_MEDIA);
-		$can_edit_user_media = self::checkAccess(CRoleHelper::ACTIONS_EDIT_USER_MEDIA);
-
-		if ($can_edit_own_media && $can_edit_user_media) {
-			return;
-		}
-
-		foreach ($users as $i => $user) {
-			if (!array_key_exists('medias', $user)) {
-				continue;
-			}
-
-			$path = '/'.($i + 1).'/medias';
-
-			if ($is_update && bccomp($user['userid'], self::$userData['userid']) == 0) {
-				if (!$can_edit_own_media) {
-					self::exception(ZBX_API_ERROR_PARAMETERS,
-						_s('Invalid parameter "%1$s": %2$s.', $path, _('no permissions to create and edit own media'))
-					);
-				}
-			}
-			elseif (!$can_edit_user_media) {
-				self::exception(ZBX_API_ERROR_PARAMETERS,
-					_s('Invalid parameter "%1$s": %2$s.', $path, _('no permissions to create and edit user media'))
-				);
-			}
-		}
 	}
 
 	/**
@@ -552,35 +543,24 @@ class CUser extends CApiService {
 		$themes = THEME_DEFAULT.','.implode(',', array_keys(APP::getThemes()));
 
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY | API_NORMALIZE, 'uniq' => [['userid'], ['username']], 'fields' => [
-			'userid' =>						['type' => API_ID, 'flags' => API_REQUIRED],
-			'username' =>					['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => DB::getFieldLength('users', 'username')],
-			'name' =>						['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'name')],
-			'surname' =>					['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'surname')],
-			'current_passwd' =>				['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => 255],
-			'passwd' =>						['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => 255],
-			'url' =>						['type' => API_FRONTEND_ACTION, 'length' => DB::getFieldLength('users', 'url')],
-			'autologin' =>					['type' => API_INT32, 'in' => '0,1'],
-			'autologout' =>					['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0,90:'.SEC_PER_DAY],
-			'lang' =>						['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'in' => $locales, 'length' => DB::getFieldLength('users', 'lang')],
-			'default_maintenance_period' =>	['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => implode(':', [5 * SEC_PER_MIN, CMaintenanceHelper::MAX_TIMEPERIOD]), 'length' => DB::getFieldLength('users', 'default_maintenance_period')],
-			'refresh' =>					['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0:'.SEC_PER_HOUR],
-			'theme' =>						['type' => API_STRING_UTF8, 'in' => $themes, 'length' => DB::getFieldLength('users', 'theme')],
-			'rows_per_page' =>				['type' => API_INT32, 'in' => '1:999999'],
-			'timezone' =>					['type' => API_STRING_UTF8, 'in' => $timezones, 'length' => DB::getFieldLength('users', 'timezone')],
-			'roleid' =>						['type' => API_ID],
-			'usrgrps' =>					['type' => API_OBJECTS, 'uniq' => [['usrgrpid']], 'fields' => [
-				'usrgrpid' =>					['type' => API_ID, 'flags' => API_REQUIRED]
+			'userid' =>			['type' => API_ID, 'flags' => API_REQUIRED],
+			'username' =>		['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => DB::getFieldLength('users', 'username')],
+			'name' =>			['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'name')],
+			'surname' =>		['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('users', 'surname')],
+			'current_passwd' =>	['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => 255],
+			'passwd' =>			['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => 255],
+			'url' =>			['type' => API_URL, 'length' => DB::getFieldLength('users', 'url')],
+			'autologin' =>		['type' => API_INT32, 'in' => '0,1'],
+			'autologout' =>		['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0,90:'.SEC_PER_DAY],
+			'lang' =>			['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'in' => $locales, 'length' => DB::getFieldLength('users', 'lang')],
+			'refresh' =>		['type' => API_TIME_UNIT, 'flags' => API_NOT_EMPTY, 'in' => '0:'.SEC_PER_HOUR],
+			'theme' =>			['type' => API_STRING_UTF8, 'in' => $themes, 'length' => DB::getFieldLength('users', 'theme')],
+			'rows_per_page' =>	['type' => API_INT32, 'in' => '1:999999'],
+			'timezone' =>		['type' => API_STRING_UTF8, 'in' => $timezones, 'length' => DB::getFieldLength('users', 'timezone')],
+			'roleid' =>			['type' => API_ID],
+			'usrgrps' =>		['type' => API_OBJECTS, 'uniq' => [['usrgrpid']], 'fields' => [
+				'usrgrpid' =>		['type' => API_ID, 'flags' => API_REQUIRED]
 			]],
-			'medias' =>						['type' => API_ANY]
-		]];
-
-		if (!CApiInputValidator::validate($api_input_rules, $users, '/', $error)) {
-			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
-		}
-
-		self::canEditMedia($users, true);
-
-		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_ALLOW_UNEXPECTED, 'fields' => [
 			'medias' =>			['type' => API_OBJECTS, 'flags' => API_ALLOW_UNEXPECTED, 'uniq' => [['mediaid']], 'fields' => [
 				'mediaid' =>		['type' => API_ID]
 			]]
@@ -600,8 +580,7 @@ class CUser extends CApiService {
 		// 'passwd' can't be received by the user.get method
 		$db_users = DB::select('users', [
 			'output' => ['userid', 'username', 'name', 'surname', 'passwd', 'url', 'autologin', 'autologout', 'lang',
-				'default_maintenance_period', 'refresh', 'theme', 'rows_per_page', 'timezone', 'roleid',
-				'userdirectoryid'
+				'refresh', 'theme', 'rows_per_page', 'timezone', 'roleid', 'userdirectoryid'
 			],
 			'userids' => array_keys($db_users),
 			'preservekeys' => true
@@ -715,7 +694,6 @@ class CUser extends CApiService {
 		$db_roles = self::getDbRoles($users, $db_users);
 		self::checkRoles($users, $db_roles, $db_users);
 		self::addRoleType($users, $db_roles, $db_users);
-		self::checkRedirectUrlEnforce($users, $db_users);
 
 		self::addAffectedObjects($users, $db_users);
 
@@ -732,8 +710,6 @@ class CUser extends CApiService {
 		self::checkEmptyPassword($users, $db_user_groups, $db_users);
 		self::checkMediaTypes($users, $db_mediatypes);
 		self::checkMediaRecipients($users, $db_mediatypes);
-
-		self::normalizeDefaultMaintenancePeriod($users);
 	}
 
 	private static function getMediaValidationFields(bool $is_update = false): array {
@@ -1058,7 +1034,8 @@ class CUser extends CApiService {
 		}
 	}
 
-	private static function checkUserGroups(array $users, ?array &$db_user_groups = null, ?array $db_users = null): void {
+	private static function checkUserGroups(array $users, ?array &$db_user_groups = null,
+			?array $db_users = null): void {
 		$user_group_indexes = [];
 
 		foreach ($users as $i1 => $user) {
@@ -1237,7 +1214,6 @@ class CUser extends CApiService {
 		}
 
 		$email_validator = new CEmailValidator();
-		$push_notification_recipient_validator = new CPushNotificationRecipientValidator();
 		$length = DB::getFieldLength('media', 'sendto');
 
 		foreach ($users as $i1 => $user) {
@@ -1250,68 +1226,36 @@ class CUser extends CApiService {
 					continue;
 				}
 
-				$type = $db_media_types[$media['mediatypeid']]['type'];
-				$base_path = '/'.($i1 + 1).'/medias/'.($i2 + 1).'/sendto';
+				if ($db_media_types[$media['mediatypeid']]['type'] != MEDIA_TYPE_EMAIL && count($media['sendto']) > 1) {
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
+						'/'.($i1 + 1).'/medias/'.($i2 + 1).'/sendto', _('a character string is expected')
+					));
+				}
 
-				if ($type == MEDIA_TYPE_EMAIL || $type == MEDIA_TYPE_PUSH) {
-					foreach ($media['sendto'] as $i3 => $sendto) {
-						$path = $base_path.'/'.($i3 + 1);
-
-						if ($sendto === '') {
-							self::exception(ZBX_API_ERROR_PARAMETERS,
-								_s('Invalid parameter "%1$s": %2$s.', $path, _('cannot be empty'))
-							);
+				if ($db_media_types[$media['mediatypeid']]['type'] == MEDIA_TYPE_EMAIL) {
+					foreach ($media['sendto'] as $i3 => $email) {
+						if ($email === '') {
+							self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
+								'/'.($i1 + 1).'/medias/'.($i2 + 1).'/sendto/'.($i3 + 1), _('cannot be empty')
+							));
 						}
 
-						if ($type == MEDIA_TYPE_EMAIL) {
-							if (!$email_validator->validate($sendto)) {
-								self::exception(ZBX_API_ERROR_PARAMETERS,
-									_s('Invalid parameter "%1$s": %2$s.', $path, _('an email address is expected'))
-								);
-							}
-
-							continue;
-						}
-
-						// MEDIA_TYPE_PUSH
-						if (!$push_notification_recipient_validator->validate($sendto)) {
-							self::exception(ZBX_API_ERROR_PARAMETERS,
-								_s('Invalid parameter "%1$s": %2$s.', $path,
-									$push_notification_recipient_validator->getError()
-								)
-							);
+						if (!$email_validator->validate($email)) {
+							self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
+								'/'.($i1 + 1).'/medias/'.($i2 + 1).'/sendto/'.($i3 + 1),
+								_('an email address is expected')
+							));
 						}
 					}
 				}
-				elseif (count($media['sendto']) > 1) {
-					self::exception(ZBX_API_ERROR_PARAMETERS,
-						_s('Invalid parameter "%1$s": %2$s.', $base_path, _('a character string is expected'))
-					);
-				}
 
 				if (mb_strlen(implode("\n", $media['sendto'])) > $length) {
-					self::exception(ZBX_API_ERROR_PARAMETERS,
-						_s('Invalid parameter "%1$s": %2$s.', $base_path, _('value is too long'))
-					);
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
+						'/'.($i1 + 1).'/medias/'.($i2 + 1).'/sendto', _('value is too long')
+					));
 				}
 			}
 		}
-	}
-
-	private static function normalizeDefaultMaintenancePeriod(array &$users): void {
-		foreach ($users as &$user) {
-			if (!array_key_exists('default_maintenance_period', $user)) {
-				continue;
-			}
-
-			$period = timeUnitToSeconds($user['default_maintenance_period']);
-			$period_normalized = $period - $period % SEC_PER_MIN;
-
-			if ($period_normalized != $period) {
-				$user['default_maintenance_period'] = $period_normalized.'s';
-			}
-		}
-		unset($user);
 	}
 
 	/**
@@ -1413,33 +1357,6 @@ class CUser extends CApiService {
 			}
 		}
 		unset($user);
-	}
-
-	/**
-	 * @param array      $users
-	 * @param array|null $db_users
-	 */
-	private static function checkRedirectUrlEnforce(array $users, ?array $db_users = null): void {
-		foreach ($users as $i => $user) {
-			if (!array_key_exists('url', $user)) {
-				continue;
-			}
-
-			$roleid = null;
-
-			if (array_key_exists('roleid', $user)) {
-				$roleid = $user['roleid'];
-			}
-			elseif ($db_users !== null) {
-				$roleid = $db_users[$user['userid']]['roleid'];
-			}
-
-			if ($roleid !== null && CRoleHelper::checkAccess(CRoleHelper::PROFILE_REDIRECT_ENFORCE, $roleid)) {
-				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/url',
-					_s('you do not have permission to update the parameter while redirect url is enforced by role rule')
-				));
-			}
-		}
 	}
 
 	/**
@@ -2082,45 +1999,12 @@ class CUser extends CApiService {
 			'where' => ['userid' => $userids]
 		]);
 
-		$db_devices = DB::select('device', [
-			'output' => ['deviceid', 'userid', 'name', 'status'],
+		$tokenids = DB::select('token', [
+			'output' => [],
 			'filter' => ['userid' => $userids],
 			'preservekeys' => true
 		]);
-
-		if ($db_devices) {
-			$devices = [];
-
-			foreach ($db_devices as $db_device) {
-				$devices[] = [
-					'deviceid' => $db_device['deviceid'],
-					'userid' => 0,
-					'status' => ZBX_DEVICE_STATUS_UNASSIGNED
-				];
-			}
-
-			CDevice::updateForce($devices, $db_devices);
-
-			$db_deviceids = array_keys($db_devices);
-
-			DB::delete('device_enrollment_token', ['deviceid' => $db_deviceids]);
-			DB::delete('device_key', ['deviceid' => $db_deviceids]);
-			DB::delete('token_device', ['deviceid' => $db_deviceids]);
-			DB::delete('token', [
-				'auth_scheme' => ZBX_AUTH_SCHEME_DPOP,
-				'userid' => $userids
-			]);
-		}
-
-		$db_tokens = DB::select('token', [
-			'output' => ['tokenid', 'name'],
-			'filter' => ['userid' => $userids],
-			'preservekeys' => true
-		]);
-
-		if ($db_tokens) {
-			CToken::deleteForce($db_tokens);
-		}
+		CToken::deleteForce(array_keys($tokenids));
 
 		DB::delete('users', ['userid' => $userids]);
 
@@ -2215,7 +2099,7 @@ class CUser extends CApiService {
 			' FROM opmessage_usr om,operations o,actions a'.
 			' WHERE om.operationid=o.operationid'.
 				' AND o.actionid=a.actionid'.
-				' AND '.dbConditionId('om.userid', $userids),
+				' AND '.dbConditionInt('om.userid', $userids),
 			1
 		);
 
@@ -2262,10 +2146,10 @@ class CUser extends CApiService {
 			' FROM report r'.
 				' LEFT JOIN report_user ru ON r.reportid=ru.reportid'.
 				' LEFT JOIN report_usrgrp rug ON r.reportid=rug.reportid'.
-			' WHERE '.dbConditionId('r.userid', $userids).
-				' OR '.dbConditionId('ru.userid', $userids).
-				' OR '.dbConditionId('ru.access_userid', $userids).
-				' OR '.dbConditionId('rug.access_userid', $userids),
+			' WHERE '.dbConditionInt('r.userid', $userids).
+				' OR '.dbConditionInt('ru.userid', $userids).
+				' OR '.dbConditionInt('ru.access_userid', $userids).
+				' OR '.dbConditionInt('rug.access_userid', $userids),
 			1
 		);
 
@@ -2499,9 +2383,9 @@ class CUser extends CApiService {
 	}
 
 	public static function findUsersByUsername(string $username, bool $case_sensitive = true): array {
-		$fields = ['userid', 'username', 'name', 'surname', 'url', 'autologin', 'autologout', 'lang',
-			'default_maintenance_period', 'refresh', 'theme', 'attempt_failed', 'attempt_ip', 'attempt_clock',
-			'rows_per_page', 'timezone', 'roleid', 'userdirectoryid', 'ts_provisioned'
+		$fields = ['userid', 'username', 'name', 'surname', 'url', 'autologin', 'autologout', 'lang', 'refresh',
+			'theme', 'attempt_failed', 'attempt_ip', 'attempt_clock', 'rows_per_page', 'timezone', 'roleid',
+			'userdirectoryid', 'ts_provisioned'
 		];
 
 		if ($case_sensitive) {
@@ -3001,11 +2885,34 @@ class CUser extends CApiService {
 			$userid = $db_session['userid'];
 		}
 		else {
-			$db_token = self::tokenAuthentication($session['token'], ZBX_AUTH_SCHEME_BEARER, $time);
+			$db_token = self::tokenAuthentication($session['token'], $time);
 			$userid = $db_token['userid'];
 		}
 
-		$this->getAuthenticationUserData($userid, $db_user, $group_status);
+		$fields = ['userid', 'username', 'name', 'surname', 'url', 'autologin', 'autologout', 'lang', 'refresh',
+			'theme', 'attempt_failed', 'attempt_ip', 'attempt_clock', 'rows_per_page', 'timezone', 'roleid',
+			'userdirectoryid', 'ts_provisioned'
+		];
+
+		[$db_user] = DB::select('users', ['output' => $fields, 'userids' => $userid]);
+
+		self::addUserGroupFields($db_user, $group_status, $group_auth_type);
+
+		if (!$db_user['deprovisioned'] && CAuthenticationHelper::isTimeToProvision($db_user['ts_provisioned'])
+				&& CAuthenticationHelper::isLdapProvisionEnabled($db_user['userdirectoryid'])
+				&& !$this->provisionLdapUser($db_user)) {
+			[$db_user] = DB::select('users', ['output' => $fields, 'userids' => $userid]);
+
+			self::addUserGroupFields($db_user, $group_status, $group_auth_type);
+		}
+
+		$db_user['auth_type'] =
+			$db_user['userdirectoryid'] == 0 || !self::isLdapUserDirectory($db_user['userdirectoryid'])
+				? $group_auth_type
+				: ZBX_AUTH_LDAP;
+
+		self::addAdditionalFields($db_user);
+		self::setTimezone($db_user['timezone']);
 
 		if ($session['sessionid'] !== null) {
 			$autologout = timeUnitToSeconds($db_user['autologout']);
@@ -3056,116 +2963,19 @@ class CUser extends CApiService {
 	}
 
 	/**
-	 * Checks if user is authenticated by API DPoP token.
+	 * Authenticates user based on API token.
 	 *
-	 * @param array  $params
-	 * @param string $params[]['token']                 API DPoP token to be checked.
-	 * @param string $params[]['signature']             DPoP header to be checked.
-	 * @param bool   $params[]['requested_api_method']  The API method that was called.
+	 * @param string $auth_token API token.
+	 * @param int    $time       Current time unix timestamp.
 	 *
 	 * @throws APIException
 	 *
 	 * @return array
 	 */
-	public function checkAuthenticationDpop(array $params): array {
-		$time = time();
-
-		$db_token = self::tokenAuthentication($params['token'], ZBX_AUTH_SCHEME_DPOP, $time);
-
-		$db_device = DBfetch(DBselect(
-			'SELECT d.deviceid,d.uuid'.
-			' FROM token_device td'.
-			' JOIN device d ON td.deviceid=d.deviceid'.
-				' AND '.dbConditionInt('d.status', [ZBX_DEVICE_STATUS_ACTIVATED]).
-			' WHERE '.dbConditionId('td.tokenid', [$db_token['tokenid']])
-		));
-
-		if (!$db_device) {
-			self::exception(
-				ZBX_API_ERROR_NO_AUTH, _('Not authorized.'), 'Device inactive.'
-			);
-		}
-
-		$resource = DBselect(
-			'SELECT dk.scope,dk.kid,dk.key_'.
-			' FROM device_key dk'.
-			' WHERE '.dbConditionId('dk.deviceid', [$db_device['deviceid']]).
-				' AND '.dbConditionInt('dk.active', [CDevice::DEVICE_KEY_ACTIVE]).
-			' ORDER BY dk.device_keyid DESC'
-		);
-
-		$keys_per_scope = [];
-
-		while ($db_device_key = DBfetch($resource)) {
-			$keys_per_scope[$db_device_key['scope']][$db_device_key['kid']] = $db_device_key['key_'];
-		}
-
-		CApiDpopHelper::verifyDpopSignature($params['signature'],
-			$keys_per_scope[MOBILE_KEY_SCOPE_IDENTITY], $params['token'], $params['requested_api_method'],
-			$time
-		);
-
-		$this->getAuthenticationUserData($db_token['userid'], $db_user, $group_status);
-
-		if ($group_status == GROUP_STATUS_DISABLED) {
-			self::exception(ZBX_API_ERROR_NO_AUTH, _('Not authorized.'), 'User group is disabled.');
-		}
-
-		$mobile_encryption_kid = array_key_first($keys_per_scope[MOBILE_KEY_SCOPE_ENCRYPTION]);
-		$mobile_encryption_key = $keys_per_scope[MOBILE_KEY_SCOPE_ENCRYPTION][$mobile_encryption_kid];
-
-		self::$userData = $db_user + [
-			'token' => $params['token'],
-			'uuid' => $db_device['uuid'],
-			'kid' => $mobile_encryption_kid,
-			'key' => $mobile_encryption_key
-		];
-
-		DB::update('token', [
-			'values' => ['lastaccess' => $time],
-			'where' => ['tokenid' => $db_token['tokenid']]
-		]);
-
-		unset($db_user['ugsetid']);
-
-		return $db_user;
-	}
-
-	private function getAuthenticationUserData(string $userid, ?array &$db_user, ?array &$group_status): void {
-		$fields = ['userid', 'username', 'name', 'surname', 'url', 'autologin', 'autologout', 'lang',
-			'default_maintenance_period', 'refresh', 'theme', 'attempt_failed', 'attempt_ip',
-			'attempt_clock', 'rows_per_page', 'timezone', 'roleid', 'userdirectoryid', 'ts_provisioned'
-		];
-
-		[$db_user] = DB::select('users', ['output' => $fields, 'userids' => $userid]);
-
-		self::addUserGroupFields($db_user, $group_status, $group_auth_type);
-
-		if (!$db_user['deprovisioned'] && CAuthenticationHelper::isTimeToProvision($db_user['ts_provisioned'])
-				&& CAuthenticationHelper::isLdapProvisionEnabled($db_user['userdirectoryid'])
-				&& !$this->provisionLdapUser($db_user)) {
-			[$db_user] = DB::select('users', ['output' => $fields, 'userids' => $userid]);
-
-			self::addUserGroupFields($db_user, $group_status, $group_auth_type);
-		}
-
-		$db_user['auth_type'] =
-			$db_user['userdirectoryid'] == 0 || !self::isLdapUserDirectory($db_user['userdirectoryid'])
-				? $group_auth_type
-				: ZBX_AUTH_LDAP;
-
-		self::addAdditionalFields($db_user);
-		self::setTimezone($db_user['timezone']);
-	}
-
-	private static function tokenAuthentication(string $auth_token, int $auth_scheme, int $time): array {
+	private static function tokenAuthentication(string $auth_token, int $time): array {
 		$db_tokens = DB::select('token', [
 			'output' => ['userid', 'expires_at', 'tokenid'],
-			'filter' => [
-				'token' => CApiTokenHelper::hashToken($auth_token),
-				'status' => ZBX_AUTH_TOKEN_ENABLED,
-				'auth_scheme' => $auth_scheme
-			]
+			'filter' => ['token' => hash('sha512', $auth_token), 'status' => ZBX_AUTH_TOKEN_ENABLED]
 		]);
 
 		if (!$db_tokens) {
@@ -3173,7 +2983,7 @@ class CUser extends CApiService {
 			self::exception(ZBX_API_ERROR_NO_AUTH, _('Not authorized.'));
 		}
 
-		$db_token = reset($db_tokens);
+		$db_token = $db_tokens[0];
 
 		if ($db_token['expires_at'] != 0 && $db_token['expires_at'] < $time) {
 			self::exception(ZBX_API_ERROR_PERMISSIONS, _('API token expired.'));
@@ -3489,137 +3299,135 @@ class CUser extends CApiService {
 	protected function addRelatedObjects(array $options, array $result) {
 		$result = parent::addRelatedObjects($options, $result);
 
-		$this->addRelatedUsergroups($options, $result);
-		$this->addRelatedMedias($options, $result);
-		$this->addRelatedMediatypes($options, $result);
-		$this->addRelatedRoles($options, $result);
+		$userIds = zbx_objectValues($result, 'userid');
+
+		// adding usergroups
+		if ($options['selectUsrgrps'] !== null && $options['selectUsrgrps'] != API_OUTPUT_COUNT) {
+			$relationMap = $this->createRelationMap($result, 'userid', 'usrgrpid', 'users_groups');
+
+			$dbUserGroups = API::UserGroup()->get([
+				'output' => $options['selectUsrgrps'],
+				'usrgrpids' => $relationMap->getRelatedIds(),
+				'preservekeys' => true
+			]);
+
+			$result = $relationMap->mapMany($result, $dbUserGroups, 'usrgrps');
+		}
+
+		// adding medias
+		if ($options['selectMedias'] !== null && $options['selectMedias'] != API_OUTPUT_COUNT
+				&& (self::$userData['type'] == USER_TYPE_SUPER_ADMIN
+					|| array_key_exists(self::$userData['userid'], $result))) {
+			$media_output_fields = self::$userData['type'] == USER_TYPE_SUPER_ADMIN
+				? self::OUTPUT_MEDIA_FIELDS
+				: self::LIMITED_OUTPUT_MEDIA_FIELDS;
+
+			if (is_array($options['selectMedias'])) {
+				$options['selectMedias'] = array_intersect($options['selectMedias'], $media_output_fields);
+			}
+			elseif ($options['selectMedias'] == API_OUTPUT_EXTEND) {
+				$options['selectMedias'] = $media_output_fields;
+			}
+			else {
+				$options['selectMedias'] = ['mediaid'];
+			}
+
+			$media_userids = self::$userData['type'] == USER_TYPE_SUPER_ADMIN
+				? $userIds
+				: [self::$userData['userid']];
+
+			$db_medias = API::getApiService()->select('media', [
+				'output' => $this->outputExtend($options['selectMedias'],
+					['userid', 'mediaid', 'mediatypeid', 'userdirectory_mediaid']),
+				'filter' => ['userid' => $media_userids],
+				'preservekeys' => true
+			]);
+
+			// 'sendto' parameter in media types with 'type' == MEDIA_TYPE_EMAIL are returned as array.
+			if (in_array('sendto', $options['selectMedias']) && $db_medias) {
+				$db_email_medias = DB::select('media_type', [
+					'output' => [],
+					'filter' => [
+						'mediatypeid' => zbx_objectValues($db_medias, 'mediatypeid'),
+						'type' => MEDIA_TYPE_EMAIL
+					],
+					'preservekeys' => true
+				]);
+
+				foreach ($db_medias as &$db_media) {
+					if (array_key_exists($db_media['mediatypeid'], $db_email_medias)) {
+						$db_media['sendto'] = explode("\n", $db_media['sendto']);
+					}
+				}
+				unset($db_media);
+			}
+
+			// 'provisioned' parameter is returned if requested.
+			if ($this->outputIsRequested('provisioned', $options['selectMedias']) && $db_medias) {
+				foreach ($db_medias as &$db_media) {
+					$db_media['provisioned'] = $db_media['userdirectory_mediaid'] == 0
+						? (string) self::PROVISION_STATUS_NO
+						: (string) self::PROVISION_STATUS_YES;
+				}
+				unset($db_media);
+			}
+
+			if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
+				$relation_map = $this->createRelationMap($db_medias, 'userid', 'mediaid');
+
+				$db_medias = $this->unsetExtraFields($db_medias,
+					['userid', 'mediaid', 'mediatypeid', 'userdirectory_mediaid'],
+					$options['selectMedias']
+				);
+
+				$result = $relation_map->mapMany($result, $db_medias, 'medias');
+			}
+			else {
+				$db_medias = $this->unsetExtraFields($db_medias,
+					['userid', 'mediaid', 'mediatypeid', 'userdirectory_mediaid'],
+					$options['selectMedias']
+				);
+
+				$result[self::$userData['userid']]['medias'] = array_values($db_medias);
+			}
+		}
+
+		// adding media types
+		if ($options['selectMediatypes'] !== null && $options['selectMediatypes'] != API_OUTPUT_COUNT
+				&& (self::$userData['type'] == USER_TYPE_SUPER_ADMIN
+					|| array_key_exists(self::$userData['userid'], $result))) {
+			if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
+				$relationMap = $this->createRelationMap($result, 'userid', 'mediatypeid', 'media');
+
+				$media_types = API::Mediatype()->get([
+					'output' => $options['selectMediatypes'],
+					'mediatypeids' => $relationMap->getRelatedIds(),
+					'preservekeys' => true
+				]);
+
+				$result = $relationMap->mapMany($result, $media_types, 'mediatypes');
+			}
+			else {
+				$media_types = API::Mediatype()->get([
+					'output' => $options['selectMediatypes'],
+					'userids' => self::$userData['userid'],
+					'preservekeys' => true
+				]);
+
+				$result[self::$userData['userid']]['mediatypes'] = [];
+
+				foreach ($media_types as $media_type) {
+					$result[self::$userData['userid']]['mediatypes'][] = $media_type;
+				}
+			}
+		}
+
+		$this->addRelatedRole($options, $result);
 
 		return $result;
 	}
 
-	private function addRelatedUsergroups(array $options, array &$result): void {
-		if ($options['selectUsrgrps'] === null || $options['selectUsrgrps'] == API_OUTPUT_COUNT) {
-			return;
-		}
-
-		$relation_map = $this->createRelationMap($result, 'userid', 'usrgrpid', 'users_groups');
-
-		$db_user_groups = API::UserGroup()->get([
-			'output' => $options['selectUsrgrps'],
-			'usrgrpids' => $relation_map->getRelatedIds(),
-			'preservekeys' => true
-		]);
-
-		$result = $relation_map->mapMany($result, $db_user_groups, 'usrgrps');
-	}
-
-	private function addRelatedMedias(array $options, array &$result): void {
-		if ($options['selectMedias'] === null
-				|| (self::$userData['type'] != USER_TYPE_SUPER_ADMIN
-					&& !array_key_exists(self::$userData['userid'], $result))) {
-			return;
-		}
-
-		if ($options['selectMedias'] == API_OUTPUT_EXTEND) {
-			$options['selectMedias'] = self::$userData['type'] == USER_TYPE_SUPER_ADMIN
-				? self::OUTPUT_MEDIA_FIELDS
-				: self::LIMITED_OUTPUT_MEDIA_FIELDS;
-		}
-
-		$userids = self::$userData['type'] == USER_TYPE_SUPER_ADMIN
-			? array_keys($result)
-			: [self::$userData['userid']];
-
-		$db_medias = API::getApiService()->select('media', [
-			'output' => $this->outputExtend($options['selectMedias'],
-				['userid', 'mediaid', 'mediatypeid', 'userdirectory_mediaid']),
-			'filter' => ['userid' => $userids],
-			'preservekeys' => true
-		]);
-
-		// 'sendto' parameter in media types with 'type' == MEDIA_TYPE_EMAIL and MEDIA_TYPE_PUSH is returned as array.
-		if ($this->outputIsRequested('sendto', $options['selectMedias']) && $db_medias) {
-			$db_mediatypes = DB::select('media_type', [
-				'output' => [],
-				'filter' => [
-					'mediatypeid' => array_unique(array_column($db_medias, 'mediatypeid')),
-					'type' => [MEDIA_TYPE_EMAIL, MEDIA_TYPE_PUSH]
-				],
-				'preservekeys' => true
-			]);
-
-			foreach ($db_medias as &$db_media) {
-				if (array_key_exists($db_media['mediatypeid'], $db_mediatypes)) {
-					$db_media['sendto'] = explode("\n", $db_media['sendto']);
-				}
-			}
-			unset($db_media);
-		}
-
-		// 'provisioned' parameter is returned if requested.
-		if ($this->outputIsRequested('provisioned', $options['selectMedias']) && $db_medias) {
-			foreach ($db_medias as &$db_media) {
-				$db_media['provisioned'] = $db_media['userdirectory_mediaid'] == 0
-					? (string) self::PROVISION_STATUS_NO
-					: (string) self::PROVISION_STATUS_YES;
-			}
-			unset($db_media);
-		}
-
-		if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
-			$relation_map = $this->createRelationMap($db_medias, 'userid', 'mediaid');
-
-			$db_medias = $this->unsetExtraFields($db_medias,
-				['userid', 'mediaid', 'mediatypeid', 'userdirectory_mediaid'],
-				$options['selectMedias']
-			);
-
-			$result = $relation_map->mapMany($result, $db_medias, 'medias');
-		}
-		else {
-			$db_medias = $this->unsetExtraFields($db_medias,
-				['userid', 'mediaid', 'mediatypeid', 'userdirectory_mediaid'],
-				$options['selectMedias']
-			);
-
-			$result[self::$userData['userid']]['medias'] = array_values($db_medias);
-		}
-	}
-
-	private function addRelatedMediatypes(array $options, array &$result) {
-		if ($options['selectMediatypes'] === null
-				|| (self::$userData['type'] != USER_TYPE_SUPER_ADMIN
-					&& !array_key_exists(self::$userData['userid'], $result))) {
-			return;
-		}
-
-		if (self::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
-			$relation_map = $this->createRelationMap($result, 'userid', 'mediatypeid', 'media');
-
-			$media_types = API::Mediatype()->get([
-				'output' => $options['selectMediatypes'],
-				'mediatypeids' => $relation_map->getRelatedIds(),
-				'preservekeys' => true
-			]);
-
-			$result = $relation_map->mapMany($result, $media_types, 'mediatypes');
-		}
-		else {
-			$media_types = API::Mediatype()->get([
-				'output' => $options['selectMediatypes'],
-				'userids' => self::$userData['userid'],
-				'preservekeys' => true
-			]);
-
-			$result[self::$userData['userid']]['mediatypes'] = [];
-
-			foreach ($media_types as $media_type) {
-				$result[self::$userData['userid']]['mediatypes'][] = $media_type;
-			}
-		}
-	}
-
-	private function addRelatedRoles(array $options, array &$result): void {
+	private function addRelatedRole(array $options, array &$result): void {
 		if ($options['selectRole'] === null
 				|| (self::$userData['type'] != USER_TYPE_SUPER_ADMIN
 					&& !array_key_exists(self::$userData['userid'], $result))) {
@@ -3727,15 +3535,13 @@ class CUser extends CApiService {
 			return $medias;
 		}
 
-		$db_mediatypes = [];
+		$email_mediatypeids = [];
 		$mediatypeids = array_unique(array_column($medias, 'mediatypeid'));
 
 		if ($mediatypeids) {
-			$db_mediatypes = DB::select('media_type', [
-				'output' => ['type'],
-				'filter' => [
-					'type' => [MEDIA_TYPE_EMAIL, MEDIA_TYPE_PUSH]
-				],
+			$email_mediatypeids = DB::select('media_type', [
+				'output' => [],
+				'filter' => ['type' => MEDIA_TYPE_EMAIL],
 				'mediatypeids' => $mediatypeids,
 				'preservekeys' => true
 			]);
@@ -3744,21 +3550,16 @@ class CUser extends CApiService {
 		$user_medias = [];
 
 		$email_validator = new CEmailValidator();
-		$sendto_validators = [
-			MEDIA_TYPE_EMAIL => fn($value) => $email_validator->validate($value),
-			MEDIA_TYPE_PUSH => static fn($value): bool => $value === '*'
-		];
 		$max_length = DB::getFieldLength('media', 'sendto');
 		$fields = array_flip(['mediatypeid', 'sendto', 'active', 'severity', 'period', 'userdirectory_mediaid']);
 
 		foreach ($medias as $media) {
 			$sendto = array_filter($media['sendto'], 'strlen');
 
-			if (array_key_exists($media['mediatypeid'], $db_mediatypes)) {
-				$type = $db_mediatypes[$media['mediatypeid']]['type'];
-				$sendto = array_filter($sendto, $sendto_validators[$type]);
+			if (array_key_exists($media['mediatypeid'], $email_mediatypeids)) {
+				$sendto = array_filter($media['sendto'], [$email_validator, 'validate']);
 
-				while ($sendto && mb_strlen(implode("\n", $sendto)) > $max_length) {
+				while (mb_strlen(implode("\n", $sendto)) > $max_length && count($sendto) > 0) {
 					array_pop($sendto);
 				}
 			}
@@ -4108,143 +3909,5 @@ class CUser extends CApiService {
 		}
 
 		return ['userids' => $userids];
-	}
-
-	public static function provisionPushMedia(string $userid, string $uuid): void {
-		$db_media_types = DB::select('media_type', [
-			'output' => ['name', 'status'],
-			'filter' => [
-				'type' => [MEDIA_TYPE_PUSH]
-			],
-			'preservekeys' => true
-		]);
-
-		if (!$db_media_types) {
-			return;
-		}
-
-		CArrayHelper::sort($db_media_types, [
-			['field' => 'status', 'order' => ZBX_SORT_UP],
-			['field' => 'name', 'order' => ZBX_SORT_UP]
-		]);
-
-		$preferred_mediatypeid = array_key_first($db_media_types);
-
-		$db_users = DB::select('users', [
-			'output' => ['userid', 'roleid', 'username'],
-			'filter' => ['userid' => $userid],
-			'preservekeys' => true
-		]);
-
-		$db_user_medias = DB::select('media', [
-			'output' => ['mediaid', 'mediatypeid', 'sendto'],
-			'filter' => ['userid' => $userid],
-			'preservekeys' => true
-		]);
-
-		$users = [];
-
-		foreach ($db_users as &$db_user) {
-			$user = $db_user;
-
-			$db_user['medias'] = $db_user_medias;
-			$user['medias'] = array_values($db_user_medias);
-
-			$sendto_all = true;
-
-			foreach ($user['medias'] as &$media) {
-				$media['sendto'] = explode("\n", $media['sendto']);
-
-				if (bccomp($media['mediatypeid'], $preferred_mediatypeid) == 0) {
-					if (in_array('*', $media['sendto'])) {
-						return;
-					}
-
-					$sendto_all = false;
-				}
-			}
-			unset($media);
-
-			$user['medias'][] = [
-				'mediatypeid' => $preferred_mediatypeid,
-				'sendto' => $sendto_all ? ['*'] : [$uuid],
-				'active' => MEDIA_STATUS_ACTIVE
-			];
-
-			$users[] = $user;
-		}
-		unset($db_user, $user);
-
-		$db_roles = self::getDbRoles($users, $db_users);
-		self::addRoleType($users, $db_roles, $db_users);
-
-		self::updateForce($users, $db_users);
-	}
-
-	public static function deprovisionPushMedia(string $userid, string $uuid): void {
-		$db_user_medias = DB::select('media', [
-			'output' => ['mediaid', 'mediatypeid', 'sendto'],
-			'filter' => ['userid' => $userid],
-			'preservekeys' => true
-		]);
-
-		$db_user_media_types = DB::select('media_type', [
-			'output' => [],
-			'filter' => [
-				'mediatypeid' => array_column($db_user_medias, 'mediatypeid'),
-				'type' => MEDIA_TYPE_PUSH
-			],
-			'preservekeys' => true
-		]);
-
-		$db_users = DB::select('users', [
-			'output' => ['userid', 'roleid', 'username'],
-			'filter' => ['userid' => $userid],
-			'preservekeys' => true
-		]);
-
-		$db_devices_count = DB::select('device', [
-			'countOutput' => true,
-			'filter' => ['userid' => $userid, 'status' => ZBX_DEVICE_STATUS_ACTIVATED]
-		]);
-
-		$users = [];
-		$media_keys_to_unset = [];
-
-		foreach ($db_users as &$db_user) {
-			$user = $db_user;
-			$user['medias'] = array_values($db_user_medias);
-
-			foreach ($user['medias'] as $key => &$user_media) {
-				$user_media['sendto'] = explode("\n", $user_media['sendto']);
-
-				if (array_key_exists($user_media['mediatypeid'], $db_user_media_types)) {
-					if ($db_devices_count == 1) {
-						$media_keys_to_unset[$key] = true;
-
-						continue;
-					}
-
-					$user_media['sendto'] = array_diff($user_media['sendto'], [$uuid]);
-
-					if (!$user_media['sendto']) {
-						$media_keys_to_unset[$key] = true;
-					}
-				}
-			}
-			unset($user_media);
-
-			$user['medias'] = array_diff_key($user['medias'], $media_keys_to_unset);
-
-			$users[] = $user;
-
-			$db_user['medias'] = $db_user_medias;
-		}
-		unset($db_user);
-
-		$db_roles = self::getDbRoles($users, $db_users);
-		self::addRoleType($users, $db_roles, $db_users);
-
-		self::updateForce($users, $db_users);
 	}
 }

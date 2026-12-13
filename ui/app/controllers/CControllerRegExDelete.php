@@ -1,4 +1,4 @@
-<?php declare(strict_types = 0);
+<?php
 /*
 ** Copyright (C) 2001-2026 Zabbix SIA
 **
@@ -16,63 +16,45 @@
 
 class CControllerRegExDelete extends CController {
 
-	protected function init(): void {
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-	}
-
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
-			'regexpids' => 'required|array_db regexps.regexpid'
+			'regexids' => 'required|array_db regexps.regexpid'
 		];
 
 		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode([
-					'error' => [
-						'messages' => array_column(get_and_clear_messages(), 'message')
-					]
-				])])
-			);
+			$this->setResponse(new CControllerResponseFatal());
 		}
 
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL);
 	}
 
-	protected function doAction(): void {
-		$regexpids = $this->getinput('regexpids');
-		$output = [];
-		$deleted = count($regexpids);
+	protected function doAction() {
+		$regexids = $this->getinput('regexids');
 
-		$result = (bool) API::Regexp()->delete($regexpids);
+		$result = API::Regexp()->delete($regexids);
+
+		$response = new CControllerResponseRedirect(
+			(new CUrl('zabbix.php'))->setArgument('action', 'regex.list')
+		);
 
 		if ($result) {
-			$output['success']['title'] = _n('Regular expression deleted', 'Regular expressions deleted', $deleted);
-
-			if ($messages = get_and_clear_messages()) {
-				$output['success']['messages'] = array_column($messages, 'message');
-			}
+			$response->setFormData(['uncheck' => '1']);
+			CMessageHelper::setSuccessTitle(_n('Regular expression deleted', 'Regular expressions deleted',
+				count($regexids)
+			));
 		}
 		else {
-			$output['error'] = [
-				'title' => _n('Cannot delete regular expression', 'Cannot delete regular expressions', $deleted),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
-
-			$regexps = API::Regexp()->get([
-				'output' => [],
-				'regexpids' => $regexpids,
-				'preservekeys' => true
-			]);
-
-			$output['keepids'] = array_keys($regexps);
+			CMessageHelper::setErrorTitle(_n('Cannot delete regular expression', 'Cannot delete regular expressions',
+				count($regexids)
+			));
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$this->setResponse($response);
 	}
 }

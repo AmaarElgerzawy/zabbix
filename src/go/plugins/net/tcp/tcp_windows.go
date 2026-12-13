@@ -36,7 +36,7 @@ func init() {
 		panic(zbxerr.New("failed to register metrics").Wrap(err))
 	}
 
-	impl.SetForceEffectiveTimeoutExtension(true)
+	impl.SetHandleTimeout(true)
 }
 
 func exportSystemTcpListen(port uint16) (result interface{}, err error) {

@@ -14,7 +14,6 @@
 **/
 
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
 
 /**
  * @backup hosts
@@ -29,13 +28,10 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 	protected static $hostid;
 
 	public function getBehaviors() {
-		return [
-			CMessageBehavior::class,
-			CDatatableBehavior::class
-		];
+		return [CMessageBehavior::class];
 	}
 
-	public function prepareHostData() {
+	public static function prepareHostData() {
 		self::$hostid = CDataHelper::call('host.create', [
 			[
 				'host' => 'Template linkage test host',
@@ -43,18 +39,6 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 				'groups' => ['groupid' => 4] // Zabbix servers.
 			]
 		])['hostids'][0];
-
-		// Change the width of datatable columns so that the whole host name would be visible clickable.
-		$layout = '{"columns":[{"id":"name","resized":true,"width":"33%"},{"id":"items","resized":true,"width":"5.5%"},'.
-				'{"id":"triggers","resized":true,"width":"6.9%"},{"id":"graphs","resized":true,"width":"6.3%"},'.
-				'{"id":"discovery","resized":true,"width":"7.6%"},{"id":"web","resized":true,"width":"5%"},'.
-				'{"id":"interface","resized":true,"width":"9.6%"},{"id":"proxy","resized":true,"width":"5.6%"},'.
-				'{"id":"templates","resized":true,"width":"7.8%"},{"id":"status","resized":true,"width":"6.1%"},'.
-				'{"id":"availability","resized":true,"width":"12.3%"},{"id":"encryption","resized":true,"width":"11%"},'.
-				'{"id":"info","resized":true,"width":"4.7%"},{"id":"tags","resized":true,"width":"7.7%"},{"id":"tagvalue"}],'.
-				'"options":{}}';
-
-		$this->updateDatatableLayout($layout, 'web.hosts.datatable');
 	}
 
 	public function testFormHostLinkTemplates_Layout() {
@@ -75,20 +59,16 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 	public function testFormHostLinkTemplates_TemplateLink() {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
+		$this->zbxTestClickLinkTextWait(self::HOST_VISIBLE_NAME);
 
-		// Additional 20px scrolling needed because host name is behindthe horizontal scrollbar.
-		$this->query('link', self::HOST_VISIBLE_NAME)->waitUntilClickable()->one()->scrollIntoView(50)->click();
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
 		$dialog->fill(['Templates' => self::LINKED_TEMPLATE]);
 
 		$this->zbxTestTextPresent(self::LINKED_TEMPLATE);
 		$dialog->submit();
-		$this->page->waitUntilReady();
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Host updated');
-		$this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
-		$this->query('link', self::HOST_VISIBLE_NAME)->one()->waitUntilPresent();
+		$this->zbxTestTextPresent(self::HOST_VISIBLE_NAME);
 	}
 
 	/**
@@ -98,15 +78,13 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 		// Unlink a template from a host from host properties page
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
+		$this->zbxTestClickLinkTextWait(self::HOST_VISIBLE_NAME);
 
-		// Additional 20px scrolling needed because host name is behindthe horizontal scrollbar.
-		$this->query('link', self::HOST_VISIBLE_NAME)->waitUntilClickable()->one()->scrollIntoView(50)->click();
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
 
 		// Clicks button named "Unlink" next to a template by name.
 		$this->assertTrue($dialog->query('link', self::LINKED_TEMPLATE)->exists());
-		$dialog->query('id:linked-templates')->asTable()->one()->findRow('Name', self::LINKED_TEMPLATE)->getColumn('Actions')
+		$dialog->query('id:linked-templates')->asTable()->one()->findRow('Name', self::LINKED_TEMPLATE)->getColumn('Action')
 				->query('button:Unlink')->one()->click();
 		$this->assertFalse($dialog->query('link', self::LINKED_TEMPLATE)->exists());
 
@@ -116,39 +94,28 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 
 		// this should be a separate test
 		// should check that items, triggers and graphs are not linked to the template anymore
-		$items_link = 'xpath://a[contains(@href,"zabbix.php?action=item.list&filter_set=1&filter_hostids%5B0%5D='.
-				self::$hostid.'&context=host")]';
-		$this->query('class:datatable')->asDatatable()->one()->waitUntilReady()->query($items_link)->one()
-				->scrollIntoView(50)->click();
-
+		$this->zbxTestClickXpathWait("//a[contains(@href,'zabbix.php?action=item.list&context=host&filter_set=1&filter_hostids%5B0%5D=".self::$hostid."')]");
 		$this->page->waitUntilReady();
 		$this->zbxTestTextNotPresent(self::LINKED_TEMPLATE.':');
 		// using "host navigation bar" at the top of entity list
 		$this->zbxTestHrefClickWait('zabbix.php?action=trigger.list&filter_set=1&filter_hostids%5B0%5D='.self::$hostid);
 		$this->zbxTestTextNotPresent(self::LINKED_TEMPLATE.':');
-		$this->zbxTestHrefClickWait('zabbix.php?action=graph.list&filter_set=1&filter_hostids%5B0%5D='.self::$hostid.'&context=host');
+		$this->zbxTestHrefClickWait('graphs.php?filter_set=1&filter_hostids%5B0%5D='.self::$hostid);
 		$this->zbxTestTextNotPresent(self::LINKED_TEMPLATE.':');
 	}
 
-	/**
-	 * @depends testFormHostLinkTemplates_TemplateUnlink
-	 */
 	public function testFormHostLinkTemplates_TemplateLinkUpdate() {
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
-		$this->query('id:datatable-hosts')->asDatatable()->one()->waitUntilReady();
+		$this->zbxTestClickLinkTextWait(self::HOST_VISIBLE_NAME);
 
-		// Additional 50px scrolling needed because host name is behindthe horizontal scrollbar.
-		$this->query('link', self::HOST_VISIBLE_NAME)->waitUntilClickable()->one()->scrollIntoView(50)->click();
-		$dialog = COverlayDialogElement::find()->one()->waitUntilReady()->asForm();
-		$dialog->fill(['Templates' => self::LINKED_TEMPLATE]);
+		$form = $this->query('name:host-form')->waitUntilReady()->asForm()->one();
+		$form->fill(['Templates' => self::LINKED_TEMPLATE]);
 
 		$this->zbxTestTextPresent(self::LINKED_TEMPLATE);
-		$dialog->submit();
+		$form->submit();
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Host updated');
-		$this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
 		$this->zbxTestTextPresent(self::HOST_VISIBLE_NAME);
 	}
 
@@ -159,15 +126,13 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 		// Unlink and clear a template from a host from host properties page
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
+		$this->zbxTestClickLinkTextWait(self::HOST_VISIBLE_NAME);
 
-		// Additional 20px scrolling needed because host name is behindthe horizontal scrollbar.
-		$this->query('link', self::HOST_VISIBLE_NAME)->waitUntilClickable()->one()->scrollIntoView(50)->click();
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
 
 		// Clicks button named "Unlink and clear" next to a template by name.
 		$this->assertTrue($dialog->query('link', self::LINKED_TEMPLATE)->exists());
-		$dialog->query('id:linked-templates')->asTable()->one()->findRow('Name', self::LINKED_TEMPLATE)->getColumn('Actions')
+		$dialog->query('id:linked-templates')->asTable()->one()->findRow('Name', self::LINKED_TEMPLATE)->getColumn('Action')
 				->query('button:Unlink and clear')->one()->click();
 		$this->assertFalse($dialog->query('link', self::LINKED_TEMPLATE)->exists());
 
@@ -175,16 +140,13 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 		$this->zbxTestCheckTitle('Configuration of hosts');
 		$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Host updated');
 
-		$items_locator = 'xpath://a[contains(@href,"zabbix.php?action=item.list&filter_set=1&filter_hostids%5B0%5D='.
-				self::$hostid.'&context=host")]';
-		$this->query('class:datatable')->asDatatable()->one()->waitUntilReady()->query($items_locator)->one()
-				->scrollIntoView(50)->click();
+		$this->zbxTestClickXpathWait("//a[contains(@href,'zabbix.php?action=item.list&context=host&filter_set=1&filter_hostids%5B0%5D=".self::$hostid."')]");
 		$this->page->waitUntilReady();
 		$this->zbxTestTextNotPresent(self::LINKED_TEMPLATE.':');
 
 		$this->zbxTestHrefClickWait('zabbix.php?action=trigger.list&filter_set=1&filter_hostids%5B0%5D='.self::$hostid);
 		$this->zbxTestTextNotPresent(self::LINKED_TEMPLATE.':');
-		$this->zbxTestHrefClickWait('zabbix.php?action=graph.list&filter_set=1&filter_hostids%5B0%5D='.self::$hostid.'&context=host');
+		$this->zbxTestHrefClickWait('graphs.php?filter_set=1&filter_hostids%5B0%5D='.self::$hostid);
 		$this->zbxTestTextNotPresent(self::LINKED_TEMPLATE.':');
 	}
 
@@ -193,7 +155,7 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 			// #0 Attach template to template
 			[
 				[
-					'link' => 'zabbix.php?action=template.list',
+					'link' => 'zabbix.php?action=template.list&filter_name=Form+test+template&filter_set=1',
 					'entity' => 'Template'
 				]
 			],
@@ -208,6 +170,13 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 				[
 					'link' => 'zabbix.php?action=host.view'
 				]
+			],
+			// #3 Attach template to host from Standalone view
+			[
+				[
+					'link' => 'zabbix.php?action=host.edit&hostid=',
+					'standalone' => 'true'
+				]
 			]
 		];
 	}
@@ -219,10 +188,28 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 		$entity = CTestArrayHelper::get($data, 'entity', 'Host');
 
 		// Open corresponding configuration form.
-		$this->page->login()->open($data['link'])->waitUntilReady();
-		$this->query('button:Reset')->one()->click();
-		$this->openConfigurationForm($data);
-		$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+		if (CTestArrayHelper::get($data, 'standalone')) {
+			$data['link'] = $data['link'].self::$hostid;
+			$this->page->login()->open($data['link'])->waitUntilReady();
+			$form = $this->query('id:host-form')->asForm()->waitUntilVisible()->one();
+		}
+		elseif ($entity === 'Template') {
+			$this->page->login()->open($data['link'])->waitUntilReady();
+			$this->query('link', self::TEMPLATE)->waitUntilVisible()->one()->click();
+			$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+		}
+		else {
+			$this->page->login()->open($data['link'])->waitUntilReady();
+			$this->query('button:Reset')->one()->click();
+			$host_link = $this->query('link', self::HOST_VISIBLE_NAME)->waitUntilVisible()->one();
+			if ($data['link'] === 'zabbix.php?action=host.view') {
+				$host_link->asPopupButton()->select('Host');
+			}
+			else {
+				$host_link->click();
+			}
+			$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+		}
 
 		// Link template and save form.
 		if (!$form->query('id:linked-templates')->exists()) {
@@ -238,7 +225,7 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 
 		// Remove template link.
 		$form->query('id:linked-templates')->waitUntilVisible()->asTable()->one()->findRow('Name', self::LINKED_TEMPLATE)
-				->getColumn('Actions')->query('button:Unlink')->one()->click();
+				->getColumn('Action')->query('button:Unlink')->one()->click();
 		$selector = ($entity === 'Template') ? 'id:template_add_templates__ms' : 'id:add_templates__ms';
 		$this->assertEquals('', $form->query($selector)->one()->getText());
 
@@ -251,32 +238,29 @@ class testFormHostLinkTemplates extends CLegacyWebTest {
 		// Check that template is linked successfully.
 		$this->openConfigurationForm($data);
 		$this->assertTrue($form->query('link', self::LINKED_TEMPLATE)->exists());
-		COverlayDialogElement::find()->one()->close();
+
+		if (!CTestArrayHelper::get($data, 'standalone')) {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	/**
 	 * Open host/template configuration form.
 	 *
 	 * @param array		$data	data provider
-	 * @param string	$name	name of the host/template to be opened
 	 */
 	protected function openConfigurationForm($data) {
-		if (CTestArrayHelper::get($data, 'entity', 'Host') === 'Host') {
-			$host_link = $this->query('link', self::HOST_VISIBLE_NAME)->waitUntilVisible()->one();
-			if ($data['link'] === 'zabbix.php?action=host.view') {
-				$host_link->asPopupButton()->select('Host');
-			}
-			else {
-				$host_link->scrollIntoView(50)->click();
-			}
+		if (CTestArrayHelper::get($data, 'standalone')) {
+			$this->page->open($data['link'])->waitUntilReady();
+		}
+		elseif (CTestArrayHelper::get($data, 'entity')) {
+			$this->query('link', self::TEMPLATE)->waitUntilVisible()->one()->click();
+		}
+		elseif ($data['link'] === 'zabbix.php?action=host.view') {
+			$this->query('link', self::HOST_VISIBLE_NAME)->waitUntilVisible()->asPopupButton()->one()->select('Host');
 		}
 		else {
-			if (!$this->query('link', self::TEMPLATE)->exists()) {
-				$this->query('name:zbx_filter')->asForm()->one()->fill(['Name' => self::TEMPLATE])->submit();
-				$this->page->waitUntilReady();
-			}
-
-			$this->query('link', self::TEMPLATE)->waitUntilVisible()->one()->scrollIntoView(50)->click();
+			$this->query('link', self::HOST_VISIBLE_NAME)->waitUntilVisible()->one()->click();
 		}
 	}
 }

@@ -81,7 +81,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'User' => 'Admin',
 						'Set expiration date and time' => false
 					],
-					'error' => ['Name' => 'This field cannot be empty.']
+					'error_details' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
 			// Empty spaces used as name.
@@ -93,7 +93,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'User' => 'Admin',
 						'Set expiration date and time' => false
 					],
-					'error' => ['Name' => 'This field cannot be empty.']
+					'error_details' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
 			// Empty User field.
@@ -105,7 +105,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'User' => '',
 						'Set expiration date and time' => false
 					],
-					'error' => ['User' => 'This field cannot be empty.']
+					'error_details' => 'Field "userid" is mandatory.'
 				]
 			],
 			// Empty "Expires at" field if "Set expiration date and time" is true.
@@ -118,7 +118,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'Set expiration date and time' => true,
 						'Expires at' => ''
 					],
-					'error' => ['id:expires_at' => 'This field cannot be empty.']
+					'error_details' => 'Incorrect value for field "expires_at": a time is expected.'
 				]
 			],
 			// Incorrect "Expires at" field format.
@@ -131,7 +131,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'Set expiration date and time' => true,
 						'Expires at' => '01-01-2021 00:00:00'
 					],
-					'error' => ['id:expires_at' => 'Invalid date.']
+					'error_details' => 'Incorrect value for field "expires_at": a time is expected.'
 				]
 			],
 			// "Expires at" field value too far in the future.
@@ -144,7 +144,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'Set expiration date and time' => true,
 						'Expires at' => '2050-01-01 00:00:00'
 					],
-					'error' => ['id:expires_at' => 'Value must be less than or equal to 2038-01-19 05:14:07.']
+					'error_details' => 'Invalid parameter "/1/expires_at": a number is too large.'
 				]
 			],
 			// "Expires at" field value too far in the past.
@@ -157,7 +157,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'Set expiration date and time' => true,
 						'Expires at' => '1021-01-01 00:00:00'
 					],
-					'error' => ['id:expires_at' => 'Invalid date.']
+					'error_details' => 'Invalid parameter "/1/expires_at": a number is too large.'
 				]
 			],
 			// Correct format but wrong numbers in the "Expires at" field.
@@ -170,7 +170,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'Set expiration date and time' => true,
 						'Expires at' => '2021-01-01 24:00:00'
 					],
-					'error' => ['id:expires_at' => 'Invalid date.']
+					'error_details' => 'Incorrect value for field "expires_at": a time is expected.'
 				]
 			],
 			// Correct format but wrong numbers in the "Expires at" field.
@@ -183,7 +183,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'Set expiration date and time' => true,
 						'Expires at' => '2021-01-01 24:00:00'
 					],
-					'error' => ['id:expires_at' => 'Invalid date.']
+					'error_details' => 'Incorrect value for field "expires_at": a time is expected.'
 				]
 			],
 			// API token with special symbols in name and without an expiry date.
@@ -207,7 +207,7 @@ class testFormApiTokensAdministrationGeneral extends testFormApiTokens {
 						'User' => 'Admin',
 						'Description' => 'Token that is already expired when created',
 						'Set expiration date and time' => true,
-						'Expires at' => '1970-01-02 00:00:00',
+						'Expires at' => '1970-01-01 00:00:00',
 						'Enabled' => true
 					],
 					'already_expired' => true,

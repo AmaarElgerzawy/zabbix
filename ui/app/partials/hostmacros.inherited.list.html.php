@@ -26,13 +26,10 @@ else {
 	$link = null;
 	$is_hostprototype = array_key_exists('parent_hostid', $data);
 	$inherited_width = $is_hostprototype ? ZBX_TEXTAREA_MACRO_INHERITED_WIDTH : ZBX_TEXTAREA_MACRO_VALUE_WIDTH;
-
 	$table = (new CTable())
 		->setId('tbl_macros')
 		->addClass(ZBX_STYLE_TEXTAREA_FLEXIBLE_CONTAINER)
-		->addClass('inherited-macros-table')
-		->setAttribute('data-field-type', 'set')
-		->setAttribute('data-field-name', 'macros');
+		->addClass('inherited-macros-table');
 
 	if (CWebUser::getType() == USER_TYPE_SUPER_ADMIN) {
 		$link = (new CLink(_('configure'), (new CUrl('zabbix.php'))
@@ -56,17 +53,11 @@ else {
 	]);
 
 	foreach ($data['macros'] as $i => $macro) {
-		$skip_from_submit = !($macro['inherited_type'] & ZBX_PROPERTY_OWN) ? 1 : null;
-
-		$value = array_key_exists('value', $macro) ? $macro['value'] : null;
-		$macro_value = (new CMacroValue($macro['type'], 'macros['.$i.']', $value, false))
+		$macro_value = (new CMacroValue($macro['type'], 'macros['.$i.']', null, false))
 			->setReadonly($data['readonly']
 				|| !($macro['discovery_state'] & CControllerHostMacrosList::DISCOVERY_STATE_CONVERTING)
 				|| !($macro['inherited_type'] & ZBX_PROPERTY_OWN)
-			)
-			->setErrorContainer('macros_'.$i.'_error_container')
-			->setErrorLabel(_('Effective value'))
-			->setAttribute('data-skip-from-submit', $skip_from_submit);
+			);
 
 		$macro_cell = [
 			(new CTextAreaFlexible('macros['.$i.'][macro]', $macro['macro']))
@@ -77,58 +68,42 @@ else {
 				->addClass('macro')
 				->setWidth(ZBX_TEXTAREA_MACRO_WIDTH)
 				->setAttribute('placeholder', '{$MACRO}')
-				->setErrorContainer('macros_'.$i.'_error_container')
 				->disableSpellcheck()
-				->setErrorLabel(_('Macro'))
-				->setAttribute('data-skip-from-submit', $skip_from_submit)
 		];
 
-		$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][discovery_state]', $macro['discovery_state']))
-			->setAttribute('data-field-type', 'hidden')
-			->setAttribute('data-skip-from-submit', $skip_from_submit);
+		$macro_cell[] = new CVar('macros['.$i.'][discovery_state]', $macro['discovery_state']);
 
 		if (array_key_exists('hostmacroid', $macro)) {
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][hostmacroid]', $macro['hostmacroid']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
+			$macro_cell[] = new CVar('macros['.$i.'][hostmacroid]', $macro['hostmacroid']);
 		}
 
-		$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][inherited_type]', $macro['inherited_type']))
-			->setAttribute('data-field-type', 'hidden')
-			->setAttribute('data-skip-from-submit', $skip_from_submit);
+		$macro_cell[] = new CVar('macros['.$i.'][inherited_type]', $macro['inherited_type']);
 
 		if ($macro['inherited_type'] & ZBX_PROPERTY_INHERITED) {
 			$inherited_macro = $macro[$macro['inherited_level']];
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][inherited][value]', $inherited_macro['value']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][inherited][description]', $inherited_macro['description']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][inherited][macro_type]', $inherited_macro['type']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
+			$macro_cell[] = new CVar('macros['.$i.'][inherited][value]', $inherited_macro['value']);
+			$macro_cell[] = new CVar('macros['.$i.'][inherited][description]', $inherited_macro['description']);
+			$macro_cell[] = new CVar('macros['.$i.'][inherited][macro_type]', $inherited_macro['type']);
 		}
 
 		if ($macro['discovery_state'] != CControllerHostMacrosList::DISCOVERY_STATE_MANUAL) {
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][original_value]', $macro['original']['value']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][original_description]', $macro['original']['description']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
-			$macro_cell[] = (new CInput('hidden', 'macros['.$i.'][original_macro_type]', $macro['original']['type']))
-				->setAttribute('data-field-type', 'hidden')
-				->setAttribute('data-skip-from-submit', $skip_from_submit);
+			$macro_cell[] = new CVar('macros['.$i.'][original_value]', $macro['original']['value']);
+			$macro_cell[] = new CVar('macros['.$i.'][original_description]', $macro['original']['description']);
+			$macro_cell[] = new CVar('macros['.$i.'][original_macro_type]', $macro['original']['type']);
 		}
 
 		if (array_key_exists('allow_revert', $macro)) {
+			$macro_value->setAttribute('placeholder', 'value');
 			$macro_value->addRevertButton();
 			$macro_value->setRevertButtonVisibility($macro['type'] != ZBX_MACRO_TYPE_SECRET
 				|| array_key_exists('value', $macro)
 			);
 
 			$macro_cell[] = new CVar('macros['.$i.'][allow_revert]', '1');
+		}
+
+		if (array_key_exists('value', $macro)) {
+			$macro_value->setAttribute('value', $macro['value']);
 		}
 
 		if (!$data['readonly']) {
@@ -185,13 +160,9 @@ else {
 
 		if (array_key_exists('template', $macro)) {
 			if ($macro['template']['rights'] == PERM_READ_WRITE) {
-				$template_url = (new CUrl('zabbix.php'))
-					->setArgument('action', 'popup')
-					->setArgument('popup', 'template.edit')
-					->setArgument('templateid', $macro['template']['templateid'])
-					->getUrl();
-
-				$link = new CLink($macro['template']['name'], $template_url);
+				$link = (new CLink($macro['template']['name']))
+					->addClass('js-edit-linked-template')
+					->setAttribute('data-templateid', $macro['template']['templateid']);
 			}
 			else {
 				$link = new CSpan($macro['template']['name']);
@@ -217,32 +188,21 @@ else {
 
 		$table
 			->addRow($row, 'form_row')
-			->addRow(
-				(new CRow([
-					(new CCol([
-						(new CTextAreaFlexible('macros['.$i.'][description]', $macro['description']))
-							->setErrorContainer('macros_'.$i.'_error_container')
-							->setMaxlength(DB::getFieldLength('hostmacro', 'description'))
-							->setFullWidth()
-							->setReadonly($description_readonly)
-							->setAttribute('placeholder', _('description'))
-							->setAttribute('data-skip-from-submit', $skip_from_submit),
-						($macro['discovery_state'] != CControllerHostMacrosList::DISCOVERY_STATE_MANUAL)
-							? (new CSpan(_('(created by host discovery)')))->addClass(ZBX_STYLE_GREY)
-							: null
-					]))
-						->addClass(ZBX_STYLE_TEXTAREA_FLEXIBLE_PARENT)
-						->addClass(CControllerHostMacrosList::MACRO_TEXTAREA_PARENT)
-						->setColSpan(2),
-					(new CCol())
-						->setColSpan(count($row) - 2)
-				]))->addClass('form_row')
-			)
-			->addRow((new CCol())
-				->addClass(ZBX_STYLE_ERROR_CONTAINER)
-				->setAttribute('colspan', count($row))
-				->setId('macros_'.$i.'_error_container')
-			);
+			->addRow((new CRow([
+				(new CCol([
+					(new CTextAreaFlexible('macros['.$i.'][description]', $macro['description']))
+						->setMaxlength(DB::getFieldLength('hostmacro', 'description'))
+						->setAdaptiveWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+						->setAttribute('placeholder', _('description'))
+						->setReadonly($description_readonly),
+					($macro['discovery_state'] != CControllerHostMacrosList::DISCOVERY_STATE_MANUAL)
+						? (new CSpan(_('(created by host discovery)')))->addClass(ZBX_STYLE_GREY)
+						: null
+				]))
+					->addClass(ZBX_STYLE_TEXTAREA_FLEXIBLE_PARENT)
+					->addClass(CControllerHostMacrosList::MACRO_TEXTAREA_PARENT)
+					->setColSpan(count($row))
+			]))->addClass('form_row'));
 	}
 
 	if (!$data['readonly']) {

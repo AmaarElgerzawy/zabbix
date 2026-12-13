@@ -15,10 +15,9 @@
 #ifndef ZABBIX_PP_MANAGER_H
 #define ZABBIX_PP_MANAGER_H
 
-#include "zbxcommon.h"
-#include "zbxtypes.h"
 #include "pp_worker.h"
 #include "pp_queue.h"
+#include "zbxpreproc.h"
 #include "zbxalgo.h"
 #include "zbxtimekeeper.h"
 #include "zbxcacheconfig.h"

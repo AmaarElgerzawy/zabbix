@@ -60,10 +60,11 @@ var (
 
 // Options contains parameters for ConnManager.
 type Options struct {
-	KeepAlive            time.Duration
-	CustomQueriesEnabled bool
-	CustomQueriesPath    string
-	ResolveTNS           bool
+	KeepAlive         time.Duration
+	ConnectTimeout    time.Duration
+	CallTimeout       time.Duration
+	CustomQueriesPath string
+	ResolveTNS        bool
 }
 
 type versionCheckFunc func(context.Context, godror.Execer) (godror.VersionInfo, error)
@@ -128,7 +129,7 @@ func NewConnManager(logr log.Logger, opt *Options) *ConnManager {
 
 		Connections: make(map[ConnDetails]*OraConn),
 
-		QueryStorage:  setCustomQuery(logr, opt.CustomQueriesEnabled, opt.CustomQueriesPath),
+		QueryStorage:  setCustomQuery(logr, opt.CustomQueriesPath),
 		Destroy:       cancel, // Destroy stops originated goroutines and closes connections.
 		versionCheckF: godror.ServerVersion,
 	}
@@ -139,7 +140,7 @@ func NewConnManager(logr log.Logger, opt *Options) *ConnManager {
 }
 
 // GetConnection returns an existing connection or creates a new one.
-func (c *ConnManager) GetConnection(cd ConnDetails, connectionTimeout int) (*OraConn, error) { //nolint:gocritic
+func (c *ConnManager) GetConnection(cd ConnDetails) (*OraConn, error) { //nolint:gocritic
 	conn := c.getConn(cd)
 	if conn != nil {
 		conn.updateLastAccessTime(time.Now())
@@ -147,12 +148,22 @@ func (c *ConnManager) GetConnection(cd ConnDetails, connectionTimeout int) (*Ora
 		return conn, nil
 	}
 
-	conn, err := c.createConn(&cd, connectionTimeout)
+	conn, err := c.createConn(&cd)
 	if err != nil {
 		return nil, err
 	}
 
 	return c.setConn(cd, conn)
+}
+
+// GetContextWithTimeout function returns context with specified timeout.
+func (conn *OraConn) GetContextWithTimeout(timeout time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(conn.ctx, timeout)
+}
+
+// GetContextWithCallTimeout function returns context with timeout = conn.callTimeout.
+func (conn *OraConn) GetContextWithCallTimeout() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(conn.ctx, conn.callTimeout)
 }
 
 // closeUnused closes each connection that has not been accessed at least within the KeepAlive interval.
@@ -165,7 +176,7 @@ func (c *ConnManager) closeUnused() {
 			conn.closeWithLog()
 
 			delete(c.Connections, cd)
-			log.Debugf("[Oracle] closed unused connection: %s", cd.Uri.Addr())
+			log.Debugf("[Oracle] Closed unused connection: %s", cd.Uri.Addr())
 		}
 	}
 }
@@ -201,20 +212,16 @@ func (c *ConnManager) housekeeper(ctx context.Context) {
 }
 
 // createConn creates a new connection for given credentials in cd.
-func (c *ConnManager) createConn(cd *ConnDetails, connectionTimeout int) (*OraConn, error) {
-	ctxTimeout, cancel := context.WithTimeout(context.Background(), time.Duration(connectionTimeout)*time.Second)
-
-	defer cancel()
-
+func (c *ConnManager) createConn(cd *ConnDetails) (*OraConn, error) {
 	ctx := godror.ContextWithTraceTag(
-		ctxTimeout,
+		context.Background(),
 		godror.TraceTag{
 			ClientInfo: "zbx_monitor",
 			Module:     godror.DriverName,
 		},
 	)
 
-	connector, err := createDBConnector(cd, connectionTimeout, c.Opt.ResolveTNS)
+	connector, err := createDBConnector(cd, c.Opt.ConnectTimeout, c.Opt.ResolveTNS)
 	if err != nil {
 		return nil, err
 	}
@@ -241,8 +248,10 @@ func (c *ConnManager) createConn(cd *ConnDetails, connectionTimeout int) (*OraCo
 
 	return &OraConn{
 		Client:         client,
+		callTimeout:    c.Opt.CallTimeout,
 		version:        serverVersion,
 		lastAccessTime: time.Now(),
+		ctx:            ctx,
 		queryStorage:   &c.QueryStorage,
 		username:       cd.Uri.User(),
 	}, nil
@@ -335,8 +344,8 @@ func SplitUserAndPrivilege(userWithPrivilege string) (string, dsn.AdminRole, err
 // setCustomQuery function if enabled, reads the SQLs from a file by path.
 //
 //nolint:ireturn
-func setCustomQuery(logr log.Logger, enabled bool, path string) yarn.Yarn {
-	if !enabled {
+func setCustomQuery(logr log.Logger, path string) yarn.Yarn {
+	if path == "" {
 		return yarn.NewFromMap(map[string]string{})
 	}
 
@@ -344,7 +353,7 @@ func setCustomQuery(logr log.Logger, enabled bool, path string) yarn.Yarn {
 	if err != nil {
 		logr.Errf(err.Error())
 
-		// createConn empty storage if error occurred
+		// createConn empty storage if an error occurred
 		return yarn.NewFromMap(map[string]string{})
 	}
 

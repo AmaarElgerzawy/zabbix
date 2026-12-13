@@ -14,19 +14,15 @@
 
 package handlers
 
-import (
-	"net/http"
-
-	"golang.zabbix.com/sdk/plugin"
-)
+import "net/http"
 
 const (
 	pingFailed = "0"
 	pingOk     = "1"
 )
 
-func keyPingHandler(ctx plugin.ContextProvider, client *http.Client, query string, _ ...string) (string, error) {
-	body, err := queryDockerAPI(ctx, client, query)
+func keyPingHandler(client *http.Client, query string, _ ...string) (string, error) {
+	body, err := queryDockerAPI(client, query)
 	if err != nil || string(body) != "OK" {
 		return pingFailed, nil //nolint:nilerr // is intended behavior.
 	}

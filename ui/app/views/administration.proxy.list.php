@@ -36,6 +36,7 @@ $filter = (new CFilter())
 				new CFormField(
 					(new CTextBox('filter_name', $data['filter']['name']))
 						->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+						->setAttribute('autofocus', 'autofocus')
 				)
 			]),
 		(new CFormGrid())
@@ -93,16 +94,12 @@ foreach ($data['proxies'] as $proxyid => $proxy) {
 	$proxy_name_prefix = [];
 
 	if ($proxy['proxyGroup']) {
-		$proxy_group_url = (new CUrl('zabbix.php'))
-			->setArgument('action', 'popup')
-			->setArgument('popup', 'proxygroup.edit')
-			->setArgument('proxy_groupid', $proxy['proxy_groupid'])
-			->getUrl();
-
-		$proxy_name_prefix[] = CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_PROXY_GROUPS)
-			? (new CLink($proxy['proxyGroup']['name'], $proxy_group_url))
+		$proxy_name_prefix[] = $data['user']['can_edit_proxy_groups']
+			? (new CLink($proxy['proxyGroup']['name']))
 				->addClass(ZBX_STYLE_LINK_ALT)
 				->addClass(ZBX_STYLE_GREY)
+				->addClass('js-edit-proxy-group')
+				->setAttribute('data-proxy_groupid', $proxy['proxy_groupid'])
 			: $proxy['proxyGroup']['name'];
 		$proxy_name_prefix[] = NAME_DELIMITER;
 	}
@@ -180,16 +177,11 @@ foreach ($data['proxies'] as $proxyid => $proxy) {
 				$can_enable_disable_hosts = true;
 			}
 
-			$host_url = (new CUrl('zabbix.php'))
-				->setArgument('action', 'popup')
-				->setArgument('popup', 'host.edit')
-				->setArgument('hostid', $host['hostid'])
-				->getUrl();
-
-			$hosts[] = CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)
-				? (new CLink($host['name'], $host_url))
-					->addClass($host['status'] == HOST_STATUS_NOT_MONITORED ? ZBX_STYLE_LINK : null)
+			$hosts[] = $data['user']['can_edit_hosts']
+				? (new CLink($host['name']))
 					->addClass($host['status'] == HOST_STATUS_NOT_MONITORED ? ZBX_STYLE_RED : null)
+					->addClass('js-edit-host')
+					->setAttribute('data-hostid', $host['hostid'])
 				: (new CSpan($host['name']))
 					->addClass($host['status'] == HOST_STATUS_NOT_MONITORED ? ZBX_STYLE_RED : null);
 			$hosts[] = ', ';
@@ -204,18 +196,14 @@ foreach ($data['proxies'] as $proxyid => $proxy) {
 		$host_count_total = (new CSpan($proxy['host_count_total']))->addClass(ZBX_STYLE_ENTITY_COUNT);
 	}
 
-	$proxy_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', 'proxy.edit')
-		->setArgument('proxyid', $proxyid)
-		->getUrl();
-
 	$proxy_list->addRow([
 		(new CCheckBox('proxyids['.$proxyid.']', $proxyid))
 			->setAttribute('data-actions', $can_enable_disable_hosts ? 'enable_hosts disable_hosts' : null),
 		(new CCol([
 			$proxy_name_prefix,
-			new CLink($proxy['name'], $proxy_url)
+			(new CLink($proxy['name']))
+				->addClass('js-edit-proxy')
+				->setAttribute('data-proxyid', $proxyid)
 		]))->addClass(ZBX_STYLE_NOWRAP),
 		$proxy['operating_mode'] == PROXY_OPERATING_MODE_ACTIVE ? _('Active') : _('Passive'),
 		$encryption,
@@ -268,15 +256,9 @@ $form->addItem([
 	->setDocUrl(CDocHelper::getUrl(CDocHelper::ADMINISTRATION_PROXY_LIST))
 	->setControls(
 		(new CTag('nav', true,
-			(new CList())
-				->addItem(
-					(new CLink(_('Create proxy in Cloud'), ZBX_CLOUD_URL . '/create-proxy'))
-						->addClass(ZBX_STYLE_BTN)
-						->addClass(ZBX_STYLE_BTN_ALT)
-						->addClass(ZBX_STYLE_LINK_EXTERNAL)
-						->setTarget('_blank')
-				)
-				->addItem((new CSimpleButton(_('Create proxy')))->addClass('js-create-proxy'))
+			(new CList())->addItem(
+				(new CSimpleButton(_('Create proxy')))->addClass('js-create-proxy')
+			)
 		))->setAttribute('aria-label', _('Content controls'))
 	)
 	->addItem($filter)

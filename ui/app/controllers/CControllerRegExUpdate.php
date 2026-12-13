@@ -16,114 +16,77 @@
 
 class CControllerRegExUpdate extends CController {
 
-	protected function init(): void {
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-	}
-
-	public static function getValidationRules(): array {
-		$api_uniq = [
-			['regexp.get', ['name' => '{name}'], 'regexpid']
+	protected function checkInput() {
+		$fields = [
+			'regexid'      => 'fatal|required|db regexps.regexpid',
+			'name'         => 'required|string|not_empty|db regexps.name',
+			'test_string'  => 'string|db regexps.test_string',
+			'expressions'  => 'required|array',
+			'form_refresh' => 'int32'
 		];
 
-		return ['object', 'api_uniq' => $api_uniq, 'fields' => [
-			'regexpid' => ['db regexps.regexpid', 'required'],
-			'name' => ['db regexps.name', 'required', 'not_empty'],
-			'description' => ['db regexps.description'],
-			'test_string' => ['db regexps.test_string'],
-			'expressions' => ['objects', 'required', 'not_empty', 'uniq' => [['expression_type', 'expression']],
-				'fields' => [
-					'expression_type' => ['db expressions.expression_type', 'required',
-						'in' => [REGEX_TYPE_CONTAINS_STRING, REGEX_TYPE_CONTAINS_ANY_SUBSTRING,
-							REGEX_TYPE_NOT_CONTAINS_STRING, REGEX_TYPE_MATCHES_REGEX, REGEX_TYPE_NOT_MATCHES_REGEX
-						]
-					],
-					'expression' => [
-						['db expressions.expression', 'required', 'not_empty', 'use' => [CRegexValidator::class, [
-							'messageInvalid' => _('Regular expression must be a string'),
-							'messageRegex' => _('Incorrect regular expression: "%2$s"')
-						]],
-							'when' => ['expression_type',
-								'in' => [REGEX_TYPE_MATCHES_REGEX, REGEX_TYPE_NOT_MATCHES_REGEX]
-							]
-						],
-						['db expressions.expression', 'required', 'not_empty', 'when' => ['expression_type',
-							'in' => [REGEX_TYPE_CONTAINS_STRING, REGEX_TYPE_CONTAINS_ANY_SUBSTRING,
-								REGEX_TYPE_NOT_CONTAINS_STRING
-							]
-						]]
-					],
-					'exp_delimiter' => ['db expressions.exp_delimiter', 'in' => [',', '.', '/'], 'when' => [
-						'expression_type', 'in' => [REGEX_TYPE_CONTAINS_ANY_SUBSTRING]
-					]],
-					'case_sensitive' => ['db expressions.case_sensitive', 'in' => [0, 1]]
-				],
-				'messages' => [
-					'uniq' => _('Expression type and expression combination is not unique.'),
-					'not_empty' => _('At least one expression must be added.')
-				]
-			]
-		]];
-	}
-
-	protected function checkInput(): bool {
-		$ret = $this->validateInput(self::getValidationRules());
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$form_errors = $this->getValidationError();
-			$response = $form_errors
-				? ['form_errors' => $form_errors]
-				: ['error' => [
-					'title' => _('Cannot update regular expression'),
-					'messages' => array_column(get_and_clear_messages(), 'message')
-				]];
+			switch ($this->getValidationError()) {
+				case self::VALIDATION_ERROR:
+					$response = new CControllerResponseRedirect(
+						(new CUrl('zabbix.php'))
+							->setArgument('action', 'regex.edit')
+							->setArgument('regexid', $this->getInput('regexid'))
+					);
+					$response->setFormData($this->getInputAll());
+					CMessageHelper::setErrorTitle(_('Cannot update regular expression'));
+					$this->setResponse($response);
+					break;
 
-			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode($response)])
-			);
+				case self::VALIDATION_FATAL_ERROR:
+					$this->setResponse(new CControllerResponseFatal());
+					break;
+			}
 		}
 
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL);
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$expressions = $this->getInput('expressions');
 
 		foreach ($expressions as &$expression) {
-			if ($expression['expression_type'] != REGEX_TYPE_CONTAINS_ANY_SUBSTRING) {
-				$expression['exp_delimiter'] = '';
+			if (!array_key_exists('case_sensitive', $expression)) {
+				$expression['case_sensitive'] = 0;
 			}
 		}
 		unset($expression);
 
 		$result = API::Regexp()->update([
-			'regexpid' => $this->getInput('regexpid'),
+			'regexpid' => $this->getInput('regexid'),
 			'name' => $this->getInput('name'),
-			'description' => $this->getInput('description', ''),
 			'test_string' => $this->getInput('test_string', ''),
 			'expressions' => $expressions
 		]);
 
-		$output = [];
-
 		if ($result) {
-			$output['success']['title'] = _('Regular expression updated');
+			$response = new CControllerResponseRedirect(
+				(new CUrl('zabbix.php'))->setArgument('action', 'regex.list')
+			);
 
-			if ($messages = get_and_clear_messages()) {
-				$output['success']['messages'] = array_column($messages, 'message');
-			}
+			CMessageHelper::setSuccessTitle(_('Regular expression updated'));
 		}
 		else {
-			$output['error'] = [
-				'title' => _('Cannot update regular expression'),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
+			$response = new CControllerResponseRedirect(
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'regex.edit')
+					->setArgument('regexid', $this->getInput('regexid'))
+			);
+			$response->setFormData($this->getInputAll());
+			CMessageHelper::setErrorTitle(_('Cannot update regular expression'));
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$this->setResponse($response);
 	}
 }

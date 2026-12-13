@@ -17,7 +17,7 @@
 require_once dirname(__FILE__).'/common/testAuditlogCommon.php';
 
 /**
- * @backup settings
+ * @backup config
  */
 class testAuditlogHousekeeping extends testAuditlogCommon {
 
@@ -58,7 +58,7 @@ class testAuditlogHousekeeping extends testAuditlogCommon {
 			'housekeeping.hk_events_autoreg' => ['update', '2d', '1d'],
 			'housekeeping.hk_services' => ['update', '300d', '365d'],
 			'housekeeping.hk_audit' => ['update', '200d', '31d'],
-			'housekeeping.hk_sessions' => ['update', '200d', '31d'],
+			'housekeeping.hk_sessions' => ['update', '200d', '365d'],
 			'housekeeping.hk_history_global' => ['update', '1', '0'],
 			'housekeeping.hk_history' => ['update', '69d', '31d'],
 			'housekeeping.hk_trends_global' => ['update', '1', '0'],
@@ -67,6 +67,6 @@ class testAuditlogHousekeeping extends testAuditlogCommon {
 			'housekeeping.compress_older' => ['update', '788400000', '7d']
 		]);
 
-		$this->getAuditDetails('details', self::ACTION_UPDATE, $updated, 0, self::RESOURCE_TYPE);
+		$this->getAuditDetails('details', self::ACTION_UPDATE, $updated, 1, self::RESOURCE_TYPE);
 	}
 }

@@ -30,26 +30,25 @@ FIELD		|hash		|t_varchar(64)	|''	|NOT NULL	|0
 INDEX		|1		|hash
 
 TABLE|users|userid|ZBX_DATA
-FIELD		|userid				|t_id		|	|NOT NULL	|0
-FIELD		|username			|t_varchar(100)	|''	|NOT NULL	|0
-FIELD		|name				|t_varchar(100)	|''	|NOT NULL	|0
-FIELD		|surname			|t_varchar(100)	|''	|NOT NULL	|0
-FIELD		|passwd				|t_varchar(60)	|''	|NOT NULL	|0
-FIELD		|url				|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|autologin			|t_integer	|'0'	|NOT NULL	|0
-FIELD		|autologout			|t_varchar(32)	|'15m'	|NOT NULL	|0
-FIELD		|lang				|t_varchar(7)	|'default'|NOT NULL	|ZBX_NODATA
-FIELD		|refresh			|t_varchar(32)	|'30s'	|NOT NULL	|0
-FIELD		|theme				|t_varchar(128)	|'default'|NOT NULL	|ZBX_NODATA
-FIELD		|attempt_failed			|t_integer	|0	|NOT NULL	|ZBX_NODATA
-FIELD		|attempt_ip			|t_varchar(39)	|''	|NOT NULL	|ZBX_NODATA
-FIELD		|attempt_clock			|t_integer	|0	|NOT NULL	|ZBX_NODATA
-FIELD		|rows_per_page			|t_integer	|50	|NOT NULL	|0
-FIELD		|timezone			|t_varchar(50)	|'default'|NOT NULL	|ZBX_NODATA
-FIELD		|roleid				|t_id		|NULL	|NULL		|0		|1|role
-FIELD		|userdirectoryid		|t_id		|NULL	|NULL		|ZBX_NODATA	|2|userdirectory	|userdirectoryid	|RESTRICT
-FIELD		|ts_provisioned			|t_time		|'0'	|NOT NULL	|ZBX_NODATA
-FIELD		|default_maintenance_period	|t_varchar(32)	|'1h'	|NOT NULL	|0
+FIELD		|userid		|t_id		|	|NOT NULL	|0
+FIELD		|username	|t_varchar(100)	|''	|NOT NULL	|0
+FIELD		|name		|t_varchar(100)	|''	|NOT NULL	|0
+FIELD		|surname	|t_varchar(100)	|''	|NOT NULL	|0
+FIELD		|passwd		|t_varchar(60)	|''	|NOT NULL	|0
+FIELD		|url		|t_varchar(2048)|''	|NOT NULL	|0
+FIELD		|autologin	|t_integer	|'0'	|NOT NULL	|0
+FIELD		|autologout	|t_varchar(32)	|'15m'	|NOT NULL	|0
+FIELD		|lang		|t_varchar(7)	|'default'|NOT NULL	|ZBX_NODATA
+FIELD		|refresh	|t_varchar(32)	|'30s'	|NOT NULL	|0
+FIELD		|theme		|t_varchar(128)	|'default'|NOT NULL	|ZBX_NODATA
+FIELD		|attempt_failed	|t_integer	|0	|NOT NULL	|ZBX_NODATA
+FIELD		|attempt_ip	|t_varchar(39)	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|attempt_clock	|t_integer	|0	|NOT NULL	|ZBX_NODATA
+FIELD		|rows_per_page	|t_integer	|50	|NOT NULL	|0
+FIELD		|timezone	|t_varchar(50)	|'default'|NOT NULL	|ZBX_NODATA
+FIELD		|roleid		|t_id			|NULL	|NULL	|0	|1|role
+FIELD		|userdirectoryid	|t_id	|NULL	|NULL	|ZBX_NODATA	|2|userdirectory	|userdirectoryid	|RESTRICT
+FIELD		|ts_provisioned		|t_time	|'0'	|NOT NULL	|ZBX_NODATA
 UNIQUE		|1		|username
 INDEX		|2		|userdirectoryid
 INDEX		|3		|roleid
@@ -58,7 +57,7 @@ TABLE|maintenances|maintenanceid|ZBX_DATA
 FIELD		|maintenanceid	|t_id		|	|NOT NULL	|0
 FIELD		|name		|t_varchar(128)	|''	|NOT NULL	|0
 FIELD		|maintenance_type|t_integer	|'0'	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|active_since	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|active_till	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|tags_evaltype	|t_integer	|'0'	|NOT NULL	|0
@@ -86,7 +85,7 @@ FIELD		|maintenance_from|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|name		|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|flags		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|templateid	|t_id		|	|NULL		|0			|3|hosts	|hostid		|RESTRICT
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|tls_connect	|t_integer	|'1'	|NOT NULL	|ZBX_PROXY
 FIELD		|tls_accept	|t_integer	|'1'	|NOT NULL	|ZBX_PROXY
 FIELD		|tls_issuer	|t_varchar(1024)|''	|NOT NULL	|ZBX_PROXY
@@ -100,9 +99,7 @@ FIELD		|name_upper	|t_varchar(128)	|''	|NOT NULL	|0
 FIELD		|vendor_name	|t_varchar(64)	|''	|NOT NULL	|0
 FIELD		|vendor_version	|t_varchar(32)	|''	|NOT NULL	|0
 FIELD		|proxy_groupid	|t_id		|	|NULL		|0			|4|proxy_group|	|RESTRICT
-FIELD		|monitored_by	|t_integer	|'0'|NOT NULL	|0
-FIELD		|wizard_ready	|t_integer	|'0'|NOT NULL	|0
-FIELD		|readme			|t_text		|''	|NOT NULL	|0
+FIELD		|monitored_by	|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|host
 INDEX		|2		|status
 INDEX		|3		|proxyid
@@ -221,7 +218,7 @@ FIELD		|name		|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|no		|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|url		|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY
 FIELD		|timeout	|t_varchar(255)	|'15s'	|NOT NULL	|ZBX_PROXY
-FIELD		|posts		|t_text		|''	|NOT NULL	|ZBX_PROXY
+FIELD		|posts		|t_shorttext	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|required	|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|status_codes	|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|follow_redirects|t_integer	|'1'	|NOT NULL	|ZBX_PROXY
@@ -311,11 +308,6 @@ FIELD		|uuid		|t_varchar(32)	|''	|NOT NULL	|0
 FIELD		|lifetime_type	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|enabled_lifetime_type|t_integer|'2'	|NOT NULL	|0
 FIELD		|enabled_lifetime|t_varchar(255)|'0'	|NOT NULL	|0
-FIELD		|query		|t_text		|'{}'	|NOT NULL	|ZBX_PROXY
-FIELD		|time_shift	|t_varchar(255)	|'15s'	|NOT NULL	|ZBX_PROXY
-FIELD		|lookback_limit	|t_varchar(255)	|'10m'	|NOT NULL	|ZBX_PROXY
-FIELD		|granularity	|t_varchar(255)	|'15s'	|NOT NULL	|ZBX_PROXY
-FIELD		|storage_mode	|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 INDEX		|1		|hostid,key_(764)
 INDEX		|3		|status
 INDEX		|4		|templateid
@@ -325,7 +317,6 @@ INDEX		|7		|master_itemid
 INDEX		|8		|key_(768)
 INDEX		|10		|uuid
 CHANGELOG	|3
-HOUSEKEEPER	|0
 
 TABLE|httpstepitem|httpstepitemid|ZBX_TEMPLATE
 FIELD		|httpstepitemid	|t_id		|	|NOT NULL	|0
@@ -372,22 +363,9 @@ FIELD		|process_tags	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|show_event_menu|t_integer	|'0'	|NOT NULL	|0
 FIELD		|event_menu_url	|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|event_menu_name|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|provider	|t_integer	|'0'	|NOT NULL	|0
 UNIQUE		|1		|name
-
-TABLE|media_type_oauth|mediatypeid|0
-FIELD		|mediatypeid			|t_id			|	|NOT NULL	|0		|1|media_type
-FIELD		|redirection_url		|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|client_id				|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|client_secret			|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|authorization_url		|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|tokens_status			|t_integer		|'0'|NOT NULL	|0
-FIELD		|access_token			|t_text			|''	|NOT NULL	|0
-FIELD		|access_token_updated	|t_time			|'0'|NOT NULL	|0
-FIELD		|access_expires_in		|t_integer		|'0'|NOT NULL	|0
-FIELD		|refresh_token			|t_text			|''	|NOT NULL	|0
-FIELD		|token_url				|t_varchar(2048)|''	|NOT NULL	|0
 
 TABLE|media_type_param|mediatype_paramid|ZBX_DATA
 FIELD		|mediatype_paramid|t_id		|	|NOT NULL	|0
@@ -414,9 +392,7 @@ FIELD		|users_status	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|debug_mode	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|userdirectoryid|t_id		|NULL	|NULL		|0			|2|userdirectory	|	|RESTRICT
 FIELD		|mfa_status	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|mfaid		|t_id		|	|NULL		|0			|3|mfa			|	|RESTRICT
-FIELD		|proxy_mode	|t_integer	|'1'	|NOT NULL	|0
-FIELD		|proxy_group_mode|t_integer	|'1'	|NOT NULL	|0
+FIELD		|mfaid		|t_id	|	|NULL	|0 |3|mfa	|	|RESTRICT
 UNIQUE		|1		|name
 INDEX		|2		|userdirectoryid
 INDEX		|3		|mfaid
@@ -445,7 +421,7 @@ FIELD		|command			|t_text		|''	|NOT NULL	|0
 FIELD		|host_access			|t_integer	|'2'	|NOT NULL	|0
 FIELD		|usrgrpid			|t_id		|	|NULL		|0			|1|usrgrp	|		|RESTRICT
 FIELD		|groupid			|t_id		|	|NULL		|0			|2|hstgrp	|		|RESTRICT
-FIELD		|description			|t_text		|''	|NOT NULL	|0
+FIELD		|description			|t_shorttext	|''	|NOT NULL	|0
 FIELD		|confirmation			|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|type				|t_integer	|'5'	|NOT NULL	|0
 FIELD		|execute_on			|t_integer	|'2'	|NOT NULL	|0
@@ -512,7 +488,7 @@ TABLE|opmessage|operationid|ZBX_DATA
 FIELD		|operationid	|t_id		|	|NOT NULL	|0			|1|operations
 FIELD		|default_msg	|t_integer	|'1'	|NOT NULL	|0
 FIELD		|subject	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|message	|t_text		|''	|NOT NULL	|0
+FIELD		|message	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|mediatypeid	|t_id		|	|NULL		|0			|2|media_type	|		|RESTRICT
 INDEX		|1		|mediatypeid
 
@@ -580,40 +556,168 @@ FIELD		|value		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|value2		|t_varchar(255)	|''	|NOT NULL	|0
 INDEX		|1		|actionid
 
+TABLE|config|configid|ZBX_DATA
+FIELD		|configid	|t_id		|	|NOT NULL	|0
+FIELD		|work_period	|t_varchar(255)	|'1-5,09:00-18:00'|NOT NULL|0
+FIELD		|alert_usrgrpid	|t_id		|	|NULL		|0			|1|usrgrp	|usrgrpid	|RESTRICT
+FIELD		|default_theme	|t_varchar(128)	|'blue-theme'|NOT NULL	|ZBX_NODATA
+FIELD		|authentication_type|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|discovery_groupid|t_id		|	|NULL		|0			|2|hstgrp	|groupid	|RESTRICT
+FIELD		|max_in_table	|t_integer	|'50'	|NOT NULL	|ZBX_NODATA
+FIELD		|search_limit	|t_integer	|'1000'	|NOT NULL	|ZBX_NODATA
+FIELD		|severity_color_0|t_varchar(6)	|'97AAB3'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_color_1|t_varchar(6)	|'7499FF'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_color_2|t_varchar(6)	|'FFC859'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_color_3|t_varchar(6)	|'FFA059'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_color_4|t_varchar(6)	|'E97659'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_color_5|t_varchar(6)	|'E45959'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_name_0|t_varchar(32)	|'Not classified'|NOT NULL|ZBX_NODATA
+FIELD		|severity_name_1|t_varchar(32)	|'Information'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_name_2|t_varchar(32)	|'Warning'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_name_3|t_varchar(32)	|'Average'|NOT NULL	|ZBX_NODATA
+FIELD		|severity_name_4|t_varchar(32)	|'High'	|NOT NULL	|ZBX_NODATA
+FIELD		|severity_name_5|t_varchar(32)	|'Disaster'|NOT NULL	|ZBX_NODATA
+FIELD		|ok_period	|t_varchar(32)	|'5m'	|NOT NULL	|ZBX_NODATA
+FIELD		|blink_period	|t_varchar(32)	|'2m'	|NOT NULL	|ZBX_NODATA
+FIELD		|problem_unack_color|t_varchar(6)|'CC0000'|NOT NULL	|ZBX_NODATA
+FIELD		|problem_ack_color|t_varchar(6)	|'CC0000'|NOT NULL	|ZBX_NODATA
+FIELD		|ok_unack_color	|t_varchar(6)	|'009900'|NOT NULL	|ZBX_NODATA
+FIELD		|ok_ack_color	|t_varchar(6)	|'009900'|NOT NULL	|ZBX_NODATA
+FIELD		|problem_unack_style|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|problem_ack_style|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|ok_unack_style	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|ok_ack_style	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|snmptrap_logging|t_integer	|'1'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|server_check_interval|t_integer|'10'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_events_mode	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_events_trigger|t_varchar(32)|'365d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_events_internal|t_varchar(32)|'1d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_events_discovery|t_varchar(32)|'1d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_events_autoreg|t_varchar(32)|'1d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_services_mode|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_services	|t_varchar(32)	|'365d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_audit_mode	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_audit	|t_varchar(32)	|'31d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_sessions_mode|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_sessions	|t_varchar(32)	|'365d'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_history_mode|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_history_global|t_integer	|'0'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|hk_history	|t_varchar(32)	|'31d'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|hk_trends_mode	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_trends_global|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_trends	|t_varchar(32)	|'365d'	|NOT NULL	|ZBX_NODATA
+FIELD		|default_inventory_mode|t_integer|'-1'	|NOT NULL	|ZBX_NODATA
+FIELD		|custom_color	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|http_auth_enabled	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|http_login_form	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|http_strip_domains	|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
+FIELD		|http_case_sensitive	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|ldap_auth_enabled		|t_integer		|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|ldap_case_sensitive	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|db_extension	|t_varchar(32)	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|autoreg_tls_accept	|t_integer	|'1'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|compression_status	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|compress_older	|t_varchar(32)	|'7d'	|NOT NULL	|ZBX_NODATA
+FIELD		|instanceid	|t_varchar(32)	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|saml_auth_enabled	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|saml_case_sensitive	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|default_lang		|t_varchar(5)	|'en_US'|NOT NULL	|ZBX_NODATA
+FIELD		|default_timezone	|t_varchar(50)	|'system'|NOT NULL	|ZBX_NODATA
+FIELD		|login_attempts	|t_integer	|'5'	|NOT NULL	|ZBX_NODATA
+FIELD		|login_block	|t_varchar(32)	|'30s'	|NOT NULL	|ZBX_NODATA
+FIELD		|show_technical_errors	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|validate_uri_schemes	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|uri_valid_schemes	|t_varchar(255)	|'http,https,ftp,file,mailto,tel,ssh'	|NOT NULL	|ZBX_NODATA
+FIELD		|x_frame_options	|t_varchar(255)	|'SAMEORIGIN'	|NOT NULL	|ZBX_NODATA
+FIELD		|iframe_sandboxing_enabled	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|iframe_sandboxing_exceptions	|t_varchar(255)	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|max_overview_table_size	|t_integer	|'50'	|NOT NULL	|ZBX_NODATA
+FIELD		|history_period	|t_varchar(32)|	'24h'	|NOT NULL	|ZBX_NODATA
+FIELD		|period_default	|t_varchar(32)	|'1h'	|NOT NULL	|ZBX_NODATA
+FIELD		|max_period	|t_varchar(32)	|'2y'	|NOT NULL	|ZBX_NODATA
+FIELD		|socket_timeout	|t_varchar(32)	|'3s'	|NOT NULL	|ZBX_NODATA
+FIELD		|connect_timeout	|t_varchar(32)	|'3s'	|NOT NULL	|ZBX_NODATA
+FIELD		|media_type_test_timeout	|t_varchar(32)	|'65s'	|NOT NULL	|ZBX_NODATA
+FIELD		|script_timeout	|t_varchar(32)	|'60s'	|NOT NULL	|ZBX_NODATA
+FIELD		|item_test_timeout	|t_varchar(32)	|'60s'	|NOT NULL	|ZBX_NODATA
+FIELD		|session_key	|t_varchar(32)|''	|NOT NULL	|ZBX_NODATA
+FIELD		|url			|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
+FIELD		|report_test_timeout|t_varchar(32)|'60s'|NOT NULL	|ZBX_NODATA
+FIELD		|dbversion_status	|t_shorttext|''	|NOT NULL	|ZBX_NODATA
+FIELD		|hk_events_service|t_varchar(32)|'1d'	|NOT NULL	|ZBX_NODATA
+FIELD		|passwd_min_length	|t_integer	|'8'	|NOT NULL	|ZBX_NODATA
+FIELD		|passwd_check_rules	|t_integer	|'8'	|NOT NULL	|ZBX_NODATA
+FIELD		|auditlog_enabled	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|ha_failover_delay	|t_varchar(32)	|'1m'	|NOT NULL	|ZBX_NODATA
+FIELD		|geomaps_tile_provider|t_varchar(255)	|''	|NOT NULL	|0
+FIELD		|geomaps_tile_url	|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
+FIELD		|geomaps_max_zoom	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|geomaps_attribution|t_varchar(1024)|''	|NOT NULL	|ZBX_NODATA
+FIELD		|vault_provider	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|ldap_userdirectoryid	|t_id	|NULL |NULL	|0		|3|userdirectory	|userdirectoryid|RESTRICT
+FIELD		|server_status		|t_shorttext	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|jit_provision_interval		|t_varchar(32)	|'1h'	|NOT NULL	|ZBX_NODATA
+FIELD		|saml_jit_status			|t_integer		|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|ldap_jit_status			|t_integer		|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|disabled_usrgrpid			|t_id			|NULL	|NULL		|ZBX_NODATA	|4|usrgrp	|usrgrpid|RESTRICT
+FIELD		|timeout_zabbix_agent	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_simple_check	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_snmp_agent	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_external_check	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_db_monitor	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_http_agent	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_ssh_agent	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_telnet_agent	|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|timeout_script		|t_varchar(255)	|'3s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|auditlog_mode	|t_integer	|'1'	|NOT NULL	|ZBX_NODATA
+FIELD		|mfa_status		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|mfaid			|t_id		|	|NULL		|0		|5|mfa	|	|RESTRICT
+FIELD		|software_update_checkid|t_varchar(32)	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|software_update_check_data	|t_shorttext	|''	|NOT NULL	|ZBX_NODATA
+FIELD		|timeout_browser	|t_varchar(255)	|'60s'	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+INDEX		|1		|alert_usrgrpid
+INDEX		|2		|discovery_groupid
+INDEX		|3		|ldap_userdirectoryid
+INDEX		|4		|disabled_usrgrpid
+INDEX		|5		|mfaid
+
 TABLE|triggers|triggerid|ZBX_TEMPLATE
 FIELD		|triggerid	|t_id		|	|NOT NULL	|0
 FIELD		|expression	|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|description	|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|url		|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
+FIELD		|value		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|priority	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|comments	|t_text		|''	|NOT NULL	|0
+FIELD		|lastchange	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
+FIELD		|comments	|t_shorttext	|''	|NOT NULL	|0
+FIELD		|error		|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
 FIELD		|templateid	|t_id		|	|NULL		|0			|1|triggers	|triggerid		|RESTRICT
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|0
+FIELD		|state		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|flags		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|recovery_mode	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|recovery_expression|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|correlation_mode|t_integer	|'0'	|NOT NULL	|0
 FIELD		|correlation_tag|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|manual_close	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|opdata		|t_varchar(2048)|''	|NOT NULL	|0
+FIELD		|opdata		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|discover	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|event_name	|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|uuid		|t_varchar(32)	|''	|NOT NULL	|0
 FIELD		|url_name	|t_varchar(64)	|''	|NOT NULL	|0
 INDEX		|1		|status
+INDEX		|2		|value,lastchange
 INDEX		|3		|templateid
 INDEX		|4		|uuid
 CHANGELOG	|5
-HOUSEKEEPER	|1
 
 TABLE|trigger_depends|triggerdepid|ZBX_TEMPLATE
 FIELD		|triggerdepid	|t_id		|	|NOT NULL	|0
-FIELD		|triggerid_down	|t_id		|	|NOT NULL	|0			|1|triggers	|triggerid	|RESTRICT
-FIELD		|triggerid_up	|t_id		|	|NOT NULL	|0			|2|triggers	|triggerid	|RESTRICT
+FIELD		|triggerid_down	|t_id		|	|NOT NULL	|0			|1|triggers	|triggerid
+FIELD		|triggerid_up	|t_id		|	|NOT NULL	|0			|2|triggers	|triggerid
 UNIQUE		|1		|triggerid_down,triggerid_up
 INDEX		|2		|triggerid_up
-CHANGELOG	|22
 
 TABLE|functions|functionid|ZBX_TEMPLATE
 FIELD		|functionid	|t_id		|	|NOT NULL	|0
@@ -686,7 +790,7 @@ TABLE|globalmacro|globalmacroid|ZBX_DATA
 FIELD		|globalmacroid	|t_id		|	|NOT NULL	|0
 FIELD		|macro		|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|value		|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 UNIQUE		|1		|macro
 
@@ -695,21 +799,10 @@ FIELD		|hostmacroid	|t_id		|	|NOT NULL	|0
 FIELD		|hostid		|t_id		|	|NOT NULL	|ZBX_PROXY		|1|hosts
 FIELD		|macro		|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|value		|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|automatic	|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 UNIQUE		|1		|hostid,macro
-
-TABLE|hostmacro_config|hostmacroid|ZBX_TEMPLATE
-FIELD		|hostmacroid|t_id			|	|NOT NULL	|0	|1|hostmacro
-FIELD		|type		|t_integer		|'0'|NOT NULL	|0
-FIELD		|priority	|t_integer		|'0'|NOT NULL	|0
-FIELD		|section_name|t_varchar(255)|''	|NOT NULL	|0
-FIELD		|label		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|description|t_text			|''	|NOT NULL	|0
-FIELD		|required	|t_integer		|'0'|NOT NULL	|0
-FIELD		|regex		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|options	|t_text			|''	|NOT NULL	|0
 
 TABLE|hosts_groups|hostgroupid|ZBX_TEMPLATE
 FIELD		|hostgroupid	|t_id		|	|NOT NULL	|0
@@ -771,11 +864,10 @@ FIELD		|sortorder	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|weight		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|propagation_rule|t_integer	|'0'	|NOT NULL	|0
 FIELD		|propagation_value|t_integer	|'0'	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|uuid		|t_varchar(32)	|''	|NOT NULL	|0
 FIELD		|created_at	|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|uuid
-HOUSEKEEPER	|2
 
 TABLE|services_links|linkid|ZBX_DATA
 FIELD		|linkid		|t_id		|	|NOT NULL	|0
@@ -833,9 +925,6 @@ FIELD		|severity_min	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|userid		|t_id		|	|NOT NULL	|0			|3|users	|		|RESTRICT
 FIELD		|private	|t_integer	|'1'	|NOT NULL	|0
 FIELD		|show_suppressed|t_integer	|'0'	|NOT NULL	|0
-FIELD		|background_scale	|t_integer	|'1'	|NOT NULL	|0
-FIELD		|show_element_label	|t_integer	|'1'	|NOT NULL	|0
-FIELD		|show_link_label	|t_integer	|'1'	|NOT NULL	|0
 UNIQUE		|1		|name
 INDEX		|2		|backgroundid
 INDEX		|3		|iconmapid
@@ -861,8 +950,6 @@ FIELD		|height		|t_integer	|'200'	|NOT NULL	|0
 FIELD		|viewtype	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|use_iconmap	|t_integer	|'1'	|NOT NULL	|0
 FIELD		|evaltype	|t_integer		|'0'|NOT NULL	|0
-FIELD		|show_label	|t_integer	|'-1'	|NOT NULL	|0
-FIELD		|zindex		|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|sysmapid
 INDEX		|2		|iconid_off
 INDEX		|3		|iconid_on
@@ -877,13 +964,9 @@ FIELD		|selementid2	|t_id		|	|NOT NULL	|0			|3|sysmaps_elements|selementid
 FIELD		|drawtype	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|color		|t_varchar(6)	|'000000'|NOT NULL	|0
 FIELD		|label		|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|show_label	|t_integer	|'-1'	|NOT NULL	|0
-FIELD		|indicator_type	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|itemid		|t_id		|	|NULL		|0			|4|items|itemid|RESTRICT
 INDEX		|1		|sysmapid
 INDEX		|2		|selementid1
 INDEX		|3		|selementid2
-INDEX		|4		|itemid
 
 TABLE|sysmaps_link_triggers|linktriggerid|ZBX_TEMPLATE
 FIELD		|linktriggerid	|t_id		|	|NOT NULL	|0
@@ -893,17 +976,6 @@ FIELD		|drawtype	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|color		|t_varchar(6)	|'000000'|NOT NULL	|0
 UNIQUE		|1		|linkid,triggerid
 INDEX		|2		|triggerid
-
-TABLE|sysmap_link_threshold|linkthresholdid|ZBX_TEMPLATE
-FIELD		|linkthresholdid	|t_id		|	|NOT NULL	|0
-FIELD		|linkid		|t_id		|	|NOT NULL	|0			|1|sysmaps_links
-FIELD		|drawtype	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|color		|t_varchar(6)	|'000000'|NOT NULL	|0
-FIELD		|type		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|threshold	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|pattern	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|sortorder	|t_integer	|'0'	|NOT NULL	|0
-INDEX		|1		|linkid
 
 TABLE|sysmap_element_url|sysmapelementurlid|ZBX_TEMPLATE
 FIELD		|sysmapelementurlid|t_id	|	|NOT NULL	|0
@@ -950,13 +1022,6 @@ FIELD		|groupid	|t_id		|	|NOT NULL	|0			|2|hstgrp
 UNIQUE		|1		|maintenanceid,groupid
 INDEX		|2		|groupid
 
-TABLE|maintenance_trigger|maintenance_triggerid|ZBX_DATA
-FIELD		|maintenance_triggerid	|t_id	|	|NOT NULL	|0
-FIELD		|maintenanceid		|t_id	|	|NOT NULL	|0			|1|maintenances
-FIELD		|triggerid		|t_id	|	|NOT NULL	|0			|2|triggers
-UNIQUE		|1		|maintenanceid,triggerid
-INDEX		|2		|triggerid
-
 TABLE|timeperiods|timeperiodid|ZBX_DATA
 FIELD		|timeperiodid	|t_id		|	|NOT NULL	|0
 FIELD		|timeperiod_type|t_integer	|'0'	|NOT NULL	|0
@@ -978,14 +1043,13 @@ INDEX		|2		|timeperiodid
 TABLE|regexps|regexpid|ZBX_DATA
 FIELD		|regexpid	|t_id		|	|NOT NULL	|0
 FIELD		|name		|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY
-FIELD		|test_string	|t_text		|''	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|test_string	|t_shorttext	|''	|NOT NULL	|0
 UNIQUE		|1		|name
 
 TABLE|expressions|expressionid|ZBX_DATA
 FIELD		|expressionid	|t_id		|	|NOT NULL	|0
 FIELD		|regexpid	|t_id		|	|NOT NULL	|ZBX_PROXY		|1|regexps
-FIELD		|expression	|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY
+FIELD		|expression	|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|expression_type|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|exp_delimiter	|t_varchar(1)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|case_sensitive	|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
@@ -1065,12 +1129,6 @@ FIELD		|clock		|t_time		|'0'	|NOT NULL	|0
 FIELD		|ns		|t_nanosec	|'0'	|NOT NULL	|0
 FIELD		|value		|t_bin		|''	|NOT NULL	|0
 
-TABLE|history_json|itemid,clock,ns|0
-FIELD		|itemid		|t_id		|	|NOT NULL	|0			|-|items
-FIELD		|clock		|t_time		|'0'	|NOT NULL	|0
-FIELD		|ns		|t_nanosec	|'0'	|NOT NULL	|0
-FIELD		|value		|t_json		|	|NOT NULL	|0
-
 TABLE|proxy_history|id|0
 FIELD		|id		|t_id		|	|NOT NULL	|0
 FIELD		|itemid		|t_id		|	|NOT NULL	|0			|-|items
@@ -1086,6 +1144,7 @@ FIELD		|lastlogsize	|t_bigint	|'0'	|NOT NULL	|0
 FIELD		|mtime		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|flags		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|write_clock	|t_time		|'0'	|NOT NULL	|0
+INDEX		|1		|clock
 INDEX		|2		|write_clock
 
 TABLE|proxy_dhistory|id|0
@@ -1113,7 +1172,6 @@ FIELD		|acknowledged	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|ns		|t_nanosec	|'0'	|NOT NULL	|0
 FIELD		|name		|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|severity	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|flags		|t_integer|'0'|NOT NULL|0
 INDEX		|1		|source,object,objectid,clock
 INDEX		|2		|source,object,clock
 
@@ -1140,7 +1198,7 @@ FIELD		|value_max	|t_bigint	|'0'	|NOT NULL	|0
 
 TABLE|acknowledges|acknowledgeid|0
 FIELD		|acknowledgeid	|t_id		|	|NOT NULL	|0
-FIELD		|userid		|t_id		|	|NULL		|0			|-|users
+FIELD		|userid		|t_id		|	|NOT NULL	|0			|1|users
 FIELD		|eventid	|t_id		|	|NOT NULL	|0			|2|events
 FIELD		|clock		|t_time		|'0'	|NOT NULL	|0
 FIELD		|message	|t_varchar(2048)|''	|NOT NULL	|0
@@ -1149,9 +1207,6 @@ FIELD		|old_severity	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|new_severity	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|suppress_until	|t_time		|'0'	|NOT NULL	|0
 FIELD		|taskid		|t_id		|	|NULL		|0			|-|task
-FIELD		|maintenanceid	|t_id		|	|NULL		|0			|-|maintenances
-FIELD		|details	|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|cep_ruleid	|t_id		|	|NULL		|0			|-|cep_rule
 INDEX		|1		|userid
 INDEX		|2		|eventid
 INDEX		|3		|clock
@@ -1210,27 +1265,25 @@ INDEX		|1		|clock
 
 TABLE|dhosts|dhostid|0
 FIELD		|dhostid	|t_id		|	|NOT NULL	|0
-FIELD		|druleid	|t_id		|	|NOT NULL	|0			|1|drules	|	|RESTRICT
+FIELD		|druleid	|t_id		|	|NOT NULL	|0			|1|drules
 FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|lastup		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|lastdown	|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|druleid
-HOUSEKEEPER	|3
 
 TABLE|dservices|dserviceid|0
 FIELD		|dserviceid	|t_id		|	|NOT NULL	|0
-FIELD		|dhostid	|t_id		|	|NOT NULL	|0			|1|dhosts	|	|RESTRICT
+FIELD		|dhostid	|t_id		|	|NOT NULL	|0			|1|dhosts
 FIELD		|value		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|port		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|lastup		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|lastdown	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|dcheckid	|t_id		|	|NOT NULL	|0			|2|dchecks	|	|RESTRICT
+FIELD		|dcheckid	|t_id		|	|NOT NULL	|0			|2|dchecks
 FIELD		|ip		|t_varchar(39)	|''	|NOT NULL	|0
 FIELD		|dns		|t_varchar(255)	|''	|NOT NULL	|0
 UNIQUE		|1		|dcheckid,ip,port
 INDEX		|2		|dhostid
-HOUSEKEEPER	|4
 
 -- Other tables
 
@@ -1280,19 +1333,19 @@ FIELD		|asset_tag	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|macaddress_a	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|macaddress_b	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|hardware	|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|hardware_full	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|hardware_full	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|software	|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|software_full	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|software_full	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|software_app_a	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|software_app_b	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|software_app_c	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|software_app_d	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|software_app_e	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|contact	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|location	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|contact	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|location	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|location_lat	|t_varchar(16)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|location_lon	|t_varchar(16)	|''	|NOT NULL	|ZBX_PROXY
-FIELD		|notes		|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|notes		|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|chassis	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|model		|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|hw_arch	|t_varchar(32)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
@@ -1303,7 +1356,7 @@ FIELD		|deployment_status|t_varchar(64)|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|url_a		|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|url_b		|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|url_c		|t_varchar(2048)|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|host_networks	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|host_networks	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|host_netmask	|t_varchar(39)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|host_router	|t_varchar(39)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|oob_ip		|t_varchar(39)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
@@ -1321,26 +1374,27 @@ FIELD		|site_state	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|site_country	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|site_zip	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|site_rack	|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|site_notes	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|site_notes	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_1_name	|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_1_email	|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_1_phone_a	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_1_phone_b	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_1_cell	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_1_screen	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|poc_1_notes	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|poc_1_notes	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_2_name	|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_2_email	|t_varchar(128)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_2_phone_a	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_2_phone_b	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_2_cell	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 FIELD		|poc_2_screen	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
-FIELD		|poc_2_notes	|t_text		|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
+FIELD		|poc_2_notes	|t_shorttext	|''	|NOT NULL	|ZBX_PROXY,ZBX_NODATA
 
 TABLE|housekeeper|housekeeperid|0
-FIELD		|housekeeperid	|t_serial	|	|NOT NULL	|0
-FIELD		|object		|t_integer	|	|NOT NULL	|0
-FIELD		|objectid	|t_id		|	|NOT NULL	|0
+FIELD		|housekeeperid	|t_id		|	|NOT NULL	|0
+FIELD		|tablename	|t_varchar(64)	|''	|NOT NULL	|0
+FIELD		|field		|t_varchar(64)	|''	|NOT NULL	|0
+FIELD		|value		|t_id		|	|NOT NULL	|0			|-|items
 
 TABLE|images|imageid|0
 FIELD		|imageid	|t_id		|	|NOT NULL	|0
@@ -1352,22 +1406,20 @@ UNIQUE		|1		|name
 TABLE|item_discovery|itemdiscoveryid|ZBX_TEMPLATE
 FIELD		|itemdiscoveryid|t_id		|	|NOT NULL	|0
 FIELD		|itemid		|t_id		|	|NOT NULL	|0			|1|items
-FIELD		|parent_itemid	|t_id		|	|NULL		|0			|2|items	|itemid
+FIELD		|parent_itemid	|t_id		|	|NOT NULL	|0			|2|items	|itemid
 FIELD		|key_		|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
 FIELD		|lastcheck	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|ts_delete	|t_time		|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|status		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|disable_source	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|ts_disable	|t_time		|'0'	|NOT NULL	|ZBX_NODATA
-FIELD		|lldruleid	|t_id		|	|NULL		|0 			|3|items	|itemid		|RESTRICT
 UNIQUE		|1		|itemid,parent_itemid
 INDEX		|2		|parent_itemid
-INDEX		|3		|lldruleid
 
 TABLE|host_discovery|hostid|ZBX_TEMPLATE
 FIELD		|hostid		|t_id		|	|NOT NULL	|0			|1|hosts
 FIELD		|parent_hostid	|t_id		|	|NULL		|0			|2|hosts	|hostid		|RESTRICT
-FIELD		|lldruleid	|t_id		|	|NULL		|0			|3|items	|itemid		|RESTRICT
+FIELD		|parent_itemid	|t_id		|	|NULL		|0			|3|items	|itemid		|RESTRICT
 FIELD		|host		|t_varchar(128)	|''	|NOT NULL	|ZBX_NODATA
 FIELD		|lastcheck	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|ts_delete	|t_time		|'0'	|NOT NULL	|ZBX_NODATA
@@ -1375,7 +1427,7 @@ FIELD		|status		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|disable_source	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 FIELD		|ts_disable	|t_time		|'0'	|NOT NULL	|ZBX_NODATA
 INDEX		|1		|parent_hostid
-INDEX		|2		|lldruleid
+INDEX		|2		|parent_itemid
 
 TABLE|interface_discovery|interfaceid|0
 FIELD		|interfaceid	|t_id		|	|NOT NULL	|0			|1|interface
@@ -1442,7 +1494,6 @@ FIELD		|triggertagid	|t_id		|	|NOT NULL	|0
 FIELD		|triggerid	|t_id		|	|NOT NULL	|0			|1|triggers	|		|RESTRICT
 FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|value		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|automatic	|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|triggerid
 CHANGELOG	|6
 
@@ -1460,7 +1511,7 @@ FIELD		|object		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|objectid	|t_id		|'0'	|NOT NULL	|0
 FIELD		|clock		|t_time		|'0'	|NOT NULL	|0
 FIELD		|ns		|t_nanosec	|'0'	|NOT NULL	|0
-FIELD		|r_eventid	|t_id		|	|NULL		|0			|2|events	|eventid	|RESTRICT
+FIELD		|r_eventid	|t_id		|	|NULL		|0			|2|events	|eventid
 FIELD		|r_clock	|t_time		|'0'	|NOT NULL	|0
 FIELD		|r_ns		|t_nanosec	|'0'	|NOT NULL	|0
 FIELD		|correlationid	|t_id		|	|NULL		|0			|-|correlation
@@ -1469,8 +1520,6 @@ FIELD		|name		|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|acknowledged	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|severity	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|cause_eventid	|t_id		|	|NULL		|0			|3|events	|eventid	|RESTRICT
-FIELD		|cep_ruleid	|t_id		|	|NULL		|0			|-|cep_rule
-FIELD		|flags		|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|source,object,objectid
 INDEX		|2		|r_clock
 INDEX		|3		|r_eventid
@@ -1494,18 +1543,17 @@ INDEX		|2		|groupid
 
 TABLE|event_recovery|eventid|0
 FIELD		|eventid	|t_id		|	|NOT NULL	|0			|1|events
-FIELD		|r_eventid	|t_id		|	|NOT NULL	|0			|2|events	|eventid	|RESTRICT
+FIELD		|r_eventid	|t_id		|	|NOT NULL	|0			|2|events	|eventid
 FIELD		|c_eventid	|t_id		|	|NULL		|0			|3|events	|eventid
 FIELD		|correlationid	|t_id		|	|NULL		|0			|-|correlation
 FIELD		|userid		|t_id		|	|NULL		|0			|-|users
-FIELD		|cep_ruleid	|t_id		|	|NULL		|0			|-|cep_rule
 INDEX		|1		|r_eventid
 INDEX		|2		|c_eventid
 
 TABLE|correlation|correlationid|ZBX_DATA
 FIELD		|correlationid	|t_id		|	|NOT NULL	|0
 FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|evaltype	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|formula	|t_varchar(255)	|''	|NOT NULL	|0
@@ -1561,7 +1609,7 @@ FIELD		|acknowledgeid	|t_id		|	|NOT NULL	|0			|-|acknowledges
 
 TABLE|item_preproc|item_preprocid|ZBX_TEMPLATE
 FIELD		|item_preprocid	|t_id		|	|NOT NULL	|0
-FIELD		|itemid		|t_id		|	|NOT NULL	|ZBX_PROXY		|1|items	|		|RESTRICT
+FIELD		|itemid		|t_id		|	|NOT NULL	|ZBX_PROXY			|1|items	|		|RESTRICT
 FIELD		|step		|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|params		|t_text		|''	|NOT NULL	|ZBX_PROXY
@@ -1616,7 +1664,7 @@ FIELD		|x		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|y		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|width		|t_integer	|'200'	|NOT NULL	|0
 FIELD		|height		|t_integer	|'200'	|NOT NULL	|0
-FIELD		|text		|t_text		|''	|NOT NULL	|0
+FIELD		|text		|t_shorttext	|''	|NOT NULL	|0
 FIELD		|font		|t_integer	|'9'	|NOT NULL	|0
 FIELD		|font_size	|t_integer	|'11'	|NOT NULL	|0
 FIELD		|font_color	|t_varchar(6)	|'000000'|NOT NULL	|0
@@ -1641,7 +1689,7 @@ FIELD		|httptest_fieldid	|t_id		|	|NOT NULL	|0
 FIELD		|httptestid		|t_id		|	|NOT NULL	|ZBX_PROXY	|1|httptest	|		|RESTRICT
 FIELD		|type			|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|name			|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
-FIELD		|value			|t_text		|''	|NOT NULL	|ZBX_PROXY
+FIELD		|value			|t_shorttext	|''	|NOT NULL	|ZBX_PROXY
 INDEX		|1			|httptestid
 CHANGELOG	|12
 
@@ -1650,7 +1698,7 @@ FIELD		|httpstep_fieldid	|t_id		|	|NOT NULL	|0
 FIELD		|httpstepid		|t_id		|	|NOT NULL	|ZBX_PROXY	|1|httpstep	|		|RESTRICT
 FIELD		|type			|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|name			|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
-FIELD		|value			|t_text		|''	|NOT NULL	|ZBX_PROXY
+FIELD		|value			|t_shorttext	|''	|NOT NULL	|ZBX_PROXY
 INDEX		|1			|httpstepid
 CHANGELOG	|15
 
@@ -1661,7 +1709,7 @@ FIELD		|userid		|t_id		|	|NULL		|0			|1|users	|	|RESTRICT
 FIELD		|private	|t_integer	|'1'	|NOT NULL	|0
 FIELD		|templateid	|t_id		|	|NULL		|0			|2|hosts	|hostid
 FIELD		|display_period	|t_integer	|'30'	|NOT NULL	|0
-FIELD		|auto_start	|t_integer	|'0'	|NOT NULL	|0
+FIELD		|auto_start	|t_integer	|'1'	|NOT NULL	|0
 FIELD		|uuid		|t_varchar(32)	|''	|NOT NULL	|0
 INDEX		|1		|userid
 INDEX		|2		|templateid
@@ -1709,7 +1757,7 @@ FIELD		|widgetid	|t_id		|	|NOT NULL	|0			|1|widget
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|value_int	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|value_str	|t_text		|''	|NOT NULL	|0
+FIELD		|value_str	|t_varchar(2048)|''	|NOT NULL	|0
 FIELD		|value_groupid	|t_id		|	|NULL		|0			|2|hstgrp	|groupid
 FIELD		|value_hostid	|t_id		|	|NULL		|0			|3|hosts	|hostid
 FIELD		|value_itemid	|t_id		|	|NULL		|0			|4|items	|itemid
@@ -1739,15 +1787,13 @@ FIELD		|itemid		|t_id		|	|NOT NULL	|0			|-|items
 TABLE|event_suppress|event_suppressid|0
 FIELD		|event_suppressid|t_id		|	|NOT NULL	|0
 FIELD		|eventid	|t_id		|	|NOT NULL	|0			|1|events
-FIELD		|maintenanceid	|t_id		|	|NULL		|0			|-|maintenances
+FIELD		|maintenanceid	|t_id		|	|NULL		|0			|2|maintenances
 FIELD		|suppress_until	|t_time		|'0'	|NOT NULL	|0
 FIELD		|userid		|t_id		|	|NULL		|0			|3|users
-FIELD		|cep_ruleid	|t_id		|	|NULL		|0			|-|cep_rule
 UNIQUE		|1		|eventid,maintenanceid
 INDEX		|2		|suppress_until
 INDEX		|3		|maintenanceid
 INDEX		|4		|userid
-INDEX		|5		|cep_ruleid
 
 TABLE|maintenance_tag|maintenancetagid|ZBX_DATA
 FIELD		|maintenancetagid|t_id		|	|NOT NULL	|0
@@ -1755,13 +1801,6 @@ FIELD		|maintenanceid	|t_id		|	|NOT NULL	|0			|1|maintenances
 FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|operator	|t_integer	|'2'	|NOT NULL	|0
 FIELD		|value		|t_varchar(255)	|''	|NOT NULL	|0
-INDEX		|1		|maintenanceid
-
-TABLE|maintenance_eventname|maintenance_eventnameid|ZBX_DATA
-FIELD		|maintenance_eventnameid|t_id		|	|NOT NULL	|0
-FIELD		|maintenanceid		|t_id		|	|NOT NULL	|0		|1|maintenances
-FIELD		|operator		|t_integer	|'2'	|NOT NULL	|0
-FIELD		|value			|t_varchar(2048)|''	|NOT NULL	|0
 INDEX		|1		|maintenanceid
 
 TABLE|lld_macro_path|lld_macro_pathid|ZBX_TEMPLATE
@@ -1780,11 +1819,6 @@ FIELD		|automatic	|t_integer	|'0'	|NOT NULL	|0
 INDEX		|1		|hostid
 CHANGELOG	|2
 
-TABLE|host_template_cache|hostid,link_hostid|ZBX_TEMPLATE
-FIELD		|hostid		|t_id		|	|NOT NULL	|0			|1|hosts
-FIELD		|link_hostid	|t_id		|	|NOT NULL	|0			|2|hosts	|hostid
-INDEX		|1		|link_hostid
-
 TABLE|config_autoreg_tls|autoreg_tlsid|ZBX_DATA
 FIELD		|autoreg_tlsid	|t_id		|	|NOT NULL	|0
 FIELD		|tls_psk_identity|t_varchar(128)|''	|NOT NULL	|ZBX_PROXY
@@ -1796,7 +1830,7 @@ FIELD		|moduleid	|t_id		|	|NOT NULL	|0
 FIELD		|id		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|relative_path	|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|config		|t_text		|''	|NOT NULL	|0
+FIELD		|config		|t_shorttext	|''	|NOT NULL	|0
 
 TABLE|interface_snmp|interfaceid|ZBX_TEMPLATE
 FIELD		|interfaceid	|t_id		|	|NOT NULL	|0			|1|interface
@@ -1810,8 +1844,7 @@ FIELD		|privpassphrase	|t_varchar(64)	|''	|NOT NULL	|ZBX_PROXY
 FIELD		|authprotocol	|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|privprotocol	|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
 FIELD		|contextname	|t_varchar(255)	|''	|NOT NULL	|ZBX_PROXY
-FIELD		|max_repetitions|t_varchar(255)	|'10'	|NOT NULL	|ZBX_PROXY
-FIELD		|retries	|t_varchar(255)	|'5'	|NOT NULL	|ZBX_PROXY
+FIELD		|max_repetitions|t_integer	|'10'	|NOT NULL	|ZBX_PROXY
 
 TABLE|lld_override|lld_overrideid|ZBX_TEMPLATE
 FIELD		|lld_overrideid	|t_id		|	|NOT NULL	|0
@@ -1901,9 +1934,9 @@ FIELD		|roleid		|t_id		|	|NOT NULL	|0			|1|role
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|value_int	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|value_str	|t_varchar(2048)|''	|NOT NULL	|0
+FIELD		|value_str	|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|value_moduleid	|t_id		|	|NULL		|0			|2|module	|moduleid
-FIELD		|value_serviceid|t_id		|	|NULL		|0			|3|services	|serviceid
+FIELD		|value_serviceid|t_id		|	|NULL	|0			|3|services	|serviceid
 INDEX		|1		|roleid
 INDEX		|2		|value_moduleid
 INDEX		|3		|value_serviceid
@@ -1911,7 +1944,7 @@ INDEX		|3		|value_serviceid
 TABLE|token|tokenid|ZBX_DATA
 FIELD	|tokenid	|t_id		|	|NOT NULL	|0
 FIELD	|name		|t_varchar(64)	|''	|NOT NULL	|0
-FIELD	|description	|t_text		|''	|NOT NULL	|0
+FIELD	|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD	|userid		|t_id		|	|NOT NULL	|0	|1	|users
 FIELD	|token		|t_varchar(128)	|	|NULL		|0
 FIELD	|lastaccess	|t_integer	|'0'	|NOT NULL	|0
@@ -1919,9 +1952,8 @@ FIELD	|status		|t_integer	|'0'	|NOT NULL	|0
 FIELD	|expires_at	|t_time		|'0'	|NOT NULL	|0
 FIELD	|created_at	|t_time		|'0'	|NOT NULL	|0
 FIELD	|creator_userid	|t_id		|	|NULL		|0	|2	|users	|userid	|RESTRICT
-FIELD	|auth_scheme	|t_integer	|'0'	|NOT NULL	|0
 INDEX	|1		|name
-UNIQUE	|2		|userid,auth_scheme,name
+UNIQUE	|2		|userid,name
 UNIQUE	|3		|token
 INDEX	|4		|creator_userid
 
@@ -1932,11 +1964,6 @@ FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|value		|t_varchar(255)	|''	|NOT NULL	|0
 INDEX		|1		|itemid
 CHANGELOG	|4
-
-TABLE|item_template_cache|itemid,link_hostid|ZBX_TEMPLATE
-FIELD		|itemid		|t_id		|	|NOT NULL	|0			|1|items
-FIELD		|link_hostid	|t_id		|	|NOT NULL	|0			|2|hosts	|hostid
-INDEX		|1		|link_hostid
 
 TABLE|httptest_tag|httptesttagid|ZBX_TEMPLATE
 FIELD		|httptesttagid	|t_id		|	|NOT NULL	|0
@@ -1977,7 +2004,7 @@ TABLE|report_param|reportparamid|ZBX_DATA
 FIELD		|reportparamid	|t_id		|	|NOT NULL	|0
 FIELD		|reportid	|t_id		|	|NOT NULL	|0		|1|report|reportid
 FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|value		|t_text		|''	|NOT NULL	|0
+FIELD		|value		|t_shorttext	|''	|NOT NULL	|0
 INDEX		|1		|reportid
 
 TABLE|report_user|reportuserid|ZBX_DATA
@@ -2050,7 +2077,7 @@ FIELD		|slo		|t_double	|'99.9'	|NOT NULL	|0
 FIELD		|effective_date	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|timezone	|t_varchar(50)	|'UTC'	|NOT NULL	|ZBX_NODATA
 FIELD		|status		|t_integer	|'1'	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 UNIQUE		|1		|name
 
 TABLE|sla_schedule|sla_scheduleid|ZBX_DATA
@@ -2083,7 +2110,7 @@ FIELD		|active_available	|t_integer	|'0'	|NOT NULL	|0
 TABLE|userdirectory|userdirectoryid|0
 FIELD		|userdirectoryid	|t_id			|		|NOT NULL	|0
 FIELD		|name				|t_varchar(128)	|''		|NOT NULL	|0
-FIELD		|description		|t_text		|''	|NOT NULL	|0
+FIELD		|description		|t_shorttext	|''		|NOT NULL	|0
 FIELD		|idp_type			|t_integer		|'1'	|NOT NULL	|0
 FIELD		|provision_status	|t_integer		|'0'	|NOT NULL	|0
 INDEX		|1			|idp_type
@@ -2115,20 +2142,17 @@ FIELD		|slo_url				|t_varchar(2048)|''		|NOT NULL	|0
 FIELD		|username_attribute		|t_varchar(128)	|''		|NOT NULL	|0
 FIELD		|sp_entityid			|t_varchar(1024)|''		|NOT NULL	|0
 FIELD		|nameid_format			|t_varchar(2048)|''		|NOT NULL	|0
-FIELD		|sign_messages			|t_integer		|'1'	|NOT NULL	|0
-FIELD		|sign_assertions		|t_integer		|'1'	|NOT NULL	|0
-FIELD		|sign_authn_requests	|t_integer		|'1'	|NOT NULL	|0
-FIELD		|sign_logout_requests	|t_integer		|'1'	|NOT NULL	|0
-FIELD		|sign_logout_responses	|t_integer		|'1'	|NOT NULL	|0
+FIELD		|sign_messages			|t_integer		|'0'	|NOT NULL	|0
+FIELD		|sign_assertions		|t_integer		|'0'	|NOT NULL	|0
+FIELD		|sign_authn_requests	|t_integer		|'0'	|NOT NULL	|0
+FIELD		|sign_logout_requests	|t_integer		|'0'	|NOT NULL	|0
+FIELD		|sign_logout_responses	|t_integer		|'0'	|NOT NULL	|0
 FIELD		|encrypt_nameid			|t_integer		|'0'	|NOT NULL	|0
 FIELD		|encrypt_assertions		|t_integer		|'0'	|NOT NULL	|0
 FIELD		|group_name				|t_varchar(255)	|''		|NOT NULL	|0
 FIELD		|user_username			|t_varchar(255)	|''		|NOT NULL	|0
 FIELD		|user_lastname			|t_varchar(255)	|''		|NOT NULL	|0
 FIELD		|scim_status			|t_integer		|'0'	|NOT NULL	|0
-FIELD		|idp_certificate		|t_text			|''		|NOT NULL	|0
-FIELD		|sp_certificate			|t_text			|''		|NOT NULL	|0
-FIELD		|sp_private_key			|t_text			|''		|NOT NULL	|0
 
 TABLE|userdirectory_media|userdirectory_mediaid|0
 FIELD		|userdirectory_mediaid	|t_id			|	|NOT NULL	|0
@@ -2197,7 +2221,7 @@ FIELD		|verify_host	|t_integer	|'1'	|NOT NULL	|0
 FIELD		|ssl_cert_file	|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|ssl_key_file	|t_varchar(255)	|''	|NOT NULL	|0
 FIELD		|ssl_key_password|t_varchar(64)	|''	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|status		|t_integer	|'1'	|NOT NULL	|0
 FIELD		|tags_evaltype	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|item_value_type|t_integer	|'31'	|NOT NULL	|0
@@ -2218,7 +2242,7 @@ TABLE|proxy|proxyid|0
 FIELD		|proxyid		|t_id		|		|NOT NULL	|0
 FIELD		|name			|t_varchar(128)	|''		|NOT NULL	|ZBX_PROXY
 FIELD		|operating_mode		|t_integer	|'0'		|NOT NULL	|0
-FIELD		|description		|t_text		|''		|NOT NULL	|0
+FIELD		|description		|t_shorttext	|''		|NOT NULL	|0
 FIELD		|tls_connect		|t_integer	|'1'		|NOT NULL	|0
 FIELD		|tls_accept		|t_integer	|'1'		|NOT NULL	|0
 FIELD		|tls_issuer		|t_varchar(1024)|''		|NOT NULL	|0
@@ -2242,8 +2266,6 @@ FIELD		|local_address		|t_varchar(255)	|''		|NOT NULL	|ZBX_PROXY
 FIELD		|local_port		|t_varchar(64)	|'10051'	|NOT NULL	|ZBX_PROXY
 FIELD		|proxy_groupid		|t_id		|		|NULL		|0	|1|proxy_group|	|RESTRICT
 FIELD		|timeout_browser	|t_varchar(255)	|''		|NOT NULL	|0
-FIELD		|timeout_telemetry_query|t_varchar(255)	|''		|NOT NULL	|0
-FIELD		|apm			|t_text		|'{}'		|NOT NULL	|0
 UNIQUE		|1		|name
 INDEX		|2		|proxy_groupid
 CHANGELOG	|19
@@ -2258,7 +2280,7 @@ FIELD		|state		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
 TABLE|proxy_group|proxy_groupid|0
 FIELD		|proxy_groupid	|t_id		|	|NOT NULL	|0
 FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
+FIELD		|description	|t_shorttext	|''	|NOT NULL	|0
 FIELD		|failover_delay	|t_varchar(255)	|'1m'	|NOT NULL	|0
 FIELD		|min_online	|t_varchar(255)	|'1'	|NOT NULL	|0
 CHANGELOG	|20
@@ -2283,28 +2305,6 @@ INDEX		|2		|proxyid
 INDEX		|3		|revision
 CHANGELOG	|21
 
-TABLE|usrgrp_proxy|usrgrp_proxyid|ZBX_TEMPLATE
-FIELD		|usrgrp_proxyid		|t_id		|	|NOT NULL	|0
-FIELD		|usrgrpid		|t_id		|	|NOT NULL	|0	|1|usrgrp|usrgrpid
-FIELD		|proxyid		|t_id		|	|NOT NULL	|0	|2|proxy|proxyid
-UNIQUE		|1			|usrgrpid,proxyid
-INDEX		|2			|proxyid
-
-TABLE|usrgrp_proxy_group|usrgrp_proxy_groupid|ZBX_TEMPLATE
-FIELD		|usrgrp_proxy_groupid	|t_id		|	|NOT NULL	|0
-FIELD		|usrgrpid		|t_id		|	|NOT NULL	|0	|1|usrgrp|usrgrpid
-FIELD		|proxy_groupid		|t_id		|	|NOT NULL	|0	|2|proxy_group|proxy_groupid
-UNIQUE		|1			|usrgrpid,proxy_groupid
-INDEX		|2			|proxy_groupid
-
-TABLE|usrgrp_apm_filter|usrgrp_apm_filterid|0
-FIELD		|usrgrp_apm_filterid	|t_id		|	|NOT NULL	|0
-FIELD		|usrgrpid		|t_id		|	|NOT NULL	|0	|1|usrgrp|usrgrpid
-FIELD		|attribute_key		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|value			|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|signal_type		|t_integer	|'-1'	|NOT NULL	|0
-INDEX		|1			|usrgrpid
-
 TABLE|mfa|mfaid|ZBX_DATA
 FIELD		|mfaid		|t_id		|	|NOT NULL	|0
 FIELD		|type		|t_integer	|'0'	|NOT NULL	|0
@@ -2326,176 +2326,8 @@ FIELD		|used_codes		|t_varchar(32)	|'' |NOT NULL	|0
 INDEX		|1			|mfaid
 INDEX		|2			|userid
 
-TABLE|settings|name|ZBX_DATA
-FIELD		|name			|t_varchar(255)	|	|NOT NULL	|0
-FIELD		|type			|t_integer	|	|NOT NULL	|ZBX_PROXY
-FIELD		|value_str		|t_text		|''	|NOT NULL	|ZBX_PROXY
-FIELD		|value_int		|t_integer	|'0'	|NOT NULL	|ZBX_PROXY
-FIELD		|value_usrgrpid		|t_id		|	|NULL		|		|2|usrgrp		|usrgrpid		|RESTRICT
-FIELD		|value_hostgroupid	|t_id		|	|NULL		|		|3|hstgrp		|groupid		|RESTRICT
-FIELD		|value_userdirectoryid	|t_id		|	|NULL		|		|4|userdirectory|userdirectoryid|RESTRICT
-FIELD		|value_mfaid		|t_id		|	|NULL		|		|5|mfa			|mfaid			|RESTRICT
-INDEX		|2		|value_usrgrpid
-INDEX		|3		|value_hostgroupid
-INDEX		|4		|value_userdirectoryid
-INDEX		|5		|value_mfaid
-
-TABLE|lld_macro_export|lld_macro_exportid|0
-FIELD		|lld_macro_exportid|t_id		|	|NOT NULL	|0
-FIELD		|itemid		|t_id		|	|NOT NULL	|0			|1|items
-FIELD		|lld_macro	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|value		|t_text		|''	|NOT NULL	|0
-INDEX		|1		|itemid
-
-TABLE|dpop_jti_cache|jti|0
-FIELD		|jti		|t_varchar(36)	|''	|NOT NULL	|0
-FIELD		|expires_at	|t_time		|'0'	|NOT NULL	|0
-
-TABLE|device|deviceid|0
-FIELD		|deviceid	|t_id		|	|NOT NULL	|0
-FIELD		|userid		|t_id		|	|NULL		|0|1|users||RESTRICT
-FIELD		|uuid		|t_varchar(36)	|''	|NOT NULL	|0
-FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|push_token	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|activated_at	|t_time		|'0'	|NOT NULL	|0
-INDEX		|1		|userid
-UNIQUE		|2		|uuid
-
-TABLE|token_device|tokenid|0
-FIELD		|tokenid	|t_id		|	|NOT NULL	|0|1|token	||RESTRICT
-FIELD		|deviceid	|t_id		|	|NOT NULL	|0|2|device	||RESTRICT
-INDEX		|1		|deviceid
-
-TABLE|device_key|device_keyid|0
-FIELD		|device_keyid	|t_id		|	|NOT NULL	|0
-FIELD		|deviceid	|t_id		|	|NOT NULL	|0|1|device
-FIELD		|scope		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|kid		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|key_		|t_varchar(512)	|''	|NOT NULL	|0
-FIELD		|active		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|created_at	|t_time		|'0'	|NOT NULL	|0
-INDEX		|1		|deviceid
-INDEX		|2		|kid
-
-TABLE|device_enrollment_token|deviceid|0
-FIELD		|deviceid	|t_id		|	|NOT NULL	|0|1|device
-FIELD		|token		|t_varchar(128)	|''	|NOT NULL	|0
-FIELD		|expires_at	|t_time		|'0'	|NOT NULL	|0
-UNIQUE		|1		|token
-
-TABLE|trigger_rtdata|triggerid|ZBX_TEMPLATE
-FIELD		|triggerid	|t_id		|	|NOT NULL	|0			|1|triggers
-FIELD		|value		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
-FIELD		|state		|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
-FIELD		|lastchange	|t_integer	|'0'	|NOT NULL	|ZBX_NODATA
-FIELD		|error		|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
-INDEX		|1		|value,lastchange
-
-TABLE|cep_rule|cep_ruleid|ZBX_DATA
-FIELD		|cep_ruleid	|t_id		|	|NOT NULL	|0
-FIELD		|name		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|description	|t_text		|''	|NOT NULL	|0
-FIELD		|evaltype	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|formula	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|status		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|stop		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|sortorder	|t_integer	|'0'	|NOT NULL	|0
-CHANGELOG	|23
-
-TABLE|cep_rule_rtdata|cep_ruleid|ZBX_DATA
-FIELD		|cep_ruleid	|t_id		|	|NOT NULL	|0			|1|cep_rule
-FIELD		|error		|t_varchar(2048)|''	|NOT NULL	|ZBX_NODATA
-
-TABLE|cep_condition|cep_conditionid|ZBX_DATA
-FIELD		|cep_conditionid|t_id		|	|NOT NULL	|0
-FIELD		|cep_ruleid	|t_id		|	|NOT NULL	|0			|1|cep_rule	|cep_ruleid	|RESTRICT
-FIELD		|type		|t_integer	|'25'	|NOT NULL	|0
-FIELD		|operator	|t_integer	|'12'	|NOT NULL	|0
-FIELD		|event_name	|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|tag_value	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|host_name	|t_varchar(128)	|''	|NOT NULL	|0
-FIELD		|host_group_name|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|time_period	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|severity	|t_integer	|'0'	|NOT NULL	|0
-INDEX		|1		|cep_ruleid
-CHANGELOG	|24
-
-TABLE|cep_rule_window|cep_ruleid|ZBX_DATA
-FIELD		|cep_ruleid	|t_id		|	|NOT NULL	|0			|1|cep_rule	|cep_ruleid	|RESTRICT
-FIELD		|type		|t_integer	|'1'	|NOT NULL	|0
-FIELD		|duration	|t_varchar(255)	|'10m'	|NOT NULL	|0
-FIELD		|capacity	|t_varchar(255)	|'0'	|NOT NULL	|0
-FIELD		|script		|t_text		|''	|NOT NULL	|0
-FIELD		|group_by_host_group|t_integer	|'0'	|NOT NULL	|0
-FIELD		|group_by_host	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|group_by_tags	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|tags		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|event_count_tag|t_varchar(255)	|''	|NOT NULL	|0
-INDEX		|1		|cep_ruleid
-CHANGELOG	|25
-
-TABLE|cep_window|cep_windowid|0
-FIELD		|cep_windowid	|t_id		|	|NOT NULL	|0
-FIELD		|cep_ruleid	|t_id		|	|NOT NULL	|0
-FIELD		|group_by	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|groupid	|t_id		|	|NULL		|0
-FIELD		|hostid		|t_id		|	|NULL		|0
-FIELD		|tags		|t_text		|''	|NOT NULL	|0
-FIELD		|tags_value	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|created_at	|t_time		|'0'	|NOT NULL	|0
-INDEX		|1		|cep_ruleid
-
-TABLE|cep_window_event|cep_windowid,eventid|0
-FIELD		|cep_windowid	|t_id		|	|NOT NULL	|0
-FIELD		|eventid	|t_id		|	|NOT NULL	|0
-FIELD		|event_index	|t_bigint	|'0'	|NOT NULL	|0
-INDEX		|1		|eventid
-
-
-TABLE|cep_operation|cep_operationid|ZBX_DATA
-FIELD		|cep_operationid|t_id		|	|NOT NULL	|0
-FIELD		|cep_ruleid	|t_id		|	|NOT NULL	|0			|1|cep_rule	|cep_ruleid	|RESTRICT
-FIELD		|execute_when	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|type		|t_integer	|'1'	|NOT NULL	|0
-FIELD		|evaltype	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|formula	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|event_name	|t_varchar(2048)|''	|NOT NULL	|0
-FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|new_tag	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|tag_value	|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|severity	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|suppress_duration|t_varchar(32)|'0'	|NOT NULL	|0
-FIELD		|sortorder	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|scope		|t_integer	|'0'	|NOT NULL	|0
-FIELD		|scope_evaltype	|t_integer	|'0'	|NOT NULL	|0
-FIELD		|scope_formula	|t_varchar(255)	|''	|NOT NULL	|0
-INDEX		|1		|cep_ruleid
-CHANGELOG	|26
-
-TABLE|cep_operation_condition|cep_operation_conditionid|ZBX_DATA
-FIELD		|cep_operation_conditionid|t_id	|	|NOT NULL	|0
-FIELD		|cep_operationid|t_id		|	|NOT NULL	|0			|1|cep_operation	|cep_operationid	|RESTRICT
-FIELD		|type		|t_integer	|'29'	|NOT NULL	|0
-FIELD		|operator	|t_integer	|'10'	|NOT NULL	|0
-FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|tag_value	|t_varchar(255)	|''	|NOT NULL	|0
-INDEX		|1		|cep_operationid
-CHANGELOG	|27
-
-TABLE|cep_operation_scope_condition|cep_operation_scope_conditionid|ZBX_DATA
-FIELD		|cep_operation_scope_conditionid|t_id	|	|NOT NULL	|0
-FIELD		|cep_operationid|t_id		|	|NOT NULL	|0			|1|cep_operation	|cep_operationid	|RESTRICT
-FIELD		|type		|t_integer	|'29'	|NOT NULL	|0
-FIELD		|operator	|t_integer	|'10'	|NOT NULL	|0
-FIELD		|tag		|t_varchar(255)	|''	|NOT NULL	|0
-FIELD		|tag_value	|t_varchar(255)	|''	|NOT NULL	|0
-INDEX		|1		|cep_operationid
-CHANGELOG	|28
-
 TABLE|dbversion|dbversionid|
 FIELD		|dbversionid	|t_id		|	|NOT NULL	|0
 FIELD		|mandatory	|t_integer	|'0'	|NOT NULL	|
 FIELD		|optional	|t_integer	|'0'	|NOT NULL	|
-ROW		|1		|8000000	|8000000
+ROW		|1		|7000000	|7000030

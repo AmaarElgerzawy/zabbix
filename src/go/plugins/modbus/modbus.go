@@ -30,7 +30,6 @@ import (
 	mblib "github.com/goburrow/modbus"
 	"golang.zabbix.com/sdk/conf"
 	"golang.zabbix.com/sdk/errs"
-	"golang.zabbix.com/sdk/log"
 	"golang.zabbix.com/sdk/plugin"
 )
 
@@ -48,8 +47,8 @@ type Session struct {
 	// SlaveID of modbus devices.
 	SlaveID string `conf:"optional"`
 
-	// Deprecated value.
-	LegacyTimeout int `conf:"name=Timeout,optional,range=1:30"`
+	// Timeout of modbus devices.
+	Timeout int `conf:"optional"`
 }
 
 // PluginOptions -
@@ -162,8 +161,8 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 	timeout := ctx.Timeout()
 	session, ok := p.options.Sessions[params[0]]
 	if ok {
-		if ctx.LegacyTimeout() {
-			timeout = session.LegacyTimeout
+		if session.Timeout > 0 {
+			timeout = session.Timeout
 		}
 
 		if len(session.Endpoint) > 0 {
@@ -218,12 +217,8 @@ func (p *Plugin) Validate(options interface{}) error {
 	}
 
 	for _, s := range opts.Sessions {
-		if s.LegacyTimeout != 0 {
-			log.Debugf("config value 'Plugins.Modbus.Sessions.*.Timeout' is deprecated")
-		}
-		// this check should be safe to remove.
-		if s.LegacyTimeout > 30 || s.LegacyTimeout < 0 {
-			return errs.Errorf("Unacceptable session Timeout value:%d", s.LegacyTimeout)
+		if s.Timeout > 30 || s.Timeout < 0 {
+			return fmt.Errorf("Unacceptable session Timeout value:%d", s.Timeout)
 		}
 
 		var p mbParams

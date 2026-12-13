@@ -386,14 +386,14 @@ class testHostGroup extends CAPITest {
 				'hostgroup' => [
 					'62002'
 				],
-				'expected_error' => 'Cannot delete host group "maintenance_has_only_group" because maintenance "maintenance_has_only_group" must contain at least one host group, host or trigger.'
+				'expected_error' => 'Cannot delete host group "maintenance_has_only_group" because maintenance "maintenance_has_only_group" must contain at least one host or host group.'
 			],
 			[
 				'hostgroup' => [
 					'62002',
 					'62003'
 				],
-				'expected_error' => 'Cannot delete host group "maintenance_has_only_group" because maintenance "maintenance_has_only_group" must contain at least one host group, host or trigger.'
+				'expected_error' => 'Cannot delete host group "maintenance_has_only_group" because maintenance "maintenance_has_only_group" must contain at least one host or host group.'
 			],
 			[
 				'hostgroup' => [
@@ -406,7 +406,7 @@ class testHostGroup extends CAPITest {
 					'62004',
 					'62005'
 				],
-				'expected_error' => 'Cannot delete host groups "maintenance_group_1", "maintenance_group_2" because maintenance "maintenance_two_groups" must contain at least one host group, host or trigger.'
+				'expected_error' => 'Cannot delete host groups "maintenance_group_1", "maintenance_group_2" because maintenance "maintenance_two_groups" must contain at least one host or host group.'
 			],
 			[
 				'hostgroup' => [
@@ -499,23 +499,22 @@ class testHostGroup extends CAPITest {
 				'params' => [
 					'output' => ['groupid'],
 					'groupids' => ['50005', '50006'],
+					'monitored_hosts' => true,
 					'with_monitored_hosts' => true
 				],
-				'expected_result' => [
-					['groupid' => '50005']
-				],
-				'expected_error' => null
+				'expected_result' => false,
+				'expected_error' =>
+					'Deprecated parameter "/monitored_hosts" cannot be used with "/with_monitored_hosts".'
 			],
 			[
 				'params' => [
 					'output' => ['groupid'],
 					'groupids' => ['50005', '50006'],
+					'real_hosts' => true,
 					'with_hosts' => true
 				],
-				'expected_result' => [
-					['groupid' => '50005']
-				],
-				'expected_error' => null
+				'expected_result' => false,
+				'expected_error' => 'Deprecated parameter "/real_hosts" cannot be used with "/with_hosts".'
 			],
 			[
 				'params' => [
@@ -523,7 +522,7 @@ class testHostGroup extends CAPITest {
 					'groupids' => ['50005', '50006'],
 					'templated_hosts' => true
 				],
-				'expected_result' => [],
+				'expected_result' => false,
 				'expected_error' => 'Invalid parameter "/": unexpected parameter "templated_hosts".'
 			],
 			[
@@ -532,7 +531,7 @@ class testHostGroup extends CAPITest {
 					'groupids' => ['50005', '50006'],
 					'with_hosts_and_templates' => true
 				],
-				'expected_result' => [],
+				'expected_result' => false,
 				'expected_error' => 'Invalid parameter "/": unexpected parameter "with_hosts_and_templates".'
 			]
 		];
@@ -544,18 +543,12 @@ class testHostGroup extends CAPITest {
 	public function testHostGroup_Get($params, $expected_result, $expected_error) {
 		$result = $this->call('hostgroup.get', $params, $expected_error);
 
-		if ($expected_error !== null) {
-			return;
-		}
-
-		$this->assertCount(count($expected_result), $result['result']);
-
-		foreach ($result['result'] as $hostgroup) {
-			$expected_hostgroup = array_shift($expected_result);
-
-			foreach ($expected_hostgroup as $field => $expected_value){
-				$this->assertArrayHasKey($field, $hostgroup, 'Field '.$field.' should be present.');
-				$this->assertEquals($hostgroup[$field], $expected_value, 'Returned value should match.');
+		if ($expected_error === null) {
+			foreach ($result['result'] as $hostgroup) {
+				foreach ($expected_result as $field => $expected_value){
+					$this->assertArrayHasKey($field, $hostgroup, 'Field should be present.');
+					$this->assertEquals($hostgroup[$field], $expected_value, 'Returned value should match.');
+				}
 			}
 		}
 	}

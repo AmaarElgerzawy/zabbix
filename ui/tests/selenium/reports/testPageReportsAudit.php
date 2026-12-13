@@ -20,7 +20,7 @@ require_once __DIR__.'/../behaviors/CTableBehavior.php';
 require_once __DIR__.'/../../include/CAPITest.php';
 
 /**
- * @backup media_type, auditlog, settings, profiles
+ * @backup media_type, auditlog, config, profiles
  *
  * @onBefore deleteAuditlog
  *
@@ -73,9 +73,6 @@ class testPageReportsAudit extends CWebTest {
 				->one()->isClickable()
 			);
 		}
-
-		// Check that Export to CSV button is clickable.
-		$this->assertTrue($this->query('button:Export to CSV')->one()->isClickable());
 
 		// Check form labels.
 		$this->assertEquals(['Users', 'Actions', 'Resource', 'Resource ID', 'Recordset ID', 'IP'], $form->getLabels()->asText());

@@ -21,11 +21,11 @@ class CControllerImageEdit extends CController {
 	 */
 	private $image = [];
 
-	protected function init(): void {
+	protected function init() {
 		$this->disableCsrfValidation();
 	}
 
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
 			'imageid'   => 'db images.imageid',
 			'imagetype' => 'db images.imagetype|in '.IMAGE_TYPE_ICON.','.IMAGE_TYPE_BACKGROUND,
@@ -45,14 +45,14 @@ class CControllerImageEdit extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		if (!$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL)) {
 			return false;
 		}
 
 		if (!$this->hasInput('imageid')) {
 			$this->image = [
-				'imageid'   => null,
+				'imageid'   => 0,
 				'imagetype' => $this->getInput('imagetype'),
 				'name'      => $this->getInput('name', '')
 			];
@@ -70,14 +70,8 @@ class CControllerImageEdit extends CController {
 		return true;
 	}
 
-	protected function doAction(): void {
-		$data = $this->getInputAll() + $this->image;
-		$data['js_validation_rules'] = $this->image['imageid'] == null
-			? CControllerImageCreate::getValidationRules()
-			: CControllerImageUpdate::getValidationRules();
-		$data['js_validation_rules'] = (new CFormValidator($data['js_validation_rules']))->getRules();
-
-		$response = new CControllerResponseData($data);
+	protected function doAction() {
+		$response = new CControllerResponseData($this->getInputAll() + $this->image);
 		$response->setTitle(_('Configuration of images'));
 		$this->setResponse($response);
 	}

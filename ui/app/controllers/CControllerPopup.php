@@ -21,96 +21,41 @@ class CControllerPopup extends CController {
 
 	/**
 	 * List of supported popups.
+	 *
+	 * @var array
 	 */
-	protected array $supported_popups;
+	protected $supported_popups;
 
 	/**
 	 * Controller instance of the popup.
+	 *
+	 * @var CController
 	 */
-	protected CController $popup_controller;
+	protected $popup_controller;
 
-	/**
-	 * Current action name.
-	 */
-	private string $action;
-
-	protected function init(): void {
+	protected function init() {
 		$this->disableCsrfValidation();
 
 		$this->supported_popups = [
-			'acknowledge.edit' => _('Update problem'),
-			'action.edit' => _('Action edit'),
-			'ceprule.edit' => _('CEP rule edit'),
-			'connector.edit' => _('Connector edit'),
-			'correlation.edit' => _('Correlation edit'),
-			'discovery.edit' => _('Discovery rule edit'),
-			'graph.edit' => _('Graph edit'),
-			'graph.prototype.edit' => _('Graph prototype edit'),
-			'host.edit' => _('Host edit'),
-			'host.prototype.edit' => _('Host prototype edit'),
-			'host.wizard.edit' => _('Host Wizard'),
-			'hostgroup.edit' => _('Host group edit'),
-			'item.edit' => _('Item edit'),
-			'item.prototype.edit' => _('Item prototype edit'),
-			'lldrule.edit' => _('Discovery rule edit'),
-			'lldrule.prototype.edit' => _('Discovery prototype edit'),
-			'maintenance.edit' => _('Maintenance edit'),
-			'mediatype.edit' => _('Media type edit'),
-			'module.edit' => _('Module edit'),
-			'proxy.edit' => _('Proxy edit'),
-			'proxygroup.edit' => _('Proxy group edit'),
-			'regex.edit' => _('Configuration of regular expressions'),
-			'templategroup.edit' => _('Template group edit'),
-			'scheduledreport.edit' => _('Scheduled report edit'),
-			'script.edit' => _('Script edit'),
-			'service.edit' => _('Service edit'),
-			'sla.edit' => _('SLA edit'),
-			'template.edit' => _('Template edit'),
-			'token.edit' => _('Token edit'),
-			'trigger.edit' => _('Trigger edit'),
-			'trigger.prototype.edit' => _('Trigger prototype edit')
+			'acknowledge.edit' => _('Update problem')
 		];
 	}
 
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
-			'popup' => 'required|in '.implode(',', array_keys($this->supported_popups))
+			'popup_action' => 'required|in '.implode(',', array_keys($this->supported_popups))
 		];
 
 		$ret = $this->validateInput($fields);
 
 		if ($ret) {
-			$router = clone CRouter::getInstance();
-
-			$this->action = $this->getInput('popup');
-			$router->setAction($this->action);
-
+			/** @var CRouter $router */
+			$router = clone APP::Component()->get('router');
+			$router->setAction('popup.'.$this->getInput('popup_action'));
 			$popup_controller_class = $router->getController();
 			$this->popup_controller = new $popup_controller_class;
 
 			$ret = $this->popup_controller->checkInput();
-
-			if (!$ret) {
-				$response = $this->popup_controller->getResponse();
-
-				if ($response instanceof CControllerResponseData) {
-					$data = $response->getData();
-
-					if (array_key_exists('main_block', $data)) {
-						$main_block = json_decode($data['main_block'], true);
-
-						if (array_key_exists('error', $main_block)) {
-							if (array_key_exists('title', $main_block['error'])) {
-								CMessageHelper::setErrorTitle($main_block['error']['title']);
-							}
-
-							foreach ($main_block['error']['messages'] as $message) {
-								CMessageHelper::addError($message);
-							}
-						}
-					}
-				}
-			}
 		}
 
 		if (!$ret) {
@@ -120,20 +65,20 @@ class CControllerPopup extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->popup_controller->checkPermissions();
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$data = [
 			'popup' => [
-				'action' => $this->action,
-				'action_parameters' => $this->popup_controller->getInputAll()
+				'action' => 'popup.'.$this->getInput('popup_action'),
+				'options' => $this->popup_controller->getInputAll()
 			]
 		];
 
 		$response = (new CControllerResponseData($data));
-		$response->setTitle($this->supported_popups[$this->getInput('popup')]);
+		$response->setTitle($this->supported_popups[$this->getInput('popup_action')]);
 
 		$this->setResponse($response);
 	}

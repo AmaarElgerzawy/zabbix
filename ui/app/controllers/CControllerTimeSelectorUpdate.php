@@ -19,13 +19,12 @@
  */
 class CControllerTimeSelectorUpdate extends CController {
 
-	public static array $profiles = ['web.dashboard.filter', 'web.charts.filter', 'web.httpdetails.filter',
+	public static $profiles = ['web.dashboard.filter', 'web.charts.filter', 'web.httpdetails.filter',
 		'web.problem.filter', 'web.auditlog.filter', 'web.actionlog.filter', 'web.item.graph.filter',
-		'web.toptriggers.filter', 'web.availabilityreport.filter', 'web.monitoring.hosts',
-		'web.monitoring.problem', 'web.apm.trace.filter', 'web.apm.metric.filter', 'web.apm.log.filter'
+		'web.toptriggers.filter', 'web.avail_report.filter', CControllerHost::FILTER_IDX, CControllerProblem::FILTER_IDX
 	];
 
-	public function init(): void {
+	public function init() {
 		$this->disableCsrfValidation();
 	}
 
@@ -74,7 +73,7 @@ class CControllerTimeSelectorUpdate extends CController {
 		return $this->getUserType() >= USER_TYPE_ZABBIX_USER;
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$range_time_parser = new CRangeTimeParser();
 
 		$time_period = [

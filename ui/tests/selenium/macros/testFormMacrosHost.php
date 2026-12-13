@@ -17,7 +17,7 @@
 require_once __DIR__.'/../common/testFormMacros.php';
 
 /**
- * @backup hosts, settings
+ * @backup hosts, config
  *
  * @dataSource GlobalMacros
  *

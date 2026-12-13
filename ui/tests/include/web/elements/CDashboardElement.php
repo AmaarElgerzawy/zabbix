@@ -82,8 +82,8 @@ class CDashboardElement extends CElement {
 		}
 		catch (NoSuchElementException $exception) {
 			/*
-			 * While a widget loads, its header shows the widget type instead of the name, so the name can flicker away
-			 * between waiting for it and retrieving it. Wait for the name again and retry.
+			 * A Clock widget without a custom name shows its time type (Local/Server/Host time) as the header,
+			 * which can flicker while it loads, so the lookup by header text can miss it. Wait for it and retry.
 			 */
 			$query->waitUntilPresent();
 			$widget = $query->asWidget()->one($should_exist);
@@ -144,7 +144,7 @@ class CDashboardElement extends CElement {
 		$this->checkIfEditable();
 		$this->getControls()->query('id:dashboard-add-widget')->one()->click();
 
-		return $this->query('xpath://div[contains(@class, "overlay-dialogue")][@data-dialogueid="widget_form"]')
+		return $this->query('xpath://div[contains(@class, "overlay-dialogue")][@data-dialogueid="widget_properties"]')
 				->waitUntilVisible()->asOverlayDialog()->one()->waitUntilReady();
 	}
 

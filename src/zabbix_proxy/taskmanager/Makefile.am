@@ -9,5 +9,4 @@ libzbxtaskmanager_proxy_a_SOURCES = \
 
 libzbxtaskmanager_proxy_a_CFLAGS = \
 	$(TLS_CFLAGS) \
-	$(ARES_CFLAGS) \
-	$(LIBEVENT_CFLAGS)
+	$(ARES_CFLAGS)

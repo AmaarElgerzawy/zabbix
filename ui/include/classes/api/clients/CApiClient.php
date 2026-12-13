@@ -22,14 +22,14 @@ abstract class CApiClient {
 	/**
 	 * Call the given API service method and return the response.
 	 *
-	 * @param string   $api
-	 * @param string   $method
-	 * @param array    $params
-	 * @param int|null $auth_type  CJsonRpc::AUTH_TYPE_BEARER, CJsonRpc::AUTH_TYPE_COOKIE, CJsonRpc::AUTH_TYPE_DPOP
+	 * @param string $api
+	 * @param string $method
+	 * @param array  $params
+	 * @param array  $auth
+	 * @param int    $auth['type']  CJsonRpc::AUTH_TYPE_PARAM, CJsonRpc::AUTH_TYPE_HEADER, CJsonRpc::AUTH_TYPE_COOKIE
+	 * @param string $auth['auth']
 	 *
 	 * @return CApiClientResponse
 	 */
-	abstract public function callMethod(string $api, string $method, array $params, ?int $auth_type);
-
-	abstract public function getUserData(): ?array;
+	abstract public function callMethod(string $api, string $method, array $params, array $auth);
 }

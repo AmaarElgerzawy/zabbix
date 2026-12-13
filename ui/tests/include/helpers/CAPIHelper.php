@@ -28,8 +28,6 @@ class CAPIHelper {
 	// Session id.
 	protected static $session = null;
 
-	protected static bool $auth_disabled = false;
-
 	/**
 	 * Reset API helper state.
 	 */
@@ -38,7 +36,6 @@ class CAPIHelper {
 
 		static::clearDebugInfo();
 		static::setSessionId(null);
-		static::enableAuth();
 	}
 
 	/**
@@ -46,13 +43,12 @@ class CAPIHelper {
 	 *
 	 * @param mixed  $data       String containing request data as json.
 	 * @param string $sessionid  Authorization token.
-	 * @param string $dpop_jwt   DPoP token.
 	 *
 	 * @return array
 	 *
 	 * @throws Exception      if API call fails.
 	 */
-	public static function callRaw($data, ?string $sessionid = null, ?string $dpop_jwt = null) {
+	public static function callRaw($data, ?string $sessionid = null) {
 		global $URL;
 		if (!is_string($URL)) {
 			$URL = PHPUNIT_URL.'api_jsonrpc.php';
@@ -78,14 +74,8 @@ class CAPIHelper {
 			]
 		];
 
-		if (!static::$auth_disabled && $sessionid !== null) {
-			if ($dpop_jwt === null) {
-				$params['http']['header'][] = 'Authorization: Bearer '.$sessionid;
-			}
-			else {
-				$params['http']['header'][] = 'Authorization: DPoP '.$sessionid;
-				$params['http']['header'][] = 'DPoP: '.$dpop_jwt;
-			}
+		if ($sessionid !== null) {
+			$params['http']['header'][] = 'Authorization: Bearer '.$sessionid;
 		}
 
 		$handle = @fopen($URL, 'rb', false, stream_context_create($params));
@@ -146,14 +136,6 @@ class CAPIHelper {
 		static::$session = $session;
 	}
 
-	public static function disableAuth() {
-		static::$auth_disabled = true;
-	}
-
-	public static function enableAuth() {
-		static::$auth_disabled = false;
-	}
-
 	/**
 	 * Create session id.
 	 *
@@ -190,7 +172,7 @@ class CAPIHelper {
 	 * @returns CAPIHelper
 	 */
 	public static function authorize(string $username, string $password) {
-		static::setSessionId(null);
+		static::$session = false;
 
 		$result = static::call('user.login', ['username' => $username, 'password' => $password]);
 		if (array_key_exists('result', $result)) {

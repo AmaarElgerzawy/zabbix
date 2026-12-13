@@ -18,7 +18,7 @@
 #include "zbxcacheconfig.h"
 #include "zbxicmpping.h"
 #include "zbxdiscovery.h"
-#include "zbxregexp.h"
+#include "zbxexpression.h"
 #include "zbxself.h"
 #include "zbxrtc.h"
 #include "zbxnix.h"
@@ -34,6 +34,7 @@
 #include "discoverer_taskprep.h"
 #include "discoverer_int.h"
 #include "zbxtimekeeper.h"
+#include "zbxpoller.h"
 #include "zbxalgo.h"
 #include "zbxcomms.h"
 #include "zbxdb.h"
@@ -41,12 +42,6 @@
 #include "zbxipcservice.h"
 #include "zbxstr.h"
 #include "zbxthreads.h"
-#include "zbxcurl.h"
-#include "zbxcalc.h"
-
-#ifdef HAVE_NETSNMP
-#	include "zbxpoller.h"
-#endif
 
 #ifdef HAVE_LDAP
 #	include <ldap.h>
@@ -159,15 +154,15 @@ static int	discoverer_drule_check(zbx_hashset_t *check_counts, zbx_uint64_t drul
 	return discoverer_check_count_decrease(check_counts, druleid, ip, 0);
 }
 
-static int	dcheck_get_timeout(unsigned char type, int *timeout_sec, zbx_dc_um_handle_t *um_handle,
-		char *error_val, size_t error_len)
+static int	dcheck_get_timeout(unsigned char type, int *timeout_sec, char *error_val, size_t error_len)
 {
 	char	*tmt;
 	int	ret;
 
 	tmt = zbx_dc_get_global_item_type_timeout(type);
 
-	zbx_dc_expand_user_and_func_macros(um_handle, &tmt, NULL, 0, NULL);
+	zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+			NULL, NULL, &tmt, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 	ret = zbx_validate_item_timeout(tmt, timeout_sec, error_val, error_len);
 	zbx_free(tmt);
@@ -678,7 +673,7 @@ static int	process_results(zbx_discoverer_manager_t *manager, const zbx_vector_u
 				discovery_update_hosts_cb(result-> druleid, result->now, events_cbs->add_event_cb);
 
 			if (NULL != events_cbs->process_events_cb)
-				events_cbs->process_events_cb();
+				events_cbs->process_events_cb(NULL, NULL, NULL);
 
 			if (NULL != events_cbs->clean_events_cb)
 				events_cbs->clean_events_cb();
@@ -705,7 +700,7 @@ static int	process_results(zbx_discoverer_manager_t *manager, const zbx_vector_u
 static void	process_job_finalize(zbx_vector_uint64_t *del_jobs, zbx_vector_discoverer_drule_error_t *drule_errors,
 		zbx_hashset_t *incomplete_druleids, zbx_discovery_open_func_t discovery_open_cb,
 		zbx_discovery_close_func_t discovery_close_cb,
-		zbx_discovery_update_drule_func_t discovery_update_drule_cb)
+		zbx_discovery_update_drule_func_t discovery_udpate_drule_cb)
 {
 	void	*handle;
 	int	i;
@@ -733,7 +728,7 @@ static void	process_job_finalize(zbx_vector_uint64_t *del_jobs, zbx_vector_disco
 			zbx_vector_discoverer_drule_error_remove(drule_errors, j);
 		}
 
-		discovery_update_drule_cb(handle, derror.druleid, err, now);
+		discovery_udpate_drule_cb(handle, derror.druleid, err, now);
 		zbx_free(err);
 		zbx_vector_uint64_remove(del_jobs, i - 1);
 	}
@@ -741,12 +736,13 @@ static void	process_job_finalize(zbx_vector_uint64_t *del_jobs, zbx_vector_disco
 	discovery_close_cb(handle);
 }
 
-static int	drule_delay_get(const char *delay, char **delay_resolved, int *delay_int, zbx_dc_um_handle_t *um_handle)
+static int	drule_delay_get(const char *delay, char **delay_resolved, int *delay_int)
 {
 	int	ret;
 
 	*delay_resolved = zbx_strdup(*delay_resolved, delay);
-	zbx_dc_expand_user_and_func_macros(um_handle, delay_resolved, NULL, 0, NULL);
+	zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+			delay_resolved, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 	if (SUCCEED != (ret = zbx_is_time_suffix(*delay_resolved, delay_int, ZBX_LENGTH_UNLIMITED)))
 		*delay_int = ZBX_DEFAULT_INTERVAL;
@@ -795,11 +791,11 @@ static int	process_discovery(int *nextcheck, zbx_hashset_t *incomplete_druleids,
 
 		if (FAIL != i || NULL != zbx_hashset_search(incomplete_druleids, &drule->druleid))
 		{
-			(void)drule_delay_get(drule->delay_str, &delay_str, &delay, um_handle);
+			(void)drule_delay_get(drule->delay_str, &delay_str, &delay);
 			goto next;
 		}
 
-		if (SUCCEED != drule_delay_get(drule->delay_str, &delay_str, &delay, um_handle))
+		if (SUCCEED != drule_delay_get(drule->delay_str, &delay_str, &delay))
 		{
 			zbx_snprintf(error, sizeof(error), "Invalid update interval \"%s\".", delay_str);
 			discoverer_queue_append_error(drule_errors, drule->druleid, error);
@@ -815,7 +811,7 @@ static int	process_discovery(int *nextcheck, zbx_hashset_t *incomplete_druleids,
 			if (SVC_AGENT == dcheck->type)
 			{
 				if (0 == tmt_agent && FAIL == dcheck_get_timeout(ITEM_TYPE_ZABBIX, &tmt_agent,
-						um_handle, err, sizeof(err)))
+						err, sizeof(err)))
 				{
 					zbx_snprintf(error, sizeof(error), "Invalid global timeout for Zabbix Agent"
 							" checks: \"%s\"", err);
@@ -830,7 +826,7 @@ static int	process_discovery(int *nextcheck, zbx_hashset_t *incomplete_druleids,
 					SVC_SNMPv3 == dcheck->type)
 			{
 				if (0 == tmt_snmp && FAIL == dcheck_get_timeout(ITEM_TYPE_SNMP, &tmt_snmp,
-						um_handle, err, sizeof(err)))
+						err, sizeof(err)))
 				{
 					zbx_snprintf(error, sizeof(error), "Invalid global timeout for SNMP checks"
 							": \"%s\"", err);
@@ -844,7 +840,7 @@ static int	process_discovery(int *nextcheck, zbx_hashset_t *incomplete_druleids,
 			else
 			{
 				if (0 == tmt_simple && FAIL == dcheck_get_timeout(ITEM_TYPE_SIMPLE, &tmt_simple,
-						um_handle, err, sizeof(err)))
+						err, sizeof(err)))
 				{
 					zbx_snprintf(error, sizeof(error), "Invalid global timeout for simple checks"
 							": \"%s\"", err);
@@ -987,6 +983,9 @@ static zbx_discoverer_results_t	*discoverer_results_host_reg(zbx_hashset_t *hr_d
 	return dst;
 }
 
+ZBX_PTR_VECTOR_DECL(fping_host, zbx_fping_host_t)
+ZBX_PTR_VECTOR_IMPL(fping_host, zbx_fping_host_t)
+
 static int	discoverer_icmp_result_merge(zbx_hashset_t *incomplete_checks_count, zbx_hashset_t *results,
 		const zbx_uint64_t druleid, const zbx_uint64_t dcheckid, const zbx_uint64_t unique_dcheckid,
 		const zbx_vector_fping_host_t *hosts, int ip_is_last)
@@ -1065,7 +1064,7 @@ static int	discoverer_icmp(const zbx_uint64_t druleid, zbx_discoverer_task_t *ta
 			continue;
 
 		if (SUCCEED != (ret = zbx_ping(&hosts.values[0], hosts.values_num, 3, 0, 0, dcheck->timeout * 1000,
-				-1, -1, dcheck->allow_redirect, 1, err, sizeof(err))))
+				dcheck->allow_redirect, 1, err, sizeof(err))))
 		{
 			zabbix_log(LOG_LEVEL_DEBUG, "%s() %d icmp checks failed with err:%s",
 					__func__, concurrency_max, err);
@@ -1098,7 +1097,7 @@ static int	discoverer_icmp(const zbx_uint64_t druleid, zbx_discoverer_task_t *ta
 	if (0 == *stop && 0 != hosts.values_num && ret == SUCCEED)
 	{
 		if (SUCCEED != (ret = zbx_ping(&hosts.values[0], hosts.values_num, 3, 0, 0, dcheck->timeout * 1000,
-				-1, -1, dcheck->allow_redirect, 1, err, sizeof(err))))
+				dcheck->allow_redirect, 1, err, sizeof(err))))
 		{
 			zabbix_log(LOG_LEVEL_DEBUG, "%s() %d icmp checks failed with err:%s",
 					__func__, concurrency_max, err);
@@ -1298,19 +1297,29 @@ int	dcheck_is_async(zbx_ds_dcheck_t *ds_dcheck)
 
 static void	*discoverer_worker_entry(void *net_check_worker)
 {
+	int			err;
+	sigset_t		mask;
 	char			component[MAX_ID_LEN + 1];
 	zbx_discoverer_worker_t	*worker = (zbx_discoverer_worker_t*)net_check_worker;
 	zbx_discoverer_queue_t	*queue = worker->queue;
-	sigjmp_buf		jmp_ret;
 
 	zbx_snprintf(component, sizeof(component), "%s #%d",
 			get_process_type_string(worker->thread_type), worker->worker_id);
 	zbx_set_log_component(component, &worker->logger);
-
-	ZBX_INIT_THREAD_OR_RETURN(jmp_ret, NULL);
-
 	zabbix_log(LOG_LEVEL_INFORMATION, "thread started [%s #%d]",
 			get_process_type_string(worker->thread_type), worker->worker_id);
+
+	sigemptyset(&mask);
+	sigaddset(&mask, SIGQUIT);
+	sigaddset(&mask, SIGALRM);
+	sigaddset(&mask, SIGTERM);
+	sigaddset(&mask, SIGUSR1);
+	sigaddset(&mask, SIGUSR2);
+	sigaddset(&mask, SIGHUP);
+	sigaddset(&mask, SIGINT);
+
+	if (0 > (err = pthread_sigmask(SIG_BLOCK, &mask, NULL)))
+		zabbix_log(LOG_LEVEL_WARNING, "cannot block the signals: %s", zbx_strerror(err));
 
 	zbx_init_icmpping_env(get_process_type_string(worker->thread_type), worker->worker_id);
 	worker->stop = 0;
@@ -1430,8 +1439,6 @@ static void	*discoverer_worker_entry(void *net_check_worker)
 		}
 	}
 
-	zbx_deinit_regexp_env();
-
 	discoverer_queue_deregister_worker(queue);
 	discoverer_queue_unlock(queue);
 
@@ -1491,7 +1498,9 @@ static void	discoverer_libs_init(void)
 #ifdef HAVE_NETSNMP
 	zbx_init_library_mt_snmp(zbx_get_progname_cb());
 #endif
-	zbx_curl_init();
+#ifdef HAVE_LIBCURL
+	curl_global_init(CURL_GLOBAL_DEFAULT);
+#endif
 #ifdef HAVE_LDAP
 	ldap_get_option(NULL, 0, NULL);
 #endif
@@ -1507,7 +1516,9 @@ static void	discoverer_libs_destroy(void)
 #ifdef HAVE_NETSNMP
 	zbx_shutdown_library_mt_snmp(zbx_get_progname_cb());
 #endif
-	zbx_curl_cleanup();
+#ifdef HAVE_LIBCURL
+	curl_global_cleanup();
+#endif
 }
 
 static int	discoverer_manager_init(zbx_discoverer_manager_t *manager, zbx_thread_discoverer_args *args_in,
@@ -1579,9 +1590,6 @@ static int	discoverer_manager_init(zbx_discoverer_manager_t *manager, zbx_thread
 	manager->workers_num = args_in->workers_num;
 	manager->workers = (zbx_discoverer_worker_t*)zbx_calloc(NULL, (size_t)args_in->workers_num,
 			sizeof(zbx_discoverer_worker_t));
-	sigset_t	orig_mask;
-
-	zbx_block_thread_signals(&orig_mask);
 
 	for (i = 0; i < args_in->workers_num; i++)
 	{
@@ -1628,8 +1636,6 @@ out:
 		zbx_timekeeper_free(manager->timekeeper);
 		discoverer_libs_destroy();
 	}
-
-	zbx_unblock_signals(&orig_mask);
 
 	return ret;
 
@@ -1745,7 +1751,7 @@ ZBX_THREAD_ENTRY(zbx_discoverer_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start discoverer service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (FAIL == discoverer_manager_init(&dmanager, discoverer_args_in, info, &error))
@@ -1753,7 +1759,7 @@ ZBX_THREAD_ENTRY(zbx_discoverer_thread, args)
 		zabbix_log(LOG_LEVEL_ERR, "Cannot initialize discovery manager: %s", error);
 		zbx_free(error);
 		zbx_ipc_service_close(&ipc_service);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_rtc_subscribe_service(ZBX_PROCESS_TYPE_DISCOVERYMANAGER, 0, rtc_msgs, ARRSIZE(rtc_msgs),
@@ -1948,10 +1954,6 @@ ZBX_THREAD_ENTRY(zbx_discoverer_thread, args)
 
 	zbx_setproctitle("%s #%d [terminating]", get_process_type_string(info->process_type), info->process_num);
 
-	/* on normal exit the shutdown message already has been processed and no more messages will be sent */
-	if (SUCCEED != ZBX_EXIT_STATUS())
-		zbx_rtc_unsubscribe_service(discoverer_args_in->config_timeout, ZBX_IPC_SERVICE_DISCOVERER);
-
 	zbx_vector_uint64_pair_destroy(&revisions);
 	zbx_vector_uint64_destroy(&del_druleids);
 	zbx_vector_uint64_destroy(&del_jobs);
@@ -1966,5 +1968,5 @@ ZBX_THREAD_ENTRY(zbx_discoverer_thread, args)
 #endif
 	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(info->process_type), info->process_num);
 
-	zbx_exit(EXIT_SUCCESS);
+	exit(EXIT_SUCCESS);
 }

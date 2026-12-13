@@ -260,11 +260,9 @@ class testFormNetworkDiscovery extends CWebTest {
 						'Name' => 'Empty port'
 					],
 					'Checks' => [
-						[
-							'Port range' => '',
-							'inline_errors' => ['Port range' => 'This field cannot be empty.']
-						]
-					]
+						['Port range' => '']
+					],
+					'dialog_error' => 'Incorrect value for field "ports": cannot be empty.'
 				]
 			],
 			// #1.
@@ -275,7 +273,7 @@ class testFormNetworkDiscovery extends CWebTest {
 						'Name' => 'Local network'
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => ['Name' => 'This object already exists.']
+					'error_details' => 'Discovery rule "Local network" already exists.'
 				]
 			],
 			// #2.
@@ -288,13 +286,13 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [
 						[
 							'Check type' => 'SNMPv1 agent',
-							'Port range' => '',
-							'inline_errors' => [
-								'Port range' => 'This field cannot be empty.',
-								'SNMP community' => 'This field cannot be empty.',
-								'SNMP OID' => 'This field cannot be empty.'
-							]
+							'Port range' => ''
 						]
+					],
+					'dialog_error' => [
+						'Incorrect value for field "ports": cannot be empty.',
+						'Incorrect value for field "snmp_community": cannot be empty.',
+						'Incorrect value for field "snmp_oid": cannot be empty.'
 					]
 				]
 			],
@@ -303,17 +301,17 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Text in port for SNMPv1'
+						'Name' => 'Validation priority for SNMPv1'
 					],
 					'Checks' => [
 						[
 							'Check type' => 'SNMPv1 agent',
 							'Port range' => 'test',
 							'SNMP community' => 'test',
-							'SNMP OID' => 'test',
-							'inline_errors' => ['Port range' => 'Incorrect port range.']
+							'SNMP OID' => 'test'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect port range.'
 				]
 			],
 			// #4.
@@ -328,10 +326,10 @@ class testFormNetworkDiscovery extends CWebTest {
 							'Check type' => 'SNMPv2 agent',
 							'Port range' => 65536,
 							'SNMP community' => 'test',
-							'SNMP OID' => 'test',
-							'inline_errors' => ['Port range' => 'Incorrect port range.']
+							'SNMP OID' => 'test'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect port range.'
 				]
 			],
 			// #5.
@@ -339,17 +337,17 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Negative port for SNMPv2'
+						'Name' => 'Negative port for SNMPv3'
 					],
 					'Checks' => [
 						[
 							'Check type' => 'SNMPv2 agent',
 							'Port range' => -1,
 							'SNMP community' => 'test',
-							'SNMP OID' => 'test',
-							'inline_errors' => ['Port range' => 'Incorrect port range.']
+							'SNMP OID' => 'test'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect port range.'
 				]
 			],
 			// #6.
@@ -364,10 +362,10 @@ class testFormNetworkDiscovery extends CWebTest {
 							'Check type' => 'SNMPv2 agent',
 							'Port range' => 'text',
 							'SNMP community' => 'test',
-							'SNMP OID' => 'test',
-							'inline_errors' => ['Port range' => 'Incorrect port range.']
+							'SNMP OID' => 'test'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect port range.'
 				]
 			],
 			// #7.
@@ -375,18 +373,15 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Validation fields for SNMPv3'
+						'Name' => 'Validation priority for SNMPv3'
 					],
 					'Checks' => [
 						[
 							'Check type' => 'SNMPv3 agent',
-							'Port range' => 'text',
-							'inline_errors' => [
-								'Port range' => 'Incorrect port range.',
-								'SNMP OID' => 'This field cannot be empty.'
-							]
+							'Port range' => 'text'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect value for field "snmp_oid": cannot be empty.'
 				]
 			],
 			// #8.
@@ -397,12 +392,14 @@ class testFormNetworkDiscovery extends CWebTest {
 						'Name' => 'Same default check validation'
 					],
 					'Checks' => [
-						['default' => true],
 						[
-							'default' => true,
-							'dialog_error' => 'Check already exists.'
+							'default' => true
+						],
+						[
+							'default' => true
 						]
-					]
+					],
+					'dialog_error' => 'Check already exists.'
 				]
 			],
 			// #9.
@@ -431,10 +428,10 @@ class testFormNetworkDiscovery extends CWebTest {
 							'SNMP OID' => 1,
 							'Security level' => 'authNoPriv',
 							'Authentication protocol' => 'SHA256',
-							'Authentication passphrase' => 1,
-							'dialog_error' => 'Check already exists.'
+							'Authentication passphrase' => 1
 						]
-					]
+					],
+					'dialog_error' => 'Check already exists.'
 				]
 			],
 			// #10.
@@ -442,15 +439,16 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Validation authNoPriv for SNMPv3'
+						'Name' => 'Validation fields for SNMPv3'
 					],
 					'Checks' => [
 						[
 							'Check type' => 'SNMPv3 agent',
-							'Security level' => 'authNoPriv',
-							'inline_errors' => ['SNMP OID' => 'This field cannot be empty.']
+							'Port range' => 'text',
+							'SNMP OID' => 'test'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect port range.'
 				]
 			],
 			// #11.
@@ -463,16 +461,32 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [
 						[
 							'Check type' => 'SNMPv3 agent',
-							'Security level' => 'authPriv',
-							'inline_errors' => [
-								'SNMP OID' => 'This field cannot be empty.',
-								'Privacy passphrase' => 'This field cannot be empty.'
-							]
+							'Security level' => 'authNoPriv'
 						]
-					]
+					],
+					'dialog_error' => 'Incorrect value for field "snmp_oid": cannot be empty.'
 				]
 			],
 			// #12.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Validation authPriv for SNMPv3'
+					],
+					'Checks' => [
+						[
+							'Check type' => 'SNMPv3 agent',
+							'Security level' => 'authPriv'
+						]
+					],
+					'dialog_error' => [
+						'Incorrect value for field "snmp_oid": cannot be empty.',
+						'Incorrect value for field "snmpv3_privpassphrase": cannot be empty.'
+					]
+				]
+			],
+			// #13.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -482,13 +496,13 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [
 						[
 							'Check type' => 'Zabbix agent',
-							'Key' => '😀',
-							'inline_errors' => ['Key' => 'Incorrect syntax near "😀".']
+							'Key' => '😀'
 						]
-					]
+					],
+					'dialog_error' => 'Invalid key "😀": incorrect syntax near "😀".'
 				]
 			],
-			// #13.
+			// #14.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -498,16 +512,32 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [
 						[
 							'Check type' => 'Zabbix agent',
-							'Port range' => '',
-							'inline_errors' => [
-								'Port range' => 'This field cannot be empty.',
-								'Key' => 'This field cannot be empty.'
-							]
+							'Port range' => ''
 						]
+					],
+					'dialog_error' => [
+						'Incorrect value for field "ports": cannot be empty.',
+						'Incorrect value for field "key_": cannot be empty.'
 					]
 				]
 			],
-			// #14.
+			// #15.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Validation priority for Zabbix agent'
+					],
+					'Checks' => [
+						[
+							'Check type' => 'Zabbix agent',
+							'Port range' => 'test'
+						]
+					],
+					'dialog_error' => 'Incorrect value for field "key_": cannot be empty.'
+				]
+			],
+			// #16.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -518,47 +548,10 @@ class testFormNetworkDiscovery extends CWebTest {
 						[
 							'Check type' => 'Zabbix agent',
 							'Port range' => 'test',
-							'inline_errors' => [
-								'Port range' => 'Incorrect port range.',
-								'Key' => 'This field cannot be empty.'
-							]
+							'Key' => 'test'
 						]
-					]
-				]
-			],
-			// #15.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => '',
-						'IP range' => '',
-						'Update interval' => '',
-						'Discovery by' => 'Proxy'
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'IP range' => 'This field cannot be empty.',
-						'Update interval' => 'This field cannot be empty.',
-						'id:dcheckList' => 'This field cannot be empty.',
-						'xpath:.//div[@id="proxyid"]/..' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #16.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Numbers in IP range and text in Update interval',
-						'IP range' => 12345,
-						'Update interval' => 'text'
-					],
-					'Checks' => [['default' => true]],
-					'inline_errors' => [
-						'IP range' => 'Incorrect address starting from "12345".',
-						'Update interval' => 'A time unit is expected.'
-					]
+					'dialog_error' => 'Incorrect port range.'
 				]
 			],
 			// #17.
@@ -566,15 +559,11 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Text and special symbols in IP range and Update interval',
-						'IP range' => 'Text 😀',
-						'Update interval' => '😀'
+						'Name' => 'Empty IP range',
+						'IP range' => ''
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => [
-						'IP range' => 'Incorrect address starting from "Text 😀".',
-						'Update interval' => 'A time unit is expected.'
-					]
+					'error_details' => 'Incorrect value for field "iprange": cannot be empty.'
 				]
 			],
 			// #18.
@@ -582,18 +571,38 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Wrong IPV4 in IP range and negative Update interval',
-						'IP range' => '192.168.4.300-305',
-						'Update interval' => -1
+						'Name' => 'Numbers in IP range',
+						'IP range' => 12345
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => [
-						'IP range' => 'Incorrect address starting from "192.168.4.300-305".',
-						'Update interval' => 'A time unit is expected.'
-					]
+					'error_details' => 'Incorrect value for field "iprange": incorrect address starting from "12345".'
 				]
 			],
 			// #19.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Text in IP range',
+						'IP range' => 'Text 😀'
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "iprange": incorrect address starting from "Text 😀".'
+				]
+			],
+			// #20.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Wrong IPV4 in IP range',
+						'IP range' => '192.168.4.300-305'
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "iprange": incorrect address starting from "192.168.4.300-305".'
+				]
+			],
+			// #21.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -602,10 +611,10 @@ class testFormNetworkDiscovery extends CWebTest {
 						'IP range' => '192.168.4.0/5'
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => ['IP range' => 'IP range "192.168.4.0/5" exceeds "65536" address limit.']
+					'error_details' => 'Incorrect value for field "iprange": IP range "192.168.4.0/5" exceeds "65536" address limit.'
 				]
 			],
-			// #20.
+			// #22.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -614,10 +623,22 @@ class testFormNetworkDiscovery extends CWebTest {
 						'IP range' => '192.168.4.0/111'
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => ['IP range' => 'Incorrect address starting from "/111".']
+					'error_details' => 'Incorrect value for field "iprange": incorrect address starting from "/111".'
 				]
 			],
-			// #21.
+			// #23.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Wrong IPV4 mask in IP range _3',
+						'IP range' => '192.168.4.0/129'
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "iprange": incorrect address starting from "/129".'
+				]
+			],
+			// #24.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -626,12 +647,10 @@ class testFormNetworkDiscovery extends CWebTest {
 						'IP range' => '2001:DB8:0000:0000:244:17FF:FEB6:D37D/64'
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => [
-						'IP range' => 'IP range "2001:DB8:0000:0000:244:17FF:FEB6:D37D/64" exceeds "65536" address limit.'
-					]
+					'error_details' => 'Incorrect value for field "iprange": IP range "2001:DB8:0000:0000:244:17FF:FEB6:D37D/64" exceeds "65536" address limit.'
 				]
 			],
-			// #22.
+			// #25.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -640,10 +659,71 @@ class testFormNetworkDiscovery extends CWebTest {
 						'IP range' => '2001:db8::/130'
 					],
 					'Checks' => [['default' => true]],
-					'inline_errors' => ['IP range' => 'Incorrect address starting from "/130".']
+					'error_details' => 'Incorrect value for field "iprange": incorrect address starting from "/130".'
 				]
 			],
-			// #23.
+			// #26.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => ''
+					],
+					'error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Field "dchecks" is mandatory.'
+					]
+				]
+			],
+			// #27.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Empty interval validation',
+						'Update interval' => ''
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "delay": cannot be empty.'
+				]
+			],
+			// #28.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Text interval validation',
+						'Update interval' => 'text'
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "delay": a time unit is expected.'
+				]
+			],
+			// #29.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Special symbols in interval validation',
+						'Update interval' => '😀'
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "delay": a time unit is expected.'
+				]
+			],
+			// #30.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Negative interval validation',
+						'Update interval' => -1
+					],
+					'Checks' => [['default' => true]],
+					'error_details' => 'Incorrect value for field "delay": a time unit is expected.'
+				]
+			],
+			// #31.
 			[
 				[
 					'fields' => [
@@ -652,7 +732,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #24.
+			// #32.
 			[
 				[
 					'fields' => [
@@ -666,7 +746,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #25.
+			// #33.
 			[
 				[
 					'fields' => [
@@ -676,7 +756,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #26.
+			// #34.
 			[
 				[
 					'fields' => [
@@ -686,7 +766,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #27.
+			// #35.
 			[
 				[
 					'fields' => [
@@ -696,7 +776,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #28.
+			// #36.
 			[
 				[
 					'fields' => [
@@ -706,7 +786,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #29.
+			// #37.
 			[
 				[
 					'fields' => [
@@ -716,7 +796,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #30.
+			// #38.
 			[
 				[
 					'fields' => [
@@ -731,7 +811,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					'Checks' => [['default' => true]]
 				]
 			],
-			// #31.
+			// #39.
 			[
 				[
 					'fields' => [
@@ -769,7 +849,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #32.
+			// #40.
 			[
 				[
 					'fields' => [
@@ -797,7 +877,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #33.
+			// #41.
 			[
 				[
 					'fields' => [
@@ -842,7 +922,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #34.
+			// #42.
 			[
 				[
 					'trim' => true,
@@ -874,7 +954,7 @@ class testFormNetworkDiscovery extends CWebTest {
 					]
 				]
 			],
-			// #35.
+			// #43.
 			[
 				[
 					'check_radio_labels' => true,
@@ -942,7 +1022,7 @@ class testFormNetworkDiscovery extends CWebTest {
 
 	public function getCreateData() {
 		return [
-			// #36.
+			// #44.
 			[
 				[
 					'fields' => [
@@ -975,7 +1055,7 @@ class testFormNetworkDiscovery extends CWebTest {
 
 	public function getUpdateData() {
 		return [
-			// #37.
+			// #44.
 			[
 				[
 					'fields' => [
@@ -1060,11 +1140,7 @@ class testFormNetworkDiscovery extends CWebTest {
 			$add_button = $form->getField('Checks')->query('button:Add')->waitUntilClickable()->one();
 			$expected_checks = [];
 
-			foreach ($data['Checks'] as $check) {
-				$inline_errors = CTestArrayHelper::get($check, 'inline_errors');
-				$dialog_error = CTestArrayHelper::get($check, 'dialog_error');
-				unset($check['inline_errors'], $check['dialog_error']);
-
+			foreach ($data['Checks'] as $i => $check) {
 				$add_button->click();
 				$check_dialog = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 				$checks_form = $check_dialog->asForm();
@@ -1085,20 +1161,14 @@ class testFormNetworkDiscovery extends CWebTest {
 				// Submit Discovery check dialog.
 				$checks_form->submit();
 
-				if ($inline_errors !== null || $dialog_error !== null) {
-					if ($inline_errors !== null) {
-						$this->assertInlineError($checks_form, $inline_errors);
-					}
-					else {
-						$this->assertMessage(TEST_BAD, $dialog_error);
-					}
-
+				// If there is more than 1 check, dialog error will appear only in the last check.
+				if (CTestArrayHelper::get($data, 'dialog_error') && ($i + 1 === count($data['Checks']))) {
+					$this->assertMessage(TEST_BAD, null, $data['dialog_error']);
 					$this->assertEquals($old_hash, $this->getHash());
 
-					// The check dialog stays open on error, so there is nothing left to test in the rule form.
+					// After checking error in overlay no need to test further form.
 					$check_dialog->close();
 					$dialog->close();
-
 					return;
 				}
 
@@ -1184,7 +1254,9 @@ class testFormNetworkDiscovery extends CWebTest {
 		$form->submit();
 
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			$this->assertInlineError($form, $data['inline_errors']);
+			$this->assertMessage(TEST_BAD, 'Cannot'.($update ? ' update': ' create').' discovery rule',
+					$data['error_details']
+			);
 			$this->assertEquals($old_hash, $this->getHash());
 		}
 		else {
@@ -1452,7 +1524,7 @@ class testFormNetworkDiscovery extends CWebTest {
 							'IP address' => true
 						]
 					],
-					'inline_errors' => ['id:dcheckList' => 'This field cannot be empty.'] // Checks field.
+					'error_details' => 'Field "dchecks" is mandatory.'
 				]
 			]
 		];
@@ -1479,7 +1551,8 @@ class testFormNetworkDiscovery extends CWebTest {
 		$form->submit();
 
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			$this->assertInlineError($form, $data['inline_errors']);
+			$this->assertMessage(TEST_BAD, 'Cannot update discovery rule', $data['error_details']);
+
 			$this->assertEquals($old_hash, $this->getHash());
 		}
 		else {
@@ -1684,7 +1757,7 @@ class testFormNetworkDiscovery extends CWebTest {
 				[
 					'discovery' => self::DELETE_RULES['action_used'],
 					'error' => 'Cannot delete discovery rule '.CXPathHelper::escapeQuotes(self::DELETE_RULES['action_used']).
-							': action "Action with discovery rule" uses this discovery rule.'
+						': action "Action with discovery rule" uses this discovery rule.'
 				]
 			],
 			[

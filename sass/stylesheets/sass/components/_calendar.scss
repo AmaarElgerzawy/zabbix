@@ -10,8 +10,7 @@
 		}
 	}
 
-	.calendar-year,
-	.calendar-month {
+	.calendar-year {
 		height: 24px;
 		line-height: 26px;
 		display: table;
@@ -29,6 +28,10 @@
 			background-color: $action-hover-color;
 			cursor: pointer;
 		}
+	}
+
+	.calendar-month {
+		@extend .calendar-year;
 	}
 
 	.calendar-time {
@@ -67,7 +70,7 @@
 		margin: 5px 0;
 
 		thead {
-			text-transform: uppercase;
+			text-transform: $font-transform;
 			color: $font-alt-color;
 		}
 
@@ -75,15 +78,8 @@
 			text-align: center;
 
 			td {
-				border-radius: var(--button-border-radius);
-
-				&:hover {
-					background-color: $action-hover-color;
-					cursor: pointer;
-				}
-
-				&:focus {
-					outline: none;
+				@if $ui-transitions {
+					transition: background-color $ui-controls-transition-duration ease-out;
 				}
 
 				&.selected {
@@ -95,20 +91,24 @@
 					}
 				}
 
+				&:hover {
+					background-color: $action-hover-color;
+					cursor: pointer;
+				}
+
 				&.highlighted {
 					@include btn-hover-active($btn-color, $btn-bg-color);
-
 					cursor: pointer;
+				}
+
+				&:focus {
+					outline: none;
 				}
 
 				span {
 					z-index: -1;
 					padding: 4px;
 					display: block;
-				}
-
-				@if $ui-transitions {
-					transition: background-color $ui-controls-transition-duration ease-out;
 				}
 			}
 		}

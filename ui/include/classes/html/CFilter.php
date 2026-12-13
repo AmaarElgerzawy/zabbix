@@ -17,7 +17,7 @@
 class CFilter extends CDiv {
 
 	// Filter form object name and id attribute.
-	public const FORM_NAME = 'zbx_filter';
+	private const FORM_NAME = 'zbx_filter';
 
 	// Filter form object.
 	private $form;
@@ -45,8 +45,6 @@ class CFilter extends CDiv {
 
 	// Time period Div element.
 	private $time_period;
-
-	private $is_hidden = false;
 
 	/**
 	 * List of predefined time ranges.
@@ -100,7 +98,7 @@ class CFilter extends CDiv {
 			->setId(uniqid('filter_'));
 
 		$this->form = (new CForm('get'))
-			->setName(self::FORM_NAME);
+			->setAttribute('name', self::FORM_NAME);
 
 		$this->reset_url = new CUrl();
 	}
@@ -339,36 +337,12 @@ class CFilter extends CDiv {
 	}
 
 	/**
-	 * Disable initial check of time selector parameters. All controls will be initially enabled.
-	 *
-	 * Required to invoke jQuery.publish('timeselector.update-ui') to update controls according to the time selected.
-	 *
-	 * @return CFilter
-	 */
-	public function setManualSetup(): CFilter {
-		$this->setAttribute('data-manual-setup', 1);
-
-		return $this;
-	}
-
-	/**
 	 * Prevent modifying history URL with time selector parameters.
 	 *
 	 * @return CFilter
 	 */
 	public function preventHistoryUpdates(): CFilter {
 		$this->setAttribute('data-prevent-history-updates', 1);
-
-		return $this;
-	}
-
-	/**
-	 * Prevent displaying tabs automatically.
-	 *
-	 * @return CFilter
-	 */
-	public function setHidden(): CFilter {
-		$this->is_hidden = true;
 
 		return $this;
 	}
@@ -396,11 +370,7 @@ class CFilter extends CDiv {
 	private function getJS() {
 		$id = '#'.$this->getId();
 
-		$js = 'const tabs = jQuery("'.$id.'").tabs('.json_encode($this->tabs_options).');';
-
-		if (!$this->is_hidden) {
-			$js .= 'tabs.show();';
-		}
+		$js = 'jQuery("'.$id.'").tabs('.json_encode($this->tabs_options).').show();';
 
 		// Set the focus to a field with autofocus after the filter becomes visible.
 		$js .= 'jQuery("[autofocus=autofocus]", jQuery("'.$id.'")).filter(":visible").focus();';
@@ -415,19 +385,6 @@ class CFilter extends CDiv {
 				'}'.
 			'});';
 		}
-
-		$js .= 'document.addEventListener("DOMContentLoaded", () => {'.
-			'ZABBIX.EventHub.subscribe({'.
-				'require: {'.
-					'context: EVENT_CONTEXT_PAGE_NAVIGATION,'.
-					'event: EVENT_BACK_FORWARD'.
-				'},'.
-				'callback: ({event})=> {'.
-					'document.forms["'.self::FORM_NAME.'"]?.reset();'.
-				'},'.
-				'accept_cached: true'.
-			'});'.
-		'});';
 
 		return $js;
 	}
@@ -458,7 +415,7 @@ class CFilter extends CDiv {
 		}
 
 		$this
-			->addStyle('display: none;')
+			->addStyle('display:none')
 			->form->addItem($this->tabs);
 
 		if ($headers_cnt) {

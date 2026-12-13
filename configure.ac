@@ -14,20 +14,19 @@ dnl
 
 dnl Process this file with autoconf to produce a configure script.
 
-AC_INIT([Zabbix], [8.0.0])
+AC_INIT([Zabbix],[7.0.32])
+AC_CONFIG_SRCDIR(src/zabbix_server/server.c)
+AM_INIT_AUTOMAKE([subdir-objects tar-pax])
 
 AC_MSG_NOTICE([Configuring $PACKAGE_NAME $PACKAGE_VERSION])
 
-AC_CONFIG_MACRO_DIR([m4])
-AC_CONFIG_SRCDIR([src/zabbix_server/server.c])
-AC_CONFIG_HEADERS([include/common/config.h])
+AC_PROG_MAKE_SET
 
-AC_SUBST(DEFAULT_INCLUDES, ['-I$(top_srcdir)/include/common -I$(top_srcdir)/include -I$(top_srcdir)/src'])
+AC_CONFIG_HEADERS(include/common/config.h)
 
-AC_CANONICAL_BUILD
+AC_SUBST(DEFAULT_INCLUDES, ['-I$(top_srcdir)/include/common -I$(top_srcdir)/include'])
+
 AC_CANONICAL_HOST
-
-AM_INIT_AUTOMAKE([subdir-objects tar-pax])
 
 dnl *****************************************************************
 dnl *                                                               *
@@ -35,130 +34,8 @@ dnl *                     Checks for programs                       *
 dnl *                                                               *
 dnl *****************************************************************
 
-AC_PROG_EGREP
-AC_PROG_AWK
-AC_PROG_MAKE_SET
-AC_PROG_CC
-AC_PROG_CXX
-
-dnl **
-dnl * Program capability tests
-dnl *
-
-AC_MSG_CHECKING(whether compiler continues when given unrecognized flags)
-cc_rejects_unknown_flags=
-dnl Be mindful of the flag you're passing.
-dnl Depending on the compiler's argument parsing, this may be interpreted
-dnl as another flag. Be very explicit.
-saved_CFLAGS="$CFLAGS"
-CFLAGS="--ThisFlagShouldCauseACompilerInvocationFailure"
-AC_COMPILE_IFELSE([
-    dnl The program should be legal C99 to avoid unrelated failures.
-
-    dnl As the test harness wraps the body in a main() with a
-    dnl successful return, we don't need to provide any code
-    dnl for the compiler to succeed at the test.
-    AC_LANG_PROGRAM([[
-    /* empty preamble */
-    ]], [[
-    /* empty body */
-    ]])], [
-        cc_rejects_unknown_flags="no"
-        AC_MSG_RESULT(yes)
-    ], [
-        cc_rejects_unknown_flags="yes"
-        AC_MSG_RESULT(no)
-    ]
-)
-CFLAGS="$saved_CFLAGS"
-
-dnl The -Werror flag is _not_ supported by compilers such as
-dnl xlc (IBM's C/C++ compiler suite on AIX), where the flag
-dnl `-qhalt` enables the same behavior.
-AC_MSG_CHECKING(whether compiler supports -Werror)
-cc_accepts_werror=
-dnl XXX: The flag to be tested gets _appended_ in case the
-dnl user has provided CFLAGS containing -Wno-error, which would
-dnl negate the effect of -Werror.
-saved_CFLAGS="$CFLAGS"
-CFLAGS="$CFLAGS -Werror"
-AC_COMPILE_IFELSE([
-    dnl The program should be legal C99 to avoid unrelated failures.
-
-    dnl As the test harness wraps the body in a main() with a
-    dnl successful return, we don't really need to provide
-    dnl any code to get the compiler to succeed at the test.
-    dnl The expectation is when the compiler will not recognize
-    dnl the flag and consequently fail the compilation
-    dnl (as opposed to issuing a warning and continuing).
-    dnl If this is not the case, the variable
-    dnl $compiler_rejects_unknown_flags can be tested for this
-    dnl behavior, as set by a previous test.
-    AC_LANG_PROGRAM([[
-    /* empty preamble */
-    ]], [[
-    /* empty body */
-    ]])], [
-        AS_IF([test $cc_rejects_unknown_flags = yes],
-            [
-                cc_accepts_werror="yes"
-                AC_MSG_RESULT(yes)
-            ],
-            [
-                dnl The compilation failed, but as the compiler
-                dnl does not reject unrecognized flags, we can't
-                dnl differentiate between success and the compiler
-                dnl just ignoring it.
-
-                dnl XXX We probably can, by resorting to pretty
-                dnl gnarly output processing; keep it simple for now.
-                cc_accepts_werror="unknown"
-                AC_MSG_RESULT(unknown)
-            ]
-        )
-    ], [
-        cc_accepts_werror="no"
-        AC_MSG_RESULT(no)
-    ]
-)
-CFLAGS="$saved_CFLAGS"
-
-AC_MSG_CHECKING(whether compiler supports -Werror=cpp)
-checked_werror_cpp_CFLAGS=
-AS_IF([test $cc_accepts_werror = yes],
-    [
-        saved_CFLAGS="$CFLAGS"
-        CFLAGS="$CFLAGS -Werror=cpp"
-        AC_COMPILE_IFELSE([
-            dnl XXX: We're forcing a compiler failure here,
-            dnl thus the result setting is inverted, because
-            dnl we're providing a test case that should _fail_
-            dnl compilation. Thus, if it succeeds, the compiler
-            dnl does not support the flag.
-            dnl
-            dnl We've already established whether the compiler
-            dnl continues with invocation errors, and whether
-            dnl it accepts -Werror at all.
-            AC_LANG_PROGRAM([[
-            #warning This preprocessor warning is intentional
-            ]], [[
-            /* empty body */
-            ]])], [
-                dnl Set this explicitly here, regardless of the initial value
-                checked_werror_cpp_CFLAGS=""
-                AC_MSG_RESULT(no)
-            ], [
-                checked_werror_cpp_CFLAGS="-Werror=cpp"
-                AC_MSG_RESULT(yes)
-            ]
-        )
-        CFLAGS="$saved_CFLAGS"
-    ],
-    dnl Default
-    [
-        AC_MSG_RESULT(skipping)
-    ]
-)
+AC_PROG_CC([cc c99 gcc clang])
+AM_PROG_CC_C_O
 
 dnl A C99 compliant compiler must support this.
 dnl
@@ -191,79 +68,24 @@ dnl *                   Checks for header files                     *
 dnl *                                                               *
 dnl *****************************************************************
 
-AC_HEADER_MAJOR
-AC_HEADER_RESOLV
+AC_PROG_EGREP
 
-dnl ISO C Standard Library
-dnl
-AC_CHECK_HEADERS([assert.h ctype.h dirent.h dlfcn.h errno.h float.h          \
-                  inttypes.h limits.h math.h signal.h stdarg.h stddef.h      \
-                  stdint.h stdio.h stdlib.h string.h time.h setjmp.h         \
-])
-
-dnl POSIX C Standard Library
-dnl
-AC_CHECK_HEADERS([sys/ipc.h sys/resource.h sys/sem.h sys/shm.h sys/socket.h  \
-                  sys/stat.h sys/statfs.h sys/statvfs.h sys/time.h           \
-                  sys/times.h sys/types.h sys/un.h sys/utsname.h sys/wait.h  \
-                  arpa/inet.h fcntl.h grp.h netdb.h netinet/in.h poll.h      \
-                  pthread.h pwd.h strings.h syslog.h termios.h unistd.h      \
-                  utmpx.h libgen.h                                           \
-])
-
-dnl atomics
-AC_CHECK_HEADERS([stdatomic.h])
-
-dnl X/Open and SUS
-AC_CHECK_HEADERS([sys/timeb.h])
-
-dnl Non-standardized and obsolete non-platform headers
-dnl XXX: sys/syscall.h is not standardized; obsoleted by unistd.h in POSIX;
-dnl      required on AIX to work around a defect in netinet/in6_var.h
-dnl      process.h is a non-standard header shipped by various compilers;
-dnl      effectively obsoleted by unistd.h in POSIX.
-AC_CHECK_HEADERS([sys/syscall.h malloc.h process.h])
-
-dnl GNU C extensions
-dnl
-AC_CHECK_HEADERS([execinfo.h mntent.h sys/sysinfo.h])
-
-dnl AIX
-AC_CHECK_HEADERS([sys/protosw.h sys/systemcfg.h sys/var.h procinfo.h])
-
-dnl BSDs
-dnl XXX: sys/param.h is needed by duktape; shipped everywhere _except_ Linux.
-dnl      sys/vfs.h is a Solaris thing that's spread to BSDs and Linux as part
-dnl      of the ZFS compat layer.
-AC_CHECK_HEADERS([sys/disk.h sys/dkstat.h sys/ioctl.h sys/param.h            \
-                  sys/sched.h sys/vfs.h sys/vmmeter.h arpa/nameser.h kvm.h   \
-])
-
-dnl HP-UX
-AC_CHECK_HEADERS([sys/pstat.h])
-
-dnl Linux
-AC_CHECK_HEADERS([linux/version.h])
-
-dnl MacOS
-AC_CHECK_HEADERS([mach/host_info.h mach/mach_host.h vm/vm_param.h nlist.h])
-dnl maybe MacOS
-AC_CHECK_HEADERS([kstat.h])
-
-dnl Solaris
-dnl
-dnl XXX: sys/loadavg.h declares getloadavg(), which glibc, musl c and
-dnl      BSD libc's have merged into stdlib.h.
-AC_CHECK_HEADERS([sys/dk.h sys/loadavg.h sys/mnttab.h sys/sysmacros.h zone.h])
-
-dnl Windows
-AC_CHECK_HEADERS([Winber.h Winldap.h conio.h pdh.h psapi.h windows.h         \
-                  winsock2.h ws2tcpip.h                                      \
-])
-
-dnl 3rd-Party Libraries
-AC_CHECK_HEADERS([lber.h])
-
+AC_CHECK_HEADERS(stdio.h stdlib.h string.h unistd.h netdb.h signal.h malloc.h \
+  syslog.h time.h errno.h sys/types.h sys/stat.h netinet/in.h \
+  math.h sys/socket.h dirent.h ctype.h \
+  fcntl.h sys/param.h arpa/inet.h \
+  sys/vfs.h sys/pstat.h sys/sysinfo.h sys/statvfs.h sys/statfs.h \
+  sys/loadavg.h sys/vmmeter.h strings.h vm/vm_param.h \
+  sys/time.h kstat.h sys/syscall.h sys/sysmacros.h \
+  stdint.h mach/host_info.h mach/mach_host.h pwd.h \
+  sys/var.h arpa/nameser.h assert.h sys/dkstat.h sys/disk.h sys/sched.h \
+  zone.h nlist.h kvm.h linux/version.h procinfo.h sys/dk.h \
+  sys/resource.h pthread.h windows.h process.h conio.h sys/wait.h \
+  stdarg.h winsock2.h pdh.h psapi.h sys/sem.h sys/ipc.h sys/shm.h Winldap.h \
+  Winber.h lber.h ws2tcpip.h inttypes.h sys/file.h grp.h \
+  execinfo.h sys/systemcfg.h sys/mnttab.h mntent.h sys/times.h \
+  dlfcn.h sys/utsname.h sys/un.h sys/protosw.h stddef.h limits.h float.h poll.h \
+  libgen.h)
 AC_CHECK_HEADERS(resolv.h, [], [], [
 #ifdef HAVE_SYS_TYPES_H
 #  include <sys/types.h>
@@ -303,8 +125,19 @@ AC_CHECK_HEADERS(net/if.h net/if_mib.h, [], [], [
 #endif
 ])
 
+AC_MSG_CHECKING(whether compiler supports -Werror=cpp)
+checked_werror_cpp_CFLAGS=""
 saved_CFLAGS="$CFLAGS"
-CFLAGS="$CFLAGS $checked_werror_cpp_CFLAGS"
+CFLAGS="$CFLAGS -Werror=cpp"
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[]], [[
+  void f() {};
+]])],[checked_werror_cpp_CFLAGS="-Werror=cpp"
+  AC_MSG_RESULT(yes)],[AC_MSG_RESULT(no)
+])
+CFLAGS="$saved_CFLAGS"
+
+saved_CFLAGS="$CFLAGS"
+CFLAGS="$checked_werror_cpp_CFLAGS $CFLAGS"
 AC_CHECK_HEADERS(sys/mount.h sys/proc.h sys/sysctl.h sys/user.h, [], [], [
 #ifdef HAVE_SYS_TYPES_H
 #  include <sys/types.h>
@@ -345,27 +178,6 @@ AC_CHECK_HEADERS(libperfstat.h, [], [], [
 #endif
 ])
 
-AC_TYPE_INT16_T
-AC_TYPE_INT32_T
-AC_TYPE_INT64_T
-AC_TYPE_INT8_T
-AC_TYPE_MODE_T
-AC_TYPE_OFF_T
-AC_TYPE_PID_T
-AC_TYPE_SIZE_T
-AC_TYPE_SSIZE_T
-AC_TYPE_UID_T
-AC_TYPE_UINT16_T
-AC_TYPE_UINT32_T
-AC_TYPE_UINT64_T
-AC_TYPE_UINT8_T
-
-AC_CHECK_TYPES([ptrdiff_t])
-
-AC_STRUCT_ST_BLOCKS
-
-AC_CHECK_MEMBERS([struct stat.st_rdev])
-
 dnl Kluge for building wihout pkg-config
 m4_ifdef([PKG_PROG_PKG_CONFIG], [], [ AC_DEFUN([PKG_PROG_PKG_CONFIG], []) ])
 
@@ -385,27 +197,6 @@ dnl AIX
 AC_SEARCH_LIBS(perfstat_memory_total, perfstat, [AC_DEFINE([HAVE_LIBPERFSTAT], 1, [Define to 1 if you have the 'libperfstat' library (-lperfstat)])])
 AC_SEARCH_LIBS(devstat_getdevs, devstat, [AC_DEFINE([HAVE_LIBDEVSTAT], 1, [Define to 1 if you have the 'libdevstat' library (-ldevstat)])])
 AC_SEARCH_LIBS(getdevs, devstat, [AC_DEFINE([HAVE_LIBDEVSTAT], 1, [Define to 1 if you have the 'libdevstat' library (-ldevstat)])])
-
-case "$host_os" in
-  aix*)
-    AC_MSG_CHECKING([for ODM libraries (-lodm -lcfg)])
-    saved_LIBS="$LIBS"
-    LIBS="$LIBS -lodm -lcfg"
-    AC_LINK_IFELSE(
-      [AC_LANG_PROGRAM(
-        [#include <odmi.h>
-         #include <sys/cfgodm.h>],
-        [odm_initialize();
-         odm_open_class(CuAt_CLASS);]
-      )],
-      [AC_MSG_RESULT([yes])
-       AC_DEFINE([HAVE_LIBODM], 1, [Define to 1 if you have the ODM libraries (-lodm -lcfg)])],
-      [AC_MSG_RESULT([no])
-       LIBS="$saved_LIBS"
-       AC_MSG_ERROR([ODM libraries (-lodm -lcfg) not found, ODM support will not be available])]
-    )
-    ;;
-esac
 
 dnl on FreeBSD we have to link with -lexecinfo to get backtraces and also check jail_getname() availability (available after __FreeBSD_version >= 800099)
 AC_SEARCH_LIBS(backtrace_symbols, execinfo, [AC_DEFINE([HAVE_LIBEXECINFO], 1, [Define to 1 if you have the 'libexecinfo' library (-lexecinfo)])])
@@ -442,6 +233,9 @@ esac
 if test "x$largefile" = "xyes"; then
 	AC_SYS_LARGEFILE
 fi
+
+AC_C_CONST
+AC_TYPE_PID_T
 
 AC_MSG_CHECKING(for socklen_t)
 AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
@@ -1109,26 +903,16 @@ dnl *                 Checks for library functions                  *
 dnl *                                                               *
 dnl *****************************************************************
 
-AC_FUNC_FORK
-AC_FUNC_GETMNTENT
-AC_FUNC_LSTAT_FOLLOWS_SLASHED_SYMLINK
-dnl Macros AC_FUNC_MALLOC and AC_FUNC_REALLOC are commented out because their checks
-dnl whether malloc() and realloc() are GNU libc compatible break compilation on AIX.
-dnl zbx_malloc2() and zbx_realloc2() provide a protection similar to rpl_malloc() and
-dnl rpl_realloc() required by AC_FUNC_MALLOC and AC_FUNC_REALLOC on AIX.
-dnl AC_FUNC_MALLOC
-AC_FUNC_MKTIME
-AC_FUNC_MMAP
-dnl AC_FUNC_REALLOC
-AC_FUNC_STRTOD
-
-AC_CHECK_FUNCS([alarm atexit clock_gettime dup2 fesetround floor getcwd       \
-                getenv gethostname getmntent getmntinfo getpagesize           \
-                gettimeofday hstrerror inet_ntoa localtime_r malloc_trim      \
-                memchr memmove memset mkdir modf munmap pow pstat_getdynamic  \
-                realpath round select setenv sigqueue socket sqrt strcasecmp  \
-                strchr strcspn strdup strerror strpbrk strrchr strstr strtol  \
-                strtoul sysinfo tzset uname unsetenv])
+AC_REPLACE_FUNCS(getloadavg)
+AC_CHECK_FUNCS(hstrerror)
+AC_CHECK_FUNCS(getenv)
+AC_CHECK_FUNCS(putenv)
+AC_CHECK_FUNCS(setenv)
+AC_CHECK_FUNCS(tzset)
+AC_CHECK_FUNCS(unsetenv)
+AC_CHECK_FUNCS(sigqueue)
+AC_CHECK_FUNCS(round)
+AC_CHECK_FUNCS(malloc_trim)
 
 dnl *****************************************************************
 dnl *                                                               *
@@ -1513,6 +1297,7 @@ fi
 
 if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 
+
 	dnl Checking for MySQL support
 	AX_LIB_MYSQL()
 	if test "x$want_mysql" = "xyes"; then
@@ -1525,6 +1310,26 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 			have_multirow_insert="yes"
 		else
 			AC_MSG_ERROR([MySQL library not found])
+		fi
+	fi
+
+	dnl Checking for Oracle support
+	AX_LIB_ORACLE_OCI([10.0])
+	if test "x$want_oracle_oci" = "xyes"; then
+		if test "x$have_db" != "xno"; then
+			AC_MSG_ERROR([You can configure for only one database.])
+		fi
+
+		if test "x$HAVE_ORACLE_OCI" = "xyes"; then
+			have_db="Oracle"
+
+			ORACLE_CPPFLAGS="$ORACLE_OCI_CFLAGS"
+			ORACLE_LDFLAGS="$ORACLE_OCI_LDFLAGS"
+			ORACLE_LIBS="$ORACLE_OCI_LIBS"
+
+			AC_DEFINE(HAVE_ORACLE,1,[Define to 1 if Oracle should be enabled.])
+		else
+			AC_MSG_ERROR([Oracle OCI library not found])
 		fi
 	fi
 
@@ -1590,7 +1395,7 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 	AC_MSG_CHECKING(for Zabbix server/proxy database selection)
 	if test "x$have_db" = "xno"; then
 		AC_MSG_RESULT(error)
-		AC_MSG_ERROR([No database selected for Zabbix server/proxy. Use --with-mysql or --with-postgresql or --with-sqlite3.])
+		AC_MSG_ERROR([No database selected for Zabbix server/proxy. Use --with-mysql or --with-oracle or --with-postgresql or --with-sqlite3.])
 	else
 		AC_MSG_RESULT(ok)
 	fi
@@ -1603,9 +1408,9 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 		AC_MSG_RESULT(no)
 	fi
 
-	DB_CFLAGS="$MYSQL_CFLAGS $POSTGRESQL_CFLAGS $SQLITE3_CPPFLAGS"
-	DB_LDFLAGS="$MYSQL_LDFLAGS $POSTGRESQL_LDFLAGS $SQLITE3_LDFLAGS"
-	DB_LIBS="$MYSQL_LIBS $POSTGRESQL_LIBS $SQLITE3_LIBS"
+	DB_CFLAGS="$MYSQL_CFLAGS $ORACLE_CPPFLAGS $POSTGRESQL_CFLAGS $SQLITE3_CPPFLAGS"
+	DB_LDFLAGS="$MYSQL_LDFLAGS $ORACLE_LDFLAGS $POSTGRESQL_LDFLAGS $SQLITE3_LDFLAGS"
+	DB_LIBS="$MYSQL_LIBS $ORACLE_LIBS $POSTGRESQL_LIBS $SQLITE3_LIBS"
 
 	AC_SUBST(DB_CFLAGS)
 	AC_SUBST(DB_LDFLAGS)
@@ -1670,8 +1475,8 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 
 	AC_SUBST(SNMP_CFLAGS)
 
-	dnl Check for LIBSSH2 [by default - skip]
-	LIBSSH2_CHECK_CONFIG([no],[1.8.0])
+	dnl Check for LIBSSH2 [by default - skip] at least of version 1.0.0.
+	LIBSSH2_CHECK_CONFIG([no])
 	LIBSSH_CHECK_CONFIG([no])
 	if test "x$want_ssh2" = "xyes"; then
 		if test "x$want_ssh" != "xno"; then
@@ -1681,7 +1486,7 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 		if test "x$found_ssh2" != "xyes"; then
 			AC_MSG_ERROR([SSH2 library not found])
 		elif test "x$accept_ssh2_version" != "xyes"; then
-			AC_MSG_ERROR([SSH2 library version requirement not met (>= 1.8.0)])
+			AC_MSG_ERROR([SSH2 library version requirement not met (>= 1.0.0)])
 		else
 			have_ssh="yes (libssh2)"
 		fi
@@ -1739,31 +1544,28 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes"; then
 
 	AC_SUBST(ZLIB_CFLAGS)
 
+	dnl Checking for c-ares support
+	ARES_CHECK_CONFIG([no])
+	if test "x$want_ares" = "xyes"; then
+		if test "x$found_ares" != "xyes"; then
+			AC_MSG_ERROR([Unable to use ares (ares check failed)])
+		fi
+		have_ares="yes"
+	fi
+	SERVER_LDFLAGS="$SERVER_LDFLAGS $ARES_LDFLAGS"
+	SERVER_LIBS="$SERVER_LIBS $ARES_LIBS"
+
+	PROXY_LDFLAGS="$PROXY_LDFLAGS $ARES_LDFLAGS"
+	PROXY_LIBS="$PROXY_LIBS $ARES_LIBS"
+
+	AC_SUBST(ARES_CFLAGS)
+
 	dnl Check for 'libpthread' library that supports PTHREAD_PROCESS_SHARED flag
 	LIBPTHREAD_CHECK_CONFIG([no])
 	if test "x$found_libpthread" != "xyes"; then
 		AC_MSG_ERROR([Unable to use libpthread (libpthread check failed)])
 	fi
 fi
-
-have_apm="no"
-want_apm="no"
-
-if test "x$proxy" = "xyes"; then
-	dnl *****************************************************************
-	dnl * OTLP/gRPC event collector (proxy only)                        *
-	dnl *****************************************************************
-	APM_CHECK_CONFIG()
-	if test "x$want_apm" = "xyes"; then
-		if test "x$found_apm" != "xyes"; then
-			AC_MSG_ERROR([Unable to use APM collector (APM check failed)])
-		fi
-		have_apm="yes"
-		AC_DEFINE([HAVE_APM], [1], [Define to 1 if built with OTLP/gRPC event collector support])
-	fi
-fi
-
-AM_CONDITIONAL([HAVE_APM], [test "x$have_apm" = "xyes"])
 
 SERVER_LDFLAGS="$SERVER_LDFLAGS $ZLIB_LDFLAGS $LIBPTHREAD_LDFLAGS"
 SERVER_LIBS="$SERVER_LIBS $ZLIB_LIBS $LIBPTHREAD_LIBS"
@@ -1963,34 +1765,6 @@ AGENT_LIBS="$AGENT_LIBS $LDAP_LIBS"
 
 AC_SUBST(LDAP_CPPFLAGS)
 
-
-dnl Checking for c-ares support
-ARES_CHECK_CONFIG([no])
-if test "x$want_ares" = "xyes"; then
-	if test "x$found_ares" != "xyes"; then
-		AC_MSG_ERROR([Unable to use ares (ares check failed)])
-	fi
-	have_ares="yes"
-fi
-AM_CONDITIONAL(HAVE_ARES, [test "x$have_ares" = "xyes"])
-
-SERVER_LDFLAGS="$SERVER_LDFLAGS $ARES_LDFLAGS"
-SERVER_LIBS="$SERVER_LIBS $ARES_LIBS"
-
-PROXY_LDFLAGS="$PROXY_LDFLAGS $ARES_LDFLAGS"
-PROXY_LIBS="$PROXY_LIBS $ARES_LIBS"
-
-AGENT_LDFLAGS="$AGENT_LDFLAGS $ARES_LDFLAGS"
-AGENT_LIBS="$AGENT_LIBS $ARES_LIBS"
-
-ZBXGET_LDFLAGS="$ZBXGET_LDFLAGS $ARES_LDFLAGS"
-ZBXGET_LIBS="$ZBXGET_LIBS $ARES_LIBS"
-
-SENDER_LDFLAGS="$SENDER_LDFLAGS $ARES_LDFLAGS"
-SENDER_LIBS="$SENDER_LIBS $ARES_LIBS"
-
-AC_SUBST(ARES_CFLAGS)
-
 dnl Currently required cURL library version is 7.19.1 . When it is
 dnl increased all the functionality in zbxcurl.h must be revised.
 found_curl="no"
@@ -2028,6 +1802,37 @@ ZBXJS_LDFLAGS="$ZBXJS_LDFLAGS $LIBCURL_LDFLAGS"
 ZBXJS_LIBS="$ZBXJS_LIBS $LIBCURL_LIBS"
 
 if test "x$server" = "xyes" || test "x$proxy" = "xyes" || test "x$agent" = "xyes" || test "x$agent2" = "xyes"; then
+LIBPCRE_CHECK_CONFIG([flags-only])
+LIBPCRE2_CHECK_CONFIG([flags-only])
+
+if test "x$want_libpcre2" = "xno"; then # default to old pcre
+	if test "x$want_libpcre" = "xno"; then
+		AC_MSG_NOTICE([using old pcre library by default])
+	fi
+
+	LIBPCRE_CHECK_CONFIG([mandatory])
+
+	if test "x$found_libpcre" != "xyes"; then
+		AC_MSG_ERROR([unable to use libpcre (libpcre check failed)])
+	fi
+
+	LIBPCRE_CHECK_CONFIG([no])
+
+	CFLAGS="$CFLAGS $LIBPCRE_CFLAGS"
+	LDFLAGS="$LDFLAGS $LIBPCRE_LDFLAGS"
+	if test "x$ARCH" = "xosx"; then
+		LIBS="$LIBPCRE_LIBS $LIBS"
+	else
+		LIBS="$LIBS $LIBPCRE_LIBS"
+	fi
+
+	AC_DEFINE([HAVE_PCRE_H], 1, [Define to 1 if you have the 'libpcre' library (-lpcre)])
+	have_pcre=1
+else
+	if test "x$want_libpcre" != "xno"; then
+		AC_MSG_ERROR([cannot use both pcre and pcre2 at the same time])
+	fi
+
 	LIBPCRE2_CHECK_CONFIG([mandatory])
 
 	if test "x$found_libpcre2" != "xyes"; then
@@ -2046,6 +1851,12 @@ if test "x$server" = "xyes" || test "x$proxy" = "xyes" || test "x$agent" = "xyes
 	have_pcre2=1
 fi
 
+if test "x$have_pcre" != "x1" && test "x$have_pcre2" != "x1"; then
+    AC_MSG_ERROR([cannot build with libpcre or libpcre2])
+fi
+fi
+
+AM_CONDITIONAL([HAVE_PCRE], [test "x$have_pcre" = "x1"])
 AM_CONDITIONAL([HAVE_PCRE2], [test "x$have_pcre2" = "x1"])
 
 found_iconv="no"
@@ -2107,12 +1918,20 @@ if test "x$HAVE_START_GROUP" = "xyes"; then
 fi
 
 if test "x$agent2" = "xyes"; then
-	CGO_CFLAGS="$TLS_CFLAGS $LIBPCRE2_CFLAGS"
+	CGO_CFLAGS="$TLS_CFLAGS $LIBPCRE_CFLAGS $LIBPCRE2_CFLAGS"
 	CGO_LDFLAGS="$AGENT2_LDFLAGS $LD_START_GROUP \
 		\${abs_top_builddir}/src/libs/zbxalgo/libzbxalgo.a \
+		\${abs_top_builddir}/src/libs/zbxinterface/libzbxinterface.a \
 		\${abs_top_builddir}/src/libs/zbxcommon/libzbxcommon.a \
+		\${abs_top_builddir}/src/libs/zbxcomms/libzbxcomms.a \
+		\${abs_top_builddir}/src/libs/zbxcompress/libzbxcompress.a \
+		\${abs_top_builddir}/src/libs/zbxcrypto/libzbxcrypto.a \
+		\${abs_top_builddir}/src/libs/zbxexec/libzbxexec.a \
 		\${abs_top_builddir}/src/libs/zbxhash/libzbxhash.a \
+		\${abs_top_builddir}/src/libs/zbxhttp/libzbxhttp.a \
 		\${abs_top_builddir}/src/libs/zbxjson/libzbxjson.a \
+		\${abs_top_builddir}/src/libs/zbxmutexs/libzbxmutexs.a \
+		\${abs_top_builddir}/src/libs/zbxprof/libzbxprof.a \
 		\${abs_top_builddir}/src/libs/zbxnix/libzbxnix.a \
 		\${abs_top_builddir}/src/libs/zbxregexp/libzbxregexp.a \
 		\${abs_top_builddir}/src/libs/zbxnum/libzbxnum.a \
@@ -2121,10 +1940,19 @@ if test "x$agent2" = "xyes"; then
 		\${abs_top_builddir}/src/libs/zbxparam/libzbxparam.a \
 		\${abs_top_builddir}/src/libs/zbxexpr/libzbxexpr.a \
 		\${abs_top_builddir}/src/libs/zbxtime/libzbxtime.a \
-		\${abs_top_builddir}/src/libs/zbxsysinfo/"$ARCH"/libzbxagent2specsysinfo.a \
+		\${abs_top_builddir}/src/libs/zbxip/libzbxip.a \
+		\${abs_top_builddir}/src/libs/zbxsysinfo/"$ARCH"/libspechostnamesysinfo.a \
+		\${abs_top_builddir}/src/libs/zbxsysinfo/"$ARCH"/libspecsysinfo.a \
+		\${abs_top_builddir}/src/libs/zbxsysinfo/alias/libalias.a \
+		\${abs_top_builddir}/src/libs/zbxsysinfo/common/libcommonsysinfo.a \
 		\${abs_top_builddir}/src/libs/zbxsysinfo/libzbxagent2sysinfo.a \
+		\${abs_top_builddir}/src/libs/zbxsysinfo/simple/libsimplesysinfo.a \
+		\${abs_top_builddir}/src/libs/zbxthreads/libzbxthreads.a \
 		\${abs_top_builddir}/src/libs/zbxvariant/libzbxvariant.a \
-		\${abs_top_builddir}/src/zabbix_agent/logfiles/libzbxagent2logfiles.a \
+		\${abs_top_builddir}/src/libs/zbxxml/libzbxxml.a \
+		\${abs_top_builddir}/src/zabbix_agent/logfiles/libzbxlogfiles.a \
+		\${abs_top_builddir}/src/zabbix_agent/active_checks/libzbxactive_checks.a \
+		\${abs_top_builddir}/src/zabbix_agent/metrics/libzbxmetrics.a \
 		$LIBS $AGENT2_LIBS $LD_END_GROUP"
 
 	AC_SUBST(CGO_CFLAGS)
@@ -2199,6 +2027,8 @@ AC_CONFIG_FILES([
 	database/Makefile
 	database/mysql/Makefile
 	database/mysql/option-patches/Makefile
+	database/oracle/Makefile
+	database/oracle/option-patches/Makefile
 	database/postgresql/Makefile
 	database/postgresql/option-patches/Makefile
 	database/postgresql/timescaledb/Makefile
@@ -2211,7 +2041,6 @@ AC_CONFIG_FILES([
 	src/go/Makefile
 	src/libs/Makefile
 	src/libs/zbxalgo/Makefile
-	src/libs/zbxapm_client/Makefile
 	src/libs/zbxasyncpoller/Makefile
 	src/libs/zbxasynchttppoller/Makefile
 	src/libs/zbxaudit/Makefile
@@ -2220,11 +2049,9 @@ AC_CONFIG_FILES([
 	src/libs/zbxconnector/Makefile
 	src/libs/zbxcommon/Makefile
 	src/libs/zbxbincommon/Makefile
-	src/libs/zbxcep_client/Makefile
 	src/libs/zbxcomms/Makefile
 	src/libs/zbxcommshigh/Makefile
 	src/libs/zbxcompress/Makefile
-	src/libs/zbxcalc/Makefile
 	src/libs/zbxcfg/Makefile
 	src/libs/zbxcrypto/Makefile
 	src/libs/zbxcurl/Makefile
@@ -2262,7 +2089,6 @@ AC_CONFIG_FILES([
 	src/libs/zbxmedia/Makefile
 	src/libs/zbxmodules/Makefile
 	src/libs/zbxmutexs/Makefile
-	src/libs/zbxmw/Makefile
 	src/libs/zbxpgservice/Makefile
 	src/libs/zbxprof/Makefile
 	src/libs/zbxnix/Makefile
@@ -2279,12 +2105,10 @@ AC_CONFIG_FILES([
 	src/libs/zbxrtc/Makefile
 	src/libs/zbxself/Makefile
 	src/libs/zbxserialize/Makefile
-	src/libs/zbxsupervisor/Makefile
-    src/libs/zbxsupervisor_client/Makefile
+	src/libs/zbxexpression/Makefile
 	src/libs/zbxscripts/Makefile
 	src/libs/zbxservice/Makefile
 	src/libs/zbxshmem/Makefile
-	src/libs/zbxsnmp/Makefile
 	src/libs/zbxsnmptrapper/Makefile
 	src/libs/zbxstr/Makefile
 	src/libs/zbxvmware/Makefile
@@ -2306,7 +2130,6 @@ AC_CONFIG_FILES([
 	src/libs/zbxtagfilter/Makefile
 	src/libs/zbxtasks/Makefile
 	src/libs/zbxhttppoller/Makefile
-	src/libs/zbxtelemetry/Makefile
 	src/libs/zbxthreads/Makefile
 	src/libs/zbxtime/Makefile
 	src/libs/zbxtimekeeper/Makefile
@@ -2319,7 +2142,6 @@ AC_CONFIG_FILES([
 	src/libs/zbxalerter/Makefile
 	src/libs/zbxpinger/Makefile
 	src/libs/zbxescalations/Makefile
-	src/libs/zbxresolver/Makefile
 	src/zabbix_agent/Makefile
 	src/zabbix_agent/logfiles/Makefile
 	src/zabbix_agent/active_checks/Makefile
@@ -2336,7 +2158,6 @@ AC_CONFIG_FILES([
 	src/zabbix_proxy/diag/Makefile
 	src/zabbix_proxy/discovery/Makefile
 	src/zabbix_proxy/housekeeper/Makefile
-	src/zabbix_proxy/apm/Makefile
 	src/zabbix_proxy/proxyconfig/Makefile
 	src/zabbix_proxy/rtc/Makefile
 	src/zabbix_proxy/poller/Makefile
@@ -2350,8 +2171,8 @@ AC_CONFIG_FILES([
 	src/zabbix_server/audit/Makefile
 	src/zabbix_server/autoreg/Makefile
 	src/zabbix_server/actions/Makefile
+	src/zabbix_server/postinit/Makefile
 	src/zabbix_server/cachehistory/Makefile
-    src/zabbix_server/cep/Makefile
 	src/zabbix_server/connector/Makefile
 	src/zabbix_server/dbconfigworker/Makefile
 	src/zabbix_server/dbconfig/Makefile
@@ -2439,6 +2260,10 @@ if test "x$DB_CFLAGS" != "x"; then
 	echo "    database:              ${DB_CFLAGS}"
 fi
 
+if test "x$LIBPCRE_CFLAGS" != "x"; then
+	echo "    libpcre:               ${LIBPCRE_CFLAGS}"
+fi
+
 if test "x$LIBPCRE2_CFLAGS" != "x"; then
 	echo "    libpcre2:              ${LIBPCRE2_CFLAGS}"
 fi
@@ -2491,10 +2316,6 @@ if test "x$LIBEVENT_CFLAGS" != "x"; then
 	echo "    libevent:              ${LIBEVENT_CFLAGS}"
 fi
 
-if test "x$APM_CFLAGS" != "x"; then
-	echo "    APM:                   ${APM_CFLAGS}"
-fi
-
 echo "
   Enable server:         ${server}"
 
@@ -2542,7 +2363,6 @@ echo "    SNMP:                  ${have_snmp}
     SSH:                   ${have_ssh}
     TLS:                   ${have_tls}
     ODBC:                  ${have_unixodbc}
-    APM:                   ${have_apm}
     Linker flags:          ${PROXY_LDFLAGS} ${LDFLAGS}
     Libraries:             ${PROXY_LIBS} ${LIBS}
     Configuration file:    ${PROXY_CONFIG_FILE}

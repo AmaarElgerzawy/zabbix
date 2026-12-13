@@ -67,6 +67,12 @@ dbschema_mysql:
 	$(MAKE) $(AM_MAKEFLAGS) schema.sql && \
 	$(MAKE) $(AM_MAKEFLAGS) -C option-patches
 
+dbschema_oracle:
+	cd database/oracle && \
+	$(MAKE) $(AM_MAKEFLAGS) data.sql && \
+	$(MAKE) $(AM_MAKEFLAGS) schema.sql && \
+	$(MAKE) $(AM_MAKEFLAGS) -C option-patches
+
 dbschema_postgresql:
 	cd database/postgresql && \
 	$(MAKE) $(AM_MAKEFLAGS) data.sql && \
@@ -86,26 +92,17 @@ dbschema_c:
 	cd src/libs/zbxdbschema && \
 	$(MAKE) $(AM_MAKEFLAGS) dbschema.c
 
-dbschema: dbschema_mysql dbschema_postgresql dbschema_timescaledb dbschema_sqlite3 dbschema_c
+dbschema: dbschema_mysql dbschema_oracle dbschema_postgresql dbschema_timescaledb dbschema_sqlite3 dbschema_c
 endif
 
 gettext:
 	ui/locale/make_mo.sh
 
 css_theme_blue:
-	sass --no-cache --sourcemap=none sass/stylesheets/sass/blue-theme.scss ui/assets/styles/blue-theme.css
-
-css_theme_blue_classic:
-	sass --no-cache --sourcemap=none sass/stylesheets/sass/blue-classic-theme.scss ui/assets/styles/blue-classic-theme.css
+	sass --no-cache --sourcemap=none sass/stylesheets/sass/screen.scss ui/assets/styles/blue-theme.css
 
 css_theme_dark:
 	sass --no-cache --sourcemap=none sass/stylesheets/sass/dark-theme.scss ui/assets/styles/dark-theme.css
-
-css_theme_dark_blue:
-	sass --no-cache --sourcemap=none sass/stylesheets/sass/dark-blue-theme.scss ui/assets/styles/dark-blue-theme.css
-
-css_theme_dark_classic:
-	sass --no-cache --sourcemap=none sass/stylesheets/sass/dark-classic-theme.scss ui/assets/styles/dark-classic-theme.css
 
 css_hc_light:
 	sass --no-cache --sourcemap=none sass/stylesheets/sass/hc-light.scss ui/assets/styles/hc-light.css
@@ -136,7 +133,7 @@ icons_cleanup:
 	cd sass/icons && \
 	npm run cleanup
 
-css: css_theme_blue css_theme_blue_classic css_theme_dark css_theme_dark_blue css_theme_dark_classic css_hc_light css_hc_dark css_images
+css: css_theme_blue css_theme_dark css_hc_light css_hc_dark css_images
 
 icons: icons_build css icons_cleanup
 
@@ -158,13 +155,14 @@ modules_clean:
 ## cmocka test support
 if TESTS
 WRAP_DB_FUNCS = \
-	-Wl,--wrap=zbx_db_select \
 	-Wl,--wrap=zbx_db_vselect \
-	-Wl,--wrap=zbx_db_select_n \
-	-Wl,--wrap=zbx_db_execute \
+	-Wl,--wrap=zbx_db_select_n_basic \
+	-Wl,--wrap=zbx_db_fetch_basic \
+	-Wl,--wrap=__zbx_db_execute \
 	-Wl,--wrap=zbx_db_begin \
 	-Wl,--wrap=zbx_db_commit \
-	-Wl,--wrap=zbx_db_execute_multiple_query
+	-Wl,--wrap=zbx_db_execute_multiple_query \
+	-Wl,--wrap=zbx_db_free_result
 
 WRAP_IO_FUNCS = \
 	-Wl,--wrap=fopen \

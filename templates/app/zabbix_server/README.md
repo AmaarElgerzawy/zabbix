@@ -7,16 +7,16 @@ This template is designed to monitor internal Zabbix metrics on the local Zabbix
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
 This template has been tested on:
-- Zabbix server 8.0
+- Zabbix server 7.0
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -26,13 +26,13 @@ Link this template to the local Zabbix server host.
 
 |Name|Description|Default|
 |----|-----------|-------|
-|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
-|{$ZABBIX.SERVER.UTIL.MAX}|<p>Default maximum threshold for percentage utilization triggers (use macro context for specification).</p>|`75`|
-|{$ZABBIX.SERVER.UTIL.MAX:"value cache"}|<p>Default minimum threshold for the value cache utilization trigger.</p>|`95`|
-|{$PROXY.GROUP.AVAIL.PERCENT.MIN}|<p>Minimum threshold for the proxy group availability percentage triggers.</p>|`75`|
 |{$ZABBIX.PROXY.LAST_SEEN.MAX}|<p>The maximum number of seconds that Zabbix proxy has not been seen.</p>|`600`|
+|{$PROXY.GROUP.AVAIL.PERCENT.MIN}|<p>Minimum threshold for the proxy group availability percentage triggers.</p>|`75`|
 |{$PROXY.GROUP.DISCOVERY.NAME.MATCHES}|<p>Filter to include discovered proxy groups by their name.</p>|`.*`|
 |{$PROXY.GROUP.DISCOVERY.NAME.NOT_MATCHES}|<p>Filter to exclude discovered proxy groups by their name.</p>|`CHANGE_IF_NEEDED`|
+|{$ZABBIX.SERVER.UTIL.MAX}|<p>Default maximum threshold for percentage utilization triggers (use macro context for specification).</p>|`75`|
+|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
+|{$ZABBIX.SERVER.UTIL.MAX:"value cache"}|<p>Maximum threshold for the value cache utilization trigger.</p>|`95`|
 
 ### Items
 
@@ -87,10 +87,8 @@ Link this template to the local Zabbix server host.
 |Utilization of snmp poller data collector processes, in %|<p>The average percentage of the time during which the snmp poller processes have been busy for the last minute.</p>|Zabbix internal|zabbix[process,snmp poller,avg,busy]|
 |Utilization of internal poller data collector processes, in %|<p>The average percentage of the time during which the internal poller processes have been busy for the last minute.</p>|Zabbix internal|zabbix[process,internal poller,avg,busy]|
 |Utilization of browser poller data collector processes, in %|<p>The average percentage of the time during which the browser poller processes have been busy for the last minute.</p>|Zabbix internal|zabbix[process,browser poller,avg,busy]|
-|Utilization of telemetry query poller data collector processes, in %|<p>The average percentage of the time during which the telemetry query poller processes have been busy for the last minute.</p>|Zabbix internal|zabbix[process,telemetry query poller,avg,busy]|
 |Configuration cache, % used|<p>The availability statistics of Zabbix configuration cache. The percentage of used data buffer.</p>|Zabbix internal|zabbix[rcache,buffer,pused]|
 |Trend function cache, % of unique requests|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cached items calculated from the sum of the cached items plus requests.</p><p>A low percentage most likely means that the cache size can be reduced.</p>|Zabbix internal|zabbix[tcache,cache,pitems]|
-|Trend function cache, % of entries accessed|<p>The percentage of trend function cache entries (including unused) accessed within the last 24 hours.</p>|Zabbix internal|zabbix[tcache,cache,paccessed]|
 |Trend function cache, % of misses|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cache misses.</p>|Zabbix internal|zabbix[tcache,cache,pmisses]|
 |Value cache, % used|<p>The availability statistics of Zabbix value cache. The percentage of used data buffer.</p>|Zabbix internal|zabbix[vcache,buffer,pused]|
 |Value cache hits|<p>The effectiveness statistics of Zabbix value cache. The number of cache hits (history values taken from the cache).</p>|Zabbix internal|zabbix[vcache,cache,hits]<p>**Preprocessing**</p><ul><li>Change per second</li></ul>|
@@ -167,7 +165,6 @@ Link this template to the local Zabbix server host.
 |Zabbix server: Utilization of snmp poller processes is high|<p>Indicates potential performance issues with the snmp poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health/zabbix[process,snmp poller,avg,busy],10m)>{$ZABBIX.SERVER.UTIL.MAX:"snmp poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of internal poller processes is high|<p>Indicates potential performance issues with the internal poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health/zabbix[process,internal poller,avg,busy],10m)>{$ZABBIX.SERVER.UTIL.MAX:"internal poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of browser poller processes is high|<p>Indicates potential performance issues with the browser poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health/zabbix[process,browser poller,avg,busy],10m)>{$ZABBIX.SERVER.UTIL.MAX:"browser poller"}`|Average|**Manual close**: Yes|
-|Zabbix server: Utilization of telemetry query poller processes is high|<p>Indicates potential performance issues with the telemetry query poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health/zabbix[process,telemetry query poller,avg,busy],10m)>{$ZABBIX.SERVER.UTIL.MAX:"telemetry query poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Excessive configuration cache usage|<p>Consider increasing `CacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Zabbix server health/zabbix[rcache,buffer,pused],10m)>{$ZABBIX.SERVER.UTIL.MAX:"configuration cache"}`|Average|**Manual close**: Yes|
 |Zabbix server: Excessive value cache usage|<p>Consider increasing `ValueCacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Zabbix server health/zabbix[vcache,buffer,pused],10m)>{$ZABBIX.SERVER.UTIL.MAX:"value cache"}`|Average|**Manual close**: Yes|
 |Zabbix server: Zabbix value cache working in low-memory mode|<p>Once low-memory mode has been switched on, the value cache will remain in this state for 24 hours, even if the problem that triggered this mode is resolved sooner.</p>|`last(/Zabbix server health/zabbix[vcache,cache,mode])=1`|High|**Manual close**: Yes|
@@ -269,16 +266,16 @@ This template is designed to monitor internal Zabbix metrics on the remote Zabbi
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
 This template has been tested on:
-- Zabbix server 8.0
+- Zabbix server 7.0
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -288,12 +285,12 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 
 |Name|Description|Default|
 |----|-----------|-------|
-|{$ZABBIX.SERVER.ADDRESS}|<p>IP/DNS of the remote Zabbix server (default is 127.0.0.1).</p>||
-|{$ZABBIX.SERVER.PORT}|<p>Port of the remote Zabbix server (default is 10051).</p>||
+|{$ZABBIX.SERVER.ADDRESS}|<p>IP/DNS/network mask list of servers to be remotely queried (default is 127.0.0.1).</p>||
+|{$ZABBIX.SERVER.PORT}|<p>Port of server to be remotely queried (default is 10051).</p>||
 |{$ZABBIX.PROXY.LAST_SEEN.MAX}|<p>The maximum number of seconds that Zabbix proxy has not been seen.</p>|`600`|
 |{$ZABBIX.SERVER.NODATA_TIMEOUT}|<p>The time threshold after which statistics are considered unavailable. Used in trigger expressions.</p>|`5m`|
-|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
 |{$ZABBIX.SERVER.UTIL.MAX}|<p>Default maximum threshold for percentage utilization triggers (use macro context for specification).</p>|`75`|
+|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
 |{$ZABBIX.SERVER.UTIL.MAX:"value cache"}|<p>Maximum threshold for value cache utilization triggers.</p>|`95`|
 
 ### Items
@@ -347,10 +344,8 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 |Utilization of snmp poller data collector processes, in %|<p>The average percentage of the time during which the snmp poller processes have been busy for the last minute.</p>|Dependent item|process.snmp_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['snmp poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "snmp poller" processes started.`</p></li></ul>|
 |Utilization of internal poller data collector processes, in %|<p>The average percentage of the time during which the internal poller processes have been busy for the last minute.</p>|Dependent item|process.internal_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['internal poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "internal poller" processes started.`</p></li></ul>|
 |Utilization of browser poller data collector processes, in %|<p>The average percentage of the time during which the browser poller processes have been busy for the last minute.</p>|Dependent item|process.browser_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['browser poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "browser poller" processes started.`</p></li></ul>|
-|Utilization of telemetry query poller data collector processes, in %|<p>The average percentage of the time during which the telemetry query poller processes have been busy for the last minute.</p>|Dependent item|process.telemetry_query_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['telemetry query poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "telemetry query poller" processes started.`</p></li></ul>|
 |Configuration cache, % used|<p>The availability statistics of Zabbix configuration cache. The percentage of used data buffer.</p>|Dependent item|rcache.buffer.pused<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.rcache.pused`</p></li></ul>|
 |Trend function cache, % of unique requests|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cached items calculated from the sum of the cached items plus requests.</p><p>A low percentage most likely means that the cache size can be reduced.</p>|Dependent item|tcache.pitems<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.pitems`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
-|Trend function cache, % of entries accessed|<p>The percentage of trend function cache entries (including unused) accessed within the last 24 hours.</p>|Dependent item|tcache.paccessed<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.paccessed`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
 |Trend function cache, % of misses|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cache misses.</p>|Dependent item|tcache.pmisses<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.pmisses`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
 |Value cache, % used|<p>The availability statistics of Zabbix value cache. The percentage of used data buffer.</p>|Dependent item|vcache.buffer.pused<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.vcache.buffer.pused`</p></li></ul>|
 |Value cache hits|<p>The effectiveness statistics of Zabbix value cache. The number of cache hits (history values taken from the cache).</p>|Dependent item|vcache.cache.hits<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.vcache.cache.hits`</p></li><li>Change per second</li></ul>|
@@ -427,7 +422,6 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 |Zabbix server: Utilization of snmp poller processes is high|<p>Indicates potential performance issues with the snmp poller, which may affect monitoring efficiency and response times.</p>|`avg(/Remote Zabbix server health/process.snmp_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"snmp poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of internal poller processes is high|<p>Indicates potential performance issues with the internal poller, which may affect monitoring efficiency and response times.</p>|`avg(/Remote Zabbix server health/process.internal_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"internal poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of browser poller processes is high|<p>Indicates potential performance issues with the browser poller, which may affect monitoring efficiency and response times.</p>|`avg(/Remote Zabbix server health/process.browser_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"browser poller"}`|Average|**Manual close**: Yes|
-|Zabbix server: Utilization of telemetry query poller processes is high|<p>Indicates potential performance issues with the telemetry query poller, which may affect monitoring efficiency and response times.</p>|`avg(/Remote Zabbix server health/process.telemetry_query_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"telemetry query poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Excessive configuration cache usage|<p>Consider increasing `CacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Remote Zabbix server health/rcache.buffer.pused,10m)>{$ZABBIX.SERVER.UTIL.MAX:"configuration cache"}`|Average|**Manual close**: Yes|
 |Zabbix server: Failed to fetch stats data|<p>Zabbix has not received statistics data for `{$ZABBIX.SERVER.NODATA_TIMEOUT}`.</p>|`nodata(/Remote Zabbix server health/rcache.buffer.pused,{$ZABBIX.SERVER.NODATA_TIMEOUT})=1`|Warning||
 |Zabbix server: Excessive value cache usage|<p>Consider increasing `ValueCacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Remote Zabbix server health/vcache.buffer.pused,10m)>{$ZABBIX.SERVER.UTIL.MAX:"value cache"}`|Average|**Manual close**: Yes|
@@ -501,16 +495,16 @@ This template is designed to monitor Zabbix server metrics via the passive Zabbi
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
 This template has been tested on:
-- Zabbix server 8.0
+- Zabbix server 7.0
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -520,12 +514,12 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 
 |Name|Description|Default|
 |----|-----------|-------|
-|{$ZABBIX.SERVER.ADDRESS}|<p>IP/DNS of the remote Zabbix server (default is 127.0.0.1).</p>||
-|{$ZABBIX.SERVER.PORT}|<p>Port of the remote Zabbix server (default is 10051).</p>||
+|{$ZABBIX.SERVER.ADDRESS}|<p>IP/DNS/network mask list of servers to be remotely queried (default is 127.0.0.1).</p>||
+|{$ZABBIX.SERVER.PORT}|<p>Port of server to be remotely queried (default is 10051).</p>||
 |{$ZABBIX.PROXY.LAST_SEEN.MAX}|<p>The maximum number of seconds that Zabbix proxy has not been seen.</p>|`600`|
 |{$ZABBIX.SERVER.NODATA_TIMEOUT}|<p>The time threshold after which statistics are considered unavailable. Used in trigger expressions.</p>|`5m`|
-|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
 |{$ZABBIX.SERVER.UTIL.MAX}|<p>Default maximum threshold for percentage utilization triggers (use macro context for specification).</p>|`75`|
+|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
 |{$ZABBIX.SERVER.UTIL.MAX:"value cache"}|<p>Maximum threshold for value cache utilization triggers.</p>|`95`|
 
 ### Items
@@ -579,10 +573,8 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 |Utilization of snmp poller data collector processes, in %|<p>The average percentage of the time during which the snmp poller processes have been busy for the last minute.</p>|Dependent item|process.snmp_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['snmp poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "snmp poller" processes started.`</p></li></ul>|
 |Utilization of internal poller data collector processes, in %|<p>The average percentage of the time during which the internal poller processes have been busy for the last minute.</p>|Dependent item|process.internal_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['internal poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "internal poller" processes started.`</p></li></ul>|
 |Utilization of browser poller data collector processes, in %|<p>The average percentage of the time during which the browser poller processes have been busy for the last minute.</p>|Dependent item|process.browser_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['browser poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "browser poller" processes started.`</p></li></ul>|
-|Utilization of telemetry query poller data collector processes, in %|<p>The average percentage of the time during which the telemetry query poller processes have been busy for the last minute.</p>|Dependent item|process.telemetry_query_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['telemetry query poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "telemetry query poller" processes started.`</p></li></ul>|
 |Configuration cache, % used|<p>The availability statistics of Zabbix configuration cache. The percentage of used data buffer.</p>|Dependent item|rcache.buffer.pused<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.rcache.pused`</p></li></ul>|
 |Trend function cache, % of unique requests|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cached items calculated from the sum of the cached items plus requests.</p><p>A low percentage most likely means that the cache size can be reduced.</p>|Dependent item|tcache.pitems<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.pitems`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
-|Trend function cache, % of entries accessed|<p>The percentage of trend function cache entries (including unused) accessed within the last 24 hours.</p>|Dependent item|tcache.paccessed<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.paccessed`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
 |Trend function cache, % of misses|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cache misses.</p>|Dependent item|tcache.pmisses<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.pmisses`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
 |Value cache, % used|<p>The availability statistics of Zabbix value cache. The percentage of used data buffer.</p>|Dependent item|vcache.buffer.pused<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.vcache.buffer.pused`</p></li></ul>|
 |Value cache hits|<p>The effectiveness statistics of Zabbix value cache. The number of cache hits (history values taken from the cache).</p>|Dependent item|vcache.cache.hits<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.vcache.cache.hits`</p></li><li>Change per second</li></ul>|
@@ -659,7 +651,6 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 |Zabbix server: Utilization of snmp poller processes is high|<p>Indicates potential performance issues with the snmp poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent/process.snmp_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"snmp poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of internal poller processes is high|<p>Indicates potential performance issues with the internal poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent/process.internal_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"internal poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of browser poller processes is high|<p>Indicates potential performance issues with the browser poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent/process.browser_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"browser poller"}`|Average|**Manual close**: Yes|
-|Zabbix server: Utilization of telemetry query poller processes is high|<p>Indicates potential performance issues with the telemetry query poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent/process.telemetry_query_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"telemetry query poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Excessive configuration cache usage|<p>Consider increasing `CacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Zabbix server health by Zabbix agent/rcache.buffer.pused,10m)>{$ZABBIX.SERVER.UTIL.MAX:"configuration cache"}`|Average|**Manual close**: Yes|
 |Zabbix server: Failed to fetch stats data|<p>Zabbix has not received statistics data for `{$ZABBIX.SERVER.NODATA_TIMEOUT}`.</p>|`nodata(/Zabbix server health by Zabbix agent/rcache.buffer.pused,{$ZABBIX.SERVER.NODATA_TIMEOUT})=1`|Warning||
 |Zabbix server: Excessive value cache usage|<p>Consider increasing `ValueCacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Zabbix server health by Zabbix agent/vcache.buffer.pused,10m)>{$ZABBIX.SERVER.UTIL.MAX:"value cache"}`|Average|**Manual close**: Yes|
@@ -733,16 +724,16 @@ This template is designed to monitor Zabbix server metrics via the active Zabbix
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
 This template has been tested on:
-- Zabbix server 8.0
+- Zabbix server 7.0
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -752,12 +743,12 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 
 |Name|Description|Default|
 |----|-----------|-------|
-|{$ZABBIX.SERVER.ADDRESS}|<p>IP/DNS of the remote Zabbix server (default is 127.0.0.1).</p>||
-|{$ZABBIX.SERVER.PORT}|<p>Port of the remote Zabbix server (default is 10051).</p>||
+|{$ZABBIX.SERVER.ADDRESS}|<p>IP/DNS/network mask list of servers to be remotely queried (default is 127.0.0.1).</p>||
+|{$ZABBIX.SERVER.PORT}|<p>Port of server to be remotely queried (default is 10051).</p>||
 |{$ZABBIX.PROXY.LAST_SEEN.MAX}|<p>The maximum number of seconds that Zabbix proxy has not been seen.</p>|`600`|
 |{$ZABBIX.SERVER.NODATA_TIMEOUT}|<p>The time threshold after which statistics are considered unavailable. Used in trigger expression.</p>|`5m`|
-|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
 |{$ZABBIX.SERVER.UTIL.MAX}|<p>Default maximum threshold for percentage utilization triggers (use macro context for specification).</p>|`75`|
+|{$ZABBIX.SERVER.UTIL.MIN}|<p>Default minimum threshold for percentage utilization triggers (use macro context for specification).</p>|`65`|
 |{$ZABBIX.SERVER.UTIL.MAX:"value cache"}|<p>Maximum threshold for value cache utilization triggers.</p>|`95`|
 
 ### Items
@@ -811,10 +802,8 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 |Utilization of snmp poller data collector processes, in %|<p>The average percentage of the time during which the snmp poller processes have been busy for the last minute.</p>|Dependent item|process.snmp_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['snmp poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "snmp poller" processes started.`</p></li></ul>|
 |Utilization of internal poller data collector processes, in %|<p>The average percentage of the time during which the internal poller processes have been busy for the last minute.</p>|Dependent item|process.internal_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['internal poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "internal poller" processes started.`</p></li></ul>|
 |Utilization of browser poller data collector processes, in %|<p>The average percentage of the time during which the browser poller processes have been busy for the last minute.</p>|Dependent item|process.browser_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['browser poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "browser poller" processes started.`</p></li></ul>|
-|Utilization of telemetry query poller data collector processes, in %|<p>The average percentage of the time during which the telemetry query poller processes have been busy for the last minute.</p>|Dependent item|process.telemetry_query_poller.avg.busy<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.process['telemetry query poller'].busy.avg`</p><p>⛔️Custom on fail: Set error to: `No "telemetry query poller" processes started.`</p></li></ul>|
 |Configuration cache, % used|<p>The availability statistics of Zabbix configuration cache. The percentage of used data buffer.</p>|Dependent item|rcache.buffer.pused<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.rcache.pused`</p></li></ul>|
 |Trend function cache, % of unique requests|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cached items calculated from the sum of the cached items plus requests.</p><p>A low percentage most likely means that the cache size can be reduced.</p>|Dependent item|tcache.pitems<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.pitems`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
-|Trend function cache, % of entries accessed|<p>The percentage of trend function cache entries (including unused) accessed within the last 24 hours.</p>|Dependent item|tcache.paccessed<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.paccessed`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
 |Trend function cache, % of misses|<p>The effectiveness statistics of the Zabbix trend function cache. The percentage of cache misses.</p>|Dependent item|tcache.pmisses<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.tcache.pmisses`</p><p>⛔️Custom on fail: Set error to: `Not supported in this version.`</p></li></ul>|
 |Value cache, % used|<p>The availability statistics of Zabbix value cache. The percentage of used data buffer.</p>|Dependent item|vcache.buffer.pused<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.vcache.buffer.pused`</p></li></ul>|
 |Value cache hits|<p>The effectiveness statistics of Zabbix value cache. The number of cache hits (history values taken from the cache).</p>|Dependent item|vcache.cache.hits<p>**Preprocessing**</p><ul><li><p>JSON Path: `$.data.vcache.cache.hits`</p></li><li>Change per second</li></ul>|
@@ -891,7 +880,6 @@ Specify the address of the remote Zabbix server by changing the `{$ZABBIX.SERVER
 |Zabbix server: Utilization of snmp poller processes is high|<p>Indicates potential performance issues with the snmp poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent active/process.snmp_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"snmp poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of internal poller processes is high|<p>Indicates potential performance issues with the internal poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent active/process.internal_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"internal poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Utilization of browser poller processes is high|<p>Indicates potential performance issues with the browser poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent active/process.browser_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"browser poller"}`|Average|**Manual close**: Yes|
-|Zabbix server: Utilization of telemetry query poller processes is high|<p>Indicates potential performance issues with the telemetry query poller, which may affect monitoring efficiency and response times.</p>|`avg(/Zabbix server health by Zabbix agent active/process.telemetry_query_poller.avg.busy,10m)>{$ZABBIX.SERVER.UTIL.MAX:"telemetry query poller"}`|Average|**Manual close**: Yes|
 |Zabbix server: Excessive configuration cache usage|<p>Consider increasing `CacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Zabbix server health by Zabbix agent active/rcache.buffer.pused,10m)>{$ZABBIX.SERVER.UTIL.MAX:"configuration cache"}`|Average|**Manual close**: Yes|
 |Zabbix server: Failed to fetch stats data|<p>Zabbix has not received statistics data for `{$ZABBIX.SERVER.NODATA_TIMEOUT}`.</p>|`nodata(/Zabbix server health by Zabbix agent active/rcache.buffer.pused,{$ZABBIX.SERVER.NODATA_TIMEOUT})=1`|Warning||
 |Zabbix server: Excessive value cache usage|<p>Consider increasing `ValueCacheSize` in the `zabbix_server.conf` configuration file.</p>|`max(/Zabbix server health by Zabbix agent active/vcache.buffer.pused,10m)>{$ZABBIX.SERVER.UTIL.MAX:"value cache"}`|Average|**Manual close**: Yes|

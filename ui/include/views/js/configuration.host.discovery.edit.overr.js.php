@@ -17,135 +17,131 @@
 /**
  * @var CView $this
  */
-
-(new CTemplateTag('lldoverride-row-readonly-tmpl',
-	(new CRow([
-		'',
-		(new CSpan('1:'))->setAttribute('data-row-num', ''),
-		(new CCol((new CLink('#{name}', 'javascript:lldoverrides.overrides.open(#{no});')))),
-		'#{stop_verbose}',
-		(new CCol(
-			(new CButtonLink(_('Remove')))
-				->addClass('element-table-remove')
-				->setEnabled(false)
-		))->addClass(ZBX_STYLE_NOWRAP)
-	]))
-))->show();
-
-(new CTemplateTag('lldoverride-row-tmpl',
-	(new CRow([
-		(new CCol((new CDiv())->addClass(ZBX_STYLE_DRAG_ICON)))->addClass(ZBX_STYLE_TD_DRAG_ICON),
-		(new CCol((new CSpan('1:'))->setAttribute('data-row-num', '')))
-			->setWidth('15'),
-		(new CCol((new CLink('#{name}', 'javascript:lldoverrides.overrides.open(#{no});'))))
-			->setWidth('350'),
-		(new CCol('#{stop_verbose}'))
-			->setWidth('100'),
-		(new CCol(
-			(new CButtonLink(_('Remove')))->addClass('element-table-remove')
-		))
-			->addClass(ZBX_STYLE_NOWRAP)
-			->setWidth('50')
-	]))
-))->show();
-
-(new CTemplateTag('override-filters-row-tmpl',
-	(new CRow([[
-			new CSpan('#{formulaId}'),
-			new CVar('overrides_filters[#{rowNum}][formulaid]', '#{formulaId}')
-		],
-		(new CCol(
-			(new CTextAreaFlexible('overrides_filters[#{rowNum}][macro]', ''))
+?>
+<script type="text/x-jquery-tmpl" id="lldoverride-row-templated">
+	<?= (new CRow([
+			'',
+			(new CSpan('1:'))->setAttribute('data-row-num', ''),
+			(new CCol((new CLink('#{name}', 'javascript:lldoverrides.overrides.open(#{no});')))),
+			'#{stop_verbose}',
+			(new CCol(
+				(new CButtonLink(_('Remove')))
+					->addClass('element-table-remove')
+					->setEnabled(false)
+			))->addClass(ZBX_STYLE_NOWRAP)
+		]))->toString()
+	?>
+</script>
+<script type="text/x-jquery-tmpl" id="lldoverride-row">
+	<?= (new CRow([
+			(new CCol((new CDiv())->addClass(ZBX_STYLE_DRAG_ICON)))->addClass(ZBX_STYLE_TD_DRAG_ICON),
+			(new CCol((new CSpan('1:'))->setAttribute('data-row-num', '')))
+				->setWidth('15'),
+			(new CCol((new CLink('#{name}', 'javascript:lldoverrides.overrides.open(#{no});'))))
+				->setWidth('350'),
+			(new CCol('#{stop_verbose}'))
+				->setWidth('100'),
+			(new CCol(
+				(new CButtonLink(_('Remove')))->addClass('element-table-remove')
+			))
+				->addClass(ZBX_STYLE_NOWRAP)
+				->setWidth('50')
+		]))
+			->toString()
+	?>
+</script>
+<script type="text/x-jquery-tmpl" id="override-filters-row">
+	<?=
+		(new CRow([[
+				new CSpan('#{formulaId}'),
+				new CVar('overrides_filters[#{rowNum}][formulaid]', '#{formulaId}')
+			],
+			(new CTextBox('overrides_filters[#{rowNum}][macro]', '', false,
+					DB::getFieldLength('lld_override_condition', 'macro')))
 				->setWidth(ZBX_TEXTAREA_MACRO_WIDTH)
-				->setMaxlength(DB::getFieldLength('lld_override_condition', 'macro'))
 				->addClass(ZBX_STYLE_UPPERCASE)
 				->addClass('macro')
 				->setAttribute('placeholder', '{#MACRO}')
-				->setAttribute('data-formulaid', '#{formulaId}')
-		))->addClass(ZBX_STYLE_ALIGN_TOP),
-		(new CSelect('overrides_filters[#{rowNum}][operator]'))
-			->setValue(CONDITION_OPERATOR_REGEXP)
-			->addClass('js-operator')
-			->addOptions(CSelect::createOptionsFromArray([
-				CONDITION_OPERATOR_REGEXP => _('matches'),
-				CONDITION_OPERATOR_NOT_REGEXP => _('does not match'),
-				CONDITION_OPERATOR_EXISTS => _('exists'),
-				CONDITION_OPERATOR_NOT_EXISTS => _('does not exist')
-			])),
-		(new CCol(
+				->setAttribute('data-formulaid', '#{formulaId}'),
+			(new CSelect('overrides_filters[#{rowNum}][operator]'))
+				->setValue(CONDITION_OPERATOR_REGEXP)
+				->addClass('js-operator')
+				->addOptions(CSelect::createOptionsFromArray([
+					CONDITION_OPERATOR_REGEXP => _('matches'),
+					CONDITION_OPERATOR_NOT_REGEXP => _('does not match'),
+					CONDITION_OPERATOR_EXISTS => _('exists'),
+					CONDITION_OPERATOR_NOT_EXISTS => _('does not exist')
+				])),
 			(new CDiv(
-				(new CTextAreaFlexible('overrides_filters[#{rowNum}][value]', ''))
-					->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH)
-					->setMaxlength(DB::getFieldLength('lld_override_condition', 'value'))
-					->addClass('js-value')
-					->setAttribute('placeholder', _('regular expression'))
-			))->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH)
-		))->addClass(ZBX_STYLE_ALIGN_TOP),
-		(new CCol(
-			(new CButton('overrides_filters#{rowNum}_remove', _('Remove')))
+				(new CTextBox('overrides_filters[#{rowNum}][value]', '', false,
+					DB::getFieldLength('lld_override_condition', 'value')))
+						->addClass('js-value')
+						->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH)
+						->setAttribute('placeholder', _('regular expression'))
+			))->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH),
+			(new CCol(
+				(new CButton('overrides_filters#{rowNum}_remove', _('Remove')))
+					->addClass(ZBX_STYLE_BTN_LINK)
+					->addClass('element-table-remove')
+			))->addClass(ZBX_STYLE_NOWRAP)
+		]))
+			->addClass('form_row')
+			->toString()
+	?>
+</script>
+<script type="text/x-jquery-tmpl" id="lldoverride-operation-row-templated">
+	<?= (new CRow([
+			['#{condition_object} #{condition_operator} ', italic('#{value}')],
+			(new CCol(
+				(new CButtonLink(_('View')))
+					->addClass('element-table-open')
+					->onClick('lldoverrides.operations.open(#{no});')
+			))->addClass(ZBX_STYLE_NOWRAP)
+		]))->toString()
+	?>
+</script>
+<script type="text/x-jquery-tmpl" id="lldoverride-operation-row">
+	<?= (new CRow([
+			['#{condition_object} #{condition_operator} ', italic('#{value}')],
+			(new CHorList([
+				(new CButtonLink(_('Edit')))
+					->addClass('element-table-open')
+					->onClick('lldoverrides.operations.open(#{no});'),
+				(new CButtonLink(_('Remove')))->addClass('element-table-remove')
+			]))->addClass(ZBX_STYLE_NOWRAP)
+		]))->toString()
+	?>
+</script>
+<script type="text/x-jquery-tmpl" id="lldoverride-custom-intervals-row">
+	<?= (new CRow([
+			(new CRadioButtonList('opperiod[delay_flex][#{rowNum}][type]', 0))
+				->addValue(_('Flexible'), ITEM_DELAY_FLEXIBLE)
+				->addValue(_('Scheduling'), ITEM_DELAY_SCHEDULING)
+				->setModern(true),
+			[
+				(new CTextBox('opperiod[delay_flex][#{rowNum}][delay]'))
+					->setAttribute('placeholder', ZBX_ITEM_FLEXIBLE_DELAY_DEFAULT),
+				(new CTextBox('opperiod[delay_flex][#{rowNum}][schedule]'))
+					->setAttribute('placeholder', ZBX_ITEM_SCHEDULING_DEFAULT)
+					->setAttribute('style', 'display: none;')
+			],
+			(new CTextBox('opperiod[delay_flex][#{rowNum}][period]'))
+				->setAttribute('placeholder', ZBX_DEFAULT_INTERVAL),
+			(new CButton('opperiod[delay_flex][#{rowNum}][remove]', _('Remove')))
 				->addClass(ZBX_STYLE_BTN_LINK)
 				->addClass('element-table-remove')
-		))->addClass(ZBX_STYLE_NOWRAP)
-	]))
-		->addClass('form_row')
-))->show();
-
-(new CTemplateTag('lldoverride-operation-row-readonly-tmpl',
-	(new CRow([
-		['#{condition_object} #{condition_operator} ', italic('#{value}')],
-		(new CCol(
-			(new CButtonLink(_('View')))
-				->addClass('element-table-open')
-				->onClick('lldoverrides.operations.open(#{no});')
-		))->addClass(ZBX_STYLE_NOWRAP)
-	]))
-))->show();
-
-(new CTemplateTag('lldoverride-operation-row-tmpl',
-	(new CRow([
-		['#{condition_object} #{condition_operator} ', italic('#{value}')],
-		(new CHorList([
-			(new CButtonLink(_('Edit')))
-				->addClass('element-table-open')
-				->onClick('lldoverrides.operations.open(#{no});'),
-			(new CButtonLink(_('Remove')))->addClass('element-table-remove')
-		]))->addClass(ZBX_STYLE_NOWRAP)
-	]))
-))->show();
-
-(new CTemplateTag('lldoverride-custom-intervals-row-tmpl',
-	(new CRow([
-		(new CRadioButtonList('opperiod[delay_flex][#{rowNum}][type]', 0))
-			->addValue(_('Flexible'), ITEM_DELAY_FLEXIBLE)
-			->addValue(_('Scheduling'), ITEM_DELAY_SCHEDULING)
-			->setModern(true),
-		[
-			(new CTextBox('opperiod[delay_flex][#{rowNum}][delay]'))
-				->setAttribute('placeholder', ZBX_ITEM_FLEXIBLE_DELAY_DEFAULT),
-			(new CTextBox('opperiod[delay_flex][#{rowNum}][schedule]'))
-				->setAttribute('placeholder', ZBX_ITEM_SCHEDULING_DEFAULT)
-				->setAttribute('style', 'display: none;')
-		],
-		(new CTextBox('opperiod[delay_flex][#{rowNum}][period]'))
-			->setAttribute('placeholder', ZBX_DEFAULT_INTERVAL),
-		(new CButton('opperiod[delay_flex][#{rowNum}][remove]', _('Remove')))
-			->addClass(ZBX_STYLE_BTN_LINK)
-			->addClass('element-table-remove')
-	]))
-		->addClass('form_row')
-))->show();
-?>
-
-<?php
-(new CTemplateTag('lldoverride-tag-row',
-	renderTagTableRow('#{rowNum}', ['tag' => '', 'value' => ''], ['field_name' => 'optag', 'add_post_js' => false])
-))->show();
-?>
-
+		]))
+			->addClass('form_row')
+			->toString()
+	?>
+</script>
+<script type="text/x-jquery-tmpl" id="lldoverride-tag-row">
+	<?= renderTagTableRow('#{rowNum}', ['tag' => '', 'value' => ''], ['field_name' => 'optag', 'add_post_js' => false]) ?>
+</script>
 <script type="text/javascript">
 	jQuery(function($) {
 		window.lldoverrides = {
-			readonly:                      <?= $data['limited'] || $data['discovered_lld'] ? 1 : 0 ?>,
+			templated:                      <?= $data['limited'] ? 1 : 0 ?>,
 			msg: {
 				yes:                        <?= json_encode(_('Yes')) ?>,
 				no:                         <?= json_encode(_('No')) ?>,
@@ -153,35 +149,23 @@
 				trigger_prototype:          <?= json_encode(_('Trigger prototype')) ?>,
 				graph_prototype:            <?= json_encode(_('Graph prototype')) ?>,
 				host_prototype:             <?= json_encode(_('Host prototype')) ?>,
-				discovery_prototype:        <?= json_encode(_('Discovery prototype')) ?>,
 				equals:                     <?= json_encode(_('equals')) ?>,
 				does_not_equal:             <?= json_encode(_('does not equal')) ?>,
 				contains:                   <?= json_encode(_('contains')) ?>,
 				does_not_contain:           <?= json_encode(_('does not contain')) ?>,
 				matches:                    <?= json_encode(_('matches')) ?>,
 				does_not_match:             <?= json_encode(_('does not match')) ?>
-			},
-			appendFormData: function (form_element) {
-				var hidden_form = form_element.querySelector('#hidden-form');
-
-				hidden_form && hidden_form.remove();
-				hidden_form = document.createElement('div');
-				hidden_form.id = 'hidden-form';
-
-				hidden_form.appendChild(lldoverrides.overrides.toFragment());
-
-				form_element.appendChild(hidden_form);
 			}
 		};
 
-		window.lldoverrides.override_row_template = new Template(jQuery(lldoverrides.readonly
-			? '#lldoverride-row-readonly-tmpl'
-			: '#lldoverride-row-tmpl'
+		window.lldoverrides.override_row_template = new Template(jQuery(lldoverrides.templated
+			? '#lldoverride-row-templated'
+			: '#lldoverride-row'
 		).html());
 
-		window.lldoverrides.operations_row_template = new Template(jQuery(lldoverrides.readonly
-			? '#lldoverride-operation-row-readonly-tmpl'
-			: '#lldoverride-operation-row-tmpl'
+		window.lldoverrides.operations_row_template = new Template(jQuery(lldoverrides.templated
+			? '#lldoverride-operation-row-templated'
+			: '#lldoverride-operation-row'
 		).html());
 
 		window.lldoverrides.overrides = new Overrides($('#overridesTab'),
@@ -191,13 +175,17 @@
 			'optag', 'optemplate', 'opinventory'
 		];
 
-		ZABBIX.EventHub.publish(new CEventHubEvent({
-			data: {},
-			descriptor: {
-				context: 'configuration.host.discovery.edit.overr',
-				action: 'ready'
-			}
-		}));
+		window.lldoverrides.$form = $('form[name="itemForm"]').on('submit', function(e) {
+			var hidden_form = this.querySelector('#hidden-form');
+
+			hidden_form && hidden_form.remove();
+			hidden_form = document.createElement('div');
+			hidden_form.id = 'hidden-form';
+
+			hidden_form.appendChild(lldoverrides.overrides.toFragment());
+
+			this.appendChild(hidden_form);
+		});
 	});
 
 	/**
@@ -231,7 +219,6 @@
 		var input = window.document.createElement('input');
 
 		input.type = 'hidden';
-		input.setAttribute('data-field-type', 'hidden');
 		input.value = value;
 		input.name = prefix ? prefix + '[' + name + ']' : name;
 
@@ -445,7 +432,7 @@
 			template: lldoverrides.override_row_template
 		});
 
-		if (!lldoverrides.readonly) {
+		if (!lldoverrides.templated) {
 			this.$container.on('dynamic_rows.afterremove', function(e, dynamic_rows) {
 				delete this.data[e.data_index];
 				this.onSortOrderChange();
@@ -475,11 +462,8 @@
 	 * @return {object}  Returns DocumentFragment object.
 	 */
 	Overrides.prototype.toFragment = function() {
-		const frag = window.document.createElement('div');
-		frag.setAttribute('data-field-type', 'set');
-		frag.setAttribute('data-field-name', 'overrides');
-
-		let iter_step = 0;
+		var frag = document.createDocumentFragment(),
+			iter_step = 0;
 
 		this.sort_index.forEach(function(id) {
 			var override = this.data[id],
@@ -675,7 +659,7 @@
 	Override.prototype.open = function(no, trigger_element) {
 		return PopUp('popup.lldoverride', {
 			no:                 no,
-			readonly:           lldoverrides.readonly,
+			templated:          lldoverrides.templated,
 			name:               this.data.name,
 			old_name:           this.data.name,
 			stop:               this.data.stop,
@@ -723,21 +707,9 @@
 	OverrideEditForm.prototype.filterDynamicRows = function() {
 		var that = this;
 
-		const toggleConditionValue = function(target) {
-			const value_input = target.closest('.form_row').querySelector('.js-value');
-			const show_value = (target.value == <?= CONDITION_OPERATOR_REGEXP ?>
-				|| target.value == <?= CONDITION_OPERATOR_NOT_REGEXP ?>);
-
-			value_input.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !show_value);
-
-			if (!show_value) {
-				value_input.value = '';
-			}
-		}
-
 		jQuery('#overrides_filters')
 			.dynamicRows({
-				template: '#override-filters-row-tmpl',
+				template: '#override-filters-row',
 				counter: this.override.filter_counter,
 				allow_empty: true,
 				dataCallback: function(data) {
@@ -762,11 +734,11 @@
 			.on('afteradd.dynamicRows', (event) => {
 				[...event.currentTarget.querySelectorAll('.js-operator')]
 					.pop()
-					.addEventListener('change', (e) => toggleConditionValue(e.currentTarget));
+					.addEventListener('change', view.toggleConditionValue);
 			})
 			.ready(function() {
 				jQuery('#overrideRow').toggle(jQuery('.form_row', jQuery('#overrides_filters')).length > 1);
-				overlays_stack.end().fixPosition();
+				overlays_stack.end().centerDialog();
 			});
 
 		jQuery('#overrides-evaltype').change(function() {
@@ -778,13 +750,13 @@
 				that.updateExpression();
 			}
 
-			overlays_stack.end().fixPosition();
+			overlays_stack.end().centerDialog();
 		});
 
 		jQuery('#overrides-evaltype').trigger('change');
 
 		[...document.getElementById('overrides_filters').querySelectorAll('.js-operator')].map((elem) => {
-			elem.addEventListener('change', (e) => toggleConditionValue(e.currentTarget));
+			elem.addEventListener('change', view.toggleConditionValue);
 		});
 	};
 
@@ -798,13 +770,13 @@
 		var url = new Curl(this.$form.attr('action'));
 		url.setArgument('validate', 1);
 
-		this.$form.trimValues(['input[type="text"]', 'textarea', 'z-textarea-flexible']);
+		this.$form.trimValues(['input[type="text"]']);
 		this.$form.parent().find('.msg-bad, .msg-good').remove();
 
 		overlay.setLoading();
 		overlay.xhr = jQuery.ajax({
 			url: url.getUrl(),
-			data: getFormFields(this.$form[0]),
+			data: this.$form.serializeJSON(),
 			dataType: 'json',
 			type: 'post'
 		})
@@ -877,7 +849,7 @@
 			template: lldoverrides.operations_row_template
 		});
 
-		if (!lldoverrides.readonly) {
+		if (!lldoverrides.templated) {
 			this.$container.on('dynamic_rows.afterremove', function(e, dynamic_rows) {
 				delete this.data[e.data_index];
 
@@ -911,9 +883,6 @@
 		}
 		else if (operationobject === '<?= OPERATION_OBJECT_HOST_PROTOTYPE ?>') {
 			operationobject_name = window.lldoverrides.msg.host_prototype;
-		}
-		else if (operationobject === '<?= OPERATION_OBJECT_LLD_RULE_PROTOTYPE ?>') {
-			operationobject_name = window.lldoverrides.msg.discovery_prototype;
 		}
 
 		return operationobject_name;
@@ -1003,7 +972,7 @@
 	Operation.prototype.open = function(no, trigger_element) {
 		var parameters = {
 			no:                 no,
-			readonly:           lldoverrides.readonly,
+			templated:          lldoverrides.templated,
 			operationobject:    this.data.operationobject,
 			operator:           this.data.operator,
 			value:              this.data.value
@@ -1046,7 +1015,7 @@
 			}
 		});
 
-		$custom_intervals.dynamicRows({template: '#lldoverride-custom-intervals-row-tmpl', allow_empty: true});
+		$custom_intervals.dynamicRows({template: '#lldoverride-custom-intervals-row', allow_empty: true});
 
 		jQuery('#ophistory_history_mode', this.$form)
 			.change(function() {
@@ -1070,8 +1039,12 @@
 			})
 			.trigger('change');
 
+		jQuery('.tags-table .<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', this.$form).textareaFlexible();
 		jQuery('.tags-table', this.$form)
-			.dynamicRows({template: '#lldoverride-tag-row', allow_empty: true});
+			.dynamicRows({template: '#lldoverride-tag-row', allow_empty: true})
+			.on('click', 'button.element-table-add', function() {
+				jQuery('.tags-table .<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', this.$form).textareaFlexible();
+			});
 
 		// Override actions available per override object.
 		var available_actions = {
@@ -1079,8 +1052,7 @@
 														'optag'],
 			'<?= OPERATION_OBJECT_TRIGGER_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'opseverity', 'optag'],
 			'<?= OPERATION_OBJECT_GRAPH_PROTOTYPE ?>': ['opdiscover'],
-			'<?= OPERATION_OBJECT_HOST_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'optemplate', 'optag', 'opinventory'],
-			'<?= OPERATION_OBJECT_LLD_RULE_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'opperiod']
+			'<?= OPERATION_OBJECT_HOST_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'optemplate', 'optag', 'opinventory']
 		};
 
 		jQuery('#operationobject', this.$form)
@@ -1143,13 +1115,13 @@
 		var url = new Curl(this.$form.attr('action'));
 		url.setArgument('validate', 1);
 
-		this.$form.trimValues(['input[type="text"]', 'textarea', 'z-textarea-flexible']);
+		this.$form.trimValues(['input[type="text"]', 'textarea']);
 		this.$form.parent().find('.msg-bad, .msg-good').remove();
 
 		overlay.setLoading();
 		overlay.xhr = jQuery.ajax({
 			url: url.getUrl(),
-			data: new URLSearchParams(new FormData(this.$form[0])).toString(),
+			data: this.$form.serialize(),
 			dataType: 'json',
 			type: 'post'
 		})

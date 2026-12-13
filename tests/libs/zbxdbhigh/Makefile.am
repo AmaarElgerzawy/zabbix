@@ -2,13 +2,11 @@ include ../Makefile.include
 
 if SERVER
 noinst_PROGRAMS = \
+	DBselect_uint64 \
 	DBadd_condition_alloc \
 	zbx_merge_tags \
 	zbx_del_tags \
-	zbx_add_tags \
-	zbx_sync_rowset_merge \
-	zbx_merge_item_params
-
+	zbx_add_tags
 else
 if PROXY
 noinst_PROGRAMS = \
@@ -36,6 +34,17 @@ DBHIGH_LIBS += \
 	$(MOCK_TEST_DEPS)
 
 if SERVER
+
+DBselect_uint64_SOURCES = \
+	DBselect_uint64.c \
+	$(COMMON_SRC)
+
+DBselect_uint64_LDADD = $(DBHIGH_LIBS)
+
+DBselect_uint64_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
+
+DBselect_uint64_CFLAGS = $(COMMON_FLAGS)
+
 
 DBadd_condition_alloc_SOURCES = \
 	DBadd_condition_alloc.c \
@@ -80,30 +89,6 @@ zbx_add_tags_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
 
 zbx_add_tags_CFLAGS = $(COMMON_FLAGS)
 
-
-zbx_sync_rowset_merge_SOURCES = \
-	zbx_sync_rowset_merge.c \
-	$(top_srcdir)/tests/zbxmockprimitive.c \
-	$(top_srcdir)/tests/zbxmockprimitive.h 
-
-zbx_sync_rowset_merge_CFLAGS = \
-	-I@top_srcdir@/tests \
-	$(COMMON_COMPILER_FLAGS)
-
-zbx_sync_rowset_merge_LDADD =  $(DBHIGH_LIBS) $(TEST_LIBS) $(CMOCKA_LIBS) $(YAML_LIBS) $(TLS_LIBS)
-
-zbx_sync_rowset_merge_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS)
-
-zbx_merge_item_params_SOURCES = \
-	zbx_merge_item_params.c \
-	$(COMMON_SRC)
-
-zbx_merge_item_params_LDADD = $(DBHIGH_LIBS)
-
-zbx_merge_item_params_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
-
-zbx_merge_item_params_CFLAGS = $(COMMON_FLAGS)
-
 else
 if PROXY
 
@@ -111,8 +96,7 @@ DBadd_condition_alloc_SOURCES = \
 	DBadd_condition_alloc.c \
 	$(COMMON_SRC)
 
-DBadd_condition_alloc_LDADD = \
-	$(DBHIGH_LIBS)
+DBadd_condition_alloc_LDADD = $(DBHIGH_LIBS)
 
 DBadd_condition_alloc_LDFLAGS = @PROXY_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
 
@@ -120,5 +104,3 @@ DBadd_condition_alloc_CFLAGS = $(COMMON_FLAGS)
 
 endif
 endif
-
-

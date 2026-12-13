@@ -49,20 +49,18 @@ class CControllerHostGroupDisable extends CController {
 
 		DBstart();
 		$hosts = API::Host()->get([
-			'output' => ['hostid'],
+			'output' => ['hostid', 'status', 'host'],
 			'groupids' => $groupids,
 			'editable' => true
 		]);
 
-		foreach ($hosts as &$host) {
-			$host['status'] = HOST_STATUS_NOT_MONITORED;
-		}
-		unset($host);
-
 		$result = true;
 
 		if ($hosts) {
-			$result = API::Host()->update($hosts);
+			$result = API::Host()->massUpdate([
+				'hosts' => $hosts,
+				'status' => HOST_STATUS_NOT_MONITORED
+			]);
 		}
 
 		$result = DBend($result);

@@ -17,7 +17,7 @@ package web
 import (
 	"bytes"
 	"crypto/tls"
-	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -28,37 +28,24 @@ import (
 	"golang.org/x/text/transform"
 	"golang.zabbix.com/agent2/internal/agent"
 	"golang.zabbix.com/agent2/pkg/version"
-	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/log"
 )
 
-var (
-	errTooManyRedirects = errs.New("too many redirects")
-	errCannotGetContent = errs.New("cannot get content of web page")
-)
-
-// Get returns the specified URL content with a timeout. If dump is true,
-// it returns the response headers (including all responses if following redirects)
-// concatenated with the final response body. Parameter redirectLimit specifies
-// the maximum number of redirects to follow; a value of 0 disables redirect following.
-func Get(url string, timeout time.Duration, dump, tlsRenegotiation bool, redirectLimit int) (string, error) {
+// Get makes a GET request to the provided web page url, using an http client, provides a response dump if dump
+// parameter is set
+func Get(url string, timeout time.Duration, dump, tlsRenegotiation bool) (string, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return "", errs.Wrap(err, "cannot create new request")
+		return "", fmt.Errorf("Cannot create new request: %w", err)
 	}
 
 	req.Header = map[string][]string{
 		"User-Agent": {"Zabbix " + version.Long()},
 	}
 
-	client, chain := newClient(timeout, tlsRenegotiation, redirectLimit)
-	resp, err := client.Do(req)
+	resp, err := newClient(timeout, tlsRenegotiation).Do(req)
 	if err != nil {
-		if errors.Is(err, errTooManyRedirects) {
-			return "", errs.Wrapf(err, "maximum number of redirects (%d) exceeded", redirectLimit)
-		}
-
-		return "", errs.WrapConst(err, errCannotGetContent)
+		return "", fmt.Errorf("Cannot get content of web page: %w", err)
 	}
 
 	defer resp.Body.Close()
@@ -69,29 +56,31 @@ func Get(url string, timeout time.Duration, dump, tlsRenegotiation bool, redirec
 
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", errs.WrapConst(err, errCannotGetContent)
+		return "", fmt.Errorf("Cannot get content of web page: %w", err)
 	}
 
 	e, name, _ := charset.DetermineEncoding(b, resp.Header.Get("content-type"))
+	if err != nil {
+		return "", nil
+	}
+
 	log.Debugf("determined encoding '%s'", name)
 
 	r := transform.NewReader(bytes.NewReader(b), e.NewDecoder())
 
 	b, err = io.ReadAll(r)
 	if err != nil {
-		return "", errs.WrapConst(err, errCannotGetContent)
+		return "", fmt.Errorf("Cannot decode content of web page: %w", err)
 	}
 	h, err := httputil.DumpResponse(resp, false)
 	if err != nil {
-		return "", errs.WrapConst(err, errCannotGetContent)
+		return "", fmt.Errorf("Cannot get header of web page: %w", err)
 	}
 
-	return string(bytes.Join(*chain, nil)) + string(h) + string(b), nil
+	return string(h) + string(b), nil
 }
 
-func newClient(timeout time.Duration, renegotiation bool, redirectLimit int) (*http.Client, *[][]byte) {
-	var chain [][]byte
-
+func newClient(timeout time.Duration, renegotiation bool) *http.Client {
 	tlsConf := &tls.Config{
 		//nolint:gosec // intended behavior
 		InsecureSkipVerify: true,
@@ -101,7 +90,7 @@ func newClient(timeout time.Duration, renegotiation bool, redirectLimit int) (*h
 		tlsConf.Renegotiation = tls.RenegotiateFreelyAsClient
 	}
 
-	c := &http.Client{
+	return &http.Client{
 		Transport: &http.Transport{
 			TLSClientConfig:   tlsConf,
 			Proxy:             http.ProxyFromEnvironment,
@@ -111,31 +100,10 @@ func newClient(timeout time.Duration, renegotiation bool, redirectLimit int) (*h
 			}).DialContext,
 		},
 		Timeout:       timeout,
-		CheckRedirect: redirectPolicy(redirectLimit, &chain),
+		CheckRedirect: disableRedirect,
 	}
-
-	return c, &chain
 }
 
-// redirectPolicy returns function that follows at most limit redirects, to be compatible with cURL,
-// append the headers of every response that is redirected to chain.
-func redirectPolicy(limit int, chain *[][]byte) func(req *http.Request, via []*http.Request) error {
-	return func(req *http.Request, via []*http.Request) error {
-		if limit <= 0 {
-			return http.ErrUseLastResponse
-		}
-
-		if len(via) > limit {
-			return errTooManyRedirects
-		}
-
-		h, err := httputil.DumpResponse(req.Response, false)
-		if err != nil {
-			return errs.WrapConst(err, errCannotGetContent)
-		}
-
-		*chain = append(*chain, h)
-
-		return nil
-	}
+func disableRedirect(req *http.Request, via []*http.Request) error {
+	return http.ErrUseLastResponse
 }

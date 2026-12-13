@@ -24,6 +24,7 @@ if ($data['error']) {
 }
 
 $this->addJsFile('layout.mode.js');
+$this->addJsFile('class.calendar.js');
 $this->addJsFile('gtlc.js');
 
 $this->includeJsFile('monitoring.charts.view.js.php');
@@ -61,7 +62,7 @@ if ($web_layout_mode == ZBX_LAYOUT_NORMAL) {
 						'parameters' => [
 							'srctbl' => 'hosts',
 							'srcfld1' => 'hostid',
-							'dstfrm' => CFilter::FORM_NAME,
+							'dstfrm' => 'zbx_filter',
 							'dstfld1' => 'filter_hostids_',
 							'real_hosts' => true,
 							'with_graphs' => true
@@ -104,7 +105,7 @@ $html_page->show();
 
 (new CScriptTag('
 	view.init('.json_encode([
-		'filter_form_name' => CFilter::FORM_NAME,
+		'filter_form_name' => 'zbx_filter',
 		'data' => [
 			'charts' => $data['charts'],
 			'timeline' => $data['timeline'],

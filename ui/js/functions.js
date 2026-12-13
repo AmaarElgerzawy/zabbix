@@ -28,6 +28,23 @@ function check_target(e, type) {
 	}
 }
 
+/**
+ * Remove part of expression.
+ *
+ * @param string id		Expression temporary ID.
+ * @param number type	Expression (type = 0) or recovery expression (type = 1).
+ */
+function delete_expression(id, type) {
+	// If type is expression.
+	if (type == 0) {
+		jQuery('#remove_expression').val(id);
+	}
+	// Type is recovery expression.
+	else {
+		jQuery('#remove_recovery_expression').val(id);
+	}
+}
+
 function testUserSound(idx) {
 	var element = document.getElementById(idx);
 	var sound = element.options[element.selectedIndex].value;
@@ -58,24 +75,15 @@ function escapeHtml(string) {
  * Validates and processes the numeric value in an HTML input element. Leaves negative numbers without leading zeroes.
  *
  * @param {HTMLInputElement} input           The HTML input element containing the numeric value.
- * @param {bool}             allow_empty     If true, the field can be empty; otherwise, empty fields are replaced
- *                                           with "0".
  * @param {bool}             allow_negative  If true, negative numbers are allowed; otherwise, negative numbers
  *                                           are converted to positive.
  * @param {number}           min_length      Pad number with zeroes to maintain min length.
- * @param {number|null}      default_value
  */
-function normalizeNumericBox(input, {allow_empty, allow_negative, min_length, default_value}) {
-	const old_value = input.value;
+function normalizeNumericBox(input, {allow_negative, min_length}) {
 	let num = parseInt(input.value, 10);
 
 	if (isNaN(num)) {
-		if (default_value !== null) {
-			input.value = default_value;
-		}
-		else {
-			input.value = (input.value === '' && allow_empty) ? '' : '0'.repeat(Math.max(min_length, 1));
-		}
+		input.value = '0'.repeat(Math.max(min_length, 1));
 	}
 	else {
 		if (num < 0 && !allow_negative) {
@@ -83,10 +91,6 @@ function normalizeNumericBox(input, {allow_empty, allow_negative, min_length, de
 		}
 
 		input.value = num < 0 ? num : num.toString().padStart(min_length, '0');
-	}
-
-	if (old_value !== input.value) {
-		input.dispatchEvent(new Event('input', {bubbles: true}));
 	}
 }
 
@@ -96,13 +100,7 @@ function normalizeNumericBox(input, {allow_empty, allow_negative, min_length, de
  * @param {String} str
  */
 function t(str) {
-	if (!!locale[str]) {
-		return locale[str];
-	}
-
-	console.warn(`Missing translation for string: ${str}`);
-
-	return str;
+	return (!!locale[str]) ? locale[str] : str;
 }
 
 /**
@@ -432,77 +430,76 @@ function overlayPreloaderDestroy(id) {
 }
 
 /**
- * Close and destroy overlay dialogue and move focus to IU element that was clicked to open it.
+ * Function to close overlay dialogue and moves focus to IU element that was clicked to open it.
  *
- * Closing action by user (not script) can be prevented by preventing default action of the "dialog.close" event.
- *
- * @param {string} dialogueid
- * @param {string} close_by    Indicates the initiator of closing action.
- *
- * @returns {boolean}  Whether the dialog was closed (or wasn't opened).
+ * @param string   dialogueid	Dialogue identifier to identify dialogue.
  */
-function overlayDialogueDestroy(dialogueid, close_by = Overlay.prototype.CLOSE_BY_SCRIPT) {
-	const overlay = overlays_stack.getById(dialogueid);
+function overlayDialogueDestroy(dialogueid) {
+	if (typeof dialogueid !== 'undefined') {
+		var overlay = overlays_stack.getById(dialogueid)
+		if (!overlay) {
+			return;
+		}
 
-	if (overlay === undefined) {
-		return true;
+		if (typeof overlay.xhr !== 'undefined') {
+			overlay.xhr.abort();
+			delete overlay.xhr;
+		}
+
+		if (overlay instanceof Overlay) {
+			overlay.unmount();
+		}
+
+		jQuery('[data-dialogueid='+dialogueid+']').remove();
+
+		removeFromOverlaysStack(dialogueid);
+
+		overlay.$dialogue[0].dispatchEvent(new CustomEvent('dialogue.close', {detail: {dialogueid}}));
 	}
-
-	const is_default_prevented = !overlay.$dialogue[0].dispatchEvent(
-		new CustomEvent('dialogue.close', {
-			detail: {
-				dialogueid,
-				position: overlay.getPosition(),
-				position_fix: overlay.getPositionFix(),
-				close_by
-			},
-			cancelable: true
-		})
-	);
-
-	if (close_by === Overlay.prototype.CLOSE_BY_USER && is_default_prevented) {
-		return false;
-	}
-
-	if (overlay.xhr !== undefined) {
-		overlay.xhr.abort();
-
-		delete overlay.xhr;
-	}
-
-	if (overlay instanceof Overlay) {
-		overlay.unmount();
-	}
-
-	jQuery(`[data-dialogueid="${dialogueid}"]`).remove();
-
-	removeFromOverlaysStack(dialogueid);
-
-	return true;
 }
 
 /**
- * Create and display stacked popup dialogue.
+ * Display modal window.
  *
- * @param {Object} properties  Mutable properties of dialogue.
- * @param {Object} options     Overlay options.
+ * @param {object} params                                   Modal window params.
+ * @param {string} params.title                             Modal window title.
+ * @param {string} params.class                             Modal window CSS class, often based on .modal-popup*.
+ * @param {object} params.content                           Window content.
+ * @param {object} params.footer                           	Window footer content.
+ * @param {object} params.controls                          Window controls.
+ * @param {array}  params.buttons                           Window buttons.
+ * @param {string} params.debug                             Debug HTML displayed in modal window.
+ * @param {string} params.buttons[]['title']                Text on the button.
+ * @param {object}|{string} params.buttons[]['action']      Function object or executable string that will be executed
+ *                                                          on click.
+ * @param {string} params.buttons[]['class']    (optional)  Button class.
+ * @param {bool}   params.buttons[]['cancel']   (optional)  It means what this button has cancel action.
+ * @param {bool}   params.buttons[]['focused']  (optional)  Focus this button.
+ * @param {bool}   params.buttons[]['enabled']  (optional)  Should the button be enabled? Default: true.
+ * @param {bool}   params.buttons[]['keepOpen'] (optional)  Prevent dialogue closing, if button action returned false.
+ * @param string   params.dialogueid            (optional)  Unique dialogue identifier to reuse existing overlay dialog
+ *                                                          or create a new one if value is not set.
+ * @param string   params.script_inline         (optional)  Custom javascript code to execute when initializing dialog.
+ * @param {Node|null} trigger_elmnt                         UI element which triggered opening of overlay dialogue.
  *
- * Will reuse existing overlay object, if "options.dialogueid" is specified.
- *
- * @see Overlay for supported options.
- * @see Overlay.prototype.setProperties for supported properties.
- *
- * @returns {Overlay}
+ * @return {Overlay}
  */
-function overlayDialogue(properties, options = {}) {
-	const overlay = overlays_stack.getById(options.dialogueid) || new Overlay({...options, type: 'popup'});
+function overlayDialogue(params, trigger_elmnt) {
+	params.element = params.element || trigger_elmnt;
+	params.type = params.type || 'popup';
 
-	addToOverlaysStack(overlay);
+	var overlay = overlays_stack.getById(params.dialogueid);
 
-	overlay.setProperties(properties);
+	if (!overlay) {
+		overlay = new Overlay(params.type, params.dialogueid);
+	}
+
+	overlay.setProperties(params);
 	overlay.mount();
 	overlay.recoverFocus();
 	overlay.containFocus();
+
+	addToOverlaysStack(overlay);
 
 	return overlay;
 }
@@ -622,10 +619,8 @@ function parseUrlString(url_string) {
  * @return {jQuery}
  */
 function makeMessageBox(type, messages, title = null, show_close_box = true, show_details = null) {
-	const classes = {good: 'msg-good', info: 'msg-info', warning: 'msg-warning', bad: 'msg-bad'};
-	const aria_labels = {good: t('Success message'), info: t('Info message'), warning: t('Warning message'),
-		bad: t('Error message')
-	};
+	const classes = {good: 'msg-good', bad: 'msg-bad', warning: 'msg-warning'};
+	const aria_labels = {good: t('Success message'), bad: t('Error message'), warning: t('Warning message')};
 
 	if (show_details === null) {
 		show_details = type === 'bad' || type === 'warning';
@@ -853,23 +848,12 @@ function urlEncodeData(parameters, prefix = '') {
  *
  * @param {HTMLFormElement} form
  *
- * @return {Object}
+ * @return {object}
  */
 function getFormFields(form) {
-	return searchParamsToObject(new FormData(form));
-}
-
-/**
- * Convert URL search parameters into a nested object.
- *
- * @param search_params  An object implementing iterator protocol (URLSearchParams).
- *
- * @returns {Object}
- */
-function searchParamsToObject(search_params) {
 	const fields = Object.create(null);
 
-	for (let [key, value] of search_params) {
+	for (let [key, value] of new FormData(form)) {
 		value = value.replace(/\r?\n/g, '\r\n');
 
 		const key_parts = [...key.matchAll(/[^\[\]]+|\[]/g)];
@@ -925,35 +909,6 @@ function objectToSearchParams(object) {
 }
 
 /**
- * Convert nested data object into Form data object.
- *
- * @param {Object|Array} object
- *
- * @returns {FormData}
- */
-function objectToFormData(object) {
-	const combine = (data, form_data = new FormData(), name_prefix = '') => {
-		if (Array.isArray(data)) {
-			for (const [index, datum] of data.entries()) {
-				combine(datum, form_data, name_prefix !== '' ? `${name_prefix}[${index}]` : index);
-			}
-		}
-		else if (data !== null && typeof data === 'object' && !(data instanceof File)) {
-			for (const [name, datum] of Object.entries(data)) {
-				combine(datum, form_data, name_prefix !== '' ? `${name_prefix}[${name}]` : name);
-			}
-		}
-		else {
-			form_data.append(name_prefix, data);
-		}
-
-		return form_data;
-	};
-
-	return combine(object);
-}
-
-/**
  * Create a URL pointing to zabbix.php.
  *
  * @param arguments
@@ -983,32 +938,17 @@ function convertRGBToHSL(r, g, b) {
 }
 
 /**
- * Check if given value is valid color hex code.
- */
-function isColorHex(value) {
-	return /^#([0-9A-F]{6})$/i.test(value);
-}
-
-/**
- * Validate and convert time to seconds. Logic almost matches func.inc.php timeUnitToSeconds as this doesn't allow
- * leading zeroes to match parser
+ * Convert HSL encoded color into RGB encoded color.
  *
- * @param {string} time
- * @param {bool}   with_year
+ * @param {number} h  Hue component in range of 0-360.
+ * @param {number} s  Saturation component in range of 0-1.
+ * @param {number} l  Lightness component in range of 0-1.
  *
- * @returns {int|null}  Null if not valid time unit.
+ * @returns [{number}, {number}, {number}]  Red, green and blue components in range 0-1.
  */
-function timeUnitToSeconds(time, with_year) {
-	const suffixes = with_year ? ZBX_TIME_SUFFIXES_WITH_YEAR : ZBX_TIME_SUFFIXES;
-	const match = time.match(new RegExp('^(?<int>-?\\d+)(?<suffix>[' + suffixes + '])?$'));
+function convertHSLToRGB(h, s, l) {
+	const a = s * Math.min(l, 1 - l);
+	const f = (n, k = (n + h / 30) % 12) => l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
 
-	if (match === null || (match.groups.int.length > 1 && match.groups.int.charAt(0) === '0')) {
-		return null;
-	}
-
-	if (match.groups.suffix === undefined) {
-		return parseInt(match.groups.int);
-	}
-
-	return parseInt(match.groups.int) * ZBX_TIME_SUFFIX_MULTIPLIERS[match.groups.suffix];
+	return [f(0), f(8), f(4)];
 }

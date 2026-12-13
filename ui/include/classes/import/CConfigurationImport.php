@@ -40,16 +40,14 @@ class CConfigurationImport {
 	protected $options;
 
 	/**
-	 * @var array  Data read from the source string.
+	 * @var array with data read from source string
 	 */
 	protected $data;
 
 	/**
-	 * @var array  Cached data from the adapter.
+	 * @var array  cached data from the adapter
 	 */
 	protected $formattedData = [];
-
-	protected ?CMissingObjectCollector $missing_object_collector = null;
 
 	/**
 	 * Constructor.
@@ -77,9 +75,7 @@ class CConfigurationImport {
 			'maps' => ['updateExisting' => false, 'createMissing' => false],
 			'images' => ['updateExisting' => false, 'createMissing' => false],
 			'mediaTypes' => ['updateExisting' => false, 'createMissing' => false],
-			'valueMaps' => ['updateExisting' => false, 'createMissing' => false, 'deleteMissing' => false],
-			'dashboards' => ['updateExisting' => false, 'createMissing' => false],
-			'global_regexes' => ['updateExisting' => false, 'createMissing' => false]
+			'valueMaps' => ['updateExisting' => false, 'createMissing' => false, 'deleteMissing' => false]
 		];
 
 		$options += $default_options;
@@ -119,24 +115,15 @@ class CConfigurationImport {
 	}
 
 	/**
-	 * Collect missing referred objects using the provided collector.
-	 *
-	 * @param ?CMissingObjectCollector $missing_object_collector
-	 *
-	 * @return $this
-	 */
-	public function setMissingObjectCollector(?CMissingObjectCollector $missing_object_collector): static {
-		$this->missing_object_collector = $missing_object_collector;
-
-		return $this;
-	}
-
-	/**
 	 * Import configuration data.
 	 *
-	 * @param CImportDataAdapter $adapter  Import data provider.
+	 * @param CImportDataAdapter $adapter an object to provide access to the imported data
+	 *
+	 * @return bool
+	 *
+	 * @throws Exception
 	 */
-	public function import(CImportDataAdapter $adapter): void {
+	public function import(CImportDataAdapter $adapter): bool {
 		$this->adapter = $adapter;
 
 		// Parse all import for references to resolve them all together with less sql count.
@@ -163,25 +150,10 @@ class CConfigurationImport {
 		$this->processGraphs();
 		$this->processImages();
 		$this->processMaps();
-		$this->processMediaTypes();
 		$this->processTemplateDashboards();
+		$this->processMediaTypes();
 
-		$this->processDashboards(false);
-		$this->processGlobalRegexes();
-	}
-
-	/**
-	 * Collect missing referred objects.
-	 *
-	 * @param CImportDataAdapter $adapter  Import data provider.
-	 */
-	public function collectMissingObjects(CImportDataAdapter $adapter): void {
-		$this->adapter = $adapter;
-
-		// Parse all import for references to resolve them all together with less sql count.
-		$this->gatherReferences();
-
-		$this->processDashboards(true);
+		return true;
 	}
 
 	/**
@@ -218,8 +190,6 @@ class CConfigurationImport {
 		$host_prototypes_refs = [];
 		$httptests_refs = [];
 		$httpsteps_refs = [];
-		$dashboards_refs = [];
-		$global_regexes_refs = [];
 
 		foreach ($this->getFormattedTemplateGroups() as $group) {
 			$template_groups_refs[$group['name']] = ['uuid' => $group['uuid']];
@@ -537,7 +507,7 @@ class CConfigurationImport {
 
 			if (array_key_exists('links', $map)) {
 				foreach ($map['links'] as $link) {
-					if ($link['indicator_type'] == MAP_INDICATOR_TYPE_TRIGGER) {
+					if (array_key_exists('linktriggers', $link)) {
 						foreach ($link['linktriggers'] as $link_trigger) {
 							$description = $link_trigger['trigger']['description'];
 							$expression = $link_trigger['trigger']['expression'];
@@ -549,24 +519,90 @@ class CConfigurationImport {
 										$triggers_refs[$description][$expression])) {
 								$triggers_refs[$description][$expression][$recovery_expression] = [];
 							}
+
 						}
-					}
-					elseif ($link['indicator_type'] == MAP_INDICATOR_TYPE_ITEM_VALUE) {
-						$hosts_refs[$link['item']['host']] = [];
-						$items_refs[$link['item']['host']][$link['item']['key']] = [];
 					}
 				}
 			}
 		}
 
-		foreach ($this->getFormattedTemplateDashboards() as $dashboards) {
+		foreach ($this->getFormattedTemplateDashboards() as $host => $dashboards) {
 			foreach ($dashboards as $dashboard) {
 				$template_dashboards_refs[$dashboard['uuid']]['name'] = $dashboard['name'];
 
-				$this->gatherDashboardReferences($dashboard, true, $host_groups_refs, $hosts_refs, $templates_refs,
-					$items_refs, $graphs_refs, $maps_refs, $services_refs, $slas_refs, $users_refs, $actions_refs,
-					$media_types_refs
-				);
+				if (!$dashboard['pages']) {
+					continue;
+				}
+
+				foreach ($dashboard['pages'] as $dashboard_page) {
+					if (!$dashboard_page['widgets']) {
+						continue;
+					}
+
+					foreach ($dashboard_page['widgets'] as $widget) {
+						foreach ($widget['fields'] as $field) {
+							$value = $field['value'];
+
+							switch ($field['type']) {
+								case ZBX_WIDGET_FIELD_TYPE_ITEM:
+								case ZBX_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:
+									$templates_refs += [$value['host'] => []];
+
+									if (!array_key_exists($value['host'], $items_refs)
+											|| !array_key_exists($value['key'], $items_refs[$value['host']])) {
+										$items_refs[$value['host']][$value['key']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_GRAPH:
+								case ZBX_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:
+									$templates_refs += [$value['host'] => []];
+
+									if (!array_key_exists($value['host'], $graphs_refs)
+											|| !array_key_exists($value['name'], $graphs_refs[$value['host']])) {
+										$graphs_refs[$value['host']][$value['name']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_MAP:
+									if (!array_key_exists($value['name'], $maps_refs)) {
+										$maps_refs[$value['name']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_SERVICE:
+									if (!array_key_exists($value['name'], $services_refs)) {
+										$services_refs[$value['name']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_SLA:
+									if (!array_key_exists($value['name'], $slas_refs)) {
+										$slas_refs[$value['name']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_USER:
+									if (!array_key_exists($value['username'], $users_refs)) {
+										$users_refs[$value['username']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_ACTION:
+									if (!array_key_exists($value['name'], $actions_refs)) {
+										$actions_refs[$value['name']] = [];
+									}
+									break;
+
+								case ZBX_WIDGET_FIELD_TYPE_MEDIA_TYPE:
+									if (!array_key_exists($value['name'], $media_types_refs)) {
+										$media_types_refs[$value['name']] = [];
+									}
+									break;
+							}
+						}
+					}
+				}
 			}
 		}
 
@@ -588,19 +624,6 @@ class CConfigurationImport {
 
 		foreach ($this->getFormattedImages() as $image) {
 			$images_refs[$image['name']] = [];
-		}
-
-		foreach ($this->getFormattedDashboards() as $dashboard) {
-			$dashboards_refs[$dashboard['name']] = [];
-
-			$this->gatherDashboardReferences($dashboard, false, $host_groups_refs, $hosts_refs, $templates_refs,
-				$items_refs, $graphs_refs, $maps_refs, $services_refs, $slas_refs, $users_refs, $actions_refs,
-				$media_types_refs
-			);
-		}
-
-		foreach ($this->getFormattedGlobalRegexes() as $name => $global_regex) {
-			$global_regexes_refs[$name] = [];
 		}
 
 		$this->referencer->addTemplateGroups($template_groups_refs);
@@ -629,106 +652,6 @@ class CConfigurationImport {
 		$this->referencer->addHostPrototypes($host_prototypes_refs);
 		$this->referencer->addHttpTests($httptests_refs);
 		$this->referencer->addHttpSteps($httpsteps_refs);
-		$this->referencer->addDashboards($dashboards_refs);
-		$this->referencer->addGlobalRegexes($global_regexes_refs);
-	}
-
-	private function gatherDashboardReferences(array $dashboard, bool $is_templated, array &$host_groups_refs,
-			array &$hosts_refs, array &$templates_refs, array &$items_refs, array &$graphs_refs, array &$maps_refs,
-			array &$services_refs, array &$slas_refs, array &$users_refs, array &$actions_refs,
-			array &$media_types_refs): void {
-
-		if (!array_key_exists('pages', $dashboard)) {
-			return;
-		}
-
-		foreach ($dashboard['pages'] as $dashboard_page) {
-			if (!$dashboard_page['widgets']) {
-				continue;
-			}
-
-			foreach ($dashboard_page['widgets'] as $widget) {
-				foreach ($widget['fields'] as $field) {
-					$value = $field['value'];
-
-					switch ($field['type']) {
-						case ZBX_WIDGET_FIELD_TYPE_GROUP:
-							$host_groups_refs += [$value['name'] => []];
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_HOST:
-							$hosts_refs += [$value['host'] => []];
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_ITEM:
-						case ZBX_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:
-							if ($is_templated) {
-								$templates_refs += [$value['host'] => []];
-							}
-							else {
-								$hosts_refs += [$value['host'] => []];
-							}
-
-							if (!array_key_exists($value['host'], $items_refs)
-									|| !array_key_exists($value['key'], $items_refs[$value['host']])) {
-								$items_refs[$value['host']][$value['key']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_GRAPH:
-						case ZBX_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:
-							if ($is_templated) {
-								$templates_refs += [$value['host'] => []];
-							}
-							else {
-								$hosts_refs += [$value['host'] => []];
-							}
-
-							if (!array_key_exists($value['host'], $graphs_refs)
-									|| !array_key_exists($value['name'], $graphs_refs[$value['host']])) {
-								$graphs_refs[$value['host']][$value['name']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_MAP:
-							if (!array_key_exists($value['name'], $maps_refs)) {
-								$maps_refs[$value['name']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_SERVICE:
-							if (!array_key_exists($value['name'], $services_refs)) {
-								$services_refs[$value['name']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_SLA:
-							if (!array_key_exists($value['name'], $slas_refs)) {
-								$slas_refs[$value['name']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_USER:
-							if (!array_key_exists($value['username'], $users_refs)) {
-								$users_refs[$value['username']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_ACTION:
-							if (!array_key_exists($value['name'], $actions_refs)) {
-								$actions_refs[$value['name']] = [];
-							}
-							break;
-
-						case ZBX_WIDGET_FIELD_TYPE_MEDIA_TYPE:
-							if (!array_key_exists($value['name'], $media_types_refs)) {
-								$media_types_refs[$value['name']] = [];
-							}
-							break;
-					}
-				}
-			}
-		}
 	}
 
 	/**
@@ -1086,8 +1009,6 @@ class CConfigurationImport {
 			return;
 		}
 
-		$this->reorganizeDiscoveryRulePrototypes($discovery_rules_by_hosts);
-
 		// Unset rules that are related to hosts we did not process.
 		foreach ($discovery_rules_by_hosts as $host => $discovery_rules) {
 			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
@@ -1105,6 +1026,7 @@ class CConfigurationImport {
 
 		$discovery_rules_to_create = [];
 		$discovery_rules_to_update = [];
+		$upd_discovery_rule_hostids = [];
 
 		/*
 		 * It's possible that some LLD rules use master items which are web items. They don't reside in item
@@ -1123,6 +1045,12 @@ class CConfigurationImport {
 
 			foreach ($discovery_rules as $discovery_rule) {
 				if ($discovery_rule['type'] == ITEM_TYPE_DEPENDENT) {
+					if (!array_key_exists('key', $discovery_rule[$master_item_key])) {
+						throw new Exception( _s('Incorrect value for field "%1$s": %2$s.', 'master_itemid',
+							_('cannot be empty')
+						));
+					}
+
 					// if key cannot be resolved
 					if ($this->referencer->findItemidByKey($hostid,
 							$discovery_rule[$master_item_key]['key']) === null) {
@@ -1148,7 +1076,9 @@ class CConfigurationImport {
 		foreach ($discovery_rules_by_hosts as $host => $discovery_rules) {
 			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
 
-			foreach ($discovery_rules as $key => $discovery_rule) {
+			foreach ($discovery_rules as $discovery_rule) {
+				$discovery_rule['hostid'] = $hostid;
+
 				$itemid = null;
 
 				if (array_key_exists('uuid', $discovery_rule)) {
@@ -1159,106 +1089,136 @@ class CConfigurationImport {
 					$itemid = $this->referencer->findItemidByKey($hostid, $discovery_rule['key_']);
 				}
 
-				if (($itemid !== null && !$this->options['discoveryRules']['updateExisting'])
-						|| ($itemid === null && !$this->options['discoveryRules']['createMissing'])) {
-					unset($discovery_rules_by_hosts[$host][$key]);
+				unset($discovery_rule['item_prototypes'], $discovery_rule['trigger_prototypes'],
+					$discovery_rule['graph_prototypes'], $discovery_rule['host_prototypes']
+				);
 
-					if (!$discovery_rules_by_hosts[$host]) {
-						unset($discovery_rules_by_hosts[$host]);
+				if (array_key_exists('interface_ref', $discovery_rule) && $discovery_rule['interface_ref']) {
+					$interfaceid = $this->referencer->findInterfaceidByRef($hostid, $discovery_rule['interface_ref']);
+
+					if ($interfaceid === null) {
+						throw new Exception(_s('Cannot find interface "%1$s" used for discovery rule "%2$s" on "%3$s".',
+							$discovery_rule['interface_ref'], $discovery_rule['name'], $host
+						));
 					}
 
-					continue;
+					$discovery_rule['interfaceid'] = $interfaceid;
+				}
+				unset($discovery_rule['interface_ref']);
+
+				if ($discovery_rule['type'] == ITEM_TYPE_DEPENDENT) {
+					if (!array_key_exists('key', $discovery_rule[$master_item_key])) {
+						throw new Exception( _s('Incorrect value for field "%1$s": %2$s.', 'master_itemid',
+							_('cannot be empty')
+						));
+					}
+
+					$discovery_rule['master_itemid'] = $this->referencer->findItemidByKey($hostid,
+						$discovery_rule[$master_item_key]['key'], true
+					);
 				}
 
-				$this->prepareDiscoveryRuleForApi($host, $discovery_rule);
+				unset($discovery_rule[$master_item_key]);
+
+				if ($discovery_rule['overrides']) {
+					foreach ($discovery_rule['overrides'] as &$override) {
+						foreach ($override['operations'] as &$operation) {
+							if ($operation['operationobject'] == OPERATION_OBJECT_HOST_PROTOTYPE
+									&& array_key_exists('optemplate', $operation)) {
+								foreach ($operation['optemplate'] as &$template) {
+									$templateid = $this->referencer->findTemplateidByHost($template['name']);
+
+									if ($templateid === null) {
+										throw new Exception(_s(
+											'Cannot find template "%1$s" for override "%2$s" of discovery rule "%3$s" on "%4$s".',
+											$template['name'],
+											$override['name'],
+											$discovery_rule['name'],
+											$host
+										));
+									}
+
+									$template['templateid'] = $templateid;
+									unset($template['name']);
+								}
+								unset($template);
+							}
+						}
+						unset($operation);
+					}
+					unset($override);
+				}
+
+				foreach ($discovery_rule['preprocessing'] as &$preprocessing_step) {
+					if (array_key_exists('parameters', $preprocessing_step)) {
+						$preprocessing_step['params'] = implode("\n", $preprocessing_step['parameters']);
+
+						unset($preprocessing_step['parameters']);
+					}
+				}
+				unset($preprocessing_step);
 
 				if ($itemid !== null) {
 					$discovery_rule['itemid'] = $itemid;
-
-					$discovery_rules_to_update[] = $discovery_rule;
+					$discovery_rules_to_update[] = array_diff_key($discovery_rule, array_flip(['hostid']));
+					$upd_discovery_rule_hostids[] = $discovery_rule['hostid'];
 				}
 				else {
-					$discovery_rule['hostid'] = $hostid;
-
+					/*
+					 * The array key "lld_macro_paths" must exist at this point. It is processed by chain conversion.
+					 * Unlike discoveryrule.update method, discoveryrule.create does not allow "lld_macro_paths"
+					 * to be empty.
+					 */
+					if (!$discovery_rule['lld_macro_paths']) {
+						unset($discovery_rule['lld_macro_paths']);
+					}
 					$discovery_rules_to_create[] = $discovery_rule;
 				}
 			}
 		}
 
-		if (!$discovery_rules_by_hosts) {
-			return;
-		}
+		$processed_discovery_rules = [];
 
-		if ($discovery_rules_to_update) {
-			API::DiscoveryRule()->update($discovery_rules_to_update);
-		}
-
-		if ($discovery_rules_to_create) {
+		if ($this->options['discoveryRules']['createMissing'] && $discovery_rules_to_create) {
 			API::DiscoveryRule()->create($discovery_rules_to_create);
+
+			foreach ($discovery_rules_to_create as $discovery_rule) {
+				$processed_discovery_rules[$discovery_rule['hostid']][$discovery_rule['key_']] = 1;
+			}
+		}
+
+		if ($this->options['discoveryRules']['updateExisting'] && $discovery_rules_to_update) {
+			API::DiscoveryRule()->update($discovery_rules_to_update);
+
+			foreach ($discovery_rules_to_update as $discovery_rule) {
+				$hostid = array_shift($upd_discovery_rule_hostids);
+
+				$processed_discovery_rules[$hostid][$discovery_rule['key_']] = 1;
+			}
 		}
 
 		// Refresh discovery rules because templated ones can be inherited to host and used for prototypes.
 		$this->referencer->refreshItems();
 
-		$this->processChildPrototypes($discovery_rules_by_hosts);
-	}
-
-	/**
-	 * Separate LLD rules from prototypes. Move LLD rule prototypes to their parent's 'discovery_prototypes' array.
-	 *
-	 * @throws Exception
-	 */
-	private function reorganizeDiscoveryRulePrototypes(array &$discovery_rules_by_hosts): void {
-		$lldrule_links = [];
-
-		foreach ($discovery_rules_by_hosts as $host => &$discovery_rules) {
-			foreach ($discovery_rules as &$discovery_rule) {
-				$discovery_rule['discovery_prototypes'] = [];
-				$lldrule_links[$host][$discovery_rule['key_']] = &$discovery_rule;
-			}
-			unset($discovery_rule);
-		}
-		unset($discovery_rules);
-
-		foreach ($discovery_rules_by_hosts as $host => &$discovery_rules) {
-			foreach ($discovery_rules as $key => $discovery_rule) {
-				if (!array_key_exists('parent_discovery_rule', $discovery_rule)) {
-					continue;
-				}
-
-				$parent_key = $discovery_rule['parent_discovery_rule']['key'];
-
-				if (!array_key_exists($parent_key, $lldrule_links[$host])) {
-					throw new Exception(_s(
-						'Cannot find "parent_discovery_rule" with key "%1$s" used for LLD rule prototype with key "%2$s" on "%3$s".',
-						$parent_key, $key, $host
-					));
-				}
-
-				$lldrule_links[$host][$parent_key]['discovery_prototypes'][$key] = $discovery_rule;
-				unset($discovery_rules_by_hosts[$host][$key]);
-
-				$lldrule_links[$host][$key] = &$lldrule_links[$host][$parent_key]['discovery_prototypes'][$key];
-			}
-		}
-		unset($discovery_rules);
-	}
-
-	private function processChildPrototypes(array $discovery_rules_by_hosts): void {
-		$order_tree = $this->getOrderedItemPrototypes($discovery_rules_by_hosts);
+		$order_tree = $this->getDiscoveryRulesItemsOrder($master_item_key);
 
 		// process prototypes
 		$item_prototypes_to_update = [];
 		$item_prototypes_to_create = [];
 		$host_prototypes_to_update = [];
 		$host_prototypes_to_create = [];
-
 		$levels = [];
 
 		foreach ($discovery_rules_by_hosts as $host => $discovery_rules) {
 			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
 
 			foreach ($discovery_rules as $discovery_rule) {
+				// if rule was not processed we should not create/update any of its prototypes
+				if (!array_key_exists($hostid, $processed_discovery_rules)
+						|| !array_key_exists($discovery_rule['key_'], $processed_discovery_rules[$hostid])) {
+					continue;
+				}
+
 				$itemid = $this->referencer->findItemidByKey($hostid, $discovery_rule['key_']);
 
 				// prototypes
@@ -1274,7 +1234,7 @@ class CConfigurationImport {
 					$delay_types = [ITEM_TYPE_ZABBIX, ITEM_TYPE_SIMPLE, ITEM_TYPE_INTERNAL, ITEM_TYPE_ZABBIX_ACTIVE,
 						ITEM_TYPE_EXTERNAL, ITEM_TYPE_DB_MONITOR, ITEM_TYPE_IPMI, ITEM_TYPE_SSH, ITEM_TYPE_TELNET,
 						ITEM_TYPE_CALCULATED, ITEM_TYPE_JMX, ITEM_TYPE_HTTPAGENT, ITEM_TYPE_SNMP, ITEM_TYPE_SCRIPT,
-						ITEM_TYPE_BROWSER, ITEM_TYPE_TELEMETRY_QUERY
+						ITEM_TYPE_BROWSER
 					];
 
 					if (!in_array($item_prototype['type'], $delay_types)) {
@@ -1290,12 +1250,8 @@ class CConfigurationImport {
 							$item_prototype['interfaceid'] = $interfaceid;
 						}
 						else {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find interface "%1$s" used for item prototype "%2$s" of discovery rule prototype "%3$s" on "%4$s".')
-								: _('Cannot find interface "%1$s" used for item prototype "%2$s" of discovery rule "%3$s" on "%4$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find interface "%1$s" used for item prototype "%2$s" of discovery rule "%3$s" on "%4$s".',
 								$item_prototype['interface_ref'],
 								$item_prototype['name'],
 								$discovery_rule['name'],
@@ -1313,12 +1269,8 @@ class CConfigurationImport {
 						);
 
 						if ($valuemapid === null) {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find value map "%1$s" used for item prototype "%2$s" of discovery rule prototype "%3$s" on "%4$s".')
-								: _('Cannot find value map "%1$s" used for item prototype "%2$s" of discovery rule "%3$s" on "%4$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find value map "%1$s" used for item prototype "%2$s" of discovery rule "%3$s" on "%4$s".',
 								$item_prototype['valuemap']['name'],
 								$item_prototype['name'],
 								$discovery_rule['name'],
@@ -1331,23 +1283,23 @@ class CConfigurationImport {
 					unset($item_prototype['valuemap']);
 
 					if ($item_prototype['type'] == ITEM_TYPE_DEPENDENT) {
-						if (!array_key_exists('key', $item_prototype['master_item'])) {
+						if (!array_key_exists('key', $item_prototype[$master_item_key])) {
 							throw new Exception( _s('Incorrect value for field "%1$s": %2$s.', 'master_itemid',
 								_('cannot be empty')
 							));
 						}
 
 						$master_item_prototypeid = $this->referencer->findItemidByKey($hostid,
-							$item_prototype['master_item']['key'], true
+							$item_prototype[$master_item_key]['key'], true
 						);
 
 						if ($master_item_prototypeid !== null) {
 							$item_prototype['master_itemid'] = $master_item_prototypeid;
-							unset($item_prototype['master_item']);
+							unset($item_prototype[$master_item_key]);
 						}
 					}
 					else {
-						unset($item_prototype['master_item']);
+						unset($item_prototype[$master_item_key]);
 					}
 
 					$item_prototypeid = null;
@@ -1396,12 +1348,8 @@ class CConfigurationImport {
 						$groupid = $this->referencer->findHostGroupidByName($group_link['group']['name']);
 
 						if ($groupid === null) {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find host group "%1$s" for host prototype "%2$s" of discovery rule prototype "%3$s" on "%4$s".')
-								: _('Cannot find host group "%1$s" for host prototype "%2$s" of discovery rule "%3$s" on "%4$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find host group "%1$s" for host prototype "%2$s" of discovery rule "%3$s" on "%4$s".',
 								$group_link['group']['name'],
 								$host_prototype['name'],
 								$discovery_rule['name'],
@@ -1423,12 +1371,8 @@ class CConfigurationImport {
 						$templateid = $this->referencer->findTemplateidByHost($template['name']);
 
 						if ($templateid === null) {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find template "%1$s" for host prototype "%2$s" of discovery rule prototype "%3$s" on "%4$s".')
-								: _('Cannot find template "%1$s" for host prototype "%2$s" of discovery rule "%3$s" on "%4$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find template "%1$s" for host prototype "%2$s" of discovery rule "%3$s" on "%4$s".',
 								$template['name'],
 								$host_prototype['name'],
 								$discovery_rule['name'],
@@ -1490,12 +1434,12 @@ class CConfigurationImport {
 		ksort($levels);
 		foreach (array_keys($levels) as $level) {
 			if (array_key_exists($level, $item_prototypes_to_update) && $item_prototypes_to_update[$level]) {
-				$this->updateItemsWithDependency([$item_prototypes_to_update[$level]], 'master_item',
+				$this->updateItemsWithDependency([$item_prototypes_to_update[$level]], $master_item_key,
 					API::ItemPrototype()
 				);
 			}
 			if (array_key_exists($level, $item_prototypes_to_create) && $item_prototypes_to_create[$level]) {
-				$this->createItemsWithDependency([$item_prototypes_to_create[$level]], 'master_item',
+				$this->createItemsWithDependency([$item_prototypes_to_create[$level]], $master_item_key,
 					API::ItemPrototype()
 				);
 			}
@@ -1526,6 +1470,12 @@ class CConfigurationImport {
 			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
 
 			foreach ($discovery_rules as $discovery_rule) {
+				// If rule was not processed we should not create/update any of its prototypes.
+				if (!array_key_exists($hostid, $processed_discovery_rules)
+						|| !array_key_exists($discovery_rule['key_'], $processed_discovery_rules[$hostid])) {
+					continue;
+				}
+
 				foreach ($discovery_rule['trigger_prototypes'] as $trigger) {
 					$triggerid = null;
 
@@ -1560,12 +1510,8 @@ class CConfigurationImport {
 							: null;
 
 						if ($itemid === null) {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find item "%1$s" on "%2$s" used as the Y axis MIN value for graph prototype "%3$s" of discovery rule prototype "%4$s" on "%5$s".')
-								: _('Cannot find item "%1$s" on "%2$s" used as the Y axis MIN value for graph prototype "%3$s" of discovery rule "%4$s" on "%5$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find item "%1$s" on "%2$s" used as the Y axis MIN value for graph prototype "%3$s" of discovery rule "%4$s" on "%5$s".',
 								$graph['ymin_item_1']['key'],
 								$graph['ymin_item_1']['host'],
 								$graph['name'],
@@ -1585,12 +1531,8 @@ class CConfigurationImport {
 							: null;
 
 						if ($itemid === null) {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find item "%1$s" on "%2$s" used as the Y axis MAX value for graph prototype "%3$s" of discovery rule prototype "%4$s" on "%5$s".')
-								: _('Cannot find item "%1$s" on "%2$s" used as the Y axis MAX value for graph prototype "%3$s" of discovery rule "%4$s" on "%5$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find item "%1$s" on "%2$s" used as the Y axis MAX value for graph prototype "%3$s" of discovery rule "%4$s" on "%5$s".',
 								$graph['ymax_item_1']['key'],
 								$graph['ymax_item_1']['host'],
 								$graph['name'],
@@ -1610,12 +1552,8 @@ class CConfigurationImport {
 							: null;
 
 						if ($item['itemid'] === null) {
-							$error = array_key_exists('parent_discovery_rule', $discovery_rule)
-								? _('Cannot find item "%1$s" on "%2$s" used in graph prototype "%3$s" of discovery rule prototype "%4$s" on "%5$s".')
-								: _('Cannot find item "%1$s" on "%2$s" used in graph prototype "%3$s" of discovery rule "%4$s" on "%5$s".');
-
-							throw new Exception(sprintf(
-								$error,
+							throw new Exception(_s(
+								'Cannot find item "%1$s" on "%2$s" used in graph prototype "%3$s" of discovery rule "%4$s" on "%5$s".',
 								$item['item']['key'],
 								$item['item']['host'],
 								$graph['name'],
@@ -1665,8 +1603,6 @@ class CConfigurationImport {
 			}
 		}
 
-		$this->processTriggerPrototypeDependencies($triggers);
-
 		if ($graphs_to_update) {
 			API::GraphPrototype()->update($graphs_to_update);
 			$this->referencer->refreshGraphs();
@@ -1677,141 +1613,7 @@ class CConfigurationImport {
 			$this->referencer->refreshGraphs();
 		}
 
-		$this->processDiscoveryRulePrototypes($discovery_rules_by_hosts);
-	}
-
-	private function processDiscoveryRulePrototypes(array $discovery_rules_by_hosts): void {
-		$discovery_prototypes_to_create = [];
-		$discovery_prototypes_to_update = [];
-
-		$discovery_prototypes_by_hosts = [];
-
-		foreach ($discovery_rules_by_hosts as $host => $discovery_rules) {
-			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
-
-			foreach ($discovery_rules as $discovery_rule) {
-				foreach ($discovery_rule['discovery_prototypes'] as $discovery_prototype) {
-					$discovery_prototypes_by_hosts[$host][$discovery_prototype['key_']] = $discovery_prototype;
-
-					$itemid = null;
-
-					if (array_key_exists('uuid', $discovery_prototype)) {
-						$itemid = $this->referencer->findItemidByUuid($discovery_prototype['uuid']);
-					}
-
-					if ($itemid === null) {
-						$itemid = $this->referencer->findItemidByKey($hostid, $discovery_prototype['key_']);
-					}
-
-					$this->prepareDiscoveryRuleForApi($host, $discovery_prototype);
-
-					if ($itemid !== null) {
-						$discovery_prototype['itemid'] = $itemid;
-
-						unset($discovery_prototype['parent_discovery_rule']);
-
-						$discovery_prototypes_to_update[] = $discovery_prototype;
-					}
-					else {
-						$discovery_prototype['hostid'] = $hostid;
-						$discovery_prototype['ruleid'] = $this->referencer->findItemidByKey($hostid,
-							$discovery_prototype['parent_discovery_rule']['key']
-						);
-
-						unset($discovery_prototype['parent_discovery_rule']);
-
-						$discovery_prototypes_to_create[] = $discovery_prototype;
-					}
-				}
-			}
-		}
-
-		if ($discovery_prototypes_to_update) {
-			API::DiscoveryRulePrototype()->update($discovery_prototypes_to_update);
-		}
-
-		if ($discovery_prototypes_to_create) {
-			API::DiscoveryRulePrototype()->create($discovery_prototypes_to_create);
-		}
-
-		if ($discovery_prototypes_by_hosts && $this->options['discoveryRules']['updateExisting']) {
-			$this->deleteMissingPrototypes($discovery_prototypes_by_hosts);
-		}
-
-		$this->referencer->refreshItems();
-
-		if ($discovery_prototypes_by_hosts) {
-			$this->processChildPrototypes($discovery_prototypes_by_hosts);
-		}
-	}
-
-	private function prepareDiscoveryRuleForApi(string $host, array &$discovery_rule): void {
-		unset($discovery_rule['item_prototypes'], $discovery_rule['trigger_prototypes'],
-			$discovery_rule['graph_prototypes'], $discovery_rule['host_prototypes'],
-			$discovery_rule['discovery_prototypes']
-		);
-
-		$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
-
-		if (array_key_exists('interface_ref', $discovery_rule) && $discovery_rule['interface_ref']) {
-			$interfaceid = $this->referencer->findInterfaceidByRef($hostid, $discovery_rule['interface_ref']);
-
-			if ($interfaceid === null) {
-				throw new Exception(_s('Cannot find interface "%1$s" used for discovery rule "%2$s" on "%3$s".',
-					$discovery_rule['interface_ref'], $discovery_rule['name'], $host
-				));
-			}
-
-			$discovery_rule['interfaceid'] = $interfaceid;
-		}
-		unset($discovery_rule['interface_ref']);
-
-		if ($discovery_rule['type'] == ITEM_TYPE_DEPENDENT) {
-			$discovery_rule['master_itemid'] = $this->referencer->findItemidByKey($hostid,
-				$discovery_rule['master_item']['key'], true
-			);
-		}
-
-		unset($discovery_rule['master_item']);
-
-		if ($discovery_rule['overrides']) {
-			foreach ($discovery_rule['overrides'] as &$override) {
-				foreach ($override['operations'] as &$operation) {
-					if ($operation['operationobject'] == OPERATION_OBJECT_HOST_PROTOTYPE
-							&& array_key_exists('optemplate', $operation)) {
-						foreach ($operation['optemplate'] as &$template) {
-							$templateid = $this->referencer->findTemplateidByHost($template['name']);
-
-							if ($templateid === null) {
-								throw new Exception(_s(
-									'Cannot find template "%1$s" for override "%2$s" of discovery rule "%3$s" on "%4$s".',
-									$template['name'],
-									$override['name'],
-									$discovery_rule['name'],
-									$host
-								));
-							}
-
-							$template['templateid'] = $templateid;
-							unset($template['name']);
-						}
-						unset($template);
-					}
-				}
-				unset($operation);
-			}
-			unset($override);
-		}
-
-		foreach ($discovery_rule['preprocessing'] as &$preprocessing_step) {
-			if (array_key_exists('parameters', $preprocessing_step)) {
-				$preprocessing_step['params'] = implode("\n", $preprocessing_step['parameters']);
-
-				unset($preprocessing_step['parameters']);
-			}
-		}
-		unset($preprocessing_step);
-
+		$this->processTriggerPrototypeDependencies($triggers);
 	}
 
 	/**
@@ -2353,49 +2155,6 @@ class CConfigurationImport {
 	}
 
 	/**
-	 * Import global dashboards.
-	 */
-	protected function processDashboards(bool $dry_run): void {
-		if ($this->options['dashboards']['updateExisting'] || $this->options['dashboards']['createMissing']) {
-			$dashboards = $this->getFormattedDashboards();
-
-			if ($dashboards) {
-				$dashboard_importer = new CDashboardImporter($this->options, $this->referencer,
-					$this->importedObjectContainer
-				);
-
-				$dashboard_importer->setMissingObjectCollector($this->missing_object_collector);
-
-				if ($dry_run) {
-					$dashboard_importer->collectMissingObjects($dashboards);
-				}
-				else {
-					$dashboard_importer->import($dashboards);
-				}
-			}
-		}
-	}
-
-	/**
-	 * Import global regexes.
-	 */
-	protected function processGlobalRegexes(): void {
-		if (!$this->options['global_regexes']['updateExisting'] && !$this->options['global_regexes']['createMissing']) {
-			return;
-		}
-
-		$global_regexes = $this->getFormattedGlobalRegexes();
-
-		if (!$global_regexes) {
-			return;
-		}
-
-		$regex_importer = new CGlobalRegexImporter($this->options, $this->referencer, $this->importedObjectContainer);
-
-		$regex_importer->import($global_regexes);
-	}
-
-	/**
 	 * Deletes items from DB that are missing in import file.
 	 */
 	protected function deleteMissingItems(): void {
@@ -2622,7 +2381,6 @@ class CConfigurationImport {
 		$trigger_prototypeids = [];
 		$graph_prototypeids = [];
 		$item_prototypeids = [];
-		$discovery_prototypeids = [];
 
 		foreach ($discovery_rules_by_hosts as $host => $discovery_rules) {
 			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
@@ -2658,7 +2416,7 @@ class CConfigurationImport {
 					}
 
 					if ($host_prototypeid !== null) {
-						$host_prototypeids[$host_prototypeid] = true;
+						$host_prototypeids[$host_prototypeid] = [];
 					}
 				}
 
@@ -2676,7 +2434,7 @@ class CConfigurationImport {
 					}
 
 					if ($trigger_prototypeid !== null) {
-						$trigger_prototypeids[$trigger_prototypeid] = true;
+						$trigger_prototypeids[$trigger_prototypeid] = [];
 					}
 				}
 
@@ -2692,7 +2450,7 @@ class CConfigurationImport {
 					}
 
 					if ($graph_prototypeid !== null) {
-						$graph_prototypeids[$graph_prototypeid] = true;
+						$graph_prototypeids[$graph_prototypeid] = [];
 					}
 				}
 
@@ -2708,25 +2466,7 @@ class CConfigurationImport {
 					}
 
 					if ($item_prototypeid !== null) {
-						$item_prototypeids[$item_prototypeid] = true;
-					}
-				}
-
-				foreach ($discovery_rule['discovery_prototypes'] as $discovery_prototype) {
-					$discovery_prototypeid = null;
-
-					if (array_key_exists('uuid', $discovery_prototype)) {
-						$discovery_prototypeid = $this->referencer->findItemidByUuid($discovery_prototype['uuid']);
-					}
-
-					if ($discovery_prototypeid === null) {
-						$discovery_prototypeid = $this->referencer->findItemidByKey($hostid,
-							$discovery_prototype['key_']
-						);
-					}
-
-					if ($discovery_prototypeid !== null) {
-						$discovery_prototypeids[$discovery_prototypeid] = true;
+						$item_prototypeids[$item_prototypeid] = [];
 					}
 				}
 			}
@@ -2792,18 +2532,6 @@ class CConfigurationImport {
 
 		if ($item_prototypes_to_delete) {
 			API::ItemPrototype()->delete(array_keys($item_prototypes_to_delete));
-		}
-
-		$del_discoveryids = array_diff_key(API::DiscoveryRulePrototype()->get([
-			'output' => [],
-			'discoveryids' => array_keys($discovery_ruleids),
-			'preservekeys' => true,
-			'nopermissions' => true,
-			'inherited' => false
-		]), $discovery_prototypeids);
-
-		if ($del_discoveryids) {
-			API::DiscoveryRulePrototype()->delete(array_keys($del_discoveryids));
 		}
 
 		$this->referencer->refreshItems();
@@ -2913,10 +2641,6 @@ class CConfigurationImport {
 			}
 
 			foreach ($discovery_rules as $discovery_rule) {
-				if (array_key_exists('parent_discovery_rule', $discovery_rule)) {
-					continue;
-				}
-
 				$discovery_ruleid = null;
 
 				if (array_key_exists('uuid', $discovery_rule)) {
@@ -2928,21 +2652,23 @@ class CConfigurationImport {
 				}
 
 				if ($discovery_ruleid !== null) {
-					$discovery_ruleids[$discovery_ruleid] = true;
+					$discovery_ruleids[$discovery_ruleid] = [];
 				}
 			}
 		}
 
-		$del_ruleids = array_diff_key(API::DiscoveryRule()->get([
+		$db_discovery_ruleids = API::DiscoveryRule()->get([
 			'output' => ['itemid'],
 			'hostids' => $processed_hostids,
 			'inherited' => false,
 			'preservekeys' => true,
 			'nopermissions' => true
-		]), $discovery_ruleids);
+		]);
 
-		if ($del_ruleids) {
-			API::DiscoveryRule()->delete(array_keys($del_ruleids));
+		$discovery_ruleids_to_delete = array_diff_key($db_discovery_ruleids, $discovery_ruleids);
+
+		if ($discovery_ruleids_to_delete) {
+			API::DiscoveryRule()->delete(array_keys($discovery_ruleids_to_delete));
 		}
 
 		$this->referencer->refreshItems();
@@ -2998,19 +2724,6 @@ class CConfigurationImport {
 		}
 
 		return $this->formattedData['hosts'];
-	}
-
-	/**
-	 * Get formatted dashboards.
-	 *
-	 * @return array
-	 */
-	public function getFormattedDashboards(): array {
-		if (!array_key_exists('dashboards', $this->formattedData)) {
-			$this->formattedData['dashboards'] = $this->adapter->getDashboards();
-		}
-
-		return $this->formattedData['dashboards'];
 	}
 
 	/**
@@ -3144,19 +2857,6 @@ class CConfigurationImport {
 	}
 
 	/**
-	 * Get formatted global regexes.
-	 *
-	 * @return array
-	 */
-	protected function getFormattedGlobalRegexes(): array {
-		if (!array_key_exists('global_regexes', $this->formattedData)) {
-			$this->formattedData['global_regexes'] = $this->adapter->getGlobalRegexes();
-		}
-
-		return $this->formattedData['global_regexes'];
-	}
-
-	/**
 	 * Get items keys order tree, to ensure that master item will be inserted or updated before any of it dependent
 	 * item. Returns associative array where key is item index and value is item dependency level.
 	 *
@@ -3177,24 +2877,33 @@ class CConfigurationImport {
 	 * before any of it dependent item. Returns associative array where key is item prototype index and value is item
 	 * prototype dependency level.
 	 *
-	 * @param array  $discovery_rules_by_hosts
+	 * @param string $master_item_key  String containing master key name used to identify item master.
 	 *
 	 * @return array
+	 *
+	 * @throws Exception
 	 */
-	protected function getOrderedItemPrototypes(array $discovery_rules_by_hosts): array {
-		$ordered_item_prototypes = [];
+	protected function getDiscoveryRulesItemsOrder(string $master_item_key): array {
+		$discovery_rules_by_hosts = $this->getFormattedDiscoveryRules();
+		$entities_order = [];
 
 		foreach ($discovery_rules_by_hosts as $host => $discovery_rules) {
+			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
+
+			if ($hostid === null) {
+				continue;
+			}
+
 			foreach ($discovery_rules as $discovery_rule) {
 				if ($discovery_rule['item_prototypes']) {
 					$item_prototypes = [$host => $discovery_rule['item_prototypes']];
-					$item_prototypes = $this->getEntitiesOrder($item_prototypes, 'master_item', true);
-					$ordered_item_prototypes[$host][$discovery_rule['key_']] = $item_prototypes[$host];
+					$item_prototypes = $this->getEntitiesOrder($item_prototypes, $master_item_key, true);
+					$entities_order[$host][$discovery_rule['key_']] = $item_prototypes[$host];
 				}
 			}
 		}
 
-		return $ordered_item_prototypes;
+		return $entities_order;
 	}
 
 	/**
@@ -3204,6 +2913,7 @@ class CConfigurationImport {
 	 * dependency level.
 	 *
 	 * @param array  $items_by_hosts   Associative array of host key and host items.
+	 * @param string $master_item_key  String containing master key name to identify item master.
 	 * @param bool   $get_prototypes   Option to get also master item prototypes not found in supplied input.
 	 *
 	 * @return array
@@ -3267,7 +2977,7 @@ class CConfigurationImport {
 			$resolve_entity_keys = [];
 			$itemid_to_item_key_by_hosts = [];
 
-			while ($db_items) {
+			for ($level = 0; $level < ZBX_DEPENDENT_ITEM_MAX_LEVELS; $level++) {
 				$missing_master_itemids = [];
 
 				foreach ($db_items as $itemid => $item) {
@@ -3320,6 +3030,12 @@ class CConfigurationImport {
 				else {
 					break;
 				}
+			}
+
+			if ($missing_master_itemids) {
+				throw new Exception(_s('Incorrect value for field "%1$s": %2$s.', 'master_itemid',
+					_('maximum number of dependency levels reached')
+				));
 			}
 
 			foreach ($resolve_entity_keys as $item) {
@@ -3380,6 +3096,12 @@ class CConfigurationImport {
 					else {
 						throw new Exception(_s('Incorrect value for field "%1$s": %2$s.', 'master_itemid',
 							_s('value "%1$s" not found', $master_key)
+						));
+					}
+
+					if ($level > ZBX_DEPENDENT_ITEM_MAX_LEVELS) {
+						throw new Exception(_s('Incorrect value for field "%1$s": %2$s.', 'master_itemid',
+							_('maximum number of dependency levels reached')
 						));
 					}
 				}

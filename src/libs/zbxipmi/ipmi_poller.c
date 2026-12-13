@@ -16,14 +16,12 @@
 
 #ifdef HAVE_OPENIPMI
 
-#include "ipmi_protocol.h"
-#include "checks_ipmi.h"
-
-#include "zbxtimekeeper.h"
 #include "zbxnix.h"
 #include "zbxself.h"
 #include "zbxlog.h"
 #include "zbxipcservice.h"
+#include "ipmi_protocol.h"
+#include "checks_ipmi.h"
 #include "zbxtime.h"
 #include "zbxipmi.h"
 #include "zbxthreads.h"
@@ -181,7 +179,7 @@ ZBX_THREAD_ENTRY(zbx_ipmi_poller_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot connect to IPMI service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_init_ipmi_handler();
@@ -219,7 +217,7 @@ ZBX_THREAD_ENTRY(zbx_ipmi_poller_thread, args)
 			if (SUCCEED != zbx_ipc_async_socket_recv(&ipmi_socket, ipc_timeout, &message))
 			{
 				zabbix_log(LOG_LEVEL_CRIT, "cannot read IPMI service request");
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 			}
 
 			if (NULL != message)

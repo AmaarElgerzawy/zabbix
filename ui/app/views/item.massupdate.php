@@ -144,8 +144,7 @@ $item_form_list
 				ITEM_VALUE_TYPE_STR => _('Character'),
 				ITEM_VALUE_TYPE_LOG => _('Log'),
 				ITEM_VALUE_TYPE_TEXT => _('Text'),
-				ITEM_VALUE_TYPE_BINARY => _('Binary'),
-				ITEM_VALUE_TYPE_JSON => _('JSON')
+				ITEM_VALUE_TYPE_BINARY => _('Binary')
 			]))
 	)
 	// Append units to form list.
@@ -219,7 +218,7 @@ $custom_intervals = (new CTable())
 		new CColHeader(_('Type')),
 		new CColHeader(_('Interval')),
 		new CColHeader(_('Period')),
-		''
+		(new CColHeader(_('Action')))->setWidth(50)
 	])
 	->addClass(ZBX_STYLE_TABLE_FORMS_SEPARATOR);
 
@@ -292,21 +291,6 @@ $item_form_list
 			->setId('timeout-field')
 			->addClass('wrap-multiple-controls')
 	)
-	// Append Time shift (Telemetry query) to form list.
-	->addRow(
-		(new CVisibilityBox('visible[time_shift]', 'time_shift', _('Original')))->setLabel(_('Time shift')),
-		(new CTextBox('time_shift', DB::getDefault('items', 'time_shift')))->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
-	)
-	// Append Lookback limit (Telemetry query) to form list.
-	->addRow(
-		(new CVisibilityBox('visible[lookback_limit]', 'lookback_limit', _('Original')))->setLabel(_('Lookback limit')),
-		(new CTextBox('lookback_limit', DB::getDefault('items', 'lookback_limit')))->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
-	)
-	// Append Granularity (Telemetry query) to form list.
-	->addRow(
-		(new CVisibilityBox('visible[granularity]', 'granularity', _('Original')))->setLabel(_('Granularity')),
-		(new CTextBox('granularity', DB::getDefault('items', 'granularity')))->setWidth(ZBX_TEXTAREA_SMALL_WIDTH)
-	)
 	// Append history to form list.
 	->addRow(
 		(new CVisibilityBox('visible[history]', 'history-field', _('Original')))
@@ -376,6 +360,7 @@ if ($data['single_host_selected'] && ($data['context'] === 'template' || !$data[
 			'object_name' => $data['context'] === 'host' ? 'valuemaps' : 'template_valuemaps',
 			'multiselect_id' => 'valuemapid-field',
 			'multiple' => false,
+			'data' => [],
 			'popup' => [
 				'parameters' => [
 					'srctbl' => $data['context'] === 'host' ? 'valuemaps' : 'template_valuemaps',
@@ -400,7 +385,7 @@ $item_form_list->addRow(
 	)
 	->addRow(
 		(new CVisibilityBox('visible[trapper_hosts]', 'trapper_hosts', _('Original')))->setLabel(_('Allowed hosts')),
-		(new CTextBox('trapper_hosts', ZBX_DEFAULT_TRAPPER_HOSTS))->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+		(new CTextBox('trapper_hosts', ''))->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 	);
 
 // Append master item select to form list.
@@ -414,6 +399,7 @@ if ($data['single_host_selected']) {
 				'object_name' => 'items',
 				'multiselect_id' => 'master-item-field',
 				'multiple' => false,
+				'data' => [],
 				'popup' => [
 					'parameters' => [
 						'srctbl' => 'items',
@@ -501,7 +487,7 @@ $tags_form_list = (new CFormList('tags-form-list'))
 				->setModern(true)
 				->addStyle('margin-bottom: 10px;'),
 			renderTagTable([['tag' => '', 'value' => '']])
-				->setHeader([_('Name'), _('Value'), ''])
+				->setHeader([_('Name'), _('Value'), _('Action')])
 				->addClass('tags-table')
 		]))->setId('tags-field')
 	);

@@ -29,7 +29,8 @@ $html_page = (new CHtmlPage())
 $lang_select = (new CSelect('default_lang'))
 	->setId('default_lang')
 	->setValue($data['default_lang'])
-	->setFocusableElementId('label-default-lang');
+	->setFocusableElementId('label-default-lang')
+	->setAttribute('autofocus', 'autofocus');
 
 $all_locales_available = true;
 
@@ -81,22 +82,23 @@ $gui_tab = (new CFormList())
 			->setFocusableElementId('label-default-theme')
 			->setValue($data['default_theme'])
 			->addOptions(CSelect::createOptionsFromArray(APP::getThemes()))
+			->setAttribute('autofocus', 'autofocus')
 			->setId('default_theme')
 	)
 	->addRow((new CLabel(_('Limit for search and filter results'), 'search_limit'))->setAsteriskMark(),
-		(new CNumericBox('search_limit', $data['search_limit'], 6, false, false, false))
+		(new CNumericBox('search_limit', $data['search_limit'], 6, false, false))
 			->setAriaRequired()
 			->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH)
 	)
 	->addRow(
 		(new CLabel(_('Max number of columns and rows in overview tables'), 'max_overview_table_size'))
 			->setAsteriskMark(),
-		(new CNumericBox('max_overview_table_size', $data['max_overview_table_size'], 6, false, false, false))
+		(new CNumericBox('max_overview_table_size', $data['max_overview_table_size'], 6, false, false))
 			->setAriaRequired()
 			->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH)
 	)
 	->addRow((new CLabel(_('Max count of elements to show inside table cell'), 'max_in_table'))->setAsteriskMark(),
-		(new CNumericBox('max_in_table', $data['max_in_table'], 5, false, false, false))
+		(new CNumericBox('max_in_table', $data['max_in_table'], 5, false, false))
 			->setAriaRequired()
 			->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH)
 	)
@@ -117,23 +119,19 @@ $gui_tab = (new CFormList())
 	)
 	->addRow(
 		(new CLabel(_('Max history display period'), 'history_period'))->setAsteriskMark(),
-		(new CTextBox('history_period', $data['history_period'], false,
-			CSettingsSchema::getFieldLength('history_period')
-		))
+		(new CTextBox('history_period', $data['history_period'], false, DB::getFieldLength('config', 'history_period')))
 			->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 			->setAriaRequired()
 	)
 	->addRow(
 		(new CLabel(_('Time filter default period'), 'period_default'))->setAsteriskMark(),
-		(new CTextBox('period_default', $data['period_default'], false,
-			CSettingsSchema::getFieldLength('period_default')
-		))
+		(new CTextBox('period_default', $data['period_default'], false, DB::getFieldLength('config', 'period_default')))
 			->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 			->setAriaRequired()
 	)
 	->addRow(
 		(new CLabel(_('Max period for time selector'), 'max_period'))->setAsteriskMark(),
-		(new CTextBox('max_period', $data['max_period'], false, CSettingsSchema::getFieldLength('max_period')))
+		(new CTextBox('max_period', $data['max_period'], false, DB::getFieldLength('config', 'max_period')))
 			->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 			->setAriaRequired()
 	);
@@ -141,24 +139,20 @@ $gui_tab = (new CFormList())
 $gui_view = (new CTabView())
 	->addTab('gui', _('GUI'), $gui_tab)
 	->setFooter(makeFormFooter(
-		(new CSubmit('', _('Update')))->addClass('js-submit'),
-		[(new CButton('', _('Reset defaults')))->addClass('js-reset-defaults')]
+		new CSubmit('update', _('Update')),
+		[new CButton('resetDefaults', _('Reset defaults'))]
 	));
 
 $form = (new CForm())
 	->addItem((new CVar(CSRF_TOKEN_NAME, CCsrfTokenHelper::get('gui')))->removeId())
 	->setId('gui-form')
 	->setAttribute('aria-labelledby', CHtmlPage::PAGE_TITLE_ID)
+	->setAction((new CUrl('zabbix.php'))
+		->setArgument('action', 'gui.update')
+		->getUrl()
+	)
 	->addItem($gui_view);
 
 $html_page
 	->addItem($form)
-	->show();
-
-(new CScriptTag(
-	'view.init('.json_encode([
-		'rules' => $data['js_validation_rules'],
-		'default_values' => $data['default_values']
-	]).')'))
-	->setOnDocumentReady()
 	->show();

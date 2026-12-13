@@ -178,10 +178,7 @@ class testFormTags extends CWebTest {
 							'value' => 'value1'
 						]
 					],
-					'error_details' => 'Invalid parameter "/1/tags/1/tag": cannot be empty.',
-					'inline_error' => [
-						'id:tags_{index}_tag' => 'Name: This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -200,10 +197,7 @@ class testFormTags extends CWebTest {
 							'value' => 'value'
 						]
 					],
-					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, value)=(tag, value) already exists.',
-					'inline_error' => [
-						'id:tags_{index}_tag' => 'Tag name and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, value)=(tag, value) already exists.'
 				]
 			],
 			[
@@ -248,10 +242,6 @@ class testFormTags extends CWebTest {
 	public function checkTagsCreate($data, $object, $expression = null) {
 		$sql = null;
 		$old_hash = null;
-		$expected = CTestArrayHelper::get($data, 'expected', TEST_GOOD);
-		$inline_validation = in_array($object, ['host', 'host prototype', 'template', 'trigger', 'trigger prototype',
-			'item', 'item prototype', 'service', 'connector', 'maintenance']
-		);
 
 		switch ($object) {
 			case 'trigger':
@@ -295,7 +285,7 @@ class testFormTags extends CWebTest {
 				$fields = ['Name' => $data['name'], 'Host groups' => 'Zabbix servers'];
 		}
 
-		if ($expected === TEST_BAD) {
+		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
 			$old_hash = CDBHelper::getHash($sql);
 		}
 
@@ -305,9 +295,10 @@ class testFormTags extends CWebTest {
 
 		switch ($object) {
 			case 'host prototype':
-				$form = COverlayDialogElement::find()->waitUntilReady()->one()->asForm();
+				$form = $this->query('name:hostPrototypeForm')->waitUntilPresent()->asForm(['normalized' => true])->one();
 				$data['name'] = $data['name'].' {#KEY}';
-				$form->fill(['Host name' => $data['name'], 'Host groups' => 'Zabbix servers']);
+				$form->fill(['Host name' => $data['name']]);
+				$form->fill(['Host groups' => 'Zabbix servers']);
 				break;
 
 			case 'web scenario':
@@ -335,7 +326,7 @@ class testFormTags extends CWebTest {
 				break;
 
 			case 'maintenance':
-				$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one()->waitUntilVisible();
+				$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
 				$form->fill($fields);
 				$form->getField('Periods')->query('button:Add')->one()->click();
 				$period_form = COverlayDialogElement::find(1)->waitUntilReady()->asForm()->one();
@@ -348,7 +339,11 @@ class testFormTags extends CWebTest {
 			$form->selectTab('Tags');
 		}
 
-		$tags_table = $this->getTagsTable($object);
+		$tags_table = $this->query($this->tags_table)->asMultifieldTable()->one();
+		if ($object === 'maintenance') {
+			$tags_table->setFieldMapping(['tag', 'operator', 'value']);
+		}
+
 		$tags_table->fill($data['tags']);
 
 		// Check screenshots of text area right after filling.
@@ -356,27 +351,16 @@ class testFormTags extends CWebTest {
 			$this->page->removeFocus();
 			$this->page->updateViewport();
 			$screenshot_area = $this->query($this->tags_table)->one();
-
-			if ($object === 'maintenance') {
-				$screenshot_area->scrollIntoView();
-			}
-
 			$screen_object = ($this->problem_tags) ? 'Service problem tags' : $object;
 			$this->assertScreenshot($screenshot_area, $data['name'].' '.$screen_object);
 		}
 
-		if ($inline_validation && $expected === TEST_BAD) {
-			$this->page->removeFocus();
-		}
-		else {
-			$form->submit();
-			$this->page->waitUntilReady();
-		}
+		$form->submit();
+		$this->page->waitUntilReady();
 
-		$this->checkResult($data, $object, $form, 'add', $sql, $old_hash, $inline_validation);
+		$this->checkResult($data, $object, $form, 'add', $sql, $old_hash);
 
 		return $form;
-
 	}
 
 	public static function getUpdateData() {
@@ -392,10 +376,7 @@ class testFormTags extends CWebTest {
 							'value' => 'value1'
 						]
 					],
-					'error_details' => 'Invalid parameter "/1/tags/1/tag": cannot be empty.',
-					'inline_error' => [
-						'id:tags_0_tag' => 'Name: This field cannot be empty.'
-					]
+					'error_details'=>'Invalid parameter "/1/tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -409,10 +390,7 @@ class testFormTags extends CWebTest {
 							'value' => 'update'
 						]
 					],
-					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, value)=(action, update) already exists.',
-					'inline_error' => [
-						'id:tags_1_tag' => 'Tag name and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, value)=(action, update) already exists.'
 				]
 			],
 			[
@@ -426,10 +404,7 @@ class testFormTags extends CWebTest {
 							'value' => ''
 						]
 					],
-					'error_details' => 'Invalid parameter "/1/tags/3": value (tag, value)=(tag without value, ) already exists.',
-					'inline_error' => [
-						'id:tags_2_tag' => 'Tag name and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/3": value (tag, value)=(tag without value, ) already exists.'
 				]
 			],
 			[
@@ -504,10 +479,6 @@ class testFormTags extends CWebTest {
 	public function checkTagsUpdate($data, $object) {
 		$sql = null;
 		$old_hash = null;
-		$expected = CTestArrayHelper::get($data, 'expected', TEST_GOOD);
-		$inline_validation = in_array($object, ['host', 'host prototype', 'template', 'trigger', 'trigger prototype',
-			'item', 'item prototype', 'service', 'connector', 'maintenance'
-		]);
 
 		switch ($object) {
 			case 'trigger':
@@ -544,7 +515,7 @@ class testFormTags extends CWebTest {
 				$sql = 'SELECT * FROM maintenances ORDER BY maintenanceid';
 		}
 
-		if ($expected === TEST_BAD) {
+		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
 			$old_hash = CDBHelper::getHash($sql);
 		}
 
@@ -556,76 +527,51 @@ class testFormTags extends CWebTest {
 			$table->findRow('Name', $data['name'], true)->query(self::EDIT_BUTTON_PATH)->waitUntilClickable()->one()->click();
 		}
 		else {
-			if (in_array($object, ['template', 'host'])) {
+			if ($object === 'template') {
 				$this->query('button:Reset')->one()->click();
 				$form = $this->query('name:zbx_filter')->asForm()->waitUntilReady()->one();
 				$form->fill(['Name' => $this->update_name]);
-				$table = $this->query('class:datatable')->asDatatable()->one();
 				$this->query('button:Apply')->one()->waitUntilClickable()->click();
-				$table->waitUntilReloaded();
 			}
 
 			$this->query('link', $this->update_name)->waitUntilClickable()->one()->click();
 		}
 
-			$form = ($object === 'web scenario')
-					? $this->query($locator)->asForm()->waitUntilPresent()->one()
-					: COverlayDialogElement::find()->waitUntilVisible()->asForm()->one();
+		$form = ($object === 'web scenario' || $object === 'host prototype')
+			? $this->query($locator)->asForm()->waitUntilPresent()->one()
+			: COverlayDialogElement::find()->waitUntilVisible()->asForm()->one();
 
 		if (!$this->problem_tags && !in_array($object, ['connector', 'maintenance'])) {
 			$form->selectTab('Tags');
 		}
 
-		$tags_table = $this->getTagsTable($object);
+		$tags_table = $this->query($this->tags_table)->asMultifieldTable()->waitUntilPresent()->one();
+		if ($object === 'maintenance') {
+			$tags_table->setFieldMapping(['tag', 'operator', 'value']);
+		}
+
 		$tags_table->fill($data['tags']);
 
-		if ($inline_validation && $expected === TEST_BAD) {
-			$this->page->removeFocus();
-		}
-		else {
-			$form->submit();
-			$this->page->waitUntilReady();
-		}
+		$form->submit();
+		$this->page->waitUntilReady();
 
-		// In discovered host scenario there are tags from the host prototype that will be present after update.
-		if (array_key_exists('existing_tags', $data)) {
-			$data['tags'] = array_merge($data['existing_tags'], $data['tags']);
-		}
-
-		$this->checkResult($data, $object, $form, 'update', $sql, $old_hash, $inline_validation);
+		$this->checkResult($data, $object, $form, 'update', $sql, $old_hash);
 	}
 
 	/**
 	 * Check result after creating or updating object with tags.
 	 *
-	 * @param array     $data               data provider
-	 * @param string    $object             host, template, trigger, item or prototype
-	 * @param element   $form               object configuration form
-	 * @param string    $action             create or update object
-	 * @param string    $sql                selected table from db
-	 * @param string    $old_hash           db hash before changes
-	 * @param bool      $inline_validation  flag that determines if inline validation is enabled in the form
+	 * @param array     $data        data provider
+	 * @param string    $object      host, template, trigger, item or prototype
+	 * @param element   $form        object configuration form
+	 * @param string    $action      create or update object
+	 * @param string    $sql         selected table from db
+	 * @param string    $old_hash    db hash before changes
 	 */
-	protected function checkResult($data, $object, $form, $action, $sql = null, $old_hash = null, $inline_validation = false) {
+	protected function checkResult($data, $object, $form, $action, $sql = null, $old_hash = null) {
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			if ($inline_validation) {
-				$inline_error = [];
-				$key = array_key_first($data['inline_error']);
 
-				// Index of last tag is by 1 less than the count of tags.
-				if (str_contains($key, '{index}')) {
-					$tag_count = $this->query('class:tags-table')->one()->asMultifieldTable()->getRows()->
-							filter(CElementFilter::CLASSES_PRESENT, 'form_row', true)->count();
-					$new_key = str_replace('{index}', $tag_count - 1, $key);
-					$inline_error[$new_key] = $data['inline_error'][$key];
-				}
-				else {
-					$inline_error = $data['inline_error'];
-				}
-
-				$this->assertInlineError($form, $inline_error);
-			}
-			elseif ($object === 'service') {
+			if ($object === 'service') {
 				$title = null;
 			}
 			elseif ($object === 'maintenance') {
@@ -637,9 +583,7 @@ class testFormTags extends CWebTest {
 					: 'Cannot update '.$object;
 			}
 
-			if (!$inline_validation) {
-				$this->assertMessage(TEST_BAD, $title, CTestArrayHelper::get($data, 'error_details'));
-			}
+			$this->assertMessage(TEST_BAD, $title, CTestArrayHelper::get($data, 'error_details'));
 
 			// Check that DB hash is not changed.
 			$this->assertEquals($old_hash, CDBHelper::getHash($sql));
@@ -728,7 +672,7 @@ class testFormTags extends CWebTest {
 			if ($object === 'host' || $object === 'template') {
 				$this->query('button:Reset')->one()->click();
 			}
-			$this->query('link', $this->clone_name)->waitUntilClickable()->one()->scrollIntoView(50)->click();
+			$this->query('link', $this->clone_name)->waitUntilClickable()->one()->click();
 		}
 
 		switch ($object) {
@@ -749,7 +693,7 @@ class testFormTags extends CWebTest {
 				break;
 
 			case 'host prototype':
-				$form = COverlayDialogElement::find()->waitUntilReady()->one()->asForm();
+				$form = $this->query('name:hostPrototypeForm')->asForm(['normalized' => true])->waitUntilPresent()->one();
 				$form->fill(['Host name' => $new_name]);
 
 				$sql_old_name = 'SELECT NULL FROM hosts WHERE host='.zbx_dbstr($this->clone_name);
@@ -844,18 +788,18 @@ class testFormTags extends CWebTest {
 
 		// Check created clone.
 		if ($object === 'service') {
-			$table = $this->query('class:list-table')->asTable()->one()->waitUntilVisible();
+			$table = $this->query('class:list-table')->asTable()->one()->waitUntilReady();
 			$table->findRow('Name',  $new_name)->query(self::EDIT_BUTTON_PATH)->waitUntilClickable()->one()->click();
 		}
 		else {
-			if ($object === 'template' || $object === 'discovered host') {
+			if ($object === 'template') {
 				$this->query('button:Reset')->one()->click();
-				$filter = $this->query('name:zbx_filter')->asForm()->waitUntilVisible()->one();
+				$filter = $this->query('name:zbx_filter')->asForm()->waitUntilReady()->one();
 				$filter->fill(['Name' => $new_name]);
-				$this->query('button:Apply')->waitUntilClickable()->one()->click();
+				$this->query('button:Apply')->one()->waitUntilClickable()->click();
 			}
 
-			$this->query('link', $new_name)->waitUntilClickable()->one()->click();
+			$this->query('link', $new_name)->one()->click();
 		}
 		$form->invalidate();
 
@@ -942,7 +886,7 @@ class testFormTags extends CWebTest {
 			case 'template':
 				$this->page->open('zabbix.php?action=template.list&filter_name='.$data['name'].'&filter_set=1')
 					->waitUntilReady();
-				$this->query('link', $data['name'])->waitUntilClickable()->one()->click();
+				$this->query('link', $data['name'])->one()->click();
 				$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
 				break;
 
@@ -981,18 +925,18 @@ class testFormTags extends CWebTest {
 		}
 		unset($tag);
 
-		$tags_table = $this->getTagsTable($object);
+		$tags_table = $this->query($this->tags_table)->asMultifieldTable()->one();
+
+		if ($object === 'maintenance') {
+			$tags_table->setFieldMapping(['tag', 'operator', 'value']);
+		}
+
 		$tags_table->checkValue($expected);
 
 		// Check screenshot of text area after saving.
 		if ($data['name'] === 'With tags' || $data['name'] === 'Long tag name and value') {
 			$this->page->removeFocus();
 			$screenshot_area = $this->query($this->tags_table)->one();
-
-			if ($object === 'maintenance') {
-				$screenshot_area->scrollIntoView();
-				}
-
 			$screen_object = ($this->problem_tags) ? 'Service problem tags' : $object;
 			$this->assertScreenshot($screenshot_area, $data['name'].' '.$screen_object);
 		}
@@ -1036,19 +980,19 @@ class testFormTags extends CWebTest {
 		$tags = $element->getValue();
 
 		if (in_array($object, ['connector', 'template', 'trigger', 'item', 'trigger prototype', 'item prototype',
-				'host', 'host prototype', 'service'])) {
+				'host', 'service'])) {
 			COverlayDialogElement::find()->one()->close();
 		}
 
 		// Navigate to host or template for cloning.
 		$this->query('link', ($parent === 'Host') ? $this->host : $this->template)->waitUntilClickable()->one()->click();
-
-		$host_modal = COverlayDialogElement::find()->one()->waitUntilReady();
+		$host_modal = ($object === 'host prototype' && $parent === 'Host')
+			? $this->query('id:host-form')->asForm()->waitUntilPresent()->one()
+			: COverlayDialogElement::find()->one()->waitUntilReady();
 
 		$host_modal->asForm()->fill([$parent.' name' => $new_name]);
 
 		$host_modal->query('button:Clone')->one()->click();
-
 		$this->query('xpath://div[@class="overlay-dialogue-footer" or contains(@class, "tfoot-buttons")]//button[text()="Add"]')
 				->waitUntilClickable()->one()->click();
 		$this->page->waitUntilReady();
@@ -1058,10 +1002,9 @@ class testFormTags extends CWebTest {
 		$this->page->waitUntilReady();
 		$this->query('button:Reset')->one()->click();
 		$form = $this->query('name:zbx_filter')->asForm()->waitUntilReady()->one();
-		$table = $this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('xpath://table[@class="list-table"]')->asTable()->one();
 		$form->fill(['Name' => $new_name]);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
-		$table->waitUntilReady()->invalidate();
 
 		switch ($object) {
 			case 'trigger':
@@ -1083,7 +1026,7 @@ class testFormTags extends CWebTest {
 				break;
 		}
 
-		$table->findRow('Name', $new_name)->getColumn($column)->query('link', $column)->one()->click();
+		$table->waitUntilReloaded()->findRow('Name', $new_name)->getColumn($column)->query('link', $column)->one()->click();
 
 		switch ($object) {
 			case 'trigger':
@@ -1105,7 +1048,7 @@ class testFormTags extends CWebTest {
 				break;
 		}
 
-		$new_form = (in_array($object, ['trigger', 'trigger prototype', 'item', 'item prototype', 'host prototype']))
+		$new_form = (in_array($object, ['trigger', 'trigger prototype', 'item', 'item prototype']))
 				? COverlayDialogElement::find()->one()->waitUntilReady()->asForm()
 				: $this->query('xpath://main/form')->asForm()->waitUntilPresent()->one();
 
@@ -1157,9 +1100,11 @@ class testFormTags extends CWebTest {
 			$this->query('button:Reset')->one()->click();
 			$filter = $this->query('name:zbx_filter')->asForm()->waitUntilReady()->one();
 			$filter->fill(['Name' => $parent]);
+			$table = $this->query('class:list-table')->asTable()->one();
 			$this->query('button:Apply')->one()->waitUntilClickable()->click();
-			$this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady()->findRow('Name', $parent)
-					->getColumn(ucfirst($object).'s')->query('link', ucfirst($object).'s')->one()->click();
+			$table->waitUntilReloaded();
+			$table->findRow('Name', $parent)->getColumn(ucfirst($object).'s')->query('link', ucfirst($object).'s')
+					->one()->click();
 
 			$this->query('link', $this->clone_name)->waitUntilClickable()->one()->click();
 			$form->invalidate();
@@ -1346,8 +1291,8 @@ class testFormTags extends CWebTest {
 		foreach ($tags_table->getRows() as $row) {
 			$parent_template = $row->getColumn('Parent templates')->getText();
 			$current_tag = [];
-			$current_tag['tag'] = $row->getColumn('Name')->query('tag:z-textarea-flexible')->one()->getValue();
-			$current_tag['value'] = $row->getColumn('Value')->query('tag:z-textarea-flexible')->one()->getValue();
+			$current_tag['tag'] = $row->getColumn('Name')->query('tag:textarea')->one()->getValue();
+			$current_tag['value'] = $row->getColumn('Value')->query('tag:textarea')->one()->getValue();
 
 			if (in_array($current_tag, $unique_template_tags)) {
 				$this->assertEquals($this->template, $parent_template);
@@ -1425,7 +1370,7 @@ class testFormTags extends CWebTest {
 	 *
 	 * @return array
 	 */
-	protected function prepareInheritedTags($tags, $parent_tags = false) {
+	private function prepareInheritedTags($tags, $parent_tags = false) {
 		if (!$parent_tags) {
 			$host_template_tags = array_merge(self::HOST_TAGS, self::TEMPLATE_TAGS);
 			$parent_tags = array_unique($host_template_tags, SORT_REGULAR);
@@ -1466,7 +1411,7 @@ class testFormTags extends CWebTest {
 			$table->findRow('Name', $data['name'], true)->query(self::EDIT_BUTTON_PATH)->waitUntilClickable()->one()->click();
 		}
 		else {
-			if ($object === 'template' || $object === 'host') {
+			if ($object === 'template') {
 				$this->query('button:Reset')->one()->click();
 				$filter = $this->query('name:zbx_filter')->asForm()->waitUntilReady()->one();
 				$filter->fill(['Name' => $this->remove_name]);
@@ -1477,10 +1422,11 @@ class testFormTags extends CWebTest {
 		}
 
 		$locators = [
-			'web scenario' => 'name:webscenario_form'
+			'web scenario' => 'name:webscenario_form',
+			'host prototype' => 'name:hostPrototypeForm'
 		];
 
-		$form = ($object === 'web scenario')
+		$form = ($object === 'web scenario' || $object === 'host prototype')
 				? $this->query($locators[$object])->asForm()->waitUntilPresent()->one()
 				: COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
 
@@ -1488,37 +1434,16 @@ class testFormTags extends CWebTest {
 			$form->selectTab('Tags');
 		}
 
-		$this->getTagsTable($object)->clear();
+		$tags_table = $this->query($this->tags_table)->asMultifieldTable()->waitUntilPresent()->one();
+
+		if ($object === 'maintenance') {
+			$tags_table->setFieldMapping(['tag', 'operator', 'value']);
+		}
+
+		$tags_table->clear();
 		$form->submit();
 		$this->page->waitUntilReady();
 
 		$this->checkResult($data, $object, $form, 'update');
-	}
-
-	/**
-	 * Helper to get the correct MultifieldTable configuration for different objects.
-	 *
-	 * @param string $object    Object type (e.g., 'host', 'template', 'maintenance').
-	 *
-	 * @return CMultifieldTableElement
-	 */
-	protected function getTagsTable($object) {
-		$options = [];
-		if ($object === 'maintenance') {
-			$options['selectors'] = [
-				'header' => 'xpath:.//thead/tr/th',
-				// Filter out error container rows by matching only rows containing textareas.
-				'row'    => 'xpath:.//tbody/tr[.//textarea]',
-				'column' => 'xpath:.//td'
-			];
-		}
-
-		$table = $this->query($this->tags_table)->asMultifieldTable($options)->one();
-
-		if ($object === 'maintenance') {
-			$table->setFieldMapping(['tag', 'operator', 'value']);
-		}
-
-		return $table;
 	}
 }

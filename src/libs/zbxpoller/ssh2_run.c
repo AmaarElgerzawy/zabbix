@@ -16,8 +16,9 @@
 
 #include <libssh2.h>
 
-#include "zbxcacheconfig.h"
 #include "zbxcomms.h"
+#include "zbxlog.h"
+#include "zbxnum.h"
 #include "zbxfile.h"
 #include "zbxstr.h"
 #include "zbxtime.h"
@@ -189,7 +190,7 @@ static void	kbd_callback(const char *name, int name_len, const char *instruction
 	(void)abstract;
 }
 
-static int	ssh_socket_wait(ZBX_SOCKET s, LIBSSH2_SESSION *session, int timeout_ms)
+static int	ssh_socket_wait(ZBX_SOCKET s, LIBSSH2_SESSION *session)
 {
 	zbx_pollfd_t	pd;
 	int		ret;
@@ -197,12 +198,12 @@ static int	ssh_socket_wait(ZBX_SOCKET s, LIBSSH2_SESSION *session, int timeout_m
 
 	pd.fd = s;
 
-	if (NULL == session || LIBSSH2_SESSION_BLOCK_INBOUND == libssh2_session_block_directions(session))
+	if (LIBSSH2_SESSION_BLOCK_INBOUND == libssh2_session_block_directions(session))
 		pd.events = event = POLLIN;
 	else
 		pd.events = event = POLLOUT;
 
-	if (0 > (ret = zbx_socket_poll(&pd, 1, timeout_ms)))
+	if (0 > (ret = zbx_socket_poll(&pd, 1, 1000)))
 	{
 		if (SUCCEED != zbx_socket_had_nonblocking_error())
 			return FAIL;
@@ -230,7 +231,7 @@ static int	ssh_nonblocking_error(zbx_socket_t *s, LIBSSH2_SESSION *session, int 
 		return FAIL;
 	}
 
-	if (SUCCEED != ssh_socket_wait(s->socket, session, 1000))
+	if (SUCCEED != ssh_socket_wait(s->socket, session))
 	{
 		*error = zbx_strdup(NULL, "connection error");
 		return FAIL;
@@ -241,7 +242,7 @@ static int	ssh_nonblocking_error(zbx_socket_t *s, LIBSSH2_SESSION *session, int 
 
 /* example ssh.run["ls /"] */
 int	ssh_run(zbx_dc_item_t *item, AGENT_RESULT *result, const char *encoding, const char *options, int timeout,
-		const char *config_source_ip, const char *config_ssh_key_location, const char *subsystem)
+		const char *config_source_ip, const char *config_ssh_key_location)
 {
 /* the size of temporary buffer used to read from data channel */
 #define DATA_BUFFER_SIZE	4096
@@ -269,7 +270,7 @@ int	ssh_run(zbx_dc_item_t *item, AGENT_RESULT *result, const char *encoding, con
 	}
 
 	if (FAIL == zbx_tcp_connect(&s, config_source_ip, item->interface.addr, item->interface.port, timeout,
-			ZBX_TCP_SEC_UNENCRYPTED, NULL, NULL, ZBX_DNS_FAILOVER_ENABLED))
+			ZBX_TCP_SEC_UNENCRYPTED, NULL, NULL))
 	{
 		SET_MSG_RESULT(result, zbx_dsprintf(NULL, "Cannot connect to SSH server: %s", zbx_socket_strerror()));
 		goto session_free;
@@ -427,55 +428,13 @@ int	ssh_run(zbx_dc_item_t *item, AGENT_RESULT *result, const char *encoding, con
 	}
 
 	zbx_dos2unix(item->params);	/* CR+LF (Windows) => LF (Unix) */
-
-	/* request a shell or subsystem on a channel and execute command */
-	if (NULL == subsystem || '\0' == *subsystem)
+	/* request a shell on a channel and execute command */
+	while (0 != (rc = libssh2_channel_exec(channel, item->params)))
 	{
-		while (0 != (rc = libssh2_channel_exec(channel, item->params)))
+		if (SUCCEED != ssh_nonblocking_error(&s, session, rc, &ssherr))
 		{
-			if (SUCCEED != ssh_nonblocking_error(&s, session, rc, &ssherr))
-			{
-				SET_MSG_RESULT(result, zbx_dsprintf(NULL, "Cannot request a shell: %s", ssherr));
-				zbx_free(ssherr);
-
-				goto channel_close;
-			}
-		}
-	}
-	else
-	{
-		int		timeout_ms;
-		zbx_timespec_t	ts;
-
-		while (0 != (rc = libssh2_channel_subsystem(channel, subsystem)))
-		{
-			if (SUCCEED != ssh_nonblocking_error(&s, session, rc, &ssherr))
-			{
-				SET_MSG_RESULT(result, zbx_dsprintf(NULL, "Cannot request a subsystem: %s", ssherr));
-				zbx_free(ssherr);
-
-				goto channel_close;
-			}
-		}
-
-		zbx_timespec(&ts);
-		timeout_ms = (s.deadline.ns - ts.ns) / 1000000 + (s.deadline.sec - ts.sec) * 1000;
-
-		if (0 >= timeout_ms || SUCCEED != ssh_socket_wait(s.socket, NULL, timeout_ms))
-		{
-			SET_MSG_RESULT(result, zbx_strdup(NULL, "Cannot wait for a subsystem"));
-
-			goto channel_close;
-		}
-
-		if (0 > libssh2_channel_write(channel, item->params, strlen(item->params)))
-		{
-			char	*err;
-
-			if (LIBSSH2_ERROR_NONE != libssh2_session_last_error(session, &err, NULL, 0))
-				SET_MSG_RESULT(result, zbx_dsprintf(NULL, "Cannot execute request: %s", err));
-			else
-				SET_MSG_RESULT(result, zbx_strdup(NULL, "Cannot execute request"));
+			SET_MSG_RESULT(result, zbx_dsprintf(NULL, "Cannot request a shell: %s", ssherr));
+			zbx_free(ssherr);
 
 			goto channel_close;
 		}

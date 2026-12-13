@@ -16,22 +16,10 @@
 
 class CSectionCollapsible extends CSection {
 
-	private string $toggle_label = '';
+	private const ZBX_STYLE_TOGGLE = 'section-toggle';
 
 	private bool $is_expanded = true;
 	private string $profile_key = '';
-
-	public function __construct($items = null) {
-		parent::__construct($items);
-
-		$this->addClass(ZBX_STYLE_COLLAPSIBLE);
-	}
-
-	public function setToggleLabel(string $toggle_label): self {
-		$this->toggle_label = $toggle_label;
-
-		return $this;
-	}
 
 	public function setExpanded(bool $is_expanded): self {
 		$this->is_expanded = $is_expanded;
@@ -48,26 +36,18 @@ class CSectionCollapsible extends CSection {
 	public function toString($destroy = true): string {
 		$this->addClass($this->is_expanded ? null : ZBX_STYLE_COLLAPSED);
 
-		if ($this->toggle_label !== '') {
-			$toggle = (new CSimpleButton(new CTag('h4', true, $this->toggle_label)))
-				->addClass($this->is_expanded ? ZBX_ICON_CHEVRON_UP : ZBX_ICON_CHEVRON_DOWN)
-				->setAttribute('aria-label', $this->is_expanded ? _('Collapse section') : _('Expand section'))
-				->setAttribute('aria-expanded', $this->is_expanded ? 'true' : 'false');
-		}
-		else {
-			$toggle = $this->is_expanded
-				? (new CButtonIcon(ZBX_ICON_CHEVRON_UP))
-					->setAttribute('aria-label', _('Collapse section'))
-					->setAttribute('aria-expanded', 'true')
-				: (new CButtonIcon(ZBX_ICON_CHEVRON_DOWN))
-					->setAttribute('aria-label', _('Expand section'))
-					->setAttribute('aria-expanded', 'false');
-		}
+		$toggle = $this->is_expanded
+			? (new CButtonIcon(ZBX_ICON_CHEVRON_UP))
+				->setAttribute('aria-label', _('Collapse section'))
+				->setAttribute('aria-expanded', 'true')
+			: (new CButtonIcon(ZBX_ICON_CHEVRON_DOWN))
+				->setAttribute('aria-label', _('Expand section'))
+				->setAttribute('aria-expanded', 'false');
 
 		$toggle
-			->addClass(ZBX_STYLE_TOGGLE)
+			->addClass(self::ZBX_STYLE_TOGGLE)
 			->setAttribute('aria-controls', $this->getId())
-			->onClick('toggleSection(this, "'.$this->profile_key.'");');
+			->onClick('toggleSection("'.$this->getId().'", "'.$this->profile_key.'");');
 
 		if ($this->header === null) {
 			$this->setHeader($toggle);

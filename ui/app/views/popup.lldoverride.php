@@ -27,7 +27,7 @@ $options = $data['options'];
 $overrides_popup_form = (new CForm())
 	->setId('lldoverride_form')
 	->addItem((new CVar('no', $options['no']))->removeId())
-	->addItem((new CVar('readonly', $options['readonly']))->removeId())
+	->addItem((new CVar('templated', $options['templated']))->removeId())
 	->addVar('old_name', $options['old_name'])
 	->addVar('overrides_names', $options['overrides_names'])
 	->addItem((new CVar('action', 'popup.lldoverride'))->removeId());
@@ -38,11 +38,9 @@ $overrides_popup_form->addItem((new CSubmitButton())->addClass(ZBX_STYLE_FORM_SU
 $overrides_popup_form_list = (new CFormList())
 	->addRow(
 		(new CLabel(_('Name'), 'override_name'))->setAsteriskMark(),
-		(new CTextAreaFlexible('name', $options['old_name']))
+		(new CTextBox('name', $options['old_name'], $options['templated'], DB::getFieldLength('lld_override', 'name')))
 			->setAriaRequired()
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-			->setMaxlength(DB::getFieldLength('lld_override', 'name'))
-			->setReadonly($options['readonly'])
 			->setId('override_name')
 	)
 	->addRow(
@@ -51,7 +49,7 @@ $overrides_popup_form_list = (new CFormList())
 			->addValue(_('Continue overrides'), ZBX_LLD_OVERRIDE_STOP_NO)
 			->addValue(_('Stop processing'), ZBX_LLD_OVERRIDE_STOP_YES)
 			->setModern(true)
-			->setReadonly($options['readonly'])
+			->setReadonly($options['templated'])
 	);
 
 // filters
@@ -65,7 +63,7 @@ $override_evaltype_select = (new CSelect('overrides_evaltype'))
 		CONDITION_EVAL_TYPE_EXPRESSION => _('Custom expression')
 	]));
 
-if ($options['readonly']) {
+if ($options['templated']) {
 	$override_evaltype_select->setReadonly();
 }
 
@@ -78,7 +76,7 @@ $override_evaltype = (new CDiv([
 	]))->addClass(ZBX_STYLE_CELL),
 	(new CDiv([
 		(new CSpan(''))->setId('overrides_expression'),
-		(new CTextBox('overrides_formula', $options['overrides_formula'], $options['readonly'],
+		(new CTextBox('overrides_formula', $options['overrides_formula'], $options['templated'],
 				DB::getFieldLength('lld_override', 'formula')))
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setId('overrides_formula')
@@ -93,7 +91,7 @@ $override_evaltype = (new CDiv([
 $filter_table = (new CTable())
 	->setId('overrides_filters')
 	->addStyle('width: 100%;')
-	->setHeader([_('Label'), _('Macro'), '', _('Regular expression'), (new CColHeader(''))->setWidth('100%')]);
+	->setHeader([_('Label'), _('Macro'), '', _('Regular expression'), (new CColHeader(_('Action')))->setWidth('100%')]);
 
 $operators = CSelect::createOptionsFromArray([
 	CONDITION_OPERATOR_REGEXP => _('matches'),
@@ -108,12 +106,11 @@ foreach ($options['overrides_filters'] as $i => $overrides_filter) {
 		new CVar('overrides_filters['.$i.'][formulaid]', $overrides_filter['formulaid'])
 	];
 
-	$macro = (new CTextAreaFlexible('overrides_filters['.$i.'][macro]', $overrides_filter['macro']))
+	$macro = (new CTextBox('overrides_filters['.$i.'][macro]', $overrides_filter['macro'], $options['templated'],
+			DB::getFieldLength('lld_override_condition', 'macro')))
 		->setWidth(ZBX_TEXTAREA_MACRO_WIDTH)
-		->setMaxlength(DB::getFieldLength('lld_override_condition', 'macro'))
 		->addClass(ZBX_STYLE_UPPERCASE)
 		->addClass('macro')
-		->setReadonly($options['readonly'])
 		->setAttribute('placeholder', '{#MACRO}')
 		->setAttribute('data-formulaid', $overrides_filter['formulaid']);
 
@@ -122,15 +119,14 @@ foreach ($options['overrides_filters'] as $i => $overrides_filter) {
 		->addClass('js-operator')
 		->addOptions($operators);
 
-	if ($options['readonly']) {
+	if ($options['templated']) {
 		$operator_select->setReadonly();
 	}
 
-	$value = (new CTextAreaFlexible('overrides_filters['.$i.'][value]', $overrides_filter['value']))
+	$value = (new CTextBox('overrides_filters['.$i.'][value]', $overrides_filter['value'],$options['templated'],
+			DB::getFieldLength('lld_override_condition', 'value')))
 		->addClass('js-value')
 		->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH)
-		->setMaxlength(DB::getFieldLength('lld_override_condition', 'value'))
-		->setReadonly($options['readonly'])
 		->setAttribute('placeholder', _('regular expression'));
 
 	if ($overrides_filter['operator'] == CONDITION_OPERATOR_EXISTS
@@ -142,16 +138,14 @@ foreach ($options['overrides_filters'] as $i => $overrides_filter) {
 		(new CButton('overrides_filters_'.$i.'_remove', _('Remove')))
 			->addClass(ZBX_STYLE_BTN_LINK)
 			->addClass('element-table-remove')
-			->setEnabled(!$options['readonly'])
+			->setEnabled(!$options['templated'])
 	];
 
 	$row = [
 		$formulaid,
-		(new CCol($macro))->addClass(ZBX_STYLE_ALIGN_TOP),
+		$macro,
 		$operator_select,
-		(new CCol(
-			(new CDiv($value))->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH)
-		))->addClass(ZBX_STYLE_ALIGN_TOP),
+		(new CDiv($value))->setWidth(ZBX_TEXTAREA_MACRO_VALUE_WIDTH),
 		(new CCol($delete_button_cell))->addClass(ZBX_STYLE_NOWRAP)
 	];
 
@@ -162,7 +156,7 @@ $filter_table->setFooter(new CCol(
 	(new CButton('macro_add', _('Add')))
 		->addClass(ZBX_STYLE_BTN_LINK)
 		->addClass('element-table-add')
-		->setEnabled(!$options['readonly'])
+		->setEnabled(!$options['templated'])
 		->removeId()
 ));
 
@@ -179,7 +173,7 @@ $operations_list = (new CTable())
 	->addStyle('width: 100%;')
 	->setHeader([
 		_('Condition'),
-		(new CColHeader('Actions'))->setWidth('50')
+		(new CColHeader(''))->setWidth('50')
 	])
 	->addRow(
 		(new CCol(
@@ -187,7 +181,7 @@ $operations_list = (new CTable())
 				(new CButton('param_add', _('Add')))
 					->addClass(ZBX_STYLE_BTN_LINK)
 					->addClass('element-table-add')
-					->setEnabled(!$options['readonly'])
+					->setEnabled(!$options['templated'])
 					->removeId()
 			))->addClass('step-action')
 		))
@@ -207,7 +201,7 @@ $output['buttons'] = [
 		'class' => '',
 		'keepOpen' => true,
 		'isSubmit' => true,
-		'enabled' => !$options['readonly'],
+		'enabled' => !$options['templated'],
 		'action' => 'return lldoverrides.overrides.edit_form.validate(overlay);'
 	]
 ];

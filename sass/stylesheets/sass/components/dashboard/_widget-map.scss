@@ -9,8 +9,8 @@ div.dashboard-widget-map {
 		svg {
 			flex-grow: 1;
 
-			.map-elements {
-				ellipse.selection {
+			.map-selections {
+				ellipse {
 					fill: $map-hover-fill-color;
 
 					&.selected {
@@ -18,11 +18,6 @@ div.dashboard-widget-map {
 						stroke: $map-selected-stroke-color;
 						stroke-width: 1px;
 					}
-				}
-
-				rect {
-					rx: var(--overlay-border-radius);
-					ry: var(--overlay-border-radius);
 				}
 			}
 		}
@@ -56,7 +51,7 @@ div.dashboard-widget-map {
 
 		.btn-back-map {
 			border: $ui-border-color solid 1px;
-			border-radius: 0 var(--button-border-radius) var(--button-border-radius) 0;
+			border-radius: 0 2px 2px 0;
 			background-color: $btn-back-map-background-color;
 			color: $btn-back-text-color;
 			margin-top: 10px;
@@ -89,8 +84,8 @@ div.dashboard-widget-map {
 	div.dashboard-widget-map {
 		.sysmap-widget-container {
 			svg {
-				.map-elements {
-					ellipse.selection {
+				.map-selections {
+					ellipse {
 						&.selected {
 							stroke-width: 2px;
 						}

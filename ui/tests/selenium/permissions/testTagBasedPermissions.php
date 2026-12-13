@@ -15,7 +15,6 @@
 
 
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
 
 /**
  * Test tag based permissions.
@@ -28,7 +27,7 @@ class testTagBasedPermissions extends CLegacyWebTest {
 
 	public function getBehaviors() {
 		return [
-			CDatatableBehavior::class
+			CTableBehavior::class
 		];
 	}
 
@@ -339,7 +338,9 @@ class testTagBasedPermissions extends CLegacyWebTest {
 						$this->query('link', $hostgroup)->waitUntilVisible()->one()->click();
 
 						if ($tag !== '' || $value !== '') {
-							$form->fill(['id:new_tag_filters_0_tag' => $tag, 'id:new_tag_filters_0_value' => $value]);
+							$form->fill(['Filter' => 'Tag list', 'id:new_tag_filter_0_tag' => $tag,
+									'id:new_tag_filter_0_value' => $value]
+							);
 						}
 
 						$form->submit();
@@ -352,7 +353,7 @@ class testTagBasedPermissions extends CLegacyWebTest {
 				$i++;
 			}
 
-			$this->zbxTestClickButtonText('Update');
+			$this->zbxTestClick('update');
 			$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'User group updated');
 		}
 
@@ -461,9 +462,9 @@ class testTagBasedPermissions extends CLegacyWebTest {
 
 		// Check problem displaying on Problem page
 		$this->zbxTestOpen(self::URL);
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('xpath://table['.CXPathHelper::fromClass('list-table').']')->asTable()->one()->waitUntilVisible();
 		$this->zbxTestTextNotPresent($data['trigger_names']);
-		$this->assertFalse($this->query('xpath://div[@class="table-stats"]')->one(false)->isDisplayed());
+		$this->assertFalse($this->query('xpath://div[@class="table-stats"]')->one(false)->isValid());
 		$this->zbxTestTextNotPresent('Displaying 0 of 0 found');
 
 		// Check trigger filter on Problem page
@@ -476,9 +477,9 @@ class testTagBasedPermissions extends CLegacyWebTest {
 			COverlayDialogElement::ensureNotPresent();
 			// Apply filter
 			$this->query('name:filter_apply')->one()->click();
-			$table->waitUntilReady();
+			$table->waitUntilReloaded();
 			$this->zbxTestTextPresent($name);
-			$this->assertFalse($this->query('xpath://div[@class="table-stats"]')->one(false)->isDisplayed());
+			$this->assertFalse($this->query('xpath://div[@class="table-stats"]')->one(false)->isValid());
 			$this->zbxTestTextNotPresent('Displaying 0 of 0 found');
 			// Reset filter.
 			$this->zbxTestClickButtonText('Reset');
@@ -571,7 +572,7 @@ class testTagBasedPermissions extends CLegacyWebTest {
 
 		// Check problem displaying on Problem page
 		$this->zbxTestOpen(self::URL);
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->waitUntilVisible();
 		$this->zbxTestTextPresent($data['trigger_names']);
 		$this->zbxTestAssertElementText("//div[@class='table-stats']", 'Displaying '.$countTriggers.' of '.$countTriggers.' found');
 
@@ -584,10 +585,8 @@ class testTagBasedPermissions extends CLegacyWebTest {
 			COverlayDialogElement::find()->one()->setDataContext(self::TRIGGER_HOST);
 			$this->zbxTestClickXpathWait("//div[@class='overlay-dialogue-body']//a[text()='$name']");
 			// Apply filter
-			$headers = $table->getHeaders();
 			$this->query('name:filter_apply')->one()->click();
-			$headers->waitUntilStalled();
-			$table->waitUntilReady()->invalidate();
+			$table->waitUntilReloaded();
 			$this->zbxTestTextPresent($name);
 			$this->zbxTestAssertElementText("//div[@class='table-stats']", 'Displaying 1 of 1 found');
 			// Reset filter.
@@ -677,7 +676,7 @@ class testTagBasedPermissions extends CLegacyWebTest {
 
 		// Check problem displaying on Problem page
 		$this->zbxTestOpen(self::URL);
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->waitUntilVisible();
 		$this->zbxTestTextPresent($data['trigger_names']);
 		$this->zbxTestAssertElementText("//div[@class='table-stats']", 'Displaying '.$countTriggers.' of '.$countTriggers.' found');
 
@@ -689,15 +688,13 @@ class testTagBasedPermissions extends CLegacyWebTest {
 			COverlayDialogElement::find()->one()->setDataContext(self::TRIGGER_HOST);
 			$this->zbxTestClickXpathWait("//div[@class='overlay-dialogue-body']//a[text()='$name']");
 			// Apply filter
-			$headers = $table->getHeaders();
 			$this->query('name:filter_apply')->one()->click();
-			$headers->waitUntilStalled();
-			$table->waitUntilReady()->invalidate();
+			$table->waitUntilReloaded();
 			$this->zbxTestTextPresent($name);
 			$this->zbxTestAssertElementText("//div[@class='table-stats']", 'Displaying 1 of 1 found');
 			// Reset filter.
 			$this->zbxTestClickButtonText('Reset');
-			$table->waitUntilReady();
+			$table->waitUntilReloaded();
 		}
 
 		// Check Event details page
@@ -863,6 +860,6 @@ class testTagBasedPermissions extends CLegacyWebTest {
 			$this->page->userLogin($data['user'], $data['password'])->open($url)->waitUntilReady();
 		}
 
-		$this->assertDatatableData($data['result']);
+		$this->assertTableData($data['result']);
 	}
 }

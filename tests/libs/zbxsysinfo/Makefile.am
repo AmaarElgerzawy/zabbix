@@ -7,28 +7,28 @@ SUBDIRS = \
 
 if SERVER
 SERVER_tests = \
-	zbx_parse_item_key \
-	zbx_check_service_default_addr
+	parse_item_key \
+	check_service_test
 endif
 
 if AGENT
 AGENT_tests = \
 	zbx_execute_agent_check \
 	zbx_execute_agent_check_http \
-	zbx_check_key_access_rules \
-	zbx_parse_item_key_check_get_fqdn
+	check_key_access_rules \
+	check_get_fqdn
 endif
 
 noinst_PROGRAMS = $(SERVER_tests) $(AGENT_tests)
 
 if SERVER
-zbx_parse_item_key_SOURCES = \
-	zbx_parse_item_key.c \
+parse_item_key_SOURCES = \
+	parse_item_key.c \
 	../../zbxmocktest.h
 
-zbx_check_service_default_addr_SOURCES = \
+check_service_test_SOURCES = \
 	../../../src/libs/zbxsysinfo/simple/simple.c \
-	zbx_check_service_default_addr.c \
+	check_service_test.c \
 	../../zbxmocktest.h \
 	../../zbxmockutil.c \
 	../../zbxmockexit.c \
@@ -41,24 +41,25 @@ SYSINFO_SERVER_LIBS = \
 	$(MOCK_DATA_DEPS) \
 	$(MOCK_TEST_DEPS)
 
-zbx_parse_item_key_LDADD = $(SYSINFO_SERVER_LIBS)
+parse_item_key_LDADD = $(SYSINFO_SERVER_LIBS)
 
 if HAVE_IPMI
-zbx_parse_item_key_LDADD += $(top_srcdir)/src/libs/zbxipmi/libzbxipmi.a
+parse_item_key_LDADD += $(top_srcdir)/src/libs/zbxipmi/libzbxipmi.a
 endif
 
-zbx_parse_item_key_LDADD += @SERVER_LIBS@ $(CMOCKA_LIBS) $(YAML_LIBS)
+parse_item_key_LDADD += @SERVER_LIBS@ $(CMOCKA_LIBS) $(YAML_LIBS)
 
-zbx_parse_item_key_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
+parse_item_key_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
 
-zbx_parse_item_key_CFLAGS = -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS)
+parse_item_key_CFLAGS = -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS)
 
-zbx_check_service_default_addr_LDADD = $(SYSINFO_SERVER_LIBS)
+check_service_test_LDADD = \
+	$(SYSINFO_SERVER_LIBS)
 
-zbx_check_service_default_addr_LDADD += @SERVER_LIBS@ $(CMOCKA_LIBS) $(YAML_LIBS) $(TLS_LIBS)
-zbx_check_service_default_addr_LDFLAGS = @SERVER_LDFLAGS@ \
+check_service_test_LDADD += @SERVER_LIBS@ $(CMOCKA_LIBS) $(YAML_LIBS) $(TLS_LIBS)
+check_service_test_LDFLAGS = @SERVER_LDFLAGS@ \
 	-Wl,--wrap=tcp_expect $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS)
-zbx_check_service_default_addr_CFLAGS = -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS) $(TLS_CFLAGS)
+check_service_test_CFLAGS = -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS) $(TLS_CFLAGS)
 endif
 
 if AGENT
@@ -139,48 +140,45 @@ zbx_execute_agent_check_http_LDFLAGS = @AGENT_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_
 zbx_execute_agent_check_http_CFLAGS = $(zbx_execute_agent_check_http_WRAP_FUNCS) -I@top_srcdir@/tests $(CMOCKA_CFLAGS) \
 	$(YAML_CFLAGS)
 
-# zbx_check_key_access_rules
+# check_key_access_rules
 
-zbx_check_key_access_rules_SOURCES = \
-	zbx_check_key_access_rules.c \
+check_key_access_rules_SOURCES = \
+	check_key_access_rules.c \
 	../../zbxmocktest.h
 
-zbx_check_key_access_rules_LDADD = $(AGENT_LIB_FILES) \
+check_key_access_rules_LDADD = $(AGENT_LIB_FILES) \
 	$(top_srcdir)/src/libs/zbxjson/libzbxjson.a \
 	$(top_srcdir)/src/libs/zbxalgo/libzbxalgo.a \
 	$(top_srcdir)/src/libs/zbxsysinfo/common/libcommonsysinfo_http.a \
 	$(top_srcdir)/src/libs/zbxhttp/libzbxhttp.a
 
-zbx_check_key_access_rules_LDADD += @AGENT_LIBS@
+check_key_access_rules_LDADD += @AGENT_LIBS@
 
-zbx_check_key_access_rules_LDFLAGS = @AGENT_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
+check_key_access_rules_LDFLAGS = @AGENT_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
 
-zbx_check_key_access_rules_CFLAGS = -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS)
+check_key_access_rules_CFLAGS = -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS)
 
-# zbx_parse_item_key_check_get_fqdn
+# check_get_fqdn
 
-zbx_parse_item_key_check_get_fqdn_SOURCES = \
-	zbx_parse_item_key_check_get_fqdn.c \
+check_get_fqdn_SOURCES = \
+	check_get_fqdn.c \
 	../../zbxmocktest.h
 
-zbx_parse_item_key_check_get_fqdn_LDADD = $(AGENT_LIB_FILES) \
+check_get_fqdn_LDADD = $(AGENT_LIB_FILES) \
 	$(top_srcdir)/src/libs/zbxjson/libzbxjson.a \
 	$(top_srcdir)/src/libs/zbxalgo/libzbxalgo.a \
 	$(top_srcdir)/src/libs/zbxsysinfo/common/libcommonsysinfo_http.a \
 	$(top_srcdir)/src/libs/zbxhttp/libzbxhttp.a
 
-zbx_parse_item_key_check_get_fqdn_LDADD += @AGENT_LIBS@
+check_get_fqdn_LDADD += @AGENT_LIBS@
 
-zbx_parse_item_key_check_get_fqdn_LDFLAGS = @AGENT_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
+check_get_fqdn_LDFLAGS = @AGENT_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS)
 
-zbx_parse_item_key_check_get_fqdn_WRAP_FUNCS = \
+check_get_fqdn_WRAP_FUNCS = \
 	-Wl,--wrap=gethostname \
 	-Wl,--wrap=getaddrinfo \
 	-Wl,--wrap=freeaddrinfo
 
-zbx_parse_item_key_check_get_fqdn_CFLAGS = \
-	$(zbx_parse_item_key_check_get_fqdn_WRAP_FUNCS) \
-	-I@top_srcdir@/tests \
-	$(CMOCKA_CFLAGS) $(YAML_CFLAGS)
+check_get_fqdn_CFLAGS = $(check_get_fqdn_WRAP_FUNCS) -I@top_srcdir@/tests $(CMOCKA_CFLAGS) $(YAML_CFLAGS)
 
 endif

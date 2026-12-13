@@ -90,16 +90,18 @@ type ConnManager struct {
 	connMutex   sync.Mutex
 	connections map[uri.URI]*MCConn
 	keepAlive   time.Duration
+	timeout     time.Duration
 	Destroy     context.CancelFunc
 }
 
 // NewConnManager initializes connManager structure and runs Go Routine that watches for unused connections.
-func NewConnManager(keepAlive, hkInterval time.Duration) *ConnManager {
+func NewConnManager(keepAlive, timeout, hkInterval time.Duration) *ConnManager {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	connMgr := &ConnManager{
 		connections: make(map[uri.URI]*MCConn),
 		keepAlive:   keepAlive,
+		timeout:     timeout,
 		Destroy:     cancel, // Destroy stops originated goroutines and close connections.
 	}
 
@@ -150,27 +152,25 @@ func (c *ConnManager) housekeeper(ctx context.Context, interval time.Duration) {
 }
 
 // create creates a new connection with given credentials.
-//
-//nolint:gocritic,funcorder // we'll keep this in until the next refactor.
-func (c *ConnManager) create(connectionURI uri.URI, connectionTimeout int) *MCConn {
+func (c *ConnManager) create(uri uri.URI) *MCConn {
 	c.connMutex.Lock()
 	defer c.connMutex.Unlock()
 
-	if _, ok := c.connections[connectionURI]; ok {
+	if _, ok := c.connections[uri]; ok {
 		// Should never happen.
 		panic("connection already exists")
 	}
 
 	client := mc.NewMCwithConfig(
-		connectionURI.String(),
-		connectionURI.User(),
-		connectionURI.Password(),
+		uri.String(),
+		uri.User(),
+		uri.Password(),
 		&mc.Config{
 			Hasher:             mc.NewModuloHasher(),
 			Retries:            2,
 			RetryDelay:         200 * time.Millisecond,
 			Failover:           true,
-			ConnectionTimeout:  time.Duration(connectionTimeout) * time.Second,
+			ConnectionTimeout:  c.timeout,
 			DownRetryDelay:     60 * time.Second,
 			PoolSize:           poolSize,
 			TcpKeepAlive:       true,
@@ -179,24 +179,22 @@ func (c *ConnManager) create(connectionURI uri.URI, connectionTimeout int) *MCCo
 		},
 	)
 
-	c.connections[connectionURI] = &MCConn{
+	c.connections[uri] = &MCConn{
 		client:         *client,
 		lastTimeAccess: time.Now(),
 	}
 
-	log.Debugf("[%s] Created new connection: %s", pluginName, connectionURI.Addr())
+	log.Debugf("[%s] Created new connection: %s", pluginName, uri.Addr())
 
-	return c.connections[connectionURI]
+	return c.connections[uri]
 }
 
 // get returns a connection with given uri if it exists and also updates lastTimeAccess, otherwise returns nil.
-//
-//nolint:gocritic,funcorder // we'll keep this in until the next refactor.
-func (c *ConnManager) get(connectionURI uri.URI, _ int) *MCConn {
+func (c *ConnManager) get(uri uri.URI) *MCConn {
 	c.connMutex.Lock()
 	defer c.connMutex.Unlock()
 
-	if conn, ok := c.connections[connectionURI]; ok {
+	if conn, ok := c.connections[uri]; ok {
 		conn.updateAccessTime()
 		return conn
 	}
@@ -205,17 +203,15 @@ func (c *ConnManager) get(connectionURI uri.URI, _ int) *MCConn {
 }
 
 // GetConnection returns an existing connection or creates a new one.
-//
-//nolint:gocritic // we'll keep this in until the next refactor.
-func (c *ConnManager) GetConnection(connectionURI uri.URI, connectionTimeout int) *MCConn {
+func (c *ConnManager) GetConnection(uri uri.URI) (conn *MCConn) {
 	c.Lock()
 	defer c.Unlock()
 
-	conn := c.get(connectionURI, connectionTimeout)
+	conn = c.get(uri)
 
 	if conn == nil {
-		conn = c.create(connectionURI, connectionTimeout)
+		conn = c.create(uri)
 	}
 
-	return conn
+	return
 }

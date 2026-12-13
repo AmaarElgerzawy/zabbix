@@ -49,6 +49,7 @@ $html_page = (new CHtmlPage())
 				(new CFormList())->addRow(_('Name'),
 					(new CTextBox('filter_name', $data['filter']['name']))
 						->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+						->setAttribute('autofocus', 'autofocus')
 				),
 				(new CFormList())->addRow(_('Status'),
 					(new CRadioButtonList('filter_status', (int) $data['filter']['status']))
@@ -83,13 +84,9 @@ $table = (new CTableInfo())
 	->setPageNavigation($data['paging']);
 
 foreach ($data['modules'] as $moduleid => $module) {
-	$module_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', 'module.edit')
-		->setArgument('moduleid', $moduleid)
-		->getUrl();
-
-	$name = new CLink($module['name'], $module_url);
+	$name = (new CLink($module['name']))
+		->addClass('js-edit-module')
+		->setAttribute('data-moduleid', $moduleid);
 
 	if ($module['status'] == MODULE_STATUS_ENABLED) {
 		$status = (new CLink(_('Enabled')))
@@ -136,9 +133,10 @@ $form->addItem([
 	], 'modules')
 ]);
 
-$html_page
-	->addItem($form)
-	->show();
+// append form to widget
+$html_page->addItem($form);
+
+$html_page->show();
 
 (new CScriptTag('view.init();'))
 	->setOnDocumentReady()

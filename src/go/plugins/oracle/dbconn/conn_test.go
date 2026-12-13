@@ -118,8 +118,7 @@ func Test_setCustomQuery(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 
 	type args struct {
-		enabled bool
-		path    string
+		path string
 	}
 
 	type fields struct {
@@ -142,7 +141,7 @@ func Test_setCustomQuery(t *testing.T) { //nolint:tparallel
 	}{
 		{
 			"+valid",
-			args{true, dir},
+			args{dir},
 			[]fields{
 				{
 					fileName: "users.sql",
@@ -163,7 +162,7 @@ func Test_setCustomQuery(t *testing.T) { //nolint:tparallel
 		},
 		{
 			"+disabled",
-			args{false, dir},
+			args{""},
 			nil,
 			want{
 				wantOut: map[string]string{},
@@ -172,7 +171,7 @@ func Test_setCustomQuery(t *testing.T) { //nolint:tparallel
 		},
 		{
 			"-invalidpath",
-			args{true, "non/existent/path"},
+			args{"non/existent/path"},
 			[]fields{
 				{
 					fileName: "will-not-be-saved.sql",
@@ -197,7 +196,7 @@ func Test_setCustomQuery(t *testing.T) { //nolint:tparallel
 				}
 			}
 
-			gotYarn := setCustomQuery(&mock.MockLogger{}, tt.args.enabled, tt.args.path)
+			gotYarn := setCustomQuery(&mock.MockLogger{}, tt.args.path)
 			gotMap := gotYarn.All()
 
 			if cmp.Diff(gotMap, tt.want.wantOut) != "" {
@@ -211,9 +210,10 @@ func TestConnManager_setConn(t *testing.T) {
 	t.Parallel()
 
 	opt := Options{
-		KeepAlive:            10 * time.Second,
-		CustomQueriesEnabled: false,
-		CustomQueriesPath:    "",
+		KeepAlive:         10 * time.Second,
+		ConnectTimeout:    30 * time.Second,
+		CallTimeout:       30 * time.Second,
+		CustomQueriesPath: "",
 	}
 
 	type fields struct {
@@ -309,9 +309,10 @@ func TestConnManager_getConn(t *testing.T) {
 	t.Parallel()
 
 	opt := Options{
-		KeepAlive:            10 * time.Second,
-		CustomQueriesEnabled: false,
-		CustomQueriesPath:    "",
+		KeepAlive:         10 * time.Second,
+		ConnectTimeout:    30 * time.Second,
+		CallTimeout:       30 * time.Second,
+		CustomQueriesPath: "",
 	}
 
 	type fields struct {
@@ -415,9 +416,10 @@ func TestConnManager_closeUnused(t *testing.T) {
 			t.Parallel()
 
 			opt := Options{
-				KeepAlive:            tt.fields.keepAlive,
-				CustomQueriesEnabled: false,
-				CustomQueriesPath:    "",
+				KeepAlive:         tt.fields.keepAlive,
+				ConnectTimeout:    30 * time.Second,
+				CallTimeout:       30 * time.Second,
+				CustomQueriesPath: "",
 			}
 
 			connMgr := NewConnManager(&mock.MockLogger{}, &opt)
@@ -426,7 +428,6 @@ func TestConnManager_closeUnused(t *testing.T) {
 
 			conn, err := connMgr.GetConnection(
 				newConnDet(t, "zabbix_mon", ""),
-				30,
 			)
 			if err != nil || conn == nil {
 				t.Fatalf(
@@ -450,9 +451,10 @@ func TestConnManager_closeAll(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 
 	opt := Options{
-		KeepAlive:            10 * time.Second,
-		CustomQueriesEnabled: false,
-		CustomQueriesPath:    "",
+		KeepAlive:         10 * time.Second,
+		ConnectTimeout:    30 * time.Second,
+		CallTimeout:       30 * time.Second,
+		CustomQueriesPath: "",
 	}
 
 	connMgr := NewConnManager(&mock.MockLogger{}, &opt)
@@ -484,7 +486,7 @@ func TestConnManager_closeAll(t *testing.T) { //nolint:tparallel
 	for _, tt := range tests { //nolint:paralleltest
 		t.Run(tt.name, func(t *testing.T) {
 			for _, v := range tt.fields.conDet {
-				conn, err := connMgr.GetConnection(v, 30)
+				conn, err := connMgr.GetConnection(v)
 				if err != nil || conn == nil {
 					t.Fatalf(
 						"ConnManager.closeUnused(): ConnManager.createConn() should create a connection, but "+
@@ -508,9 +510,10 @@ func TestConnManager_GetConnection(t *testing.T) {
 	t.Parallel()
 
 	opt := Options{
-		KeepAlive:            10 * time.Second,
-		CustomQueriesEnabled: false,
-		CustomQueriesPath:    "",
+		KeepAlive:         10 * time.Second,
+		ConnectTimeout:    30 * time.Second,
+		CallTimeout:       30 * time.Second,
+		CustomQueriesPath: "",
 	}
 
 	type fields struct {
@@ -567,7 +570,7 @@ func TestConnManager_GetConnection(t *testing.T) {
 			defer connMgr.Destroy()
 
 			for _, v := range tt.fields.conDet {
-				conn, err := connMgr.GetConnection(v, 30)
+				conn, err := connMgr.GetConnection(v)
 				if (err != nil || conn == nil) && !tt.wantErr {
 					t.Fatalf(
 						"ConnManager.GetConnection(): should create a connection, but got error: %s",
@@ -583,7 +586,7 @@ func TestConnManager_GetConnection(t *testing.T) {
 				)
 			}
 
-			gotOraConn, err := connMgr.GetConnection(tt.args.conDet, 30)
+			gotOraConn, err := connMgr.GetConnection(tt.args.conDet)
 			if err != nil {
 				if !tt.wantErr {
 					t.Fatalf("ConnManager.GetConnection(): error = %v", err)

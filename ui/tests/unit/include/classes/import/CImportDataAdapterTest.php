@@ -25,6 +25,15 @@ class CImportDataAdapterTest extends TestCase {
 	 */
 	protected $sources = [];
 
+	/**
+	 * @beforeClass prepareData
+	 */
+	public static function prepareData() {
+		global $DB;
+
+		$DB['TYPE'] = ZBX_DB_ORACLE;
+	}
+
 	public function testEmptyXml() {
 		$adapter = $this->getAdapter($this->getEmptyXml());
 
@@ -68,78 +77,7 @@ class CImportDataAdapterTest extends TestCase {
 
 		$this->assertEquals([
 			[
-				'inventory' => [
-					'type' => '',
-					'type_full' => '',
-					'name' => '',
-					'alias' => '',
-					'os' => '',
-					'os_full' => '',
-					'os_short' => '',
-					'serialno_a' => '',
-					'serialno_b' => '',
-					'tag' => '',
-					'asset_tag' => '',
-					'macaddress_a' => '',
-					'macaddress_b' => '',
-					'hardware' => '',
-					'hardware_full' => '',
-					'software' => '',
-					'software_full' => '',
-					'software_app_a' => '',
-					'software_app_b' => '',
-					'software_app_c' => '',
-					'software_app_d' => '',
-					'software_app_e' => '',
-					'contact' => '',
-					'location' => '',
-					'location_lat' => '',
-					'location_lon' => '',
-					'notes' => '',
-					'chassis' => '',
-					'model' => '',
-					'hw_arch' => '',
-					'vendor' => '',
-					'contract_number' => '',
-					'installer_name' => '',
-					'deployment_status' => '',
-					'url_a' => '',
-					'url_b' => '',
-					'url_c' => '',
-					'host_networks' => '',
-					'host_netmask' => '',
-					'host_router' => '',
-					'oob_ip' => '',
-					'oob_netmask' => '',
-					'oob_router' => '',
-					'date_hw_purchase' => '',
-					'date_hw_install' => '',
-					'date_hw_expiry' => '',
-					'date_hw_decomm' => '',
-					'site_address_a' => '',
-					'site_address_b' => '',
-					'site_address_c' => '',
-					'site_city' => '',
-					'site_state' => '',
-					'site_country' => '',
-					'site_zip' => '',
-					'site_rack' => '',
-					'site_notes' => '',
-					'poc_1_name' => '',
-					'poc_1_email' => '',
-					'poc_1_phone_a' => '',
-					'poc_1_phone_b' => '',
-					'poc_1_cell' => '',
-					'poc_1_screen' => '',
-					'poc_1_notes' => '',
-					'poc_2_name' => '',
-					'poc_2_email' => '',
-					'poc_2_phone_a' => '',
-					'poc_2_phone_b' => '',
-					'poc_2_cell' => '',
-					'poc_2_screen' => '',
-					'poc_2_notes' => ''
-				],
+				'inventory' => [],
 				'monitored_by' => '0',
 				'proxy' => [],
 				'proxy_group' => [],
@@ -158,6 +96,7 @@ class CImportDataAdapterTest extends TestCase {
 						'dns' => '',
 						'port' => '10050',
 						'interface_ref' => 'if1',
+						'details' => [],
 						'main' => '1'
 					]
 				],
@@ -284,6 +223,7 @@ class CImportDataAdapterTest extends TestCase {
 						'dns' => '',
 						'port' => '10050',
 						'interface_ref' => 'if1',
+						'details' => [],
 						'main' => '1'
 					],
 					[
@@ -293,6 +233,7 @@ class CImportDataAdapterTest extends TestCase {
 						'dns' => '',
 						'port' => '623',
 						'interface_ref' => 'if4',
+						'details' => [],
 						'main' => '1'
 					],
 					[
@@ -302,6 +243,7 @@ class CImportDataAdapterTest extends TestCase {
 						'dns' => '',
 						'port' => '12345',
 						'interface_ref' => 'if3',
+						'details' => [],
 						'main' => '1'
 					],
 					[
@@ -316,7 +258,6 @@ class CImportDataAdapterTest extends TestCase {
 							'version' => '2',
 							'community' => '{$SNMP_COMMUNITY}',
 							'max_repetitions' => '10',
-							'retries' => '5',
 							'contextname' => '',
 							'securityname' => '',
 							'securitylevel' => '0',
@@ -362,9 +303,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => '',
 				'vendor_version' => '',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			],
 			[
 				'uuid' => '00fda66f07e4479498058bf352711a06',
@@ -378,19 +317,13 @@ class CImportDataAdapterTest extends TestCase {
 						'macro' => '{$MACRO}',
 						'value' => '2',
 						'type' => '0',
-						'description' => '',
-						'config' => [
-							'type' => (string) ZBX_WIZARD_FIELD_NOCONF
-						]
+						'description' => ''
 					],
 					[
 						'macro' => '{$SNMP_COMMUNITY}',
 						'value' => '1',
 						'type' => '0',
-						'description' => '',
-						'config' => [
-							'type' => (string) ZBX_WIZARD_FIELD_NOCONF
-						]
+						'description' => ''
 					]
 				],
 				'templates' => [
@@ -407,9 +340,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => '',
 				'vendor_version' => '',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			]
 		], $adapter->getTemplates());
 	}
@@ -1240,8 +1171,12 @@ class CImportDataAdapterTest extends TestCase {
 				'label_string_map' => '',
 				'label_string_image' => '',
 				'expand_macros' => '0',
-				'background' => [],
-				'iconmap' => [],
+				'background' => [
+					'name' => ''
+				],
+				'iconmap' => [
+					'name' => ''
+				],
 				'urls' => [],
 				'selements' => [],
 				'links' => [],
@@ -1263,10 +1198,7 @@ class CImportDataAdapterTest extends TestCase {
 					'background_color' => '',
 					'zindex' => '0'
 				]],
-				'lines' => [],
-				'background_scale' => (string) SYSMAP_BACKGROUND_SCALE_NONE,
-				'show_element_label' => (string) MAP_SHOW_LABEL_ALWAYS,
-				'show_link_label' => (string) MAP_SHOW_LABEL_ALWAYS
+				'lines' => []
 			],
 			[
 				'name' => 'map',
@@ -1295,8 +1227,12 @@ class CImportDataAdapterTest extends TestCase {
 				'label_string_map' => '',
 				'label_string_image' => '',
 				'expand_macros' => '0',
-				'background' => [],
-				'iconmap' => [],
+				'background' => [
+					'name' => ''
+				],
+				'iconmap' => [
+					'name' => ''
+				],
 				'urls' => [
 					[
 						'name' => 'url',
@@ -1321,10 +1257,16 @@ class CImportDataAdapterTest extends TestCase {
 						'icon_off' => [
 							'name' => 'Server_(96)'
 						],
-						'icon_on' => [],
-						'icon_disabled' => [],
-						'icon_maintenance' => [],
-						'evaltype' => (string) TAG_EVAL_TYPE_AND_OR,
+						'icon_on' => [
+							'name' => ''
+						],
+						'icon_disabled' => [
+							'name' => ''
+						],
+						'icon_maintenance' => [
+							'name' => ''
+						],
+						'evaltype' => TAG_EVAL_TYPE_AND_OR,
 						'tags' => [],
 						'urls' => [
 							[
@@ -1338,9 +1280,7 @@ class CImportDataAdapterTest extends TestCase {
 								'expression' => 'last(/export-host/item)<>0 or last(/export-host/item)<>0 and last(/export-host/item)<>0',
 								'recovery_expression' => ''
 							]
-						],
-						'show_label' => (string) MAP_SHOW_LABEL_DEFAULT,
-						'zindex' => '0'
+						]
 					],
 					[
 						'elementtype' => '0',
@@ -1358,19 +1298,23 @@ class CImportDataAdapterTest extends TestCase {
 						'icon_off' => [
 							'name' => 'Server_(96)'
 						],
-						'icon_on' => [],
-						'icon_disabled' => [],
-						'icon_maintenance' => [],
-						'evaltype' => (string) TAG_EVAL_TYPE_AND_OR,
+						'icon_on' => [
+							'name' => ''
+						],
+						'icon_disabled' => [
+							'name' => ''
+						],
+						'icon_maintenance' => [
+							'name' => ''
+						],
+						'evaltype' => TAG_EVAL_TYPE_AND_OR,
 						'tags' => [],
 						'urls' => [],
 						'elements' => [
 							[
 								'host' => 'export-host'
 							]
-						],
-						'show_label' => (string) MAP_SHOW_LABEL_DEFAULT,
-						'zindex' => '1'
+						]
 					],
 					[
 						'elementtype' => '3',
@@ -1388,19 +1332,23 @@ class CImportDataAdapterTest extends TestCase {
 						'icon_off' => [
 							'name' => 'Server_(96)'
 						],
-						'icon_on' => [],
-						'icon_disabled' => [],
-						'icon_maintenance' => [],
-						'evaltype' => (string) TAG_EVAL_TYPE_AND_OR,
+						'icon_on' => [
+							'name' => ''
+						],
+						'icon_disabled' => [
+							'name' => ''
+						],
+						'icon_maintenance' => [
+							'name' => ''
+						],
+						'evaltype' => TAG_EVAL_TYPE_AND_OR,
 						'tags' => [],
 						'urls' => [],
 						'elements' => [
 							[
 								'name' => 'Zabbix servers'
 							]
-						],
-						'show_label' => (string) MAP_SHOW_LABEL_DEFAULT,
-						'zindex' => '2'
+						]
 					]
 				],
 				'links' => [
@@ -1420,9 +1368,7 @@ class CImportDataAdapterTest extends TestCase {
 									'recovery_expression' => ''
 								]
 							]
-						],
-						'indicator_type' => (string) MAP_INDICATOR_TYPE_TRIGGER,
-						'show_label' => (string) MAP_SHOW_LABEL_DEFAULT
+						]
 					],
 					[
 						'drawtype' => '0',
@@ -1430,8 +1376,7 @@ class CImportDataAdapterTest extends TestCase {
 						'label' => '',
 						'selementid1' => '32',
 						'selementid2' => '34',
-						'indicator_type' => (string) MAP_INDICATOR_TYPE_STATIC_LINK,
-						'show_label' => (string) MAP_SHOW_LABEL_DEFAULT
+						'linktriggers' => []
 					]
 				],
 				'shapes' => [[
@@ -1452,10 +1397,7 @@ class CImportDataAdapterTest extends TestCase {
 					'background_color' => '',
 					'zindex' => '0'
 				]],
-				'lines' => [],
-				'background_scale' => (string) SYSMAP_BACKGROUND_SCALE_NONE,
-				'show_element_label' => (string) MAP_SHOW_LABEL_ALWAYS,
-				'show_link_label' => (string) MAP_SHOW_LABEL_ALWAYS
+				'lines' => []
 			]
 		], $adapter->getMaps());
 	}
@@ -1464,9 +1406,6 @@ class CImportDataAdapterTest extends TestCase {
 		$adapter = $this->getAdapter($this->getMediaTypeXml());
 
 		$defaults = DB::getDefaults('media_type') + ['message_templates' => []];
-		$defaults += array_intersect_key(DB::getDefaults('media_type_oauth'), array_flip([
-			'redirection_url', 'client_id', 'client_secret', 'authorization_url', 'token_url'
-		]));
 
 		$this->assertEquals([
 			[
@@ -1501,15 +1440,15 @@ class CImportDataAdapterTest extends TestCase {
 				'name' => 'SMS',
 				'type' => (string) CXmlConstantValue::MEDIA_TYPE_SMS,
 				'gsm_modem' => '/dev/ttyS0',
-				'status' => MEDIA_TYPE_STATUS_ACTIVE,
-				'parameters' => []
+				'parameters' => [],
+				'status' => MEDIA_TYPE_STATUS_ACTIVE
 			] + $defaults,
 			[
 				'name' => 'Webhook without parameters',
 				'type' => (string) CXmlConstantValue::MEDIA_TYPE_WEBHOOK,
+				'parameters' => [],
 				'script' => 'return true;',
-				'status' => MEDIA_TYPE_STATUS_ACTIVE,
-				'parameters' => []
+				'status' => MEDIA_TYPE_STATUS_ACTIVE
 			] + $defaults,
 			[
 				'name' => 'Webhook with parameters',
@@ -1566,6 +1505,7 @@ class CImportDataAdapterTest extends TestCase {
 						'dns' => 'localhost',
 						'port' => '10050',
 						'interface_ref' => 'if0',
+						'details' => [],
 						'main' => '1'
 					]
 				],
@@ -1576,6 +1516,7 @@ class CImportDataAdapterTest extends TestCase {
 				'ipmi_username' => '',
 				'ipmi_password' => '',
 				'inventory_mode' => '-1',
+				'inventory' => [],
 				'groups' =>	[
 					[
 						'name' => 'Linux servers'
@@ -1600,19 +1541,13 @@ class CImportDataAdapterTest extends TestCase {
 						'value' => '21',
 						'macro' => '{$PORT.FTP}',
 						'type' => '0',
-						'description' => '',
-						'config' => [
-							'type' => (string) ZBX_WIZARD_FIELD_NOCONF
-						]
+						'description' => ''
 					],
 					[
 						'value' => '22',
 						'macro' => '{$PORT.SSH}',
 						'type' => '0',
-						'description' => '',
-						'config' => [
-							'type' => (string) ZBX_WIZARD_FIELD_NOCONF
-						]
+						'description' => ''
 					]
 				],
 				'host' => 'Template_Linux',
@@ -1627,9 +1562,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => '',
 				'vendor_version' => '',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			],
 			[
 				'uuid' => 'a038cce155ec42a4a85d6fea05632ed1',
@@ -1646,9 +1579,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => '',
 				'vendor_version' => '',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			]
 		], $adapter->getTemplates());
 
@@ -1741,14 +1672,14 @@ class CImportDataAdapterTest extends TestCase {
 
 		$this->assertEquals([
 			[
-				'uuid' => '26cace61118e4517af5a83d98e10e116',
+				'uuid' => '4b481ada990d4511894db8f49239c611',
 				'type' => '0',
 				'expression' => 'last(/Template_Linux/vfs.fs.size[/,pfree])<10',
 				'url' => 'http://www.zabbix.com/',
 				'status' => '0',
 				'priority' => '4',
 				'comments' => 'test comments',
-				'description' => 'Low free disk space on {HOST.HOST} volume /',
+				'description' => 'Low free disk space on {HOSTNAME} volume /',
 				'recovery_mode' => (string) ZBX_RECOVERY_MODE_EXPRESSION,
 				'recovery_expression' => '',
 				'correlation_mode' => (string) ZBX_TRIGGER_CORRELATION_NONE,
@@ -1965,7 +1896,8 @@ class CImportDataAdapterTest extends TestCase {
 						'dns' => 'localhost',
 						'port' => '10050',
 						'main' => '1',
-						'interface_ref' => 'if0'
+						'interface_ref' => 'if0',
+						'details' => []
 					]
 				],
 				'monitored_by' => '0',
@@ -1973,6 +1905,7 @@ class CImportDataAdapterTest extends TestCase {
 				'proxy_group' => [],
 				'inventory_mode' => '-1',
 				'description' => '',
+				'inventory' => [],
 				'ipmi_password' => '',
 				'ipmi_username' => '',
 				'macros' => [],
@@ -1993,10 +1926,7 @@ class CImportDataAdapterTest extends TestCase {
 						'value' => '23',
 						'macro' => '{#VALUE}',
 						'type' => '0',
-						'description' => '',
-						'config' => [
-							'type' => (string) ZBX_WIZARD_FIELD_NOCONF
-						]
+						'description' => ''
 					]
 				],
 				'templates' => [
@@ -2011,9 +1941,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => '',
 				'vendor_version' => '',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			]
 		], $adapter->getTemplates());
 
@@ -2172,9 +2100,8 @@ class CImportDataAdapterTest extends TestCase {
 					'values' => [
 						'var0' => 'test',
 						'var1' => '1',
-						'var3' => [
-							'subvar1' => 'array'
-						],
+						'var2' => '',
+						'var3' => [],
 						'var4' => [
 							'subvar1' => 'array'
 						]
@@ -2290,9 +2217,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => '',
 				'vendor_version' => '',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			]
 		], $adapter->getTemplates());
 
@@ -2570,6 +2495,7 @@ class CImportDataAdapterTest extends TestCase {
 
 		$this->assertEquals([
 			[
+				'inventory' => [],
 				'monitored_by' => '0',
 				'proxy' => [],
 				'proxy_group' => [],
@@ -2588,6 +2514,7 @@ class CImportDataAdapterTest extends TestCase {
 						'ip' => '127.0.0.1',
 						'dns' => '',
 						'port' => '10050',
+						'details' => [],
 						'main' => '1'
 					],
 					[
@@ -2599,7 +2526,6 @@ class CImportDataAdapterTest extends TestCase {
 							'version' => '1',
 							'community' => 'public',
 							'max_repetitions' => '10',
-							'retries' => '5',
 							'contextname' => '',
 							'securityname' => '',
 							'securitylevel' => '0',
@@ -2622,7 +2548,6 @@ class CImportDataAdapterTest extends TestCase {
 							'version' => '1',
 							'community' => 'public',
 							'max_repetitions' => '10',
-							'retries' => '5',
 							'contextname' => '',
 							'securityname' => '',
 							'securitylevel' => '0',
@@ -2645,7 +2570,6 @@ class CImportDataAdapterTest extends TestCase {
 							'version' => '2',
 							'community' => 'public',
 							'max_repetitions' => '10',
-							'retries' => '5',
 							'contextname' => '',
 							'securityname' => '',
 							'securitylevel' => '0',
@@ -2668,7 +2592,6 @@ class CImportDataAdapterTest extends TestCase {
 							'version' => '2',
 							'community' => 'public',
 							'max_repetitions' => '10',
-							'retries' => '5',
 							'contextname' => '',
 							'securityname' => '',
 							'securitylevel' => '0',
@@ -2697,8 +2620,7 @@ class CImportDataAdapterTest extends TestCase {
 							'privprotocol' => '0',
 							'privpassphrase' => 'test',
 							'community' => '',
-							'max_repetitions' => '10',
-							'retries' => '5'
+							'max_repetitions' => '10'
 						],
 						'useip' => '1',
 						'ip' => '127.0.0.1',
@@ -2720,8 +2642,7 @@ class CImportDataAdapterTest extends TestCase {
 							'privprotocol' => '0',
 							'privpassphrase' => 'test',
 							'community' => '',
-							'max_repetitions' => '10',
-							'retries' => '5'
+							'max_repetitions' => '10'
 						],
 						'useip' => '1',
 						'ip' => '127.0.0.1',
@@ -2743,8 +2664,7 @@ class CImportDataAdapterTest extends TestCase {
 							'privprotocol' => '0',
 							'privpassphrase' => 'test',
 							'community' => '',
-							'max_repetitions' => '10',
-							'retries' => '5'
+							'max_repetitions' => '10'
 						],
 						'useip' => '1',
 						'ip' => '127.0.0.1',
@@ -3054,9 +2974,7 @@ class CImportDataAdapterTest extends TestCase {
 				'vendor_name' => 'Zabbix',
 				'vendor_version' => '6.4-0',
 				'tags' => [],
-				'valuemaps' => [],
-				'wizard_ready' => (string) ZBX_WIZARD_NOT_READY,
-				'readme' => ''
+				'valuemaps' => []
 			]
 		], $adapter->getTemplates());
 	}
@@ -3086,6 +3004,7 @@ class CImportDataAdapterTest extends TestCase {
 				'interfaces' => [],
 				'tags' => [],
 				'macros' => [],
+				'inventory' => [],
 				'inventory_mode' => '-1',
 				'valuemaps' => []
 			],
@@ -3112,6 +3031,7 @@ class CImportDataAdapterTest extends TestCase {
 				'interfaces' => [],
 				'tags' => [],
 				'macros' => [],
+				'inventory' => [],
 				'inventory_mode' => '-1',
 				'valuemaps' => []
 			],
@@ -3138,6 +3058,7 @@ class CImportDataAdapterTest extends TestCase {
 				'interfaces' => [],
 				'tags' => [],
 				'macros' => [],
+				'inventory' => [],
 				'inventory_mode' => '-1',
 				'valuemaps' => []
 			]
@@ -3151,7 +3072,7 @@ class CImportDataAdapterTest extends TestCase {
 		$import_validator_factory = new CImportValidatorFactory(CImportReaderFactory::XML);
 		$import_converter_factory = new CImportConverterFactory();
 
-		$validator = new CImportValidator($import_validator_factory, CImportReaderFactory::XML);
+		$validator = new CXmlValidator($import_validator_factory, CImportReaderFactory::XML);
 
 		$source = $validator
 			->setStrict(true)

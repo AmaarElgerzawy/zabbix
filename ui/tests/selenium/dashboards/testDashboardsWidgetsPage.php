@@ -128,7 +128,8 @@ class testDashboardsWidgetsPage extends CWebTest {
 		// Opening widget configuration form for new Clock widget.
 		$overlay = $dashboard->addWidget();
 		$default_form = $overlay->asForm();
-		$default_form->fill(['Type' => CFormElement::RELOADABLE_FILL('Clock')]);
+		$default_form->fill(['Type' => 'Clock']);
+		$default_form->waitUntilReloaded();
 		$overlay->close();
 		// Check that widget type is not remembered without submitting the form.
 		$this->checkLastSelectedWidgetType();
@@ -142,10 +143,12 @@ class testDashboardsWidgetsPage extends CWebTest {
 		$this->checkLastSelectedWidgetType();
 
 		// Opening edit widget form and change widget type.
-		$dashboard->getWidget('System information')->edit()->fill(['Type' => 'Trigger overview']);
-		COverlayDialogElement::get('Edit widget')->asForm()->submit();
+		$change_form = $dashboard->getWidget('System information')->edit();
+		$change_form->fill(['Type' => 'Data overview']);
+		$change_form->waitUntilReloaded();
+		$change_form->submit();
 		// Check that widget type inherited from previous widget.
-		$this->checkLastSelectedWidgetType('Trigger overview', 'trigover');
+		$this->checkLastSelectedWidgetType('Data overview', 'dataover');
 
 		$dashboard->cancelEditing();
 	}

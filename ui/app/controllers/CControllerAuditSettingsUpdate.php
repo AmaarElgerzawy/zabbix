@@ -16,38 +16,34 @@
 
 class CControllerAuditSettingsUpdate extends CController {
 
-	protected function init(): void {
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
-	}
-
-	public static function getValidationRules(): array {
-		return ['object', 'fields' => [
-			'auditlog_enabled' => ['boolean', 'required'],
-			'auditlog_mode' => ['boolean', 'required', 'when' => ['auditlog_enabled', 'in' => [1]]],
-			'hk_audit_mode' => ['boolean', 'required'],
-			'hk_audit' => ['setting hk_audit', 'required', 'not_empty',
-				'when' => ['hk_audit_mode', 'in' => [1]],
-				'use' => [CTimeUnitValidator::class, ['min' => SEC_PER_DAY, 'max' => 25 * SEC_PER_YEAR]]
-			]
-		]];
-	}
-
 	protected function checkInput(): bool {
-		$ret = $this->validateInput(self::getValidationRules());
+		$fields = [
+			'auditlog_enabled'	=> 'db config.auditlog_enabled|in 1',
+			'auditlog_mode'		=> 'db config.auditlog_mode|in 1',
+			'hk_audit_mode'		=> 'db config.hk_audit_mode|in 1',
+			'hk_audit'			=> 'db config.hk_audit|time_unit '.implode(':', [SEC_PER_DAY, 25 * SEC_PER_YEAR])
+		];
+
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$form_errors = $this->getValidationError();
-			$response = $form_errors
-				? ['form_errors' => $form_errors]
-				: ['error' => [
-					'title' => _('Cannot update configuration'),
-					'messages' => array_column(get_and_clear_messages(), 'message')
-				]];
+			switch ($this->getValidationError()) {
+				case self::VALIDATION_ERROR:
+					$response = new CControllerResponseRedirect(
+						(new CUrl('zabbix.php'))->setArgument('action', 'audit.settings.edit')
+					);
+					$response->setFormData($this->getInputAll() + [
+						'auditlog_enabled' => '0',
+						'hk_audit_mode' => '0'
+					]);
+					CMessageHelper::setErrorTitle(_('Cannot update configuration'));
+					$this->setResponse($response);
+					break;
 
-			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode($response)])
-			);
+				case self::VALIDATION_FATAL_ERROR:
+					$this->setResponse(new CControllerResponseFatal());
+					break;
+			}
 		}
 
 		return $ret;
@@ -58,29 +54,33 @@ class CControllerAuditSettingsUpdate extends CController {
 	}
 
 	protected function doAction(): void {
-		$housekeeping = [];
-		$this->getInputs($housekeeping, ['hk_audit_mode', 'hk_audit']);
+		$housekeeping = [CHousekeepingHelper::HK_AUDIT_MODE => $this->getInput('hk_audit_mode', 0)];
 
-		$settings = [];
-		$this->getInputs($settings, ['auditlog_mode', 'auditlog_enabled']);
+		if ($housekeeping[CHousekeepingHelper::HK_AUDIT_MODE] == 1) {
+			$housekeeping[CHousekeepingHelper::HK_AUDIT] = $this->getInput('hk_audit');
+		}
+
+		$settings = [CSettingsHelper::AUDITLOG_ENABLED => $this->getInput('auditlog_enabled', 0)];
+
+		if ($settings[CSettingsHelper::AUDITLOG_ENABLED] == 1) {
+			$settings[CSettingsHelper::AUDITLOG_MODE] = $this->getInput('auditlog_mode', 0);
+		}
 
 		$result_housekeeping = API::Housekeeping()->update($housekeeping);
 		$result_settings = API::Settings()->update($settings);
 
-		$output = [];
+		$response = new CControllerResponseRedirect(
+			(new CUrl('zabbix.php'))->setArgument('action', 'audit.settings.edit')
+		);
 
 		if ($result_housekeeping && $result_settings) {
-			$output['success'] = [
-				'title' => _('Configuration updated')
-			];
+			CMessageHelper::setSuccessTitle(_('Configuration updated'));
 		}
 		else {
-			$output['error'] = [
-				'title' => _('Cannot update configuration'),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
+			$response->setFormData($this->getInputAll());
+			CMessageHelper::setErrorTitle(_('Cannot update configuration'));
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$this->setResponse($response);
 	}
 }

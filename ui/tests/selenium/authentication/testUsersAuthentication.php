@@ -18,7 +18,7 @@ require_once __DIR__.'/../../include/CWebTest.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 
 /**
- * @backup settings
+ * @backup config
  */
 class testUsersAuthentication extends CWebTest {
 
@@ -77,7 +77,7 @@ class testUsersAuthentication extends CWebTest {
 		foreach ($hintboxes as $field => $text) {
 			// Summon the hint-box, assert text and close.
 			$form->getLabel($field)->query('xpath:./button[@data-hintbox]')->one()->waitUntilClickable()->click();
-			$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->asOverlayDialog()->waitUntilPresent()->one();
+			$hint = $this->query('css:div.overlay-dialogue.wordbreak')->asOverlayDialog()->waitUntilPresent()->one();
 			$this->assertEquals($text, $hint->getText());
 			$hint->close();
 		}
@@ -98,50 +98,60 @@ class testUsersAuthentication extends CWebTest {
 		}
 
 		// Check default values in DB.
-		$expected_values = [
-			'authentication_type' => 0,
-			'disabled_usrgrpid' => 0,
-			'passwd_min_length' => 8,
-			'passwd_check_rules' => 8
+		$db_values = [
+			[
+				'authentication_type' => 0,
+				'disabled_usrgrpid' => 0,
+				'passwd_min_length' => 8,
+				'passwd_check_rules' => 8
+			]
 		];
 
-		$this->assertEquals($expected_values, CTestDBSettingsHelper::getParameters(array_keys($expected_values)));
+		$this->assertEquals($db_values, CDBHelper::getAll('SELECT authentication_type, disabled_usrgrpid,'.
+				' passwd_min_length, passwd_check_rules FROM config')
+		);
 	}
 
 	public function getFormData() {
 		return [
-			// #1 Save default config without changes.
+			// Save default config without changes.
 			[
 				[
 					'db_check' => [
-						'authentication_type' => 0,
-						'disabled_usrgrpid' => 0,
-						'passwd_min_length' => 8,
-						'passwd_check_rules' => 8
+						[
+							'authentication_type' => 0,
+							'disabled_usrgrpid' => 0,
+							'passwd_min_length' => 8,
+							'passwd_check_rules' => 8
+						]
 					]
 				]
 			],
-			// #2 Add Deprovisioned user group.
+			// Add Deprovisioned user group.
 			[
 				[
 					'fields' => ['Deprovisioned users group' => 'Disabled'],
 					'db_check' => [
-						'authentication_type' => 0,
-						'disabled_usrgrpid' => 9,
-						'passwd_min_length' => 8,
-						'passwd_check_rules' => 8
+						[
+							'authentication_type' => 0,
+							'disabled_usrgrpid' => 9,
+							'passwd_min_length' => 8,
+							'passwd_check_rules' => 8
+						]
 					]
 				]
 			],
-			// #3 Remove Deprovisioned user group.
+			// Remove Deprovisioned user group.
 			[
 				[
 					'fields' => ['Deprovisioned users group' => ''],
 					'db_check' => [
-						'authentication_type' => 0,
-						'disabled_usrgrpid' => 0,
-						'passwd_min_length' => 8,
-						'passwd_check_rules' => 8
+						[
+							'authentication_type' => 0,
+							'disabled_usrgrpid' => 0,
+							'passwd_min_length' => 8,
+							'passwd_check_rules' => 8
+						]
 					]
 				]
 			],
@@ -149,9 +159,8 @@ class testUsersAuthentication extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => ['Default authentication' => 'LDAP'],
-					'inline_errors' => [
-						'Default authentication' => 'LDAP is not configured.'
-					]
+					'check_alert' => true,
+					'error_message' => 'Incorrect value for field "authentication_type": LDAP is not configured.'
 				]
 			]
 		];
@@ -164,7 +173,7 @@ class testUsersAuthentication extends CWebTest {
 	 */
 	public function testUsersAuthentication_Form($data) {
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			$old_hash = CDBHelper::getHash('SELECT * FROM settings');
+			$old_hash = CDBHelper::getHash('SELECT * FROM config');
 		}
 
 		$this->page->login()->open('zabbix.php?action=authentication.edit');
@@ -176,21 +185,32 @@ class testUsersAuthentication extends CWebTest {
 
 		$form->submit();
 
+		if (CTestArrayHelper::get($data, 'check_alert')) {
+			$this->assertEquals('Switching authentication method will reset all except this session! Continue?',
+					$this->page->getAlertText()
+			);
+		}
+
+		if ($this->page->isAlertPresent()) {
+			$this->page->acceptAlert();
+		}
+
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			$this->assertInlineError($form, $data['inline_errors']);
-			$this->assertEquals($old_hash, CDBHelper::getHash('SELECT * FROM settings'));
+			$this->assertMessage(TEST_BAD, 'Cannot update authentication', $data['error_message']);
+			$this->assertEquals($old_hash, CDBHelper::getHash('SELECT * FROM config'));
 		}
 		else {
 			$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
 
 			// Check length fields saved in db.
-			$this->assertEquals($data['db_check'], CTestDBSettingsHelper::getParameters([
-				'authentication_type', 'disabled_usrgrpid', 'passwd_min_length', 'passwd_check_rules'
-			]));
+			$this->assertEquals($data['db_check'], CDBHelper::getAll('SELECT authentication_type, disabled_usrgrpid, passwd_min_length,'.
+					'passwd_check_rules FROM config')
+			);
 		}
 
-		/**
+		/*
 		 * !!! All password related checks are performed in testUsersPasswordComplexity test !!!
 		 */
+
 	}
 }

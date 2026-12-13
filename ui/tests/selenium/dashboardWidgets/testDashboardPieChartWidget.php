@@ -219,26 +219,18 @@ class testDashboardPieChartWidget extends testWidgets {
 
 		// Check Data set - Item pattern.
 		$expected_values = [
-			'xpath:.//z-color-picker[@color-field-name="ds[0][color]"]' => 0,	// data set color
-			'xpath:.//div[@id="ds_0_hosts_"]/..' => '',							// host pattern
-			'xpath:.//div[@id="ds_0_items_"]/..' => '',							// item pattern
+			'xpath:.//input[@id="ds_0_color"]/..' => 'FF465C', // data set color
+			'xpath:.//div[@id="ds_0_hosts_"]/..' => '',        // host pattern
+			'xpath:.//div[@id="ds_0_items_"]/..' => '',        // item pattern
 			'Aggregation function' => 'last',
 			'Data set aggregation' => 'not used',
 			'Data set label' => ''
 		];
 		$form->checkValue($expected_values);
-		$expected_labels = ['Data set #1', 'Aggregation function', 'Data set aggregation', 'Data set label', 'Item tags'];
+		$expected_labels = ['Data set #1', 'Aggregation function', 'Data set aggregation', 'Data set label'];
 		$data_set_tab = $form->query('id:data_set')->one();
 		$this->assertAllVisibleLabels($data_set_tab, $expected_labels);
 		$this->validateDataSetHintboxes($form);
-
-		// Check Data set color picker default palette colors setup.
-		$color_picker = $form->getField('xpath:.//z-color-picker[@color-field-name="ds[0][color]"]');
-		$pallete_colors = [];
-		foreach ($color_picker->query('class:color-picker-palette-icon-part')->all() as $part) {
-			$pallete_colors[] = $part->getCSSValue('background-color');
-		}
-		$this->assertEquals(['rgba(244, 132, 133, 1)', 'rgba(122, 217, 204, 1)', 'rgba(126, 126, 126, 1)'], $pallete_colors);
 
 		$buttons = [
 			'id:ds_0_hosts_',                                      // host multiselect
@@ -259,7 +251,7 @@ class testDashboardPieChartWidget extends testWidgets {
 			$this->assertEquals($expected_options, $form->getField($dropdown)->getOptions()->asText());
 		}
 
-		foreach (['id:ds_0_hosts_' => 'host patterns','id:ds_0_items_' => 'item patterns'] as $selector => $placeholder) {
+		foreach (['id:ds_0_hosts_' => 'host patterns', 'id:ds_0_items_' => 'item patterns'] as $selector => $placeholder) {
 			$this->assertFieldAttributes($form, $selector, ['placeholder' => $placeholder], true);
 		}
 
@@ -301,9 +293,9 @@ class testDashboardPieChartWidget extends testWidgets {
 			'History data selection' => 'Auto',
 			'Draw' => 'Pie',
 			'Space between sectors' => '1',
-			'id:merge' => false,           // 'Merge sectors smaller than' checkbox
-			'id:merge_percent' => '1',     // 'Merge sectors smaller than' input
-			'name:merge_color' => '768D99' // 'Merge sectors smaller than' color picker
+			'id:merge' => false,         // 'Merge sectors smaller than' checkbox
+			'id:merge_percent' => '1',   // 'Merge sectors smaller than' input
+			'id:merge_color' => '768D99' // 'Merge sectors smaller than' color picker
 		];
 		$form->checkValue($expected_values);
 		$expected_labels = ['History data selection', 'Draw', 'Space between sectors', 'Merge sectors smaller than'];
@@ -323,7 +315,7 @@ class testDashboardPieChartWidget extends testWidgets {
 			$form->fill(['id:merge' => $state]);
 			$form->invalidate();
 			$this->assertTrue($form->query('id:merge_percent')->one()->isEnabled($state));
-			$this->assertTrue($form->query('name:merge_color')->one()->isEnabled($state));
+			$this->assertTrue($form->query('id:merge_color')->one()->isEnabled($state));
 		}
 
 		$form->fill(['Draw' => 'Doughnut']);
@@ -358,9 +350,6 @@ class testDashboardPieChartWidget extends testWidgets {
 		foreach ($inputs_enabled as $label => $enabled) {
 			$this->assertEquals($enabled, $form->getField($label)->isEnabled());
 		}
-
-		// Check that total value color picker element is disabled.
-		$this->assertFalse($form->query('xpath:.//z-color-picker[@color-field-name="value_color"]')->one()->isEnabled());
 
 		$field_maxlengths = [
 			'id:space' => 2,
@@ -531,7 +520,7 @@ class testDashboardPieChartWidget extends testWidgets {
 							'Space between sectors' => '2',
 							'id:merge' => true,
 							'id:merge_percent' => '10',
-							'xpath:.//z-color-picker[@color-field-name="merge_color"]' => 'EEFF22',
+							'xpath:.//input[@id="merge_color"]/..' => 'EEFF22',
 							'Show total value' => true,
 							'id:value_size_type' => 'Custom',
 							'id:value_size_custom_input' => '25',
@@ -768,50 +757,29 @@ class testDashboardPieChartWidget extends testWidgets {
 					]
 				]
 			],
-			// Bad color value in data set.
+			// Bad color values.
 			[
 				[
+					'expected' => TEST_BAD,
 					'fields' => [
 						'Data set' => [
 							'host' => 'Host*',
 							'item' => 'Item*',
 							'color' => 'FFFFFG'
-						]
-					],
-					'invalid_color' => true
-				]
-			],
-			// Bad value in "Merge sectors smaller than" color.
-			[
-				[
-					'fields' => [
-						'Data set' => [
-							'host' => 'Host*',
-							'item' => 'Item*'
 						],
 						'Displaying options' => [
 							'id:merge' => true,
-							'xpath:.//z-color-picker[@color-field-name="merge_color"]' => 'FFFFFG'
-						]
-					],
-					'invalid_color' => true
-				]
-			],
-			// Bad value in total value color.
-			[
-				[
-					'fields' => [
-						'Data set' => [
-							'host' => 'Host*',
-							'item' => 'Item*'
-						],
-						'Displaying options' => [
+							'xpath:.//input[@id="merge_color"]/..' => 'FFFFFG',
 							'Draw' => 'Doughnut',
 							'Show total value' => true,
 							'Colour' => 'FFFFFG'
 						]
 					],
-					'invalid_color' => true
+					'error' => [
+						'Invalid parameter "Data set/1/color": a hexadecimal colour code (6 symbols) is expected.',
+						'Invalid parameter "merge_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Invalid parameter "Colour": a hexadecimal colour code (6 symbols) is expected.'
+					]
 				]
 			]
 		];
@@ -934,9 +902,9 @@ class testDashboardPieChartWidget extends testWidgets {
 
 		// Transform input data to expected data. The colors are expected to change.
 		$fields['Data set'][1] = $fields['Data set'][0];
-		$fields['Data set'][1]['color'] = 'FFD54F';
+		$fields['Data set'][1]['color'] = 'FF465C';
 		$fields['Data set'][3] = $fields['Data set'][2];
-		$fields['Data set'][3]['items'][0]['il_color'] = '0EC9AC';
+		$fields['Data set'][3]['items'][0]['il_color'] = 'FFD54F';
 
 		// Assert the result.
 		$this->assertEditFormAfterSave($dashboard, ['fields' => $fields]);
@@ -1017,7 +985,7 @@ class testDashboardPieChartWidget extends testWidgets {
 			$form->submit();
 		}
 		else {
-			COverlayDialogElement::find()->one()->query('button:Cancel')->waitUntilClickable()->one()->click();
+			COverlayDialogElement::find()->one()->query('button:Cancel')->one()->click();
 		}
 
 		// Save the dashboard if needed.
@@ -1139,7 +1107,7 @@ class testDashboardPieChartWidget extends testWidgets {
 					],
 					'expected_dataset_name' => 'TEST SET ☺',
 					'expected_sectors' => [
-						'item-1' => ['value' => '99', 'color' => '244, 132, 133']
+						'item-1' => ['value' => '99', 'color' => '255, 70, 92']
 					]
 				]
 			],
@@ -1160,8 +1128,8 @@ class testDashboardPieChartWidget extends testWidgets {
 					],
 					'expected_legend_function' => 'max',
 					'expected_sectors' => [
-						'item-3' => ['value' => '3E-17', 'color' => '244, 132, 133'],
-						'item-4' => ['value' => '2E-17', 'color' => '202, 118, 190']
+						'item-3' => ['value' => '3E-17', 'color' => '255, 70, 92'],
+						'item-4' => ['value' => '2E-17', 'color' => '255, 197, 219']
 					]
 				]
 			],
@@ -1288,7 +1256,7 @@ class testDashboardPieChartWidget extends testWidgets {
 			$legend_name = CTestArrayHelper::get($data, 'expected_dataset_name', $legend_name);
 
 			// Locate sector for checking.
-			$sector = $widget->query('xpath:.//*[contains(@data-hintbox-html, '.
+			$sector = $widget->query('xpath:.//*[contains(@data-hintbox-contents, '.
 					CXPathHelper::escapeQuotes($legend_name).')]/*[@class="svg-pie-chart-arc"]')->one();
 
 			// Assert sector fill color.
@@ -1344,24 +1312,14 @@ class testDashboardPieChartWidget extends testWidgets {
 			? $dashboard->edit()->getWidget($update_widget_name)->edit()
 			: $dashboard->edit()->addWidget()->asForm();
 		$this->fillForm($form, $data['fields'], $update_widget_name !== null);
+		$form->submit();
 
-		// Verify that it is not possible to submit color-picker dialog with invalid color or proceed with form submission.
-		if (CTestArrayHelper::get($data, 'invalid_color')) {
-			$this->assertTrue(CColorPickerElement::isSubmitable(false));
-			CColorPickerElement::close();
-		}
-		else {
-			$form->submit();
+		// Assert the result.
+		$this->assertEditFormAfterSave($dashboard, $data, isset($update_widget_name));
 
-			// Assert the result.
-			$this->assertEditFormAfterSave($dashboard, $data, isset($update_widget_name));
-
-			// Check total Widget count.
-			$count_added = (!$update_widget_name && CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_GOOD)
-				? 1
-				: 0;
-			$this->assertEquals($old_widget_count + $count_added, $dashboard->getWidgets()->count());
-		}
+		// Check total Widget count.
+		$count_added = (!$update_widget_name && CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_GOOD) ? 1 : 0;
+		$this->assertEquals($old_widget_count + $count_added, $dashboard->getWidgets()->count());
 	}
 
 	/**
@@ -1379,9 +1337,24 @@ class testDashboardPieChartWidget extends testWidgets {
 		// For each hintbox - open, assert text, close.
 		foreach ($hints as $field => $text) {
 			$form->getLabel($field)->query('xpath:./button[@data-hintbox]')->one()->waitUntilClickable()->click();
-			$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->asOverlayDialog()->waitUntilPresent()->one();
+			$hint = $this->query('css:div.overlay-dialogue.wordbreak')->asOverlayDialog()->waitUntilPresent()->one();
 			$this->assertEquals($text, $hint->getText());
-			$hint->query('xpath:.//button')->one()->click();
+			$hint->query('xpath:.//button[contains(@class, "btn-overlay-close")]')->one()->click();
+		}
+	}
+
+	/**
+	 * Asserts range input attributes.
+	 *
+	 * @param CFormElement $form               parent form
+	 * @param string       $label              label of the range input
+	 * @param array        $expected_values    the attribute values expected
+	 */
+	protected function assertRangeSliderParameters($form, $label, $expected_values) {
+		$range = $form->getField($label)->query('xpath:.//input[@type="range"]')->one();
+
+		foreach ($expected_values as $attribute => $expected_value) {
+			$this->assertEquals($expected_value, $range->getAttribute($attribute));
 		}
 	}
 
@@ -1466,6 +1439,7 @@ class testDashboardPieChartWidget extends testWidgets {
 		}
 		else {
 			// When error expected.
+
 			$this->assertMessage(TEST_BAD, null, $data['error']);
 			$this->assertEquals(0, CDBHelper::getCount($count_sql));
 		}
@@ -1608,8 +1582,8 @@ class testDashboardPieChartWidget extends testWidgets {
 		$mapping = [
 			'host' => 'xpath:.//div[@id="ds_'.$number.'_hosts_"]/..',
 			'item' => 'xpath:.//div[@id="ds_'.$number.'_items_"]/..',
-			'color' => 'xpath:.//z-color-picker[@color-field-name="ds['.$number.'][color]"]',
-			'il_color' => 'xpath:.//z-color-picker[@color-field-name="ds['.$number.'][color][]"]',
+			'color' => 'xpath:.//input[@id="ds_'.$number.'_color"]/..',
+			'il_color' => 'xpath:.//input[@id="items_'.$number.'_{id}_color"]/..',
 			'il_type' => 'xpath:.//z-select[@id="items_'.$number.'_{id}_type"]'
 		];
 

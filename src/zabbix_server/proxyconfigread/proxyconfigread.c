@@ -14,8 +14,6 @@
 
 #include "proxyconfigread.h"
 
-#include "zbxcacheconfig.h"
-#include "zbxcommon.h"
 #include "zbxdbwrap.h"
 #include "zbxdbhigh.h"
 #include "zbxkvs.h"
@@ -34,7 +32,7 @@
 #include "zbxstr.h"
 #include "zbxversion.h"
 #include "zbxcomms.h"
-#include "zbxipcservice.h"
+#include "zbxvault.h"
 
 typedef struct
 {
@@ -82,7 +80,7 @@ static void	key_path_free(zbx_keys_path_t *keys_path)
 static void	get_macro_secrets(const zbx_vector_keys_path_ptr_t *keys_paths, struct zbx_json *j,
 		const zbx_config_vault_t *config_vault, const char *config_source_ip,
 		const char *config_ssl_ca_location, const char *config_ssl_cert_location,
-		const char *config_ssl_key_location, int *vault_ret)
+		const char *config_ssl_key_location)
 {
 	zbx_kvs_t	kvs;
 
@@ -98,16 +96,10 @@ static void	get_macro_secrets(const zbx_vector_keys_path_ptr_t *keys_paths, stru
 		char			*error = NULL, **ptr;
 		zbx_hashset_iter_t	iter;
 
-		if (FAIL == zbx_vault_get_kvs(keys_path->path, &kvs, config_vault, config_source_ip,
-				config_ssl_ca_location, config_ssl_cert_location, config_ssl_key_location, vault_ret,
-				&error))
+		if (FAIL == zbx_vault_kvs_get(keys_path->path, &kvs, config_vault, config_source_ip,
+				config_ssl_ca_location, config_ssl_cert_location, config_ssl_key_location, &error))
 		{
-			int	log_level = (NULL != vault_ret && FAIL == *vault_ret) ?
-					LOG_LEVEL_DEBUG : LOG_LEVEL_WARNING;
-
-			zabbix_log(log_level, "cannot get secrets for path \"%s\": %s",
-					keys_path->path, error);
-
+			zabbix_log(LOG_LEVEL_WARNING, "cannot get secrets for path \"%s\": %s", keys_path->path, error);
 			zbx_free(error);
 			continue;
 		}
@@ -361,25 +353,23 @@ out:
 	return ret;
 }
 
-static int	proxyconfig_get_settings_table_data(const zbx_dc_proxy_t *proxy, struct zbx_json *j, char **error,
-		zbx_uint64_t proxy_secrets_provider)
+static int	proxyconfig_get_config_table_data(const zbx_dc_proxy_t *proxy, struct zbx_json *j, char **error)
 {
 	zbx_db_result_t			result;
 	zbx_db_row_t			row;
 	const zbx_db_table_t		*table;
 	char				*sql = NULL;
 	size_t				sql_alloc =  4 * ZBX_KIBIBYTE, sql_offset = 0;
-	int				ret = FAIL;
+	int				ret = FAIL, fld = 0;
 	const char			*alias = "t.", *alias_from = " t";
 	zbx_dc_item_type_timeouts_t	timeouts;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	table = zbx_db_get_table("settings");
+	table = zbx_db_get_table("config");
 	zbx_json_addobject(j, table->table);
 
 	sql = (char *)zbx_malloc(NULL, sql_alloc);
-
 	proxyconfig_get_fields(&sql, &sql_alloc, &sql_offset, table, alias, j);
 
 	zbx_json_addarray(j, ZBX_PROTO_TAG_DATA);
@@ -388,42 +378,29 @@ static int	proxyconfig_get_settings_table_data(const zbx_dc_proxy_t *proxy, stru
 
 	if (NULL == (result = zbx_db_select("%s", sql)))
 	{
-		*error = zbx_dsprintf(*error, "failed to get data from table \"settings\"");
+		*error = zbx_dsprintf(*error, "failed to get data from table \"config\"");
 		goto out;
 	}
 
 	zbx_dc_get_proxy_timeouts(proxy->proxyid, &timeouts);
 
-	while (NULL != (row = zbx_db_fetch(result)))
+	if (NULL != (row = zbx_db_fetch(result)))
 	{
-		const char			*name = row[0];
-		const zbx_setting_entry_t	*e = zbx_settings_descr_get(name, NULL);
-
-		if (NULL == e || 0 == (e->flags & ZBX_PROXY))
-			continue;
-
 		zbx_json_addarray(j, NULL);
 
-		zbx_json_addstring(j, NULL, row[0], ZBX_JSON_TYPE_STRING);
+		zbx_json_addstring(j, NULL, row[fld++], ZBX_JSON_TYPE_INT);
 
-		for (int i = 0; NULL != table->fields[i].name; i++)
+		for (int i = 0; 0 != table->fields[i].name; i++)
 		{
 			if (0 == (table->fields[i].flags & ZBX_PROXY))
 				continue;
 
-			if (0 == strncmp(name, ZBX_PROTO_TAG_PROXY_SECRETS_PROVIDER,
-					ZBX_CONST_STRLEN(ZBX_PROTO_TAG_PROXY_SECRETS_PROVIDER)) &&
-					0 == strcmp(table->fields[i].name, "value_int"))
-			{
-				zbx_json_adduint64(j, NULL, proxy_secrets_provider);
-			}
-			else if (0 == strncmp(name, "timeout_", ZBX_CONST_STRLEN("timeout_")) &&
-					0 == strcmp(table->fields[i].name, "value_str"))
+			if (0 == strncmp(table->fields[i].name, "timeout_", ZBX_CONST_STRLEN("timeout_")))
 			{
 				char		*timeout_value;
 				const char	*item_type;
 
-				item_type = name + ZBX_CONST_STRLEN("timeout_");
+				item_type = table->fields[i].name + ZBX_CONST_STRLEN("timeout_");
 
 				if (0 == strcmp(item_type, "zabbix_agent"))
 				{
@@ -465,10 +442,6 @@ static int	proxyconfig_get_settings_table_data(const zbx_dc_proxy_t *proxy, stru
 				{
 					timeout_value = timeouts.browser;
 				}
-				else if (0 == strcmp(item_type, "telemetry_query"))
-				{
-					timeout_value = timeouts.telemetry;
-				}
 				else
 				{
 					*error = zbx_dsprintf(*error, "unknown item type timeout field \"%s\"",
@@ -478,29 +451,26 @@ static int	proxyconfig_get_settings_table_data(const zbx_dc_proxy_t *proxy, stru
 				}
 
 				zbx_json_addstring(j, NULL, timeout_value, ZBX_JSON_TYPE_STRING);
+
+				continue;
 			}
-			else if (0 == strcmp(name, ZBX_SETTINGS_APM) &&
-					0 == strcmp(table->fields[i].name, "value_str"))
+
+			switch (table->fields[i].type)
 			{
-				zbx_json_addstring(j, NULL, ZBX_NULL2EMPTY_STR(proxy->apm), ZBX_JSON_TYPE_STRING);
+				case ZBX_TYPE_INT:
+				case ZBX_TYPE_UINT:
+				case ZBX_TYPE_ID:
+					if (SUCCEED != zbx_db_is_null(row[fld]))
+						zbx_json_addstring(j, NULL, row[fld], ZBX_JSON_TYPE_INT);
+					else
+						zbx_json_addstring(j, NULL, NULL, ZBX_JSON_TYPE_NULL);
+					break;
+				default:
+					zbx_json_addstring(j, NULL, row[fld], ZBX_JSON_TYPE_STRING);
+					break;
 			}
-			else
-			{
-				switch (table->fields[i].type)
-				{
-					case ZBX_TYPE_INT:
-					case ZBX_TYPE_UINT:
-					case ZBX_TYPE_ID:
-						if (SUCCEED != zbx_db_is_null(row[i]))
-							zbx_json_addstring(j, NULL, row[i], ZBX_JSON_TYPE_INT);
-						else
-							zbx_json_addstring(j, NULL, NULL, ZBX_JSON_TYPE_NULL);
-						break;
-					default:
-						zbx_json_addstring(j, NULL, row[i], ZBX_JSON_TYPE_STRING);
-						break;
-				}
-			}
+
+			fld++;
 		}
 
 		zbx_json_close(j);
@@ -755,7 +725,7 @@ static int	proxyconfig_get_item_data(const zbx_vector_uint64_t *hostids, zbx_has
 	if (-1 == fld_type || -1 == fld_key || -1 == fld_master_itemid)
 	{
 		THIS_SHOULD_NEVER_HAPPEN;
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_json_addobject(j, table->table);
@@ -773,7 +743,7 @@ static int	proxyconfig_get_item_data(const zbx_vector_uint64_t *hostids, zbx_has
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " from %s where", table->table);
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hostid", hostids->values,
 				hostids->values_num);
-		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " and flags&%d=0 and type<>%d",
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " and flags<>%d and type<>%d",
 				ZBX_FLAG_DISCOVERY_PROTOTYPE, ITEM_TYPE_CALCULATED);
 
 		if (NULL == (result = zbx_db_select("%s", sql)))
@@ -1228,8 +1198,7 @@ static int	proxyconfig_get_tables(zbx_dc_proxy_t *proxy, zbx_uint64_t proxy_conf
 		const zbx_config_vault_t *config_vault, const char *config_source_ip,
 		const char *config_ssl_ca_location, const char *config_ssl_cert_location,
 		const char *config_ssl_key_location, struct zbx_json *j, zbx_proxyconfig_status_t *status,
-		zbx_uint64_t proxy_secrets_provider, zbx_uint64_t proxy_revision, zbx_uint64_t macro_revision,
-		int *vault_ret, char **error)
+		zbx_uint64_t proxy_revision, zbx_uint64_t macro_revision, char **error)
 {
 #define ZBX_PROXYCONFIG_SYNC_HOSTS		0x0001
 #define ZBX_PROXYCONFIG_SYNC_GMACROS		0x0002
@@ -1295,7 +1264,7 @@ static int	proxyconfig_get_tables(zbx_dc_proxy_t *proxy, zbx_uint64_t proxy_conf
 		if (SUCCEED == global_macros)
 			flags |= ZBX_PROXYCONFIG_SYNC_GMACROS;
 
-		if (0 != macro_hostids.values_num)
+		if(0 != macro_hostids.values_num)
 			flags |= ZBX_PROXYCONFIG_SYNC_HMACROS;
 
 		/* config sync is required because of possible proxy timeout changes overriding global timeouts */
@@ -1305,7 +1274,7 @@ static int	proxyconfig_get_tables(zbx_dc_proxy_t *proxy, zbx_uint64_t proxy_conf
 		if (proxy_config_revision < dc_revision->expression)
 			flags |= ZBX_PROXYCONFIG_SYNC_EXPRESSIONS;
 
-		if (proxy_config_revision < dc_revision->settings_table)
+		if (proxy_config_revision < dc_revision->config_table)
 			flags |= ZBX_PROXYCONFIG_SYNC_CONFIG;
 
 		if (0 != httptestids.values_num)
@@ -1373,7 +1342,7 @@ static int	proxyconfig_get_tables(zbx_dc_proxy_t *proxy, zbx_uint64_t proxy_conf
 		}
 
 		if (0 != (flags & ZBX_PROXYCONFIG_SYNC_CONFIG) &&
-				SUCCEED != proxyconfig_get_settings_table_data(proxy, j, error, proxy_secrets_provider))
+				SUCCEED != proxyconfig_get_config_table_data(proxy, j, error))
 		{
 			goto out;
 		}
@@ -1466,11 +1435,8 @@ static int	proxyconfig_get_tables(zbx_dc_proxy_t *proxy, zbx_uint64_t proxy_conf
 
 	if (0 != keys_paths.values_num)
 	{
-		if (ZBX_PROXY_SECRETS_PROVIDER_SERVER == proxy_secrets_provider)
-		{
-			get_macro_secrets(&keys_paths, j, config_vault, config_source_ip, config_ssl_ca_location,
-					config_ssl_cert_location, config_ssl_key_location, vault_ret);
-		}
+		get_macro_secrets(&keys_paths, j, config_vault, config_source_ip, config_ssl_ca_location,
+				config_ssl_cert_location, config_ssl_key_location);
 	}
 
 	if (0 == flags && 0 == removed_hostids.values_num && 0 == del_macro_hostids.values_num)
@@ -1513,16 +1479,15 @@ out:
 int	zbx_proxyconfig_get_data(zbx_dc_proxy_t *proxy, const struct zbx_json_parse *jp_request, struct zbx_json *j,
 		zbx_proxyconfig_status_t *status, const zbx_config_vault_t *config_vault,
 		const char *config_source_ip, const char *config_ssl_ca_location, const char *config_ssl_cert_location,
-		const char *config_ssl_key_location, int *vault_ret, char **error)
+		const char *config_ssl_key_location, char **error)
 {
 	int			ret = FAIL;
 	char			token[ZBX_SESSION_TOKEN_SIZE + 1], tmp[ZBX_MAX_UINT64_LEN + 1], *failover_delay = NULL;
-	zbx_uint64_t		proxy_config_revision, proxy_hostmap_revision, hostmap_revision, proxy_secrets_provider,
-				proxy_revision, macro_revision;
+	zbx_uint64_t		proxy_config_revision, proxy_hostmap_revision, hostmap_revision, proxy_revision,
+				macro_revision;
 	zbx_dc_revision_t	dc_revision;
 	zbx_vector_uint64_t	del_hostproxyids;
 	unsigned char		hostmap_sync;
-	zbx_config_t		cfg;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() proxyid:" ZBX_FS_UI64, __func__, proxy->proxyid);
 
@@ -1557,23 +1522,9 @@ int	zbx_proxyconfig_get_data(zbx_dc_proxy_t *proxy, const struct zbx_json_parse 
 	else
 		proxy_hostmap_revision = 0;
 
-	if (SUCCEED == zbx_json_value_by_name(jp_request, ZBX_PROTO_TAG_PROXY_SECRETS_PROVIDER, tmp, sizeof(tmp), NULL))
-	{
-		if (SUCCEED != zbx_is_uint64(tmp, &proxy_secrets_provider))
-		{
-			*error = zbx_dsprintf(NULL, "invalid proxy_secrets_provider: %s", tmp);
-			goto out;
-		}
-	}
-	else
-		proxy_secrets_provider = ZBX_PROXY_SECRETS_PROVIDER_SERVER;
-
-	zbx_config_get(&cfg, ZBX_CONFIG_FLAGS_PROXY_SECRETS_PROVIDER);
-
 	if (0 != zbx_dc_register_proxy_config_session(proxy->proxyid, token, proxy_config_revision, &dc_revision,
 			&proxy_revision, &macro_revision) ||
-			0 == proxy_config_revision || ((int)proxy_secrets_provider != cfg.proxy_secrets_provider &&
-			proxy_secrets_provider == ZBX_PROXY_SECRETS_PROVIDER_PROXY))
+			0 == proxy_config_revision)
 	{
 		zabbix_log(LOG_LEVEL_DEBUG, "%s() forcing full proxy configuration sync", __func__);
 		proxy_config_revision = 0;
@@ -1600,9 +1551,8 @@ int	zbx_proxyconfig_get_data(zbx_dc_proxy_t *proxy, const struct zbx_json_parse 
 		if (SUCCEED != (ret = proxyconfig_get_tables(proxy, proxy_config_revision, &dc_revision,
 				hostmap_sync, proxy_hostmap_revision, hostmap_revision, failover_delay,
 				&del_hostproxyids, config_vault, config_source_ip, config_ssl_ca_location,
-				config_ssl_cert_location, config_ssl_key_location, j, status,
-				(zbx_uint64_t)cfg.proxy_secrets_provider, proxy_revision, macro_revision,
-				vault_ret, error)))
+				config_ssl_cert_location, config_ssl_key_location, j, status, proxy_revision,
+				macro_revision, error)))
 		{
 			goto out;
 		}
@@ -1650,11 +1600,11 @@ out:
 void	zbx_send_proxyconfig(zbx_socket_t *sock, const struct zbx_json_parse *jp,
 		const zbx_config_vault_t *config_vault, int config_timeout, int config_trapper_timeout,
 		const char *config_source_ip, const char *config_ssl_ca_location, const char *config_ssl_cert_location,
-		const char *config_ssl_key_location, int *vault_ret)
+		const char *config_ssl_key_location)
 {
 	char				*error = NULL, *buffer = NULL, *version_str = NULL;
 	struct zbx_json			j;
-	zbx_dc_proxy_t			proxy = {0};
+	zbx_dc_proxy_t			proxy;
 	int				ret, flags = ZBX_TCP_PROTOCOL, loglevel, version_int;
 	size_t				buffer_size, reserved = 0;
 	zbx_proxyconfig_status_t	status = ZBX_PROXYCONFIG_STATUS_DATA;
@@ -1678,7 +1628,7 @@ void	zbx_send_proxyconfig(zbx_socket_t *sock, const struct zbx_json_parse *jp,
 	version_str = zbx_get_proxy_protocol_version_str(jp);
 	version_int = zbx_get_proxy_protocol_version_int(version_str);
 
-	zbx_update_proxy_data(&proxy, version_str, version_int, time(NULL), 0, ZBX_FLAGS_PROXY_DIFF_UPDATE_CONFIG);
+	zbx_update_proxy_data(&proxy, version_str, version_int, time(NULL), ZBX_FLAGS_PROXY_DIFF_UPDATE_CONFIG);
 
 	flags |= ZBX_TCP_COMPRESS;
 
@@ -1694,8 +1644,7 @@ void	zbx_send_proxyconfig(zbx_socket_t *sock, const struct zbx_json_parse *jp,
 	zbx_json_init(&j, ZBX_JSON_STAT_BUF_LEN);
 
 	if (SUCCEED != zbx_proxyconfig_get_data(&proxy, jp, &j, &status, config_vault, config_source_ip,
-			config_ssl_ca_location, config_ssl_cert_location, config_ssl_key_location,
-			vault_ret, &error))
+			config_ssl_ca_location, config_ssl_cert_location, config_ssl_key_location, &error))
 	{
 		(void)zbx_send_response_ext(sock, FAIL, error, NULL, flags, config_timeout);
 		zabbix_log(LOG_LEVEL_WARNING, "cannot collect configuration data for proxy \"%s\" at \"%s\": %s",
@@ -1734,7 +1683,6 @@ out:
 	zbx_free(error);
 	zbx_free(buffer);
 	zbx_free(version_str);
-	zbx_dc_proxy_clear(&proxy);
 #ifdef	HAVE_MALLOC_TRIM
 	/* avoid memory not being released back to the system if large proxy configuration is retrieved from database */
 	if (ZBX_PROXYCONFIG_STATUS_DATA == status)

@@ -17,12 +17,14 @@
 
 #include "../db_lengths_constants.h"
 
-#include "zbxtimekeeper.h"
 #include "zbxthreads.h"
 #include "zbxalerter.h"
 #include "zbxcrypto.h"
+#include "zbxexpression.h"
 #include "zbxself.h"
 #include "zbxnix.h"
+#include "zbxcrypto.h"
+#include "report_protocol.h"
 #include "zbxnum.h"
 #include "zbxtime.h"
 #include "zbxlog.h"
@@ -34,7 +36,6 @@
 #include "zbxipcservice.h"
 #include "zbxjson.h"
 #include "zbxstr.h"
-#include "zbx_expression_constants.h"
 
 #define ZBX_REPORT_STATUS_ENABLED	0
 #define ZBX_REPORT_STATUS_DISABLED	1
@@ -128,7 +129,6 @@ typedef struct
 {
 	zbx_uint64_t		access_userid;
 	zbx_uint64_t		batchid;
-	zbx_uint64_t		reportid;
 	char			*url;
 	char			*report_name;
 	unsigned char		is_test_report;
@@ -324,7 +324,7 @@ static void	rm_register_writer(zbx_rm_t *manager, zbx_ipc_client_t *client, zbx_
 		if (manager->next_writer_index == manager->writers.values_num)
 		{
 			THIS_SHOULD_NEVER_HAPPEN;
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		writer = (zbx_rm_writer_t *)manager->writers.values[manager->next_writer_index++];
@@ -450,6 +450,7 @@ static void	rm_db_flush_reports(zbx_rm_t *manager)
 	zbx_vector_uint64_uniq(&manager->flush_queue, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
 	zbx_db_begin();
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	for (int i = 0; i < manager->flush_queue.values_num; i++)
 	{
@@ -500,7 +501,10 @@ static void	rm_db_flush_reports(zbx_rm_t *manager)
 		report->flags = 0;
 	}
 
-	(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+		zbx_db_execute("%s", sql);
 
 	zbx_db_commit();
 
@@ -600,7 +604,6 @@ static char	*rm_get_report_name(const char *name, int report_time)
  *             access_userid - [IN] user accessing the dashboard              *
  *             report_time   - [IN]                                           *
  *             period        - [IN] report period                             *
- *             reportid      - [IN]                                           *
  *             userids       - [IN] recipient user identifiers                *
  *             userids_num   - [IN] number of recipients                      *
  *             params        - [IN] viewing and processing parameters         *
@@ -608,8 +611,8 @@ static char	*rm_get_report_name(const char *name, int report_time)
  *                                                                            *
  ******************************************************************************/
 static zbx_rm_job_t	*rm_create_job(zbx_rm_t *manager, const char *report_name, zbx_uint64_t dashboardid,
-		zbx_uint64_t access_userid, int report_time, unsigned char period, zbx_uint64_t reportid,
-		zbx_uint64_t *userids, int userids_num, const zbx_vector_ptr_pair_t *params, char **error)
+		zbx_uint64_t access_userid, int report_time, unsigned char period, zbx_uint64_t *userids,
+		int userids_num, const zbx_vector_ptr_pair_t *params, char **error)
 {
 	size_t		url_alloc = 0, url_offset = 0;
 	struct tm	from, to;
@@ -629,7 +632,6 @@ static zbx_rm_job_t	*rm_create_job(zbx_rm_t *manager, const char *report_name, z
 	zbx_rm_job_t	*job = (zbx_rm_job_t *)zbx_malloc(NULL, sizeof(zbx_rm_job_t));
 	memset(job, 0, sizeof(zbx_rm_job_t));
 
-	job->reportid = reportid;
 	job->report_name = rm_get_report_name(report_name, report_time);
 
 	zbx_vector_ptr_pair_create(&job->params);
@@ -847,27 +849,18 @@ static void	rm_update_cache_settings(zbx_rm_t *manager)
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	zbx_db_result_t	result = zbx_db_select("select name, value_str from settings"
-			" where name='session_key' or name='url'");
+	zbx_db_result_t	result = zbx_db_select("select session_key,url from config");
 
-	manager->session_key = zbx_strdup(manager->session_key, "");
-	manager->zabbix_url = zbx_strdup(manager->zabbix_url, "");
-
-	while (NULL != (row = zbx_db_fetch(result)))
+	if (NULL != (row = zbx_db_fetch(result)))
 	{
-		const char	*name = row[0];
-		const char	*value = row[1];
-
-		if (0 == strcmp(name, "session_key"))
-		{
-			manager->session_key = zbx_strdup(manager->session_key, value);
-		}
-		else if (0 == strcmp(name, "url"))
-		{
-			manager->zabbix_url = zbx_strdup(manager->zabbix_url, value);
-		}
+		manager->session_key = zbx_strdup(manager->session_key, row[0]);
+		manager->zabbix_url = zbx_strdup(manager->zabbix_url, row[1]);
 	}
-
+	else
+	{
+		manager->session_key = zbx_strdup(manager->session_key, "");
+		manager->zabbix_url = zbx_strdup(manager->zabbix_url, "");
+	}
 	zbx_db_free_result(result);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -1507,7 +1500,7 @@ static int	rm_writer_process_job(zbx_rm_writer_t *writer, zbx_rm_job_t *job, cha
 				"select mediatypeid,type,smtp_server,smtp_helo,smtp_email,exec_path,gsm_modem,username,"
 					"passwd,smtp_port,smtp_security,smtp_verify_peer,smtp_verify_host,"
 					"smtp_authentication,maxsessions,maxattempts,attempt_interval,"
-					"message_format,script,timeout,name"
+					"message_format,script,timeout"
 				" from media_type"
 				" where");
 
@@ -1542,7 +1535,6 @@ static int	rm_writer_process_job(zbx_rm_writer_t *writer, zbx_rm_job_t *job, cha
 			ZBX_STR2UCHAR(mt.message_format, row[17]);
 			mt.script = zbx_strdup(NULL, row[18]);
 			mt.timeout = zbx_strdup(NULL, row[19]);
-			mt.name = zbx_strdup(NULL, row[20]);
 
 			for (; index < dsts.values_num; index++)
 			{
@@ -1554,10 +1546,7 @@ static int	rm_writer_process_job(zbx_rm_writer_t *writer, zbx_rm_job_t *job, cha
 
 			if (0 != recipients.values_num)
 			{
-				size = report_serialize_send_report(&data, &mt, &recipients, job->reportid,
-						0 == job->is_test_report ?
-						ZBX_ALERT_MESSAGE_REPORT : ZBX_ALERT_MESSAGE_TEST);
-
+				size = report_serialize_send_report(&data, &mt, &recipients);
 				ret = zbx_ipc_client_send(writer->client, ZBX_IPC_REPORTER_SEND_REPORT, data, size);
 				zbx_free(data);
 			}
@@ -1611,7 +1600,7 @@ static int	rm_jobs_add_user(zbx_rm_t *manager, zbx_rm_report_t *report, zbx_uint
 		char **error)
 {
 	int		i;
-	zbx_rm_job_t	*job = NULL;
+	zbx_rm_job_t	*job;
 
 	if (FAIL != zbx_vector_uint64_search(&report->users_excl, userid, ZBX_DEFAULT_UINT64_COMPARE_FUNC))
 		return SUCCEED;
@@ -1626,7 +1615,7 @@ static int	rm_jobs_add_user(zbx_rm_t *manager, zbx_rm_report_t *report, zbx_uint
 	if (i == jobs->values_num)
 	{
 		if (NULL == (job = rm_create_job(manager, report->name, report->dashboardid, access_userid, now,
-				report->period, report->reportid, &userid, 1, params, error)))
+				report->period, &userid, 1, params, error)))
 		{
 			return FAIL;
 		}
@@ -1713,46 +1702,6 @@ out:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: resolves macros in report context                                 *
- *                                                                            *
- * Parameters: p            - [IN] macro resolver data structure              *
- *             args         - [IN] list of variadic parameters                *
- *                                 Expected content:                          *
- *                                  - const char *tz: name of timezone        *
- *                                      (can be NULL)                         *
- *             replace_with - [OUT] pointer to value to replace macro with    *
- *             data         - [IN/OUT] pointer to original input raw string   *
- *                                  (for macro in macro resolving)            *
- *             error        - [OUT] pointer to pre-allocated error message    *
- *                                  buffer (can be NULL)                      *
- *             maxerrlen    - [IN] size of error message buffer (can be 0 if  *
- *                                 'error' is NULL)                           *
- *                                                                            *
- ******************************************************************************/
-static int	macro_report_resolv(zbx_macro_resolv_data_t *p, va_list args, char **replace_with, char **data,
-		char *error, size_t maxerrlen)
-{
-	/* Passed arguments */
-	const char	*tz = va_arg(args, const char *);
-
-	ZBX_UNUSED(data);
-	ZBX_UNUSED(error);
-	ZBX_UNUSED(maxerrlen);
-
-	if (0 == strcmp(p->macro, MVAR_TIME))
-	{
-		*replace_with = zbx_strdup(*replace_with, zbx_time2str(time(NULL), tz));
-	}
-	else if (0 == strcmp(p->macro, MVAR_TIMESTAMP))
-	{
-		*replace_with = zbx_dsprintf(*replace_with, "%ld", (long)time(NULL));
-	}
-
-	return SUCCEED;
-}
-
-/******************************************************************************
- *                                                                            *
  * Purpose: creates jobs to process report                                    *
  *                                                                            *
  * Parameters: manager - [IN]                                                 *
@@ -1771,11 +1720,14 @@ static int	rm_report_create_jobs(zbx_rm_t *manager, zbx_rm_report_t *report, int
 	zbx_uint64_t		access_userid;
 	zbx_rm_batch_t		*batch, batch_local;
 	zbx_vector_ptr_pair_t	params;
+	zbx_dc_um_handle_t	*um_handle;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() reportid:" ZBX_FS_UI64 , __func__, report->reportid);
 
 	zbx_vector_ptr_create(&jobs);
 	zbx_vector_ptr_pair_create(&params);
+
+	um_handle = zbx_dc_open_user_macros();
 
 	for (int i = 0; i < report->params.values_num; i++)
 	{
@@ -1786,11 +1738,14 @@ static int	rm_report_create_jobs(zbx_rm_t *manager, zbx_rm_report_t *report, int
 
 		if (0 == strcmp(pair.first, ZBX_REPORT_PARAM_BODY) || 0 == strcmp(pair.first, ZBX_REPORT_PARAM_SUBJECT))
 		{
-			zbx_substitute_macros((char **)&pair.second, NULL, 0, macro_report_resolv, NULL);
+			zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+					NULL, (char **)&pair.second, ZBX_MACRO_TYPE_REPORT, NULL, 0);
 		}
 
 		zbx_vector_ptr_pair_append(&params, pair);
 	}
+
+	zbx_dc_close_user_macros(um_handle);
 
 	zbx_db_begin();
 
@@ -2093,7 +2048,7 @@ static int	rm_process_jobs(zbx_rm_t *manager)
  ******************************************************************************/
 static int	rm_test_report(zbx_rm_t *manager, zbx_ipc_client_t *client, zbx_ipc_message_t *message, char **error)
 {
-	zbx_uint64_t		dashboardid, userid;
+	zbx_uint64_t		dashboardid, userid, access_userid;
 	zbx_vector_ptr_pair_t	params;
 	int			report_time, ret;
 	unsigned char		period;
@@ -2102,18 +2057,20 @@ static int	rm_test_report(zbx_rm_t *manager, zbx_ipc_client_t *client, zbx_ipc_m
 
 	zbx_vector_ptr_pair_create(&params);
 
-	report_deserialize_test_report(message->data, &name, &dashboardid, &userid, &report_time, &period, &params);
+	report_deserialize_test_report(message->data, &name, &dashboardid, &userid, &access_userid, &report_time,
+			&period, &params);
 
 	for (int i = 0; i < params.values_num; i++)
 	{
 		if (0 == strcmp(params.values[i].first, ZBX_REPORT_PARAM_BODY) ||
 				0 == strcmp(params.values[i].first, ZBX_REPORT_PARAM_SUBJECT))
 		{
-			zbx_substitute_macros((char **)&params.values[i].second, NULL, 0, macro_report_resolv, NULL);
+			zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+					NULL, (char **)&params.values[i].second, ZBX_MACRO_TYPE_REPORT, NULL, 0);
 		}
 	}
 
-	if (NULL != (job = rm_create_job(manager, name, dashboardid, userid, report_time, period, 0, &userid, 1,
+	if (NULL != (job = rm_create_job(manager, name, dashboardid, access_userid, report_time, period, &userid, 1,
 			&params, error)))
 	{
 		job->is_test_report = 1;
@@ -2231,7 +2188,7 @@ ZBX_THREAD_ENTRY(report_manager_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize alert manager: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_db_connect(ZBX_DB_CONNECT_NORMAL);

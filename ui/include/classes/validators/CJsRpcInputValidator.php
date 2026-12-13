@@ -33,8 +33,7 @@ class CJsRpcInputValidator {
 		$rules = ['type' => API_OBJECT, 'flags' => API_ALLOW_UNEXPECTED, 'fields' => [
 			'method' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'in' => implode(',', ['search',
 				'zabbix.status', 'screen.get', 'trigger.get', 'multiselect.get', 'patternselect.get',
-				'item_value_type.get', 'item_prototype_value_type.get', 'get_scripts_by_hosts', 'get_scripts_by_events',
-				'link_thresholds.validate'
+				'item_value_type.get', 'get_scripts_by_hosts', 'get_scripts_by_events'
 			])]
 		]];
 
@@ -62,7 +61,6 @@ class CJsRpcInputValidator {
 				return self::validatePatternselectGet($data);
 
 			case 'item_value_type.get':
-			case 'item_prototype_value_type.get':
 				return self::validateItemValueTypeGet($data);
 
 			case 'get_scripts_by_hosts':
@@ -70,9 +68,6 @@ class CJsRpcInputValidator {
 
 			case 'get_scripts_by_events':
 				return self::validateGetScriptsByEvents($data);
-
-			case 'link_thresholds.validate':
-				return self::validateLinkThresholds($data);
 		}
 
 		return false;
@@ -210,7 +205,7 @@ class CJsRpcInputValidator {
 				'templateGroup', 'hosts', 'templates', 'items', 'item_prototypes', 'graphs', 'graph_prototypes',
 				'triggers', 'users', 'usersGroups', 'drules', 'api_methods', 'valuemap_names', 'valuemaps',
 				'template_valuemaps', 'sla', 'proxies', 'proxy_groups', 'roles', 'actions', 'media_types', 'dashboard',
-				'services', 'sysmaps', 'host_inventory', 'devices'
+				'services', 'sysmaps'
 			])],
 			'search' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED],
 			'curtime' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED],
@@ -237,6 +232,7 @@ class CJsRpcInputValidator {
 					]],
 
 					// Options are either not relevant to host group API or simply are not passed.
+					'monitored' => ['type' => API_INT32],
 					'with_graphs' => ['type' => API_INT32],
 					'with_monitored_items' => ['type' => API_INT32],
 					'with_simple_graph_items' => ['type' => API_INT32],
@@ -250,10 +246,7 @@ class CJsRpcInputValidator {
 					'editable' => ['type' => API_INT32],
 					'with_templates' => ['type' => API_INT32],
 					'with_triggers' => ['type' => API_INT32],
-					'enrich_parent_groups' => ['type' => API_INT32],
-
-					// Option is not relevant to template group API and is not passed.
-					'with_monitored_triggers' => ['type' => API_INT32]
+					'enrich_parent_groups' => ['type' => API_INT32]
 				]];
 				break;
 
@@ -265,9 +258,6 @@ class CJsRpcInputValidator {
 					'with_httptests' => ['type' => API_INT32],
 					'with_monitored_items' => ['type' => API_INT32],
 					'with_monitored_triggers' => ['type' => API_INT32],
-					'filter' => ['type' => API_OBJECT, 'fields' => [
-						'flags' => ['type' => API_INT32, 'in' => ZBX_FLAG_DISCOVERY_NORMAL]
-					]],
 
 					// Options are either not relevant to host API or simply are not passed.
 					'monitored' => ['type' => API_INT32],
@@ -283,9 +273,8 @@ class CJsRpcInputValidator {
 				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields'] + [
 					'editable' => ['type' => API_INT32],
 
-					// Options are either not relevant to template API or simply are not passed.
-					'with_triggers' => ['type' => API_INT32],
-					'with_monitored_triggers' => ['type' => API_INT32]
+					// Options not passed to template API.
+					'with_triggers' => ['type' => API_INT32]
 				]];
 				break;
 
@@ -341,19 +330,16 @@ class CJsRpcInputValidator {
 				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields'] + [
 					'real_hosts' => ['type' => API_INT32],
 					'templated' => ['type' => API_INT32],
-					'editable' => ['type' => API_INT32],
 
-					// Options not relevant to trigger API and are not passed either.
-					'with_triggers' => ['type' => API_INT32],
-					'with_monitored_triggers' => ['type' => API_INT32]
+					// Option not relevant to trigger API and is not passed either.
+					'with_triggers' => ['type' => API_INT32]
 				]];
 				break;
 
 			case 'users':
 				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields'] + [
 					'context' => ['type' => API_STRING_UTF8],
-					'exclude_provisioned' => ['type' => API_STRING_UTF8],
-					'has_devices_access' => ['type' => API_INT32, 'in' => '1']
+					'exclude_provisioned' => ['type' => API_STRING_UTF8]
 				]];
 				break;
 
@@ -397,9 +383,11 @@ class CJsRpcInputValidator {
 			case 'template_valuemaps':
 				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields'] + [
 					'hostids' => ['type' => API_IDS, 'flags' => API_NORMALIZE | API_REQUIRED],
+					'context' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'in' => implode(',', ['host',
+						'template'
+					])],
 
 					// Option is not passed to API.
-					'context' => ['type' => API_STRING_UTF8],
 					'editable' => ['type' => API_INT32]
 				]];
 				break;
@@ -410,19 +398,8 @@ class CJsRpcInputValidator {
 				]];
 				break;
 
-			case 'devices':
-				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields'] + [
-					'userid' => ['type' => API_ID]
-				]];
-				break;
-
-			case 'proxies':
-				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields'] + [
-					'without_proxy_group' => ['type' => API_INT32]
-				]];
-				break;
-
 			// "search" parameter has already been validated at this point. Skip further validation for these methods.
+			case 'proxies':
 			case 'proxy_groups':
 			case 'roles':
 			case 'actions':
@@ -430,7 +407,6 @@ class CJsRpcInputValidator {
 			case 'dashboard':
 			case 'services':
 			case 'sysmaps':
-			case 'host_inventory':
 				$rules = ['type' => API_OBJECT, 'fields' => $head_rules['fields']];
 				break;
 		}
@@ -492,7 +468,7 @@ class CJsRpcInputValidator {
 	}
 
 	/**
-	 * Validate the input parameters for "item_value_type.get" and "item_prototype_value_type.get".
+	 * Validate the input parameters for "item_value_type.get".
 	 *
 	 * @param array $data  Input data to validate.
 	 *
@@ -502,9 +478,7 @@ class CJsRpcInputValidator {
 		$error = '';
 
 		$rules = ['type' => API_OBJECT, 'fields' => [
-			'method' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'in' => implode(',', [
-				'item_value_type.get', 'item_prototype_value_type.get'
-			])],
+			'method' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'in' => 'item_value_type.get'],
 			'type' => ['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => PAGE_TYPE_TEXT_RETURN_JSON],
 			'itemid' => ['type' => API_ID]
 		]];
@@ -549,27 +523,6 @@ class CJsRpcInputValidator {
 			'manualinput' => ['type' => API_STRING_UTF8],
 			'scriptid' => ['type' => API_ID],
 			'eventid' => ['type' => API_ID]
-		]];
-
-		return CApiInputValidator::validate($rules, $data, '/', $error);
-	}
-
-	/**
-	 * Validate the input parameters for "link_thresholds.validate".
-	 *
-	 * @param array $data  Input data to validate.
-	 *
-	 * @return bool
-	 */
-	private static function validateLinkThresholds(array $data): bool {
-		$error = '';
-
-		$rules = ['type' => API_OBJECT, 'fields' => [
-			'method' => ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'in' => 'link_thresholds.validate'],
-			'type' => ['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => PAGE_TYPE_TEXT_RETURN_JSON],
-			'thresholds' => ['type' => API_OBJECTS, 'fields' => [
-				'threshold' => ['type' => API_ANY]
-			]]
 		]];
 
 		return CApiInputValidator::validate($rules, $data, '/', $error);

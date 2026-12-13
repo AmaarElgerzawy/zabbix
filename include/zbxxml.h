@@ -21,12 +21,13 @@
 #	include <libxml/tree.h>
 #endif
 
+int	zbx_xml_get_data_dyn(const char *xml, const char *tag, char **data);
+void	zbx_xml_free_data_dyn(char **data);
 char	*zbx_xml_escape_dyn(const char *data);
 void	zbx_xml_escape_xpath(char **data);
 
 int	zbx_query_xpath(zbx_variant_t *value, const char *params, char **errmsg);
 int	zbx_query_xpath_contents(zbx_variant_t *value, const char *params, int *is_empty, char **errmsg);
-int	zbx_query_xpath_vector(zbx_variant_t *value, const char *params, char **errmsg);
 
 #ifdef HAVE_LIBXML2
 int	zbx_open_xml(char *data, int options, int maxerrlen, void **xml_doc, void **root_node, char **errmsg);
@@ -55,8 +56,4 @@ int	zbx_xml_node_remove(xmlDoc *xdoc, xmlNode *node, const char *xpath);
 void	zbx_xml_node_dump(xmlNode *node, int log_level);
 #endif /* HAVE_LIBXML2 && HAVE_LIBCURL */
 
-typedef int (*zbx_xml_resolv_func_t)(char **data, char *error, size_t maxerrlen, va_list args);
-
-int	zbx_xml_traverse(char **data, char *error, int maxerrlen, zbx_xml_resolv_func_t resolver, ...);
-
-#endif /* ZABBIX_XML_H */
+#endif  /* ZABBIX_XML_H */

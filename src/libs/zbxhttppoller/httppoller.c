@@ -14,8 +14,7 @@
 
 #include "zbxhttppoller.h"
 
-#include "zbxtimekeeper.h"
-#include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxlog.h"
 #include "zbxnix.h"
 #include "zbxself.h"

@@ -16,7 +16,6 @@
 
 require_once __DIR__.'/../behaviors/CMacrosBehavior.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
 
 /**
@@ -38,8 +37,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 	public function getBehaviors() {
 		return [
 			CMacrosBehavior::class,
-			CMessageBehavior::class,
-			CDatatableBehavior::class
+			CMessageBehavior::class
 		];
 	}
 
@@ -130,9 +128,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{MACRO}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "MACRO}".'
 				]
 			],
 			[
@@ -146,9 +142,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{$$MACRO}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "$MACRO}".'
 				]
 			],
 			[
@@ -162,9 +156,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{$MAC%^}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "%^}".'
 				]
 			],
 			[
@@ -178,9 +170,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{#LLD_MACRO}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "#LLD_MACRO}".'
 				]
 			],
 			[
@@ -196,9 +186,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'description' => 'Macro Description'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": cannot be empty.'
 				]
 			],
 			[
@@ -219,9 +207,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'description' => 'Macro Description_2'
 						]
 					],
-					'inline_error' => [
-						'id:macros_1_macro' => 'Macro name is not unique.'
-					]
+					'error' => 'Invalid parameter "/1/macros/2": value (macro)=({$MACRO}) already exists.'
 				]
 			],
 			[
@@ -242,9 +228,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'description' => 'Macro Description_2'
 						]
 					],
-					'inline_error' => [
-						'id:macros_1_macro' => 'Macro name is not unique.'
-					]
+					'error' => 'Invalid parameter "/1/macros/2": value (macro)=({$MACRO:regex:"^[0-9].*$"}) already exists.'
 				]
 			]
 		];
@@ -371,9 +355,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{MACRO}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "MACRO}".'
 				]
 			],
 			[
@@ -389,9 +371,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'description' => 'Macro Description'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": cannot be empty.'
 				]
 			],
 			[
@@ -405,9 +385,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{$$MACRO}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "$MACRO}'
 				]
 			],
 			[
@@ -421,9 +399,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{$MAC%^}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "%^}".'
 				]
 			],
 			[
@@ -437,9 +413,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'macro' => '{#LLD_MACRO}'
 						]
 					],
-					'inline_error' => [
-						'id:macros_0_macro' => 'Macro: Expected user macro format is "{$MACRO}".'
-					]
+					'error' => 'Invalid parameter "/1/macros/1/macro": incorrect syntax near "#LLD_MACRO}".'
 				]
 			],
 			[
@@ -462,9 +436,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'description' => 'Macro Description_2'
 						]
 					],
-					'inline_error' => [
-						'id:macros_1_macro' => 'Macro name is not unique.'
-					]
+					'error' => 'Invalid parameter "/1/macros/2": value (macro)=({$MACRO}) already exists.'
 				]
 			],
 			[
@@ -487,9 +459,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 							'description' => 'Macro Description_2'
 						]
 					],
-					'inline_error' => [
-						'id:macros_1_macro' => 'Macro name is not unique.'
-					]
+					'error' => 'Invalid parameter "/1/macros/2": value (macro)=({$M:regex:"[a-z]"}) already exists.'
 				]
 			],
 			[
@@ -532,28 +502,29 @@ abstract class testFormMacros extends CLegacyWebTest {
 		if ($data['expected'] === TEST_BAD) {
 			$old_hash = $this->getHash();
 		}
-
+		$form_type = ($host_type === 'host prototype') ? 'hostPrototype' : $host_type.'s';
 		if ($update) {
 			if ($host_type === 'host') {
 				$this->page->login()->open('zabbix.php?action=host.view&filter_selected=0&filter_reset=1')->waitUntilReady();
-
-				$column = $this->getNameColumn($name);
-				$column->query('link', $name)->asPopupButton()->waitUntilPresent()->one()->select('Host');
+				$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $name)->getColumn('Name');
+				$column->query('link', $name)->asPopupButton()->one()->select('Host');
 				$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 			}
 			else if ($host_type === 'template') {
 				$this->page->login()
 						->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-				$this->query('link', $name)->waitUntilClickable()->one()->click();
+				$this->query('link', $name)->one()->click();
 				$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 			}
 			else {
 				$id = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($name));
 
-				$this->page->login()->open('zabbix.php?action=popup&popup=host.prototype.edit&context=host&parent_discoveryid='.
-						$lld_id.'&hostid='.$id
+				$this->page->login()->open(
+					$is_prototype
+						? 'host_prototypes.php?form=update&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id
+						: 'host_prototypes.php?form=update&host_prototypeid='.$id.'&groupid=0'
 				);
-				$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+				$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm()->one();
 			}
 		}
 		else {
@@ -568,9 +539,12 @@ abstract class testFormMacros extends CLegacyWebTest {
 				$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 			}
 			else {
-				$this->page->login()->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id);
-				$this->query('button:Create host prototype')->one()->click();
-				$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+				$this->page->login()->open(
+					$is_prototype
+						? 'host_prototypes.php?form=create&context=host&parent_discoveryid='.$lld_id
+						: 'host_prototypes.php?form=create'
+				);
+				$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm()->one();
 			}
 
 			$name = $is_prototype ? $data['Name'].' {#KEY}' : $data['Name'];
@@ -582,7 +556,12 @@ abstract class testFormMacros extends CLegacyWebTest {
 					$group_field => $group_name
 			];
 
-			$form->asGridForm(['normalized' => true])->fill($general_data);
+			if ($is_prototype) {
+				$form->asForm(['normalized' => true])->fill($general_data);
+			}
+			else {
+				$form->asGridForm(['normalized' => true])->fill($general_data);
+			}
 		}
 
 		$form->selectTab('Macros');
@@ -597,43 +576,32 @@ abstract class testFormMacros extends CLegacyWebTest {
 		}
 
 		$this->fillMacros($data['macros']);
-
-		if ($data['expected'] === TEST_BAD && array_key_exists('inline_error', $data)) {
-			// Click the field to ensure it has focus before blur, so inline validation reliably fires.
-			$form->query(array_key_first($data['inline_error']))->one()->click();
-			$this->page->removeFocus();
-		}
-		else {
-			$form->submit();
-		}
+		$form->submit();
 
 		$object = $is_prototype ? 'host prototype' : $host_type;
 		switch ($data['expected']) {
 			case TEST_GOOD:
-				COverlayDialogElement::ensureNotPresent();
-				$this->page->waitUntilReady();
+				if ($host_type === 'host' || $host_type === 'template') {
+					COverlayDialogElement::ensureNotPresent();
+				}
 
 				$this->assertMessage(TEST_GOOD, $update ? ucfirst($object).' updated' : ucfirst($object).' added');
 				$this->assertEquals(1, CDBHelper::getCount('SELECT NULL FROM hosts WHERE host='.zbx_dbstr($name)));
 
 				// Check the results in form.
-				$this->checkMacrosFields($name, $is_prototype, $lld_id, $host_type, $data);
-
+				$this->checkMacrosFields($name, $is_prototype, $lld_id, $form_type, $host_type, $data);
 				break;
+
 			case TEST_BAD:
-				if (array_key_exists('inline_error', $data)) {
-					$this->assertInlineError($form, $data['inline_error']);
-				}
-				else {
-					$this->assertMessage(TEST_BAD, ($update ? 'Cannot update '.$object : 'Cannot add '.$object), $data['error']);
-				}
+				$this->assertMessage(TEST_BAD, ($update ? 'Cannot update '.$object : 'Cannot add '.$object), $data['error']);
 
 				// Check that DB hash is not changed.
 				$this->assertEquals($old_hash, CDBHelper::getHash(self::SQL_HOSTS));
 
-				COverlayDialogElement::find()->one()->close();
-				COverlayDialogElement::ensureNotPresent();
-
+				if ($host_type === 'host' || $host_type === 'template') {
+					COverlayDialogElement::find()->one()->close();
+					COverlayDialogElement::ensureNotPresent();
+				}
 				break;
 		}
 	}
@@ -647,27 +615,30 @@ abstract class testFormMacros extends CLegacyWebTest {
 	 * @param int $lld_id			points to LLD rule id where host prototype belongs
 	 */
 	protected function checkRemoveAll($name, $host_type, $is_prototype = false, $lld_id = null) {
+		$form_type = ($host_type === 'host prototype') ? 'hostPrototype' : $host_type.'s';
+
 		if ($host_type === 'host') {
 			$this->page->login()->open('zabbix.php?action=host.view')->waitUntilReady();
-
-			$column = $this->getNameColumn($name);
+			$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $name)->getColumn('Name');
 			$column->query('link', $name)->asPopupButton()->one()->select('Host');
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else if ($host_type === 'template') {
 			$this->page->login()
 					->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
+			$this->query('link', $name)->one()->click();
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else {
 			$id = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($name));
 
-			$this->page->login()->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id.
-					'&hostid='.$id
+			$this->page->login()->open(
+				$is_prototype
+					? 'host_prototypes.php?form=update&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id
+					: 'host_prototypes.php?form=update&host_prototypeid='.$id.'&groupid=0'
 			);
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
-			$form = COverlayDialogElement::find()->waitUntilVisible()->asForm()->one();
+
+			$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm()->one();
 		}
 
 		$form->selectTab('Macros');
@@ -682,7 +653,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 		$this->assertEquals(1, CDBHelper::getCount('SELECT NULL FROM hosts WHERE host='.zbx_dbstr($name)));
 
 		// Check the results in form.
-		$this->checkMacrosFields($name, $is_prototype, $lld_id, $host_type, null);
+		$this->checkMacrosFields($name, $is_prototype, $lld_id, $form_type, $host_type, null);
 	}
 
 	public static function getCheckInheritedMacrosData() {
@@ -754,10 +725,11 @@ abstract class testFormMacros extends CLegacyWebTest {
 	 * @param int $lld_id			points to LLD rule id where host prototype belongs
 	 */
 	protected function checkChangeInheritedMacros($data, $host_type, $is_prototype = false, $lld_id = null) {
+		$form_type = ($host_type === 'host prototype') ? 'hostPrototype' : $host_type.'s';
+
 		if ($is_prototype) {
-			$this->page->login()->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id);
-			$this->query('button:Create host prototype')->one()->waitUntilClickable()->click();
-			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
+			$this->page->login()->open('host_prototypes.php?form=create&context=host&parent_discoveryid='.$lld_id);
+			$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm(['normalized' => true])->one();
 			$name = 'Host prototype with edited global {#MACRO} '.time();
 			$form->fill(['Host name' => $name]);
 			$form->fill(['Host groups' => 'Zabbix servers']);
@@ -768,10 +740,14 @@ abstract class testFormMacros extends CLegacyWebTest {
 				$this->query('button:Create host')->one()->waitUntilClickable()->click();
 				$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 			}
-			else {
+			else if ($host_type === 'template') {
 				$this->page->login()->open('zabbix.php?action=template.list')->waitUntilReady();
 				$this->query('button:Create template')->one()->click();
 				$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
+			}
+			else {
+				$this->page->login()->open('host_prototypes.php?form=create');
+				$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm()->one();
 			}
 
 			$name = $host_type.' with edited global macro '.time();
@@ -816,8 +792,8 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 				// Check that host macro is editable.
 				foreach ($data['macros'] as $data_macro) {
-					$this->assertTrue($this->query('xpath://z-textarea-flexible[@value='.
-							CXPathHelper::escapeQuotes($data_macro['macro']).']')->waitUntilPresent()->one()->isEnabled()
+					$this->assertTrue($this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($data_macro['macro']).
+							']')->waitUntilPresent()->one()->isEnabled()
 					);
 
 					$this->assertTrue($this->getValueField($data_macro['macro'])->isEnabled());
@@ -858,8 +834,8 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 				// Check enabled/disabled fields.
 				foreach ($data['macros'] as $data_macro) {
-					$this->assertFalse($this->query('xpath://z-textarea-flexible[@value='.
-							CXPathHelper::escapeQuotes($data_macro['macro']).']')->waitUntilPresent()->one()->isEnabled()
+					$this->assertFalse($this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($data_macro['macro']).']')
+							->waitUntilPresent()->one()->isEnabled()
 					);
 
 					$this->assertTrue($this->getValueField($data_macro['macro'])->isEnabled());
@@ -868,7 +844,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 					$this->assertTrue($this->query('id:macros_'.$this->getMacroIndex($data_macro['macro']).
 							'_description')->one()->isEnabled()
 					);
-					$this->assertTrue($this->query('xpath://z-textarea-flexible[@value='.
+					$this->assertTrue($this->query('xpath://textarea[text()='.
 							CXPathHelper::escapeQuotes($data_macro['macro']).']/../..//button[text()="Remove"]')->exists()
 					);
 				}
@@ -885,7 +861,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 				foreach ($data['macros'] as $data_macro) {
 					// Find necessary row by macro name and click Change button.
-					$this->query('xpath://z-textarea-flexible[@value='.CXPathHelper::escapeQuotes($data_macro['macro']).
+					$this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($data_macro['macro']).
 							']/../..//button[text()="Change"]')->waitUntilPresent()->one()->click();
 
 					// Fill macro value by new value.
@@ -929,20 +905,24 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 		if ($host_type === 'host') {
 			$this->page->login()->open('zabbix.php?action=host.view')->waitUntilReady();
-			$column = $this->getNameColumn($name);
+			$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $name)
+					->getColumn('Name');
 			$column->query('link', $name)->asPopupButton()->one()->select('Host');
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else if ($host_type === 'template') {
 			$this->page->login()
 					->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
+			$this->query('link', $name)->one()->click();
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else {
-			$this->page->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id);
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
-			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
+			$this->page->open(
+				$is_prototype
+					? 'host_prototypes.php?form=update&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id
+					: 'host_prototypes.php?form=update&'.$host_type.'id='.$id.'&groupid=0'
+			);
+			$form->invalidate();
 		}
 
 		$form->selectTab('Macros');
@@ -1066,22 +1046,26 @@ abstract class testFormMacros extends CLegacyWebTest {
 			$lld_id = null, $name = null) {
 		if ($host_type === 'host') {
 			$this->page->login()->open('zabbix.php?action=host.view')->waitUntilReady();
-			$column = $this->getNameColumn($name);
+			$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $name)
+					->getColumn('Name');
 			$column->query('link', $name)->asPopupButton()->one()->select('Host');
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else if ($host_type === 'template') {
 			$this->page->login()
 					->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
+			$this->query('link', $name)->one()->click();
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else {
-			$this->page->login()->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id.
-					'&hostid='.$id
-			)->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
-			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
+			$link = $is_prototype
+				? 'host_prototypes.php?form=update&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id
+				: 'host_prototypes.php?form=update&'.$host_type.'id='.$id.'&groupid=0';
+
+			$this->page->login()->open($link);
+
+			$form_type = ($host_type === 'host prototype') ? 'hostPrototype' : $host_type.'s';
+			$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm()->one();
 		}
 
 		$form->selectTab('Macros');
@@ -1189,19 +1173,18 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 				// Check enabled/disabled fields and values.
 				foreach ($data['macros'] as $data_macro) {
-					$this->assertTrue($this->query('xpath://z-textarea-flexible[@value='.
-							CXPathHelper::escapeQuotes($data_macro['macro']).']/../..//button[text()="Change"]')->exists()
+					$this->assertTrue($this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($data_macro['macro']).
+							']/../..//button[text()="Change"]')->exists()
 					);
 
 					// Check macro field disabled.
-					$this->assertFalse($this->query('xpath://z-textarea-flexible[@value='.
-							CXPathHelper::escapeQuotes($data_macro['macro']).']')->waitUntilPresent()->one()->isEnabled()
+					$this->assertFalse($this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($data_macro['macro']).']')
+							->waitUntilPresent()->one()->isEnabled()
 					);
 
 					// Check macro value and disabled field.
-					$this->assertFalse($this->query('xpath://z-textarea-flexible[@value='.CXPathHelper::escapeQuotes($data_macro['macro']).
-							']/../..//div[contains(@class, "macro-value")]/z-textarea-flexible')->waitUntilPresent()
-							->one()->isEnabled()
+					$this->assertFalse($this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($data_macro['macro']).
+							']/../..//div[contains(@class, "macro-value")]/textarea')->waitUntilPresent()->one()->isEnabled()
 					);
 					$this->assertEquals($data_macro['value'], $this->getValueField($data_macro['macro'])->getValue());
 
@@ -1226,19 +1209,18 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 		if ($host_type === 'host') {
 			$this->page->open('zabbix.php?action=host.view')->waitUntilReady();
-			$column = $this->getNameColumn($name);
+			$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $name)
+					->getColumn('Name');
 			$column->query('link', $name)->asPopupButton()->one()->select('Host');
 		}
 		else if ($host_type === 'template') {
 			$this->page->login()
 					->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
+			$this->query('link', $name)->one()->click();
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else {
-			$this->page->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id);
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
-			COverlayDialogElement::find()->waitUntilReady();
+			$this->page->open($link);
 		}
 
 		$form->invalidate();
@@ -1282,29 +1264,33 @@ abstract class testFormMacros extends CLegacyWebTest {
 	 * @param string     $name			  name of host where changes are made
 	 * @param boolean    $is_prototype    defines is it prototype or not
 	 * @param int        $lld_id		  points to LLD rule id where host prototype belongs
+	 * @param string     $form_type		  string used in form selector
 	 * @param string     $host_type		  string defining is it host, template or host prototype
 	 * @param array	     $data			  given data provider
 	 */
-	private function checkMacrosFields($name, $is_prototype, $lld_id, $host_type, $data = null) {
+	private function checkMacrosFields($name, $is_prototype, $lld_id, $form_type, $host_type, $data = null) {
 		$id = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($name));
 
 		if ($host_type === 'host') {
 			$this->page->login()->open('zabbix.php?action=host.view')->waitUntilReady();
-
-			$column = $this->getNameColumn($name);
+			$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $name)
+					->getColumn('Name');
 			$column->query('link', $name)->asPopupButton()->one()->select('Host');
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else if ($host_type === 'template') {
 			$this->page->login()
 					->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
+			$this->query('link', $name)->one()->click();
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 		}
 		else {
-			$this->page->open('zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id);
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
-			$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+			$this->page->open(
+				$is_prototype
+					? 'host_prototypes.php?form=update&context=host&parent_discoveryid='.$lld_id.'&hostid='.$id
+					: 'host_prototypes.php?form=update&'.$host_type.'id='.$id.'&groupid=0'
+			);
+			$form = $this->query('name:'.$form_type.'Form')->waitUntilPresent()->asForm()->one();
 		}
 
 		$form->selectTab('Macros');
@@ -1371,16 +1357,16 @@ abstract class testFormMacros extends CLegacyWebTest {
 	public function getGlobalMacrosFrotendTable() {
 		// Write macros rows from Frontend to array.
 		$macros_frontend = [];
-		$rows = $this->query('id:tbl_macros')->waitUntilVisible()->asMultifieldTable()->one()->getRows();
+		$table = $this->query('id:tbl_macros')->waitUntilVisible()->asTable()->one();
+		$count = $table->getRows()->count() - 1;
 
-		$count = $rows->count() - 1;
 		for ($i = 0; $i < $count; $i += 2) {
 			$macro = [];
-			$row = $rows->get($i);
-			$macro['macro'] = $row->query('xpath:./td[1]/z-textarea-flexible')->one()->getValue();
+			$row = $table->getRow($i);
+			$macro['macro'] = $row->query('xpath:./td[1]/textarea')->one()->getValue();
 			$macro_value = $this->getValueField($macro['macro']);
 			$macro['value'] = $macro_value->getValue();
-			$macro['description'] = $rows->get($i + 1)->query('tag:z-textarea-flexible')->one()->getValue();
+			$macro['description'] = $table->getRow($i + 1)->query('tag:textarea')->one()->getValue();
 			$macro['type'] = ($macro_value->getInputType() === CInputGroupElement::TYPE_SECRET) ?
 					ZBX_MACRO_TYPE_SECRET : ZBX_MACRO_TYPE_TEXT;
 			$macros_frontend[] = $macro;
@@ -1447,8 +1433,8 @@ abstract class testFormMacros extends CLegacyWebTest {
 			$revert_button = $value_field->getRevertButton();
 
 			if ($data['type'] === CInputGroupElement::TYPE_TEXT) {
-				$this->assertTrue($value_field->query('xpath:./z-textarea-flexible')->one()->isAttributePresent('readonly'));
-				$this->assertEquals(2048, $value_field->query('xpath:./z-textarea-flexible')->one()->getAttribute('maxlength'));
+				$this->assertTrue($value_field->query('xpath:./textarea')->one()->isAttributePresent('readonly'));
+				$this->assertEquals(2048, $value_field->query('xpath:./textarea')->one()->getAttribute('maxlength'));
 				$this->assertFalse($change_button->isValid());
 				$this->assertFalse($revert_button->isValid());
 			}
@@ -1472,10 +1458,11 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 			$change_button = $value_field->getNewValueButton();
 			$revert_button = $value_field->getRevertButton();
+			$textarea_xpath = 'xpath:.//textarea[contains(@class, "textarea-flexible")]';
 
 			if ($data['type'] === CInputGroupElement::TYPE_SECRET) {
-				$this->assertFalse($value_field->query('tag:z-textarea-flexible')->exists());
-				$this->assertEquals(2048, $value_field->query('tag:input')->one()->getAttribute('maxlength'));
+				$this->assertFalse($value_field->query($textarea_xpath)->exists());
+				$this->assertEquals(2048, $value_field->query('xpath:.//input')->one()->getAttribute('maxlength'));
 
 				$this->assertTrue($change_button->isValid());
 				$this->assertFalse($revert_button->isClickable());
@@ -1494,8 +1481,8 @@ abstract class testFormMacros extends CLegacyWebTest {
 				$this->assertTrue($revert_button->isClickable());
 			}
 			else {
-				$this->assertTrue($value_field->query('tag:z-textarea-flexible')->exists());
-				$this->assertEquals(2048, $value_field->query('tag:z-textarea-flexible')->one()->getAttribute('maxlength'));
+				$this->assertTrue($value_field->query($textarea_xpath)->exists());
+				$this->assertEquals(2048, $value_field->query('xpath:./textarea')->one()->getAttribute('maxlength'));
 				$this->assertFalse($change_button->isValid());
 				$this->assertFalse($revert_button->isValid());
 
@@ -1571,7 +1558,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 		$form = $this->openMacrosTab($url, $source, true, $name);
 
 		// Check that macro values have type plain text by default.
-		if (CTestArrayHelper::get($data, 'check_default_type', false)) {
+		if (CTestArrayHelper::get($data, 'check_default_type', false)){
 			$this->assertEquals(CInputGroupElement::TYPE_TEXT, $this->query('xpath://div[contains(@class, "macro-value")]')
 					->one()->asInputGroup()->getInputType());
 		}
@@ -1600,7 +1587,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 		$form->invalidate();
 		$form->submit();
 
-		if (in_array($source, ['host', 'template'])) {
+		if ($source === 'host') {
 			COverlayDialogElement::ensureNotPresent();
 		}
 
@@ -1832,14 +1819,15 @@ abstract class testFormMacros extends CLegacyWebTest {
 		$this->page->open($url)->waitUntilReady();
 
 		if ($source === 'hosts') {
-			$column = $this->getDatatable()->findRow('Name', $name, true)->getColumn('Name');
+			$column = $this->query('xpath://table[@class="list-table"]')->asTable()->one()->waitUntilReady()
+					->findRow('Name', $name, true)->getColumn('Name');
 			$column->query('link', $name)->asPopupButton()->one()->select('Host');
-			$form = COverlayDialogElement::find()->asForm()->waitUntilVisible()->one()->selectTab('Macros');
+			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible()->selectTab('Macros');
 		}
 		else if ($source === 'templates') {
 			$this->page->login()
 					->open('zabbix.php?action=template.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
-			$this->query('link', $name)->waitUntilClickable()->one()->click();
+			$this->query('link', $name)->one()->click();
 			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible()->selectTab('Macros');
 		}
 		else {
@@ -1872,7 +1860,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 	 * @return int
 	 */
 	private function getMacroIndex($macro) {
-		$index = explode('_', $this->query('xpath://z-textarea-flexible[@value='.CXPathHelper::escapeQuotes($macro).']')
+		$index = explode('_', $this->query('xpath://textarea[text()='.CXPathHelper::escapeQuotes($macro).']')
 				->one()->getAttribute('id'), 3
 		);
 
@@ -1906,7 +1894,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 	public function getCreateVaultMacrosData() {
 		return [
-			// #0 Regular HashiCorp format.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1922,7 +1909,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 					'vault' => 'Hashicorp'
 				]
 			],
-			// #1 Prolonged HashiCorp format.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1938,7 +1924,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 					'vault' => 'Hashicorp'
 				]
 			],
-			// #2 Short HashiCorp format.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1954,7 +1939,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 					'vault' => 'Hashicorp'
 				]
 			],
-			// #3 Missing key value - HashiCorp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1968,13 +1952,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->hashi_error_field.'": incorrect syntax near ":".',
-					'vault' => 'Hashicorp',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Incorrect syntax near ":".'
-					]
+					'vault' => 'Hashicorp'
 				]
 			],
-			// #4 Missing path start - HashiCorp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1988,13 +1968,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->hashi_error_field.'": incorrect syntax near "/path:key".',
-					'vault' => 'Hashicorp',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Incorrect syntax near "/path:key".'
-					]
+					'vault' => 'Hashicorp'
 				]
 			],
-			// #5 Missing path - Hashicorp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2008,13 +1984,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->hashi_error_field.'": incorrect syntax near ":key".',
-					'vault' => 'Hashicorp',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Incorrect syntax near ":key".'
-					]
+					'vault' => 'Hashicorp'
 				]
 			],
-			// #6 Missing key as such - HashiCorp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2028,13 +2000,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->hashi_error_field.'": incorrect syntax near "secret/path".',
-					'vault' => 'Hashicorp',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Incorrect syntax near "secret/path".'
-					]
+					'vault' => 'Hashicorp'
 				]
 			],
-			// #7 Unneeded slash at the start of path - HashiCorp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2048,13 +2016,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->hashi_error_field.'": incorrect syntax near "/secret/path:key".',
-					'vault' => 'Hashicorp',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Incorrect syntax near "/secret/path:key".'
-					]
+					'vault' => 'Hashicorp'
 				]
 			],
-			// #8 Empty vault macro value - HashiCorp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2068,13 +2032,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->hashi_error_field.'": cannot be empty.',
-					'vault' => 'Hashicorp',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: This field cannot be empty.'
-					]
+					'vault' => 'Hashicorp'
 				]
 			],
-			// #9 Regular CyberArc format.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -2087,11 +2047,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 						'description' => 'cyberark description10'
 					],
 					'title' => ucfirst($this->vault_object).' updated',
-					'vault' => 'Cyberark',
-					'clear_globalmacros' => true
+					'vault' => 'Cyberark'
 				]
 			],
-			// #10 Multiple parameters - CyberArc.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -2107,7 +2065,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 					'vault' => 'Cyberark'
 				]
 			],
-			// #11 Short format - CyberArc.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -2123,7 +2080,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 					'vault' => 'Cyberark'
 				]
 			],
-			// #12 Empty macro value - CyberArc.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2137,13 +2093,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->cyber_error_field.'": cannot be empty.',
-					'vault' => 'Cyberark',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: This field cannot be empty.'
-					]
+					'vault' => 'Cyberark'
 				]
 			],
-			// #13 Missing key - CyberArc.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2157,13 +2109,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->cyber_error_field.'": mandatory key is missing.',
-					'vault' => 'Cyberark',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Mandatory key is missing.'
-					]
+					'vault' => 'Cyberark'
 				]
 			],
-			// #14 Wrong assignment of AppID parameter - CyberArc.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2177,13 +2125,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->cyber_error_field.'": incorrect syntax near "AppID:key".',
-					'vault' => 'Cyberark',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Incorrect syntax near "AppID:key".'
-					]
+					'vault' => 'Cyberark'
 				]
 			],
-			// #15 Case sensitivity check for AppID parameter - CyberArc.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2197,13 +2141,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->cyber_error_field.'": mandatory parameter "AppID" is missing.',
-					'vault' => 'Cyberark',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Mandatory parameter "AppID" is missing.'
-					]
+					'vault' => 'Cyberark'
 				]
 			],
-			// #16 Missing mandatory AppID parameter - CyberArc.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2217,10 +2157,23 @@ abstract class testFormMacros extends CLegacyWebTest {
 					],
 					'title' => 'Cannot update '.$this->vault_object,
 					'message' => 'Invalid parameter "'.$this->cyber_error_field.'": mandatory parameter "AppID" is missing.',
-					'vault' => 'Cyberark',
-					'inline_error' => [
-						'id:macros_{index}_value' => 'Value: Mandatory parameter "AppID" is missing.'
-					]
+					'vault' => 'Cyberark'
+				]
+			],
+			[
+				[
+					'expected' => TEST_BAD,
+					'macro_fields' => [
+						'macro' => '{$VAULT_MACRO18}',
+						'value' => [
+							'text' => 'NotApp=something:key',
+							'type' => 'Vault secret'
+						],
+						'description' => 'vault description18'
+					],
+					'title' => 'Cannot update '.$this->vault_object,
+					'message' => 'Invalid parameter "'.$this->cyber_error_field.'": mandatory parameter "AppID" is missing.',
+					'vault' => 'Cyberark'
 				]
 			]
 		];
@@ -2238,31 +2191,13 @@ abstract class testFormMacros extends CLegacyWebTest {
 		$this->selectVault($data['vault']);
 		$form = $this->openMacrosTab($url, $source, true, $name);
 		$this->fillMacros([$data['macro_fields']]);
+		$form->submit();
 
 		if ($data['expected'] == TEST_BAD) {
-			$this->page->removeFocus();
+			$this->assertMessage($data['expected'], $data['title'], $data['message']);
 		}
 		else {
-			$form->submit();
-		}
-
-		if ($data['expected'] == TEST_BAD) {
-			$inline_error = [];
-			$key = array_key_first($data['inline_error']);
-
-			if (str_contains($key, '{index}')) {
-				// Index of last macro is by 1 less than the count of macros.
-				$new_key = str_replace('{index}', count($this->getMacros()) - 1, $key);
-				$inline_error[$new_key] = $data['inline_error'][$key];
-			}
-			else {
-				$inline_error = $data['inline_error'];
-			}
-
-			$this->assertInlineError($form, $inline_error);
-		}
-		else {
-			if (in_array($source, ['hosts', 'templates'])) {
+			if ($source === 'host') {
 				COverlayDialogElement::ensureNotPresent();
 			}
 
@@ -2276,7 +2211,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 			$this->assertEquals($data['macro_fields']['value']['text'], $value_field->getValue());
 		}
 
-		if (in_array($source, ['hosts', 'templates'])) {
+		if ($source === 'hosts' || $source === 'templates') {
 			COverlayDialogElement::find()->one()->close();
 			COverlayDialogElement::ensureNotPresent();
 		}
@@ -2405,16 +2340,14 @@ abstract class testFormMacros extends CLegacyWebTest {
 
 		$result = [];
 		foreach (['macro', 'value', 'description'] as $field) {
-			$result[] = $this->query('xpath://z-textarea-flexible[@id="macros_'.$data['fields']['index'].'_'.$field.'"]')
-					->one()->getValue();
+			$result[] = $this->query('xpath://textarea[@id="macros_'.$data['fields']['index'].'_'.$field.'"]')->one()->getText();
 		}
 
 		$data = CTestArrayHelper::get($data, 'expected_macros', $data);
 
 		$this->assertEquals([$data['fields']['macro'], $data['fields']['value']['text'], $data['fields']['description']], $result);
 		array_push($result, ZBX_MACRO_TYPE_VAULT);
-		$sql = 'SELECT macro, value, description, type FROM hostmacro WHERE macro='.zbx_dbstr($data['fields']['macro']).
-				' ORDER BY hostmacroid DESC';
+		$sql = 'SELECT macro, value, description, type FROM hostmacro WHERE macro='.zbx_dbstr($data['fields']['macro']).' ORDER BY hostmacroid DESC';
 		$this->assertEquals($result, array_values(CDBHelper::getRow($sql)));
 
 		if ($source === 'hosts' || $source === 'templates') {
@@ -2431,8 +2364,8 @@ abstract class testFormMacros extends CLegacyWebTest {
 	public function selectVault($vault) {
 		$vaultid = ($vault === 'Hashicorp') ? 0 : 1;
 
-		if ($vaultid !== CDBHelper::getValue('SELECT value_int FROM settings WHERE name=\'vault_provider\'')) {
-			DBexecute('UPDATE settings SET value_int='.zbx_dbstr($vaultid).' WHERE name=\'vault_provider\'');
+		if ($vaultid !== CDBHelper::getValue('SELECT vault_provider FROM config')) {
+			DBexecute('UPDATE config SET vault_provider='.zbx_dbstr($vaultid));
 		}
 	}
 
@@ -2446,7 +2379,8 @@ abstract class testFormMacros extends CLegacyWebTest {
 	 */
 	public function checkVaultValidation($url, $source, $name = null, $discovered = false) {
 		$hashicorp = [
-			'fields' => [
+			'fields' =>
+				[
 				'action' => USER_ACTION_UPDATE,
 				'index' => 0,
 				'macro' => '{$VAULT}',
@@ -2456,9 +2390,7 @@ abstract class testFormMacros extends CLegacyWebTest {
 				],
 				'description' => 'HashiCorp vault description'
 			],
-			'inline_error' => [
-				'id:macros_0_value' => 'Value: Incorrect syntax near "secret/path:key".'
-			]
+			'error' => 'Invalid parameter "/1/macros/1/value": incorrect syntax near "secret/path:key".'
 		];
 
 		$this->page->login();
@@ -2480,12 +2412,13 @@ abstract class testFormMacros extends CLegacyWebTest {
 		}
 
 		$this->fillMacros([$hashicorp['fields']]);
+		$form->submit();
+		$this->assertMessage(TEST_BAD, 'Cannot update '.$this->vault_object, $hashicorp['error']);
 
-		$form->getField(array_key_first($hashicorp['inline_error']))->click();
-		$this->page->removeFocus();
-		$this->assertInlineError($form, $hashicorp['inline_error']);
-
-		COverlayDialogElement::find()->one()->close();
+		// Hosts in edit view opens in overlay and need to be closed manually.
+		if ($source === 'hosts' || $source === 'templates') {
+			COverlayDialogElement::find()->one()->close();
+		}
 
 		// Change Vault in settings to correct one.
 		$this->page->open('zabbix.php?action=miscconfig.edit')->waitUntilReady();
@@ -2567,7 +2500,6 @@ abstract class testFormMacros extends CLegacyWebTest {
 			$this->page->open('zabbix.php?action=macros.edit')->waitUntilReady();
 			$this->getValueField($this->macro_resolve)->changeInputType(CInputGroupElement::TYPE_SECRET);
 			$this->query('button:Update')->one()->click();
-			$this->page->waitUntilReady();
 			$this->assertMessage(TEST_GOOD, 'Macros updated');
 		}
 
@@ -2583,16 +2515,9 @@ abstract class testFormMacros extends CLegacyWebTest {
 	 */
 	private function checkItemFields($url, $name, $key) {
 		$this->page->login()->open($url)->waitUntilReady();
+		$table = $this->query('xpath://form[@name="item_list"]/table[@class="list-table"] | '.
+				'//table[contains(@class, "list-table fixed")]')->asTable()->waitUntilPresent()->one();
 
-		if ($this->query('class:datatable')->one(false)->isValid()) {
-			$table = $this->getDatatable();
-			$this->changeLayoutFromHeader(['Name' => ['Show item key' => true]]);
-			$table->waitUntilReady()->invalidate();
-		}
-		else {
-			$table = $this->query('xpath://form[@name="item_list"]/table[@class="list-table"]')->asTable()
-					->waitUntilPresent()->one();
-		}
 		$name_column = $table->findRow('Name', $name, true)->getColumn('Name');
 		$this->assertEquals($name, $name_column->query('tag:a')->one()->getText());
 
@@ -2600,22 +2525,5 @@ abstract class testFormMacros extends CLegacyWebTest {
 				? $name_column->query('xpath://span[@class="green"]')->one()->getText()
 				: $table->findRow('Name', $name)->getColumn('Key')->getText()
 		));
-	}
-
-	/**
-	 * Return "Name" column in the corresponding list table or datatable.
-	 *
-	 * @param string $name   value of "Name" column in the required row.
-	 *
-	 * @return CElement
-	 */
-	protected function getNameColumn($name) {
-		if ($this->query('class:datatable')->one(false)->isValid()) {
-			return $this->getDatatable()->findRow('Name', $name)->getColumn('Name');
-		}
-		else {
-			return $this->query('xpath://table[@class="list-table"]')->asTable()->waitUntilVisible()->one()
-					->findRow('Name', $name)->getColumn('Name');
-		}
 	}
 }

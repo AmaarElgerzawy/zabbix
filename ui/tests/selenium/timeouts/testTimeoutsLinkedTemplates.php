@@ -19,7 +19,7 @@ require_once __DIR__.'/../common/testTimeoutsDisplay.php';
 /**
  * @onBefore prepareTimeoutsData
  *
- * @backup settings, hosts, proxy
+ * @backup config, hosts, proxy
  *
  * TODO: remove ignoreBrowserErrors after DEV-4233
  * @ignoreBrowserErrors
@@ -386,12 +386,12 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckTemplateDiscoveryMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='.self::$templateid;
+		$link = 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='.self::$templateid;
 		$this->checkGlobal('global_macros', $link, 'name:discovery', false, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckTemplatePrototypeMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='.self::$templateid;
+		$link = 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='.self::$templateid;
 		$this->checkGlobal('global_macros', $link, 'name:itemprototype', false, true);
 	}
 
@@ -401,12 +401,12 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckTemplateDiscoveryCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='.self::$templateid;
+		$link = 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='.self::$templateid;
 		$this->checkGlobal('global_custom', $link, 'name:discovery', false, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckTemplatePrototypeCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='.self::$templateid;
+		$link = 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='.self::$templateid;
 		$this->checkGlobal('global_custom', $link, 'name:itemprototype', false, true);
 	}
 
@@ -416,12 +416,12 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckTemplateDiscoveryDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='.self::$templateid;
+		$link = 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='.self::$templateid;
 		$this->checkGlobal('global_default', $link, 'name:discovery', false, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckTemplatePrototypeDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='.self::$templateid;
+		$link = 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='.self::$templateid;
 		$this->checkGlobal('global_default', $link, 'name:itemprototype', false, true);
 	}
 
@@ -432,13 +432,13 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckHostDiscoveryMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check'];
 		$this->checkGlobal('global_macros', $link, 'name:discovery', false, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckHostPrototypeMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check'];
 		$this->checkGlobal('global_macros', $link, 'name:itemprototype', false, true);
 	}
@@ -450,13 +450,13 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckHostDiscoveryCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check'];
 		$this->checkGlobal('global_custom', $link, 'name:discovery', false, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckHostPrototypeCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check'];
 		$this->checkGlobal('global_custom', $link, 'name:itemprototype', false, true);
 	}
@@ -468,13 +468,13 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckHostDiscoveryDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check'];
 		$this->checkGlobal('global_default', $link, 'name:discovery', false, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckHostPrototypeDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check'];
 		$this->checkGlobal('global_default', $link, 'name:itemprototype', false, true);
 	}
@@ -486,13 +486,13 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckProxyHostDiscoveryMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check with proxy'];
 		$this->checkGlobal('proxy_macros', $link, 'name:discovery', true, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckProxyHostPrototypeMacros() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check with proxy'];
 		$this->checkGlobal('proxy_macros', $link, 'name:itemprototype', true, true);
 	}
@@ -504,13 +504,13 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckProxyHostDiscoveryCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check with proxy'];
 		$this->checkGlobal('proxy_custom', $link, 'name:discovery', true, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckProxyHostPrototypeCustom() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check with proxy'];
 		$this->checkGlobal('proxy_custom', $link, 'name:itemprototype', true, true);
 	}
@@ -522,13 +522,13 @@ class testTimeoutsLinkedTemplates extends testTimeoutsDisplay {
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckProxyHostDiscoveryDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check with proxy'];
 		$this->checkGlobal('global_default', $link, 'name:discovery', true, true);
 	}
 
 	public function testTimeoutsLinkedTemplates_CheckProxyHostPrototypeDefault() {
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='.
+		$link = 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='.
 				self::$hostids['Host for linked timeout check with proxy'];
 		$this->checkGlobal('global_default', $link, 'name:itemprototype', true, true);
 	}

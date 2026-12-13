@@ -1,84 +1,62 @@
 html,
 body {
-	block-size: 100dvh;
+	height: 100vh;
 }
 
 body {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	grid-template-rows: auto minmax(0, 1fr);
-	grid-template-areas:
-		"sidebar header"
-		"sidebar content";
-	margin: 0;
+	display: flex;
 	overflow: hidden;
-
-	> z-split-view {
-		.wrapper {
-			overflow-y: auto;
-			overscroll-behavior-y: contain;
-		}
-
-		.side-drawer {
-			background-color: $ui-bg-color;
-			overflow-y: auto;
-			overscroll-behavior-y: contain;
-			position: sticky;
-			inset-block-start: 0;
-			z-index: 998;
-		}
-	}
-
-	> z-split-view,
-	> .wrapper {
-		grid-area: content;
-
-		overflow: auto;
-	}
 }
 
-header {
-	grid-area: header;
-
-	position: relative;
+aside,
+.wrapper {
 	box-sizing: border-box;
-	z-index: 15;
 }
 
-aside {
-	grid-area: sidebar;
+.wrapper {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	overflow: auto;
+	position: relative;
 
-	&.is-compact {
-		& ~ header,
-		& ~ z-split-view,
-		& ~ .wrapper {
-			margin-left: 48px;
-		}
+	& > [class^="msg-"] + [class^="msg-"] {
+		margin-top: 0;
 	}
+
+	& > .debug-output {
+		flex-shrink: 0;
+	}
+
+	& > output {
+		min-width: 1200px;
+	}
+}
+
+header,
+footer {
+	flex-shrink: 0;
+	min-width: 1200px;
 }
 
 main {
-	box-sizing: border-box;
-	min-inline-size: var(--min-content-size);
+	position: relative;
+	min-width: 1200px;
 	padding: 10px;
+
+	> .container:not(:first-of-type) {
+		margin-top: 10px;
+	}
 }
 
 footer {
 	margin-top: auto;
-	min-width: var(--min-content-size);
 }
 
 output {
 	display: block;
 }
 
-.wrapper {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	min-block-size: 0;
-
-	> [class^="msg-"] + [class^="msg-"] {
-		margin-block-start: 0;
-	}
+.container {
+	background: $ui-bg-color;
 }

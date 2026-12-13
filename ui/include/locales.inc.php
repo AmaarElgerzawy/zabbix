@@ -45,7 +45,7 @@ function getLocales(): array {
 		'it_IT' => ['name' => _('Italian (it_IT)'),	'display' => true],
 		'ko_KR' => ['name' => _('Korean (ko_KR)'),	'display' => true],
 		'ja_JP' => ['name' => _('Japanese (ja_JP)'),	'display' => true],
-		'lv_LV' => ['name' => _('Latvian (lv_LV)'),	'display' => true],
+		'lv_LV' => ['name' => _('Latvian (lv_LV)'),	'display' => false],
 		'lt_LT' => ['name' => _('Lithuanian (lt_LT)'),	'display' => false],
 		'nb_NO' => ['name' => _('Norwegian (nb_NO)'),	'display' => true],
 		'fa_IR' => ['name' => _('Persian (fa_IR)'),	'display' => false],
@@ -59,29 +59,28 @@ function getLocales(): array {
 		'sv_SE' => ['name' => _('Swedish (sv_SE)'),	'display' => false],
 		'tr_TR' => ['name' => _('Turkish (tr_TR)'),	'display' => true],
 		'uk_UA' => ['name' => _('Ukrainian (uk_UA)'),	'display' => true],
-		'uz_UZ' => ['name' => _('Uzbek (uz_UZ)'),	'display' => true],
 		'vi_VN' => ['name' => _('Vietnamese (vi_VN)'),	'display' => true]
 	];
 }
 
 /**
- * Get subscriptions URL for specified language.
+ * Get support URL for specified language.
  *
  * @param string $language  ISO639-1 code.
  *
- * @return string  Fallback to English subscriptions URL.
+ * @return string  Fallback to English support URL.
  */
-function getSubscriptionsUrl(string $language): string {
+function getSupportUrl(string $language): string {
 	$urls = [
-		'cs' => 'https://www.zabbix.com/cz/subscriptions',
-		'fr' => 'https://www.zabbix.com/fr/subscriptions',
-		'ja' => 'https://www.zabbix.com/jp/subscriptions',
-		'pt' => 'https://www.zabbix.com/br/subscriptions',
-		'ru' => 'https://www.zabbix.com/ru/subscriptions',
-		'zh' => 'https://www.zabbix.com/cn/subscriptions'
+		'cs' => 'https://www.zabbix.com/cz/support',
+		'fr' => 'https://www.zabbix.com/fr/support',
+		'ja' => 'https://www.zabbix.com/jp/support',
+		'pt' => 'https://www.zabbix.com/br/support',
+		'ru' => 'https://www.zabbix.com/ru/support',
+		'zh' => 'https://www.zabbix.com/cn/support'
 	];
 
-	return array_key_exists($language, $urls) ? $urls[$language] : 'https://www.zabbix.com/subscriptions';
+	return array_key_exists($language, $urls) ? $urls[$language] : 'https://www.zabbix.com/support';
 }
 
 /**
@@ -206,7 +205,6 @@ function zbx_locale_variants_win($language) {
 		'sv_se' => ['Swedish_Sweden.1252', 'swedish'],
 		'tr_tr' => ['Turkish_Turkey.1254', 'turkish'],
 		'uk_ua' => ['Ukrainian_Ukraine.1251', 'ukrainian'],
-		'uz_uz' => ['Uzbek_Uzbekistan.1252', 'uzbek'],
 		'vi_vn' => ['Vietnamese_Viet Nam.1258', 'vietnamese']
 	];
 

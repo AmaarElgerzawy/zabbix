@@ -20,9 +20,9 @@ require_once __DIR__.'/behaviors/CTableBehavior.php';
 /**
  * @backup sessions
  *
- * @onBefore deleteConfFile
- *
  * @backupConfig
+ *
+ * @onAfter waitUntilConfigRestored
  */
 class testFormSetup extends CWebTest {
 
@@ -38,12 +38,8 @@ class testFormSetup extends CWebTest {
 		];
 	}
 
-	protected function deleteConfFile() {
-		unlink(__DIR__.'/../../conf/zabbix.conf.php');
-	}
-
 	/**
-	 * @backup settings
+	 * @backup config
 	 */
 	public function testFormSetup_welcomeSectionLayout() {
 		$this->page->login()->open('setup.php')->waitUntilReady();
@@ -53,11 +49,11 @@ class testFormSetup extends CWebTest {
 		$this->checkSections('Welcome');
 		$form = $this->query('xpath://form')->asForm()->one();
 		$language_field = $form->getField('Default language');
-		$this->assertEquals('English (en_US)', $language_field->getValue());
+		$this->assertEquals('English (en_GB)', $language_field->getValue());
 		$hint_text = 'You are not able to choose some of the languages, because locales for them are not installed '.
 				'on the web server.';
 		$this->assertEquals($hint_text, $this->query('xpath://button[@data-hintbox]')->one()
-				->getAttribute('data-hintbox-html'));
+				->getAttribute('data-hintbox-contents'));
 		$this->checkButtons('first section');
 
 		$this->assertScreenshot($form, 'Welcome_En');
@@ -129,7 +125,6 @@ class testFormSetup extends CWebTest {
 			'User' => 'zabbix',
 			'Password' => ''
 		];
-
 		$fields['Database host'] = ($db_parameters['Database type'] === 'PostgreSQL') ?
 				'localhost' : $db_parameters['Database host'];
 		$text = 'Please create database manually, and set the configuration parameters for connection to this database. '.
@@ -168,16 +163,6 @@ class testFormSetup extends CWebTest {
 					// Check that Database Schema and Database TLS encryption fields are visible.
 					$schema_field = $form->getField('Database schema');
 					$this->assertEquals(255, $schema_field->getAttribute('maxlength'));
-
-					// Check hint for database host field.
-					$hint_text = "Enter one or more values as host:port or [host]:port (IPv6), separated by commas.\n".
-							'If no port is specified, the "Database port" value is used.';
-
-					$form->getLabel('Database host')->query('xpath:./button[@data-hintbox]')->one()->waitUntilClickable()->click();
-					$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->asOverlayDialog()->waitUntilPresent()->one();
-					$this->assertEquals($hint_text, $hint->getText());
-					$hint->close();
-
 					$this->checkTlsFieldsLayout();
 					break;
 			}
@@ -271,30 +256,26 @@ class testFormSetup extends CWebTest {
 	}
 
 	/**
-	 * @backup settings
-	 *
-	 * @onAfter deleteConfFile
+	 * @backup config
 	 */
 	public function testFormSetup_settingsSection() {
 		// Open the Pre-installation summary section.
 		$this->openSpecifiedSection('Settings');
-
 		// Check GUI settings section.
 		$this->checkPageTextElements('Settings');
 		$this->checkButtons();
 		$form = $this->query('xpath://form')->asForm()->one();
-
 		// Check layout via screenshot for default theme.
 		$this->assertScreenshotExcept($form, $this->query('id:label-default-timezone')->one(), 'GUISettings_Default');
 
 		// Check Zabbix server name field.
-		$server_name = $this->query('id:zbx_server_name')->one();
+		$server_name = $form->getField('Zabbix server name');
 		$this->assertEquals(255, $server_name->getAttribute('maxlength'));
 		$this->assertEquals('', $server_name->getValue());
 
 		// Check timezone field.
-		$timezones_field = $this->query('name:default_timezone');
-		$timezones = $timezones_field->asDropdown()->one()->getOptions()->asText();
+		$timezones_field = $form->getField('Default time zone');
+		$timezones = $timezones_field->getOptions()->asText();
 
 		// Note that count of available timezones may differ based on the local environment configuration and php version.
 		$this->assertGreaterThan(415, count($timezones));
@@ -305,22 +286,19 @@ class testFormSetup extends CWebTest {
 			$this->assertContains($timezone, $timezones);
 		}
 		// Select a certain timezone.
-		$timezones_field->one()->select(CDateTimeHelper::getTimeZoneFormat('Europe/Riga'));
+		$form->getField('Default time zone')->select(CDateTimeHelper::getTimeZoneFormat('Europe/Riga'));
 
 		// Check Default theme field.
-		$this->assertEquals(['Blue', 'Blue (classic)', 'Dark', 'Dark blue', 'Dark (classic)', 'High-contrast light',
-				'High-contrast dark'], $this->query('id:default-theme')->asDropdown()->one()->getOptions()->asText()
-		);
-
+		$themes = $form->getField('Default theme');
+		$this->assertEquals(['Blue', 'Dark', 'High-contrast light', 'High-contrast dark'], $themes->getOptions()->asText());
 		// Select Dark theme.
-		$this->query('id:default-theme')->one()->asDropdown()->select('Dark');
+		$form->getField('Default theme')->select('Dark');
 		$form->waitUntilReloaded();
 
 		// Check that default theme has changed.
 		$stylesheet = $this->query('xpath://link[@rel="stylesheet"]')->one();
 		$parts = explode('/', $stylesheet->getAttribute('href'));
 		$this->assertContains('dark-theme.css', explode('?', end($parts)));
-
 		// Check layout via screenshot for dark theme.
 		$this->assertScreenshotExcept($form, $this->query('id:label-default-timezone')->one(), 'GUISettings_Dark');
 
@@ -328,10 +306,7 @@ class testFormSetup extends CWebTest {
 		$this->query('button:Next step')->one()->click()->waitUntilStalled();
 		$this->query('button:Next step')->one()->click()->waitUntilStalled();
 		$this->query('button:Finish')->waitUntilVisible()->one()->click();
-
-		$db_values = CDBHelper::getColumn('SELECT name, value_str FROM settings WHERE name IN (\'default_theme\','.
-				' \'default_timezone\') ORDER BY name', 'value_str'
-		);
+		$db_values = CDBHelper::getRow('SELECT default_theme, default_timezone FROM config');
 		$this->assertEquals(['dark-theme', 'Europe/Riga'], array_values($db_values));
 	}
 
@@ -341,9 +316,8 @@ class testFormSetup extends CWebTest {
 		// Check that Zabbix server name field is not displayed if it is not populated.
 		$this->assertFalse($this->query('xpath://span[text()="Zabbix server name"]')->one(false)->isValid());
 		$this->query('button:Back')->one()->click();
-
 		// Fill in the Zabbix server name field and proceed with checking Pre-installation summary.
-		$this->query('id:zbx_server_name')->waitUntilVisible()->one()->fill('Zabbix server name');
+		$this->query('id:setup-form')->asForm()->one()->getField('Zabbix server name')->fill('Zabbix server name');
 		$this->query('button:Next step')->one()->click()->waitUntilStalled();
 		$db_parameters = $this->getDbParameters();
 		$text = 'Please check configuration parameters. If all is correct, press "Next step" button, or "Back" button '.
@@ -355,8 +329,7 @@ class testFormSetup extends CWebTest {
 			'Database name' => $db_parameters['Database name'],
 			'Database user' => $db_parameters['User'],
 			'Database password' => '******',
-			'Zabbix server name' => 'Zabbix server name',
-			'Encrypt connections from Web interface' => 'false'
+			'Zabbix server name' => 'Zabbix server name'
 		];
 
 		if ($db_parameters['Database type'] === 'PostgreSQL') {
@@ -372,7 +345,6 @@ class testFormSetup extends CWebTest {
 		$summary_fields['Database port'] = ($db_parameters['Database port'] === '0') ? 'default' : $db_parameters['Database port'];
 		foreach ($summary_fields as $field_name => $value) {
 			$xpath = 'xpath://span[text()='.CXPathHelper::escapeQuotes($field_name).']/../../div[@class="table-forms-td-right"]';
-
 			// Assert contains is used as Password length can differ.
 			if ($field_name === 'Database password') {
 				$this->assertStringContainsString($value, $this->query($xpath)->one()->getText());
@@ -396,9 +368,6 @@ class testFormSetup extends CWebTest {
 		$this->assertScreenshotExcept($this->query('xpath://form')->one(), $skip_fields, 'PreInstall_'.$db_parameters['Database type']);
 	}
 
-	/**
-	 * @onAfter deleteConfFile
-	 */
 	public function testFormSetup_installSection() {
 		$this->openSpecifiedSection('Install');
 		$this->checkPageTextElements('Install', 'Configuration file "conf/zabbix.conf.php" created.');
@@ -892,6 +861,10 @@ class testFormSetup extends CWebTest {
 		$this->assertEquals("Welcome to\nZabbix ".ZABBIX_EXPORT_VERSION, $this->query('xpath://div[@class="setup-title"]')->one()->getText());
 		$this->checkSections('Welcome');
 		$this->checkButtons('first section');
+
+		// Cancel setup form update.
+		$this->query('button:Cancel')->one()->click()->waitUntilStalled();
+		$this->assertStringContainsString('zabbix.php?action=dashboard.view', $this->page->getCurrentURL());
 	}
 
 	/**
@@ -919,6 +892,7 @@ class testFormSetup extends CWebTest {
 		switch ($section) {
 			case 'first section':
 				$buttons = [
+					'Cancel' => true,
 					'Back' => false,
 					'Next step' => true
 				];
@@ -926,6 +900,7 @@ class testFormSetup extends CWebTest {
 
 			case 'last section':
 				$buttons = [
+					'Cancel' => false,
 					'Back' => false,
 					'Finish' => true
 				];
@@ -933,6 +908,7 @@ class testFormSetup extends CWebTest {
 
 			case 'middle section':
 				$buttons = [
+					'Cancel' => true,
 					'Back' => true,
 					'Next step' => true
 				];
@@ -940,6 +916,7 @@ class testFormSetup extends CWebTest {
 
 			case 'russian':
 				$buttons = [
+					'Отмена' => true,
 					'Назад' => false,
 					'Далее' => true
 				];
@@ -1054,5 +1031,14 @@ class testFormSetup extends CWebTest {
 		// Uncheck the Database TLS encryption and verify that Verify database certificate field is hidden.
 		$tls_encryption->uncheck();
 		$this->assertFalse($verify_certificate->isDisplayed());
+	}
+
+	/**
+	 * Wait for frontend to get the restored config from zabbix.conf.php file. Otherwise the next tests are
+	 * executed with the configuration file written by the setup form, where Zabbix server name and Zabbix
+	 * server address are empty.
+	 */
+	public static function waitUntilConfigRestored() {
+		sleep((int) ini_get('opcache.revalidate_freq') + 1);
 	}
 }

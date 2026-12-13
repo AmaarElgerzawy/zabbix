@@ -281,10 +281,8 @@ class testDashboardGraphWidget extends testWidgets {
 		$this->page->login()->open('zabbix.php?action=dashboard.view&dashboardid='.self::$dashboardid);
 		$dashboard = CDashboardElement::find()->one()->edit();
 		$overlay = $dashboard->addWidget();
-		$dashboard->getWidget('Graph');
 		$form = $overlay->asForm();
-		// TODO: removed Add button from screenshots due to overlay height with decimal value and unstable test on Jenkins.
-		$add_button = $overlay->getFooter()->query('button:Add')->one();
+		$element = $overlay->query('id:svg-graph-preview')->one();
 
 		$tabs = ['Data set', 'Displaying options', 'Time period', 'Axes', 'Legend', 'Problems', 'Overrides'];
 		foreach ($tabs as $tab) {
@@ -294,9 +292,8 @@ class testDashboardGraphWidget extends testWidgets {
 			}
 
 			$this->page->removeFocus();
-			$this->page->updateViewPort();
 			sleep(1);
-			$this->assertScreenshotExcept($overlay, $add_button, 'tab_'.$tab);
+			$this->assertScreenshotExcept($overlay, [$element], 'tab_'.$tab);
 		}
 
 		$overlay->close();
@@ -338,20 +335,10 @@ class testDashboardGraphWidget extends testWidgets {
 				$form->fill($data[$tab]);
 		}
 
-		// Verify that it is not possible to submit color-picker dialog with invalid color and exit this scenario.
-		if (CTestArrayHelper::get($data, 'invalid_color')) {
-			$this->assertTrue(CColorPickerElement::isSubmitable(false));
-
-			CColorPickerElement::close();
-			COverlayDialogElement::find()->one()->close();
-
-			return;
-		}
-
 		sleep(2);
 		$form->submit();
 		COverlayDialogElement::find()->one()->waitUntilReady()->query('xpath:div[@class="overlay-dialogue-footer"]'.
-				'//button[@class="js-button-submit"]')->waitUntilClickable()->one();
+				'//button[@class="dialogue-widget-save"]')->waitUntilClickable()->one();
 
 		if (array_key_exists('error', $data)) {
 			$this->assertMessage(TEST_BAD, null, $data['error']);
@@ -374,36 +361,30 @@ class testDashboardGraphWidget extends testWidgets {
 				[
 					'Data set' => [
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[0][color]"]' => '',
-							'host' => 'Zabbix*',
-							'item' => 'Agent ping'
+							'xpath://button[@id="lbl_ds_0_color"]/..' => ''
 						]
 					],
-					'invalid_color' => true
+					'error' => 'Invalid parameter "Data set/1/color": cannot be empty.'
 				]
 			],
 			[
 				[
 					'Data set' => [
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[0][color]"]' => '00000!',
-							'host' => 'Zabbix*',
-							'item' => 'Agent ping'
+							'xpath://button[@id="lbl_ds_0_color"]/..' => '00000!'
 						]
 					],
-					'invalid_color' => true
+					'error' => 'Invalid parameter "Data set/1/color": a hexadecimal colour code (6 symbols) is expected.'
 				]
 			],
 			[
 				[
 					'Data set' => [
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[0][color]"]' => '00000 ',
-							'host' => 'Zabbix*',
-							'item' => 'Agent ping'
+							'xpath://button[@id="lbl_ds_0_color"]/..' => '00000 '
 						]
 					],
-					'invalid_color' => true
+					'error' => 'Invalid parameter "Data set/1/color": a hexadecimal colour code (6 symbols) is expected.'
 				]
 			],
 			// Time shift field validation.
@@ -544,6 +525,19 @@ class testDashboardGraphWidget extends testWidgets {
 					'Data set' => [
 						[],
 						[
+							'host' => 'Zabbix*',
+							'item' => 'Agent ping',
+							'xpath://button[@id="lbl_ds_1_color"]/..' => '00000 '
+						]
+					],
+					'error' => 'Invalid parameter "Data set/2/color": a hexadecimal colour code (6 symbols) is expected.'
+				]
+			],
+			[
+				[
+					'Data set' => [
+						[],
+						[
 							'host' => '*',
 							'item' => '*',
 							'Time shift' => 'abc',
@@ -570,7 +564,7 @@ class testDashboardGraphWidget extends testWidgets {
 		];
 	}
 
-	/*
+	/**
 	 * Data provider for "Data set" tab validation on creating.
 	 */
 	public function getDatasetValidationCreateData() {
@@ -624,6 +618,7 @@ class testDashboardGraphWidget extends testWidgets {
 		// Add existing widget name for each case in data provider.
 		foreach ($this->getDataSetValidationData() as $item) {
 			$item[0]['Widget name'] = self::UPDATE_WIDGET;
+
 			$data[] = $item;
 		}
 
@@ -861,63 +856,45 @@ class testDashboardGraphWidget extends testWidgets {
 
 	public static function getAxesValidationData() {
 		return [
-			// #0 Left Y-axis validation. Set by default in first data set.
+			// Left Y-axis validation. Set by default in first data set.
 			[
 				[
 					'Axes' => [
-						'id:lefty_scale' => 'Logarithmic',
-						'id:lefty_min' => '🦉',
-						'id:lefty_max' => STRING_255,
-						'id:lefty_units' => 'Auto'
+						'id:lefty_min' => 'abc'
 					],
-					'error' => [
-						'Invalid parameter "Left Y: Min": a number is expected.',
-						'Invalid parameter "Left Y: Max": a number is expected.'
-					]
+					'error' => 'Invalid parameter "Left Y: Min": a number is expected.'
 				]
 			],
-			// #1.
 			[
 				[
 					'Axes' => [
-						'id:lefty_scale' => 'Logarithmic',
-						'id:lefty_min' => INT_255,
-						'id:lefty_max' => INT_255,
-						'id:lefty_units' => 'Static',
-						'id:lefty_static_units' => STRING_255
+						'id:lefty_max' => 'abc'
+					],
+					'error' => 'Invalid parameter "Left Y: Max": a number is expected.'
+				]
+			],
+			[
+				[
+					'Axes' => [
+						'id:lefty_min' => '10',
+						'id:lefty_max' => '5',
+						'id:lefty_units' => 'Auto'
 					],
 					'error' => 'Invalid parameter "Left Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
 				]
 			],
-			// #2.
 			[
 				[
 					'Axes' => [
-						'id:lefty_scale' => 'Linear',
-						'id:lefty_min' => 'abc',
-						'id:lefty_max' => '@#$',
-						'id:lefty_units' => 'Auto'
-					],
-					'error' => [
-						'Invalid parameter "Left Y: Min": a number is expected.',
-						'Invalid parameter "Left Y: Max": a number is expected.'
-					]
-				]
-			],
-			// #3.
-			[
-				[
-					'Axes' => [
-						'id:lefty_scale' => 'Linear',
 						'id:lefty_min' => '-5',
 						'id:lefty_max' => '-10',
 						'id:lefty_units' => 'Static',
-						'id:lefty_static_units' => INT_255
+						'id:lefty_static_units' => 500
 					],
 					'error' => 'Invalid parameter "Left Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
 				]
 			],
-			// #4 Change default Y-axis option on Right.
+			// Change default Y-axis option on Right.
 			[
 				[
 					'Data set' => [
@@ -926,19 +903,11 @@ class testDashboardGraphWidget extends testWidgets {
 						]
 					],
 					'Axes' => [
-						'id:righty_scale' => 'Logarithmic',
-						'id:righty_min' => STRING_255,
-						'id:righty_max' => '🦉',
-						'id:righty_units' => 'Static',
-						'id:righty_static_units' => INT_255
+						'id:righty_min' => 'abc'
 					],
-					'error' => [
-						'Invalid parameter "Right Y: Min": a number is expected.',
-						'Invalid parameter "Right Y: Max": a number is expected.'
-					]
+					'error' => 'Invalid parameter "Right Y: Min": a number is expected.'
 				]
 			],
-			// #5.
 			[
 				[
 					'Data set' => [
@@ -947,53 +916,43 @@ class testDashboardGraphWidget extends testWidgets {
 						]
 					],
 					'Axes' => [
-						'id:righty_scale' => 'Logarithmic',
-						'id:righty_min' => '0',
-						'id:righty_max' => '-1',
+						'id:righty_max' => 'abc'
+					],
+					'error' => 'Invalid parameter "Right Y: Max": a number is expected.'
+				]
+			],
+			[
+				[
+					'Data set' => [
+						[
+							'Y-axis' => 'Right'
+						]
+					],
+					'Axes' => [
+						'id:righty_min' => '10',
+						'id:righty_max' => '5',
+						'id:righty_units' => 'Static',
+						'id:righty_static_units' => 500
+					],
+					'error' => 'Invalid parameter "Right Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
+				]
+			],
+			[
+				[
+					'Data set' => [
+						[
+							'Y-axis' => 'Right'
+						]
+					],
+					'Axes' => [
+						'id:righty_min' => '-5',
+						'id:righty_max' => '-10',
 						'id:righty_units' => 'Auto'
 					],
 					'error' => 'Invalid parameter "Right Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
 				]
 			],
-			// #6.
-			[
-				[
-					'Data set' => [
-						[
-							'Y-axis' => 'Right'
-						]
-					],
-					'Axes' => [
-						'id:righty_scale' => 'Linear',
-						'id:righty_min' => '%$?',
-						'id:righty_max' => '🦉',
-						'id:righty_units' => 'Static',
-						'id:righty_static_units' => INT_255
-					],
-					'error' => [
-						'Invalid parameter "Right Y: Min": a number is expected.',
-						'Invalid parameter "Right Y: Max": a number is expected.'
-					]
-				]
-			],
-			// #7.
-			[
-				[
-					'Data set' => [
-						[
-							'Y-axis' => 'Right'
-						]
-					],
-					'Axes' => [
-						'id:righty_scale' => 'Linear',
-						'id:righty_min' => '0.56',
-						'id:righty_max' => '0.55',
-						'id:righty_units' => 'Auto'
-					],
-					'error' => 'Invalid parameter "Right Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
-				]
-			],
-			// #8 Both axes validation.
+			// Both axes validation.
 			[
 				[
 					'Data set' => [
@@ -1007,45 +966,62 @@ class testDashboardGraphWidget extends testWidgets {
 						]
 					],
 					'Axes' => [
-						'id:lefty_scale' => 'Logarithmic',
-						'id:lefty_min' => STRING_255,
-						'id:lefty_max' => '@#!',
-						'id:righty_scale' => 'Linear',
-						'id:righty_min' => 'abc',
-						'id:righty_max' => '🦉'
+						'id:lefty_max' => 'abc',
+						'id:righty_max' => 'abc'
+					],
+					'error' => [
+						'Invalid parameter "Left Y: Max": a number is expected.',
+						'Invalid parameter "Right Y: Max": a number is expected.'
+					]
+				]
+			],
+			[
+				[
+					'Data set' => [
+						[
+							'Y-axis' => 'Right'
+						],
+						[
+							'host' => 'ЗАББИКС Сервер',
+							'item' => 'Agent ping',
+							'Y-axis' => 'Left'
+						]
+					],
+					'Axes' => [
+						'id:lefty_min' => '-5',
+						'id:lefty_max' => '-10',
+						'id:righty_min' => '10',
+						'id:righty_max' => '5'
+					],
+					'error' => [
+						'Invalid parameter "Left Y: Max": Y axis MAX value must be greater than Y axis MIN value.',
+						'Invalid parameter "Right Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
+					]
+				]
+			],
+			[
+				[
+					'Data set' => [
+						[
+							'Y-axis' => 'Right'
+						],
+						[
+							'host' => 'ЗАББИКС Сервер',
+							'item' => 'Agent ping',
+							'Y-axis' => 'Left'
+						]
+					],
+					'Axes' => [
+						'id:lefty_min' => 'abc',
+						'id:lefty_max' => 'def',
+						'id:righty_min' => '!@#',
+						'id:righty_max' => '('
 					],
 					'error' => [
 						'Invalid parameter "Left Y: Min": a number is expected.',
 						'Invalid parameter "Left Y: Max": a number is expected.',
 						'Invalid parameter "Right Y: Min": a number is expected.',
 						'Invalid parameter "Right Y: Max": a number is expected.'
-					]
-				]
-			],
-			// #9.
-			[
-				[
-					'Data set' => [
-						[
-							'Y-axis' => 'Right'
-						],
-						[
-							'host' => 'ЗАББИКС Сервер',
-							'item' => 'Agent ping',
-							'Y-axis' => 'Left'
-						]
-					],
-					'Axes' => [
-						'id:lefty_scale' => 'Logarithmic',
-						'id:lefty_min' => '0',
-						'id:lefty_max' => '-1',
-						'id:righty_scale' => 'Logarithmic',
-						'id:righty_min' => '1.11',
-						'id:righty_max' => '1.10'
-					],
-					'error' => [
-						'Invalid parameter "Left Y: Max": Y axis MAX value must be greater than Y axis MIN value.',
-						'Invalid parameter "Right Y: Max": Y axis MAX value must be greater than Y axis MIN value.'
 					]
 				]
 			]
@@ -1125,7 +1101,7 @@ class testDashboardGraphWidget extends testWidgets {
 							]
 						]
 					],
-					'invalid_color' => true
+					'error' => 'Invalid parameter "Overrides/1/color": a hexadecimal colour code (6 symbols) is expected.'
 				]
 			],
 			[
@@ -1138,7 +1114,7 @@ class testDashboardGraphWidget extends testWidgets {
 							]
 						]
 					],
-					'invalid_color' => true
+					'error' => 'Invalid parameter "Overrides/1/color": a hexadecimal colour code (6 symbols) is expected.'
 				]
 			],
 			// Time shift field validation.
@@ -1543,7 +1519,6 @@ class testDashboardGraphWidget extends testWidgets {
 						'To' => 'now'
 					],
 					'Axes' => [
-						'id:righty_scale' => 'Logarithmic',
 						'id:righty_min' => '-15',
 						'id:righty_max' => '155.5',
 						'id:righty_units' => 'Static',
@@ -1652,7 +1627,6 @@ class testDashboardGraphWidget extends testWidgets {
 					],
 					'Data set' => [
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[0][color]"]' => '009688',
 							'host' => 'One host',
 							'item' => 'One item',
 							'Draw' => 'Staircase',
@@ -1664,18 +1638,19 @@ class testDashboardGraphWidget extends testWidgets {
 							'Aggregation function' => 'last',
 							'Aggregation interval' => '1',
 							'Aggregate' => 'Data set',
+							'xpath://button[@id="lbl_ds_0_color"]/..' => '009688',
 							'Approximation' => 'max',
 							'Data set label' => 'Staircase graph'
 						],
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[1][color]"]' => '000000',
 							'host' => 'Two host',
 							'item' => 'Two item',
 							'Y-axis' => 'Right',
 							'Draw' => 'Points',
 							'Point size' => '1',
 							'Transparency' => '0',
-							'Time shift' => '-1s'
+							'Time shift' => '-1s',
+							'xpath://button[@id="lbl_ds_1_color"]/..' => '000000'
 						]
 					],
 					'Displaying options' => [
@@ -1687,14 +1662,12 @@ class testDashboardGraphWidget extends testWidgets {
 						'To' => '2018-11-15 14:20:00'
 					],
 					'Axes' => [
-						'id:lefty_scale' => 'Logarithmic',
 						'id:lefty_min' => '5',
 						'id:lefty_max' => '15.5',
-						'id:lefty_units' => 'Static',
-						'id:lefty_static_units' => 'MB',
-						'id:righty_scale' => 'Linear',
 						'id:righty_min' => '-15',
 						'id:righty_max' => '-5',
+						'id:lefty_units' => 'Static',
+						'id:lefty_static_units' => 'MB',
 						'id:righty_units' => 'Static'
 					],
 					'Legend' => [
@@ -1813,7 +1786,6 @@ class testDashboardGraphWidget extends testWidgets {
 						'To' => 'now'
 					],
 					'Axes' => [
-						'id:righty_scale' => 'Logarithmic',
 						'id:righty_min' => '-15',
 						'id:righty_max' => '155.5',
 						'id:righty_units' => 'Static',
@@ -1949,7 +1921,6 @@ class testDashboardGraphWidget extends testWidgets {
 					],
 					'Data set' => [
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[0][color]"]' => '009688',
 							'host' => 'One host',
 							'item' => 'One item',
 							'Y-axis' => 'Left',
@@ -1958,20 +1929,20 @@ class testDashboardGraphWidget extends testWidgets {
 							'Transparency' => '10',
 							'Fill' => '10',
 							'Missing data' => 'Connected',
-							'Time shift' => '0'
+							'Time shift' => '0',
+							'xpath://button[@id="lbl_ds_0_color"]/..' => '009688'
 						],
 						[
-							'xpath:.//z-color-picker[@color-field-name="ds[1][color]"]' => '000000',
 							'host' => 'Two host',
 							'item' => 'Two item',
 							'Y-axis' => 'Right',
 							'Draw' => 'Bar',
-							'Transparency' => '10',
 							'Transparency' => '0',
 							'Time shift' => '-1s',
 							'Aggregation function' => 'avg',
 							'Aggregation interval' => '5h',
-							'Aggregate' => 'Data set'
+							'Aggregate' => 'Data set',
+							'xpath://button[@id="lbl_ds_1_color"]/..' => '000000'
 						]
 					],
 					'Displaying options' => [
@@ -1986,15 +1957,13 @@ class testDashboardGraphWidget extends testWidgets {
 						'Left Y' => true,
 						'Right Y' => true,
 						'X-Axis' => true,
-						'id:lefty_scale' => 'Logarithmic',
 						'id:lefty_min' => '5',
 						'id:lefty_max' => '15.5',
-						'id:lefty_units' => 'Static',
-						'id:lefty_static_units' => 'MB',
-						'id:righty_scale' => 'Linear',
 						'id:righty_min' => '-15',
 						'id:righty_max' => '-5',
-						'id:righty_units' => 'Auto'
+						'id:lefty_units' => 'Static',
+						'id:lefty_static_units' => 'MB',
+						'id:righty_units' => 'Static'
 					],
 					'Legend' => [
 						'Show legend' => true,
@@ -2100,7 +2069,7 @@ class testDashboardGraphWidget extends testWidgets {
 	 * Fill graph widget form with provided data.
 	 *
 	 * @param array 		$data		data provider with fields values
-	 * @param CFormElement	$form		widget configuration form element
+	 * @param CFormElement 	$form		widget configuration form element
 	 */
 	protected function fillForm($data, $form) {
 		$form->fill(CTestArrayHelper::get($data, 'main_fields', []));
@@ -2137,7 +2106,7 @@ class testDashboardGraphWidget extends testWidgets {
 	 * Fill "Data sets" with specified data.
 	 */
 	protected function fillDatasets($data_sets) {
-		$form = $this->query('id:widget-form')->asForm()->one();
+		$form = $this->query('id:widget-dialogue-form')->asForm()->one();
 		if ($data_sets) {
 			if (CTestArrayHelper::isAssociative($data_sets)) {
 				$data_sets = [$data_sets];
@@ -2160,7 +2129,6 @@ class testDashboardGraphWidget extends testWidgets {
 					}
 				}
 
-				COverlayDialogElement::find()->one()->scrollToTop();
 				$form->fill($data_set);
 
 				// Open next dataset, if it exists on frontend.
@@ -2184,7 +2152,7 @@ class testDashboardGraphWidget extends testWidgets {
 	 * Fill "Overrides" with specified data.
 	 */
 	protected function fillOverrides($overrides) {
-		$form = $this->query('id:widget-form')->asForm()->one();
+		$form = $this->query('id:widget-dialogue-form')->asForm()->one();
 
 		// Check if override already exist in list, if not, add new override.
 		$items = $form->query('class:overrides-list-item')->all();
@@ -2216,7 +2184,7 @@ class testDashboardGraphWidget extends testWidgets {
 					],
 					'time_shift' => 'name:or['.$i.'][timeshift]',
 					'color' => [
-						'selector' => 'xpath://button[@id="lbl_or_'.$i.'_color"]/..',
+						'selector' => 'xpath://button[@id="lbl_or_'.$i.'__color_"]/..',
 						'class' => CColorPickerElement::class
 					]
 				];
@@ -2244,8 +2212,8 @@ class testDashboardGraphWidget extends testWidgets {
 	/**
 	 * Check widget field values after creating or updating.
 	 */
-	protected function checkWidgetForm($data) {
-		$form = $this->query('id:widget-form')->asForm()->one();
+	private function checkWidgetForm($data) {
+		$form = $this->query('id:widget-dialogue-form')->asForm()->one();
 
 		// Check values in "Data set" tab.
 		if (CTestArrayHelper::isAssociative($data['Data set'])) {
@@ -2308,7 +2276,7 @@ class testDashboardGraphWidget extends testWidgets {
 					'host' => 'xpath://div[@id="or_'.$i.'_hosts_"]/..',
 					'item' => 'xpath://div[@id="or_'.$i.'_items_"]/..',
 					'time_shift' => 'name:or['.$i.'][timeshift]',
-					'color' => 'xpath://button[@id="lbl_or_'.$i.'_color"]/..'
+					'color' => 'xpath://button[@id="lbl_or_'.$i.'__color_"]/..'
 				];
 				$inputs = [];
 				foreach ($mapping as $field => $selector) {
@@ -2440,7 +2408,7 @@ class testDashboardGraphWidget extends testWidgets {
 		$form = $this->openGraphWidgetConfiguration(CTestArrayHelper::get($data, 'Existing widget', []));
 		$form->fill($data['main_fields']);
 		$this->fillDataSets($data['Data set']);
-		$overlay = $this->query('xpath://div[contains(@class, "overlay-dialogue")][@data-dialogueid="widget_form"]')
+		$overlay = $this->query('xpath://div[contains(@class, "overlay-dialogue")][@data-dialogueid="widget_properties"]')
 				->asOverlayDialog()->one();
 		$overlay->close();
 
@@ -2772,7 +2740,7 @@ class testDashboardGraphWidget extends testWidgets {
 			$this->assertFalse($input->isEnabled());
 			$this->assertEquals('', $input->getValue());
 
-			foreach (['maxlength' => 255, 'placeholder' => 'value'] as $attribute => $value) {
+			foreach (['maxlength' => 2048, 'placeholder' => 'value'] as $attribute => $value) {
 				$this->assertEquals($value, $input->getAttribute($attribute));
 			}
 		}
@@ -2884,8 +2852,8 @@ class testDashboardGraphWidget extends testWidgets {
 		}
 
 		$form->selectTab('Axes');
-		$lefty_fields = ['id:lefty', 'id:lefty_scale', 'id:lefty_min', 'id:lefty_max', 'id:lefty_units'];
-		$righty_fields = ['id:righty', 'id:righty_scale', 'id:righty_min', 'id:righty_max', 'id:righty_units'];
+		$lefty_fields = ['id:lefty', 'id:lefty_min', 'id:lefty_max', 'id:lefty_units'];
+		$righty_fields = ['id:righty', 'id:righty_min', 'id:righty_max', 'id:righty_units'];
 
 		switch ($axis) {
 			case 'Right':
@@ -2943,9 +2911,6 @@ class testDashboardGraphWidget extends testWidgets {
 					'Aggregate' => 'Data set'
 				]
 			],
-			'Displaying options' => [
-				'Host names in labels' => 'Show'
-			],
 			'Legend' => [
 				'Show aggregation function' => true
 			]
@@ -2967,7 +2932,7 @@ class testDashboardGraphWidget extends testWidgets {
 
 		// Check hint next to the "Data set label" field.
 		$form->getLabel('Data set label')->query('xpath:./button[@data-hintbox]')->one()->click();
-		$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->waitUntilPresent()->one();
+		$hint = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilPresent()->one();
 		$this->assertEquals('Also used as legend label for aggregated data sets.', $hint->getText());
 
 		$this->fillForm($input_data, $form);
@@ -3000,10 +2965,9 @@ class testDashboardGraphWidget extends testWidgets {
 	 *
 	 * @param array $fields			array of checked fields
 	 * @param boolean $enabled		fields state are enabled
-	 * @param boolean $id			is used field id instead of field name
 	 */
 	protected function assertEnabledFields($fields, $enabled = true) {
-		$form = $this->query('id:widget-form')->asForm()->one();
+		$form = $this->query('id:widget-dialogue-form')->asForm()->one();
 
 		if (!is_array($fields)) {
 			$fields = [$fields];

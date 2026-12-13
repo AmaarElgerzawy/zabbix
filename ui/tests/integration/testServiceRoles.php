@@ -69,8 +69,7 @@ class testServiceRoles extends CIntegrationTest {
 			'name' => self::TRAPPER_ITEM_NAME,
 			'key_' => self::TRAPPER_ITEM_NAME,
 			'type' => ITEM_TYPE_TRAPPER,
-			'value_type' => ITEM_VALUE_TYPE_UINT64,
-			'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+			'value_type' => ITEM_VALUE_TYPE_UINT64
 		]);
 		$this->assertArrayHasKey('itemids', $response['result']);
 		$this->assertEquals(1, count($response['result']['itemids']));
@@ -188,8 +187,7 @@ class testServiceRoles extends CIntegrationTest {
 			"type" => USER_TYPE_ZABBIX_USER,
 			"rules" => [
 				'services.read.mode' => 0,
-				'services.write.mode' => 0,
-				'api.access' => ZBX_ROLE_RULE_ENABLED
+				'services.write.mode' => 0
 			]
 		]);
 		$this->assertArrayHasKey('roleids', $response['result']);

@@ -12,7 +12,7 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-package dev
+package vfsdev
 
 import (
 	"errors"
@@ -21,7 +21,6 @@ import (
 
 	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/plugin"
-	"golang.zabbix.com/sdk/zbxerr"
 )
 
 const (
@@ -39,13 +38,6 @@ const (
 	statTypeOperations
 	statTypeSPS
 	statTypeOPS
-)
-
-var (
-	errInvalidFirstParam  = errs.New("invalid first parameter")
-	errInvalidSecondParam = errs.New("invalid second parameter")
-	errInvalidThirdParam  = errs.New("invalid third parameter")
-	errInvalidNumParams   = errs.New("invalid number of parameters")
 )
 
 var impl Plugin
@@ -85,7 +77,6 @@ func init() {
 		"vfs.dev.read", "Disk read statistics.",
 		"vfs.dev.write", "Disk write statistics.",
 		"vfs.dev.discovery", "List of block devices and their type. Used for low-level discovery.",
-		"vfs.dev.get", "List of block devices and their statistics as structured JSON. Used for low-level discovery.",
 	)
 	if err != nil {
 		panic(errs.Wrap(err, "failed to register metrics"))
@@ -143,9 +134,7 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 	case "vfs.dev.write":
 		mode = ioModeWrite
 	case "vfs.dev.discovery":
-		return getDiscovery()
-	case "vfs.dev.get":
-		return vfsDevGet(params)
+		return p.getDiscovery()
 	default:
 		return nil, plugin.UnsupportedMetricError
 	}
@@ -164,7 +153,7 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 		case "avg15":
 			statRange = 60 * 15
 		default:
-			return nil, errInvalidThirdParam
+			return nil, errors.New("Invalid third parameter.")
 		}
 		fallthrough
 	case 2: // type parameter
@@ -178,7 +167,7 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 		case "operations":
 			statType = statTypeOperations
 		default:
-			return nil, errInvalidSecondParam
+			return nil, errors.New("Invalid second parameter.")
 		}
 		fallthrough
 	case 1:
@@ -188,12 +177,12 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 		}
 	case 0:
 	default:
-		return nil, zbxerr.ErrorTooManyParameters
+		return nil, errors.New("Too many parameters.")
 	}
 
 	if statType == statTypeSectors || statType == statTypeOperations {
 		if len(params) > 2 {
-			return nil, errInvalidNumParams
+			return nil, errors.New("Invalid number of parameters.")
 		}
 		var stats *devStats
 		if stats, err = p.getDeviceStats(devParam); err != nil {

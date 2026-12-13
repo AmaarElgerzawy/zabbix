@@ -26,7 +26,7 @@ require_once __DIR__.'/../behaviors/CTagBehavior.php';
  *
  * @dataSource UserPermissions
  */
-class testDashboardTopTriggersWidget extends testWidgets {
+class testDashboardTopTriggersWidget extends CWebTest {
 
 	/**
 	 * Attach MessageBehavior, TableBehavior and TagBehavior to the test.
@@ -1439,11 +1439,11 @@ class testDashboardTopTriggersWidget extends testWidgets {
 					'Inventory' => 'hostinventories.php?hostid=10084'
 				],
 				'CONFIGURATION' => [
-					'Host' => 'zabbix.php?action=popup&popup=host.edit&hostid=10084',
+					'Host' => 'zabbix.php?action=host.edit&hostid=10084',
 					'Items' => 'zabbix.php?action=item.list&filter_set=1&filter_hostids%5B%5D=10084&context=host',
 					'Triggers' => 'zabbix.php?action=trigger.list&filter_set=1&filter_hostids%5B%5D=10084&context=host',
-					'Graphs' => 'zabbix.php?action=graph.list&filter_set=1&filter_hostids%5B%5D=10084&context=host',
-					'Discovery' => 'zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B%5D=10084&context=host',
+					'Graphs' => 'graphs.php?filter_set=1&filter_hostids%5B%5D=10084&context=host',
+					'Discovery' => 'host_discovery.php?filter_set=1&filter_hostids%5B%5D=10084&context=host',
 					'Web' => 'httpconf.php?filter_set=1&filter_hostids%5B%5D=10084&context=host'
 				],
 				'SCRIPTS' => [

@@ -18,7 +18,6 @@
 #include "zbxsysinc.h"
 #include "module.h"
 #include "version.h"
-#include "zbxtypes_ext.h"
 
 #if defined(__MINGW32__)
 #	define __try
@@ -81,12 +80,6 @@
 #	define ZBX_FALLTHROUGH
 #endif
 
-#if defined(__GNUC__) && __GNUC__ >= 3
-#	define ZBX_NORETURN	__attribute__ ((noreturn))
-#else
-#	define ZBX_NORETURN
-#endif
-
 #define SUCCEED_OR_FAIL(result) (FAIL != (result) ? SUCCEED : FAIL)
 const char	*zbx_sysinfo_ret_string(int ret);
 const char	*zbx_result_string(int result);
@@ -102,14 +95,11 @@ const char	*zbx_result_string(int result);
 
 #define ZBX_MAX_UINT64		(~__UINT64_C(0))
 #define ZBX_MAX_UINT64_LEN	21
-#define ZBX_MAX_UINT32_LEN	11
 #define ZBX_MAX_DOUBLE_LEN	24
 
 #define ZBX_SIZE_T_MAX	(~(size_t)0)
 
 #define ZBX_MALLOC_TRIM (128 * ZBX_KIBIBYTE)
-
-#define ZBX_MAX_PROCNAME_LEN	64
 
 /******************************************************************************
  *                                                                            *
@@ -150,9 +140,7 @@ typedef enum
 	ITEM_TYPE_HTTPAGENT,
 	ITEM_TYPE_SNMP,
 	ITEM_TYPE_SCRIPT,
-	ITEM_TYPE_BROWSER,
-	ITEM_TYPE_NESTED_LLD,
-	ITEM_TYPE_TELEMETRY_QUERY	/* 24 */
+	ITEM_TYPE_BROWSER	/* 22 */
 }
 zbx_item_type_t;
 
@@ -221,15 +209,11 @@ typedef enum
 	ITEM_VALUE_TYPE_LOG,
 	ITEM_VALUE_TYPE_UINT64,
 	ITEM_VALUE_TYPE_TEXT,
-	ITEM_VALUE_TYPE_BIN,
-	ITEM_VALUE_TYPE_JSON,	/* Last real value. In some places it is also used in size of array or */
+	ITEM_VALUE_TYPE_BIN,	/* Last real value. In some places it is also used in size of array or */
 				/* upper bound for iteration. Do not forget to update when adding new types. */
 	ITEM_VALUE_TYPE_NONE	/* Artificial value, not written into DB, used internally in server. */
 }
 zbx_item_value_type_t;
-
-#define ITEM_VALUE_TYPE_COUNT	(ITEM_VALUE_TYPE_JSON + 1)
-
 const char	*zbx_item_value_type_string(zbx_item_value_type_t value_type);
 
 typedef struct
@@ -241,16 +225,6 @@ typedef struct
 	char	*value;
 }
 zbx_log_value_t;
-
-typedef union
-{
-	double		dbl;
-	zbx_uint64_t	ui64;
-	char		*str;
-	char		*err;
-	zbx_log_value_t	*log;
-}
-zbx_history_value_t;
 
 /* value for not supported items */
 #define ZBX_NOTSUPPORTED	"ZBX_NOTSUPPORTED"
@@ -324,13 +298,7 @@ const char	*get_program_type_string(unsigned char program_type);
 #define ZBX_PROCESS_TYPE_PG_MANAGER		45
 #define ZBX_PROCESS_TYPE_BROWSERPOLLER		46
 #define ZBX_PROCESS_TYPE_HA_MANAGER		47
-#define ZBX_PROCESS_TYPE_SUPERVISOR		48
-#define ZBX_PROCESS_TYPE_CEP_MANAGER		49
-#define ZBX_PROCESS_TYPE_CEP_WORKER		50
-#define ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER	51
-#define ZBX_PROCESS_TYPE_APM_MANAGER		52
-#define ZBX_PROCESS_TYPE_APM_WORKER		53
-#define ZBX_PROCESS_TYPE_COUNT			54	/* number of process types */
+#define ZBX_PROCESS_TYPE_COUNT			48	/* number of process types */
 
 /* special processes that are not present worker list */
 #define ZBX_PROCESS_TYPE_MAIN			126
@@ -383,17 +351,16 @@ zbx_user_permission_t;
 #	define MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 
-#define zbx_calloc(old, nmemb, size)	\
-		zbx_calloc2(__FILE__, __LINE__, old, nmemb, size, calloc(MAX(nmemb, 1), MAX(size, 1)))
-#define zbx_malloc(old, size)		zbx_malloc2(__FILE__, __LINE__, old, size, malloc(MAX(size, 1)))
-#define zbx_realloc(src, size)		zbx_realloc2(__FILE__, __LINE__, size, realloc(src, MAX(size, 1)))
+#define zbx_calloc(old, nmemb, size)	zbx_calloc2(__FILE__, __LINE__, old, nmemb, size)
+#define zbx_malloc(old, size)		zbx_malloc2(__FILE__, __LINE__, old, size)
+#define zbx_realloc(src, size)		zbx_realloc2(__FILE__, __LINE__, src, size)
 #define zbx_strdup(old, str)		zbx_strdup2(__FILE__, __LINE__, old, str)
 
 #define ZBX_STRDUP(var, str)	(var = zbx_strdup(var, str))
 
-void	*zbx_calloc2(const char *filename, int line, void *old, size_t nmemb, size_t size, void *new_ptr);
-void	*zbx_malloc2(const char *filename, int line, void *old, size_t size, void *new_ptr);
-void	*zbx_realloc2(const char *filename, int line, size_t size, void *new_ptr);
+void	*zbx_calloc2(const char *filename, int line, void *old, size_t nmemb, size_t size);
+void	*zbx_malloc2(const char *filename, int line, void *old, size_t size);
+void	*zbx_realloc2(const char *filename, int line, void *old, size_t size);
 char	*zbx_strdup2(const char *filename, int line, char *old, const char *str);
 
 void	*zbx_guaranteed_memset(void *v, int c, size_t n);
@@ -435,25 +402,19 @@ void	zbx_this_should_never_happen_backtrace(void);
 do														\
 {														\
 	zbx_this_should_never_happen_backtrace();								\
-	zbx_error("ERROR [file and function: %s:%d,%s, revision:%s] Something unexpected has just"		\
-			" happened.", __FILE__, __LINE__, __func__, ZABBIX_REVISION);				\
+	zbx_error("ERROR [file and function: <%s,%s>, revision:%s, line:%d] Something unexpected has just "	\
+			"happened.", __FILE__, __func__, ZABBIX_REVISION, __LINE__);				\
 }														\
 while (0)
 
-#ifdef HAVE___VA_ARGS__
-#	define THIS_SHOULD_NEVER_HAPPEN_MSG(...)								\
+#define THIS_SHOULD_NEVER_HAPPEN_MSG(fmt, ...)									\
 														\
-	do													\
-	{													\
-		THIS_SHOULD_NEVER_HAPPEN;									\
-		zbx_error(__VA_ARGS__);									\
-	}													\
-	while (0)
-#else
-#	define THIS_SHOULD_NEVER_HAPPEN_MSG									\
-			THIS_SHOULD_NEVER_HAPPEN;								\
-			zbx_error
-#endif
+do														\
+{														\
+	THIS_SHOULD_NEVER_HAPPEN;										\
+	zbx_error(fmt, ##__VA_ARGS__);										\
+}														\
+while (0)
 
 #define ARRSIZE(a)	(sizeof(a) / sizeof(*a))
 
@@ -564,7 +525,6 @@ zbx_proxy_suppress_t;
 #define ZBX_JAN_1970_IN_SEC	2208988800.0	/* 1970 - 1900 in seconds */
 
 #define ZBX_MAX_RECV_DATA_SIZE		(1 * ZBX_GIBIBYTE)
-#define ZBX_MAX_RECV_2KB_DATA_SIZE	(2 * ZBX_KIBIBYTE)
 #if (4 < SIZEOF_SIZE_T)
 #define ZBX_MAX_RECV_LARGE_DATA_SIZE	(__UINT64_C(16) * ZBX_GIBIBYTE)
 #else
@@ -580,30 +540,11 @@ zbx_proxy_suppress_t;
 /* string functions that could not be moved into libzbxstr.a because they */
 /* are used by libzbxcommon.a */
 
-/* used by log which will be part of common */
+/* used by log which will be part of common*/
 #if defined(__GNUC__) || defined(__clang__)
 #	define __zbx_attr_format_printf(idx1, idx2) __attribute__((__format__(__printf__, (idx1), (idx2))))
-#	if defined(HAVE_TESTS)
-#		define	__zbx_attr_weak		__attribute__((weak))
-#		define	__zbx_static
-#	endif
 #else
 #	define __zbx_attr_format_printf(idx1, idx2)
-#endif
-
-/* function override support for mock tests */
-
-#if (defined(__GNUC__) || defined(__clang__)) && defined(HAVE_TESTS)
-#	define	__zbx_attr_weak		__attribute__((weak))
-#	define	__zbx_static
-#endif
-
-#if !defined(__zbx_attr_weak)
-#	define __zbx_attr_weak
-#endif
-
-#if !defined(__zbx_static)
-#	define	__zbx_static	static
 #endif
 
 /* used by cuid and also by log */
@@ -612,7 +553,6 @@ size_t	zbx_snprintf(char *str, size_t count, const char *fmt, ...) __zbx_attr_fo
 /* could be moved into libzbxstr.a but it seems to be logically grouped with surrounding functions */
 void	zbx_snprintf_alloc(char **str, size_t *alloc_len, size_t *offset, const char *fmt, ...)
 		__zbx_attr_format_printf(4, 5);
-void	zbx_vsnprintf_alloc(char **str, size_t *alloc_len, size_t *offset, const char *fmt, va_list args);
 
 #if defined(__hpux)
 int	zbx_hpux_vsnprintf_is_c99(void);
@@ -629,6 +569,9 @@ char	*zbx_dsprintf(char *dest, const char *f, ...) __zbx_attr_format_printf(2, 3
 /* used by zbxcommon, setproctitle */
 size_t	zbx_strlcpy(char *dst, const char *src, size_t siz);
 
+/* used by dsprintf, which is used by log */
+char	*zbx_dvsprintf(char *dest, const char *f, va_list args);
+
 #define VALUE_ERRMSG_MAX	128
 #define ZBX_LENGTH_UNLIMITED	0x7fffffff
 
@@ -643,9 +586,6 @@ wchar_t	*zbx_oemcp_to_unicode(const char *oemcp_string);
 char	**zbx_setproctitle_init(int argc, char **argv);
 void	zbx_setproctitle(const char *fmt, ...) __zbx_attr_format_printf(1, 2);
 void	zbx_setproctitle_deinit(void);
-#if !defined(_WINDOWS) && !defined(__MINGW32__)
-void	zbx_unsetenv(const char *envname);
-#endif
 
 void	zbx_error(const char *fmt, ...) __zbx_attr_format_printf(1, 2);
 
@@ -676,8 +616,6 @@ int	MAIN_ZABBIX_ENTRY(int flags);
 #define ZBX_AUTH_TOKEN_ENABLED		0
 #define ZBX_AUTH_TOKEN_DISABLED		1
 #define ZBX_AUTH_TOKEN_NEVER_EXPIRES	0
-#define ZBX_AUTH_SCHEME_BEARER		0
-#define ZBX_AUTH_SCHEME_DPOP		1
 
 #define ZBX_DO_NOT_SEND_RESPONSE	0
 #define ZBX_SEND_RESPONSE		1
@@ -750,9 +688,6 @@ int	zbx_alarm_timed_out(void);
 #define ZBX_SHA512_BINARY_LENGTH 64
 
 /* includes terminating '\0' */
-#define ZBX_UUID_LEN	37
-
-/* includes terminating '\0' */
 #define CUID_LEN	26
 void	zbx_new_cuid(char *cuid);
 
@@ -803,14 +738,6 @@ static	type2	get_##varname(void) \
 	return varname; \
 }
 
-/* logger interface */
-
-typedef void (*zbx_log_cb_t)(int level, const char *fmt, va_list args);
-typedef int (*zbx_log_level_cb_t)(void);
-
-void	zbx_log_handle(int level, const char *fmt, ...);
-int	zbx_get_log_level(void);
-
 #define LOG_LEVEL_EMPTY		0	/* printing nothing (if not LOG_LEVEL_INFORMATION set) */
 #define LOG_LEVEL_CRIT		1
 #define LOG_LEVEL_ERR		2
@@ -838,6 +765,20 @@ int	zbx_get_log_level(void);
 #	define zabbix_log zbx_log_handle
 #endif
 
+typedef void (*zbx_log_func_t)(int level, const char *fmt, va_list args);
+
+void	zbx_init_library_common(zbx_log_func_t log_func, zbx_get_progname_f get_progname, zbx_backtrace_f backtrace);
+void	zbx_log_handle(int level, const char *fmt, ...) __zbx_attr_format_printf(2, 3);
+int	zbx_get_log_level(void);
+void	zbx_set_log_level(int level);
+const char	*zbx_get_log_component_name(void);
+
+#ifndef _WINDOWS
+void		zabbix_increase_log_level(void);
+void		zabbix_decrease_log_level(void);
+void		zabbix_report_log_level_change(void);
+const char	*zabbix_get_log_level_string(void);
+
 typedef struct
 {
 	int		level;
@@ -845,26 +786,9 @@ typedef struct
 }
 zbx_log_component_t;
 
-void	zbx_init_library_common(zbx_log_cb_t log_func, zbx_log_level_cb_t log_level_func,
-		zbx_get_progname_f get_progname, zbx_backtrace_f backtrace);
-
-#if !defined(_WINDOWS) && !defined(__MINGW32__)
-
+void	zbx_set_log_component(const char *name, zbx_log_component_t *component);
+void	zbx_change_component_log_level(zbx_log_component_t *component, int direction);
 void	zbx_malloc_trim(time_t now, int period, size_t pad);
-
-typedef void (*zbx_exit_cb_t)(int) ZBX_NORETURN;
-
-void	zbx_exit(int ret) ZBX_NORETURN;
-void	zbx_exit_immediate(int ret) ZBX_NORETURN;
-
-void	zbx_set_exit(zbx_exit_cb_t exit_cb, zbx_atomic_uint32_t *exit_num);
-void	zbx_set_exit_immediate(zbx_exit_cb_t exit_cb);
-
-void	zbx_exit_from_thread(int ret) ZBX_NORETURN;
-
-#else
-#	define zbx_exit(status)		exit(status)
-#	define zbx_exit_immediate(status)	_exit(status)
 #endif
 
 #endif

@@ -19,8 +19,6 @@
  * @var array $data
  */
 
-$this->includeJsFile('monitoring.dashboard.list.js.php');
-
 if ($data['uncheck']) {
 	uncheckTableRows('dashboard');
 }
@@ -44,11 +42,6 @@ $html_page = (new CHtmlPage())
 							->setArgument('new', '1')
 							->getUrl()
 					))->setEnabled($data['allowed_edit'])
-				)
-				->addItem(
-					(new CSimpleButton(_('Import')))
-						->addClass('js-import')
-						->setEnabled($data['allowed_edit'])
 				)
 				->addItem(get_icon('kioskmode', ['mode' => $web_layout_mode]))
 			)
@@ -108,15 +101,16 @@ foreach ($data['dashboards'] as $dashboard) {
 	}
 
 	$table->addRow([
-		new CCheckBox('dashboardids['.$dashboard['dashboardid'].']', $dashboard['dashboardid']),
-		new CDiv([
+		(new CCheckBox('dashboardids['.$dashboard['dashboardid'].']', $dashboard['dashboardid']))
+			->setEnabled($dashboard['editable']),
+		(new CDiv([
 			(new CLink($dashboard['name'],
 				(new CUrl('zabbix.php'))
 					->setArgument('action', 'dashboard.view')
 					->setArgument('dashboardid', $dashboard['dashboardid'])
 					->getUrl()
 			))->addClass(ZBX_STYLE_WORDBREAK)
-		]),
+		])),
 		(new CCol($tags))->addClass(ZBX_STYLE_LIST_TABLE_ACTIONS)
 	]);
 }
@@ -124,14 +118,6 @@ foreach ($data['dashboards'] as $dashboard) {
 $form->addItem([
 	$table,
 	new CActionButtonList('action', 'dashboardids', [
-		'dashboard.export' => [
-			'content' => new CButtonExport('export.dashboards',
-				(new CUrl('zabbix.php'))
-					->setArgument('action', 'dashboard.list')
-					->setArgument('page', ($data['page'] == 1) ? null : $data['page'])
-					->getUrl()
-			)
-		],
 		'dashboard.delete' => [
 			'name' => _('Delete'),
 			'confirm_singular' => _('Delete selected dashboard?'),
@@ -144,10 +130,4 @@ $form->addItem([
 
 $html_page
 	->addItem($form)
-	->show();
-
-(new CScriptTag('
-	view.init('.json_encode(['import_csrf_token' => CCsrfTokenHelper::get('import')]).');
-'))
-	->setOnDocumentReady()
 	->show();

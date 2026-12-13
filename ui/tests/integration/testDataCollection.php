@@ -19,17 +19,16 @@ require_once dirname(__FILE__).'/../include/helpers/CDataHelper.php';
 /**
  * Test suite for data collection using both active and passive agents.
  *
- * @onAfter clearData
- *
+ * @backup history, hosts, host_rtdata, proxy, proxy_rtdata, changelog, config, config_autoreg_tls, expressions
+ * @backup globalmacro, hosts, interface, item_rtdata, items, proxy_history, regexps, ha_node
+ * @onAfter clearCertificates
  */
 class testDataCollection extends CIntegrationTest {
 
 	private static $hostids = [];
 	private static $itemids = [];
-	private static $itemidsToDelete = [];
-	private static $certBaseDirProxy;
 	private static $certBaseDirAgent;
-	private static $proxyid;
+	private static $certBaseDirProxy;
 
 	/**
 	 * @inheritdoc
@@ -41,7 +40,7 @@ class testDataCollection extends CIntegrationTest {
 			'operating_mode' => PROXY_OPERATING_MODE_ACTIVE
 		]);
 
-		self::$proxyid = CDataHelper::getIds('name');
+		$proxyids = CDataHelper::getIds('name');
 
 		// Create host "agent", "custom_agent" and "proxy agent".
 		$interfaces = [
@@ -104,7 +103,7 @@ class testDataCollection extends CIntegrationTest {
 				'host' => 'proxy_agent',
 				'interfaces' => $interfaces,
 				'groups' => $groups,
-				'proxyid' => self::$proxyid['proxy'],
+				'proxyid' => $proxyids['proxy'],
 				'monitored_by' => ZBX_MONITORED_BY_PROXY,
 				'status' => HOST_STATUS_NOT_MONITORED,
 				'items' => [
@@ -128,7 +127,6 @@ class testDataCollection extends CIntegrationTest {
 
 		self::$hostids = $result['hostids'];
 		self::$itemids = $result['itemids'];
-		self::$itemidsToDelete = array_values($result['itemids']);
 
 		return true;
 	}
@@ -161,7 +159,6 @@ class testDataCollection extends CIntegrationTest {
 	 * @hosts agent
 	 */
 	public function testDataCollection_checkHostAvailability() {
-
 		self::waitForLogLineToBePresent(self::COMPONENT_SERVER,
 			'temporarily disabling Zabbix agent checks on host "agent": interface unavailable'
 		);
@@ -230,7 +227,7 @@ class testDataCollection extends CIntegrationTest {
 	 * @hosts agent
 	 */
 	public function testDataCollection_checkAgentData() {
-		$this->updateAgentHostTLS("agent");
+		$this->updateAgentHostTLS('agent');
 
 		self::waitForLogLineToBePresent(self::COMPONENT_SERVER, [
 			'enabling Zabbix agent checks on host "agent": interface became available',
@@ -335,7 +332,6 @@ class testDataCollection extends CIntegrationTest {
 	 * Generate CA, server and agent certificates for TLS testing.
 	 */
 	private function generateCertificates() {
-
 		// Generate unique directory name for certificates
 		$unique = time() . '_' . mt_rand(10000, 99999);
 		$baseDir = "/tmp/zabbix_cert_$unique/";
@@ -396,9 +392,17 @@ class testDataCollection extends CIntegrationTest {
 	 * Update proxy host to use TLS certificates.
 	 */
 	private function updateProxyHostTLS() {
+		$proxy = $this->call('proxy.get', [
+			'filter' => ['name' => 'proxy'],
+			'output' => ['proxyid']
+		]);
+		if (empty($proxy['result'])) {
+			throw new Exception('Proxy not found');
+		}
+		$proxyid = $proxy['result'][0]['proxyid'];
 
 		$response = $this->call('proxy.update', [
-			'proxyid' => self::$proxyid['proxy'],
+			'proxyid' => $proxyid,
 			'tls_accept' => HOST_ENCRYPTION_CERTIFICATE,
 			'tls_issuer' => 'CN=ZabbixCA',
 			'tls_subject' => 'CN=zabbix_proxy'
@@ -437,12 +441,12 @@ class testDataCollection extends CIntegrationTest {
 	 * @return array
 	 */
 	public function proxyConfigurationProvider() {
-	if ($this->detectTLSLibrary() === 'none') {
-		$this->markTestSkipped('Server compiled without TLS support; skipping TLS data collection test.');
-	}
+		if ($this->detectTLSLibrary() === 'none') {
+			$this->markTestSkipped('Server compiled without TLS support; skipping TLS data collection test.');
+		}
 
-	self::$certBaseDirProxy = self::generateCertificates();
-	$baseDir = self::$certBaseDirProxy;
+		self::$certBaseDirProxy = self::generateCertificates();
+		$baseDir = self::$certBaseDirProxy;
 
 		return [
 			self::COMPONENT_SERVER => [
@@ -467,7 +471,7 @@ class testDataCollection extends CIntegrationTest {
 				'TLSServerCertIssuer' => 'CN=ZabbixCA',
 				'TLSServerCertSubject' => 'CN=zabbix_server',
 				'TLSCertFile' => $baseDir . 'zabbix_proxy.crt',
-				'TLSKeyFile' =>  $baseDir . 'zabbix_proxy.key'
+				'TLSKeyFile' => $baseDir . 'zabbix_proxy.key'
 			],
 			self::COMPONENT_AGENT => [
 				'DebugLevel' => 4,
@@ -492,8 +496,7 @@ class testDataCollection extends CIntegrationTest {
 	 * @hosts proxy_agent
 	 */
 	public function testDataCollection_checkProxyData() {
-
-		$this->updateAgentHostTLS("proxy_agent");
+		$this->updateAgentHostTLS('proxy_agent');
 		$this->updateProxyHostTLS();
 
 		self::waitForLogLineToBePresent(self::COMPONENT_SERVER, 'sending configuration data to proxy "proxy"');
@@ -573,7 +576,6 @@ class testDataCollection extends CIntegrationTest {
 		$this->assertArrayHasKey('hostids', $response['result']);
 		$this->assertArrayHasKey(0, $response['result']['hostids']);
 		$hostid = $response['result']['hostids'][0];
-		self::$hostids = array_merge(self::$hostids, [$hostid]);
 
 		$response = $this->call('item.create', [
 			'hostid' => $hostid,
@@ -581,7 +583,6 @@ class testDataCollection extends CIntegrationTest {
 			'key_' => 'trap',
 			'type' => ITEM_TYPE_TRAPPER,
 			'value_type' => ITEM_VALUE_TYPE_UINT64,
-			'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}',
 			'preprocessing' => [[
 				'params' => '100',
 				'type' => 1,
@@ -592,7 +593,6 @@ class testDataCollection extends CIntegrationTest {
 		$this->assertArrayHasKey('itemids', $response['result']);
 		$this->assertEquals(1, count($response['result']['itemids']));
 		$itemid = $response['result']['itemids'][0];
-		self::$itemidsToDelete = array_merge(self::$itemidsToDelete, [$itemid]);
 
 		$this->reloadConfigurationCacheAndWaitForLogLine(self::COMPONENT_SERVER);
 
@@ -630,8 +630,7 @@ class testDataCollection extends CIntegrationTest {
 			'sortfield' => ['clock', 'ns'],
 			'sortorder' => 'DESC',
 			'limit' => 1,
-			'itemids' => [$itemid],
-			'time_from' => $t
+			'itemids' => [$itemid]
 		], 60, 1);
 		$this->assertArrayHasKey('result', $response);
 		$this->assertArrayHasKey('value', $response['result'][0]);
@@ -664,7 +663,6 @@ class testDataCollection extends CIntegrationTest {
 		$this->assertArrayHasKey('hostids', $response['result']);
 		$this->assertArrayHasKey(0, $response['result']['hostids']);
 		$hostid = $response['result']['hostids'][0];
-		self::$hostids = array_merge(self::$hostids, [$hostid]);
 
 		$this->reloadConfigurationCacheAndWaitForLogLine(self::COMPONENT_SERVER);
 
@@ -712,7 +710,6 @@ class testDataCollection extends CIntegrationTest {
 		$this->assertArrayHasKey('itemids', $response['result']);
 		$this->assertEquals(1, count($response['result']['itemids']));
 		$itemid = $response['result']['itemids'][0];
-		self::$itemidsToDelete = array_merge(self::$itemidsToDelete, [$itemid]);
 
 		$this->reloadConfigurationCacheAndWaitForLogLine(self::COMPONENT_SERVER);
 
@@ -730,92 +727,14 @@ class testDataCollection extends CIntegrationTest {
 	}
 
 	/**
-	 * Test that history data with a valid row followed by a non-object element is rejected without leaking the
-	 * already parsed row values, both for host/key (sender data) and itemid (agent data variant 2) based parsing.
-	 *
-	 * @required-components server
+	 * Remove the certificate directories generated for the TLS tests.
 	 */
-	public function testDataCollection_malformedHistoryDataRow() {
-		$host = 'malformed_data_host';
-		$key = 'malformed.trap';
-
-		$response = $this->call('host.create', [
-			'host' => $host,
-			'groups' => [['groupid' => 4]], // Zabbix servers
-			'status' => HOST_STATUS_MONITORED
-		]);
-		$this->assertArrayHasKey('hostids', $response['result']);
-		$this->assertArrayHasKey(0, $response['result']['hostids']);
-		$hostid = $response['result']['hostids'][0];
-		self::$hostids = array_merge(self::$hostids, [$hostid]);
-
-		$response = $this->call('item.create', [
-			'hostid' => $hostid,
-			'name' => $key,
-			'key_' => $key,
-			'type' => ITEM_TYPE_TRAPPER,
-			'value_type' => ITEM_VALUE_TYPE_LOG
-		]);
-		$this->assertArrayHasKey('itemids', $response['result']);
-		$this->assertEquals(1, count($response['result']['itemids']));
-		$itemid = $response['result']['itemids'][0];
-		self::$itemidsToDelete = array_merge(self::$itemidsToDelete, [$itemid]);
-
-		$this->reloadConfigurationCacheAndWaitForLogLine(self::COMPONENT_SERVER);
-
-		// Both value and source fields of the first row are allocated before the second row fails to parse.
-		$payload = str_repeat('x', 4096);
-		$client = $this->getClient(self::COMPONENT_SERVER);
-
-		// Host/key based history data parsing.
-		$result = $client->sendDataValues('sender', [
-			['host' => $host, 'key' => $key, 'value' => $payload, 'source' => $payload],
-			1
-		]);
-		$this->assertNotFalse($result, 'Failed to send sender data: '.$client->getError());
-		$this->assertEquals(0, $result['processed'] ?? 0);
-
-		// Itemid based history data parsing.
-		$result = $client->sendAgentDataValues([
-			['itemid' => $itemid, 'value' => $payload, 'source' => $payload, 'clock' => time(), 'ns' => 0],
-			1
-		], md5(uniqid('', true)), $host);
-		$this->assertNotFalse($result, 'Failed to send agent data: '.$client->getError());
-		$this->assertEquals(0, $result['processed'] ?? 0);
-
-		// Trapper must still accept valid data afterwards.
-		$t = time();
-		$this->sendSenderValue($host, $key, 'valid', self::COMPONENT_SERVER, 0, $t);
-
-		$response = $this->callUntilDataIsPresent('history.get', [
-			'history' => ITEM_VALUE_TYPE_LOG,
-			'itemids' => [$itemid],
-			'time_from' => $t
-		], 60, 1);
-		$this->assertCount(1, $response['result']);
-		$this->assertEquals('valid', $response['result'][0]['value']);
-	}
-
-	public static function clearData(): void {
-
-		if (!empty(self::$itemidsToDelete)) {
-			CDataHelper::call('item.delete', self::$itemidsToDelete);
-		}
-
-		if (!empty(self::$hostids)) {
-			CDataHelper::call('host.delete', self::$hostids);
-		}
-
-		if (!empty(self::$proxyid)) {
-			CDataHelper::call('proxy.delete', self::$proxyid);
-		}
-
-		// Cleanup: remove the certificate directory and all its contents
-		if (is_dir(self::$certBaseDirProxy)) {
+	public static function clearCertificates(): void {
+		if (!empty(self::$certBaseDirProxy) && is_dir(self::$certBaseDirProxy)) {
 			shell_exec('rm -rf ' . escapeshellarg(self::$certBaseDirProxy));
 		}
 
-		if (is_dir(self::$certBaseDirAgent)) {
+		if (!empty(self::$certBaseDirAgent) && is_dir(self::$certBaseDirAgent)) {
 			shell_exec('rm -rf ' . escapeshellarg(self::$certBaseDirAgent));
 		}
 	}

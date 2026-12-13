@@ -7,5 +7,4 @@ libzbxpoller_proxy_a_SOURCES = \
 	poller_proxy.h
 
 libzbxpoller_proxy_a_CFLAGS = \
-	$(TLS_CFLAGS) \
-	$(LIBEVENT_CFLAGS)
+	$(TLS_CFLAGS)

@@ -23,52 +23,51 @@ require_once __DIR__.'/../../include/CWebTest.php';
 class testMultiselects extends CWebTest {
 
 	public function testMultiselects_SuggestExisting() {
-		$this->checkSuggest('zabbix.php?action=latest.view&filter_reset=1', 'zbx_filter',
+		$this->checkSuggest('zabbix.php?action=problem.view&filter_reset=1', 'zbx_filter',
 				'Host groups', 'z', 'multiselect-suggest'
 		);
 	}
 
 	public function testMultiselects_SuggestNoMatches() {
-		$this->checkSuggest('zabbix.php?action=latest.view&filter_reset=1', 'zbx_filter',
+		$this->checkSuggest('zabbix.php?action=problem.view&filter_reset=1', 'zbx_filter',
 				'Host groups', 'QQQ', 'multiselect-matches'
 		);
 	}
 
 	public function testMultiselects_SuggestCreateNew() {
-		$this->checkSuggest('zabbix.php?action=host.list', 'host-form', 'Host groups', 'QQQwww',
+		$this->checkSuggest('zabbix.php?action=host.edit', 'host-form', 'Host groups', 'QQQwww',
 				'multiselect-suggest'
 		);
 	}
 
 	public function checkSuggest($link, $query, $name, $string, $class) {
 		$this->page->login()->open($link)->waitUntilReady();
-
-		if ($query === 'host-form') {
-			$this->query('button:Create host')->one()->waitUntilClickable()->click();
-			COverlayDialogElement::find()->one()->waitUntilReady()->asForm();
-		}
-
-		$field = $this->query('name:'.$query)->asForm()->one()->getField($name);
 		$this->page->updateViewport();
+		$field = $this->query('name:'.$query)->asForm()->one()->getField($name);
 		$element = $field->query('tag:input')->one();
 		$element->type($string);
 		$this->query('class', $class)->waitUntilVisible();
 
-		$this->assertScreenshotExcept($element->parents('class', (($query === 'host-form') ? 'form-grid' : 'cell'))
-				->one(), [$element], $string
+		// Cover proxy selection field, because it gets changed depending on proxy names' lengths in the dropdown.
+		$covered_region = ($query === 'host-form')
+			? [$element, ['x' => 193, 'y' => 317, 'width' => 452, 'height' => 22]]
+			: [$element];
+
+		$this->assertScreenshotExcept($element->parents('class', (($query === 'host-form') ? 'form-grid' : 'table-forms'))
+				->one(), $covered_region, $string
 		);
 	}
 
 	public function testMultiselects_NotSuggestAlreadySelected() {
-		$this->page->login()->open('zabbix.php?action=latest.view&filter_reset=1')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=problem.view&filter_reset=1')->waitUntilReady();
 		$this->page->updateViewport();
-		$form = $this->query('name:zbx_filter')->asForm()->one()->waitUntilVisible();
+		$form = $this->query('name:zbx_filter')->asForm()->one();
 		$field = $form->getField('Host groups');
 		$field->select('Zabbix servers');
 		$element = $field->query('tag:input')->one();
 		$element->type('Zabbix server');
 		$this->query('class:multiselect-matches')->waitUntilVisible();
-		$this->assertScreenshotExcept($element->parents('class:cell')->one(), [$element]);
+		$this->assertScreenshotExcept($element->parents('class:table-forms')->one(), [$element]);
 	}
 
 	public function testMultiselects_SuggestInOverlay() {
@@ -100,4 +99,3 @@ class testMultiselects extends CWebTest {
 		]);
 	}
 }
-

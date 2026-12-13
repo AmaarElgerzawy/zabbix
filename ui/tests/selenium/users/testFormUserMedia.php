@@ -87,7 +87,7 @@ class testFormUserMedia extends CWebTest {
 						'period' => '1-7,00:00-24:00'
 					],
 					[
-						'mediatypeid' => 71, // Discord.
+						'mediatypeid' => 39, // Discord.
 						'sendto' => 'user@test.domain1.com',
 						'active' => MEDIA_TYPE_STATUS_ACTIVE,
 						'severity' => 16,
@@ -164,7 +164,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => ' ', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'This field cannot be empty.']
+					'error_message' => 'Incorrect value for field "sendto_emails": cannot be empty.'
 				]
 			],
 			// Email address without the "@" symbol.
@@ -177,7 +177,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => 'no_at.zabbix.com', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'Invalid email address "no_at.zabbix.com".']
+					'error_message' => 'Invalid email address "no_at.zabbix.com".'
 				]
 			],
 			// Email address without the domain.
@@ -190,7 +190,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => 'no_domain@zabbix', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'Invalid email address "no_domain@zabbix".']
+					'error_message' => 'Invalid email address "no_domain@zabbix".'
 				]
 			],
 			// Email address with numbers in domain.
@@ -203,7 +203,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => 'number_in_domain@zabbix.2u', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'Invalid email address "number_in_domain@zabbix.2u".']
+					'error_message' => 'Invalid email address "number_in_domain@zabbix.2u".'
 				]
 			],
 			// Email address with name and missing "<" and ">" symbols.
@@ -216,7 +216,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => 'Mr Person person@zabbix.com', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'Invalid email address "Mr Person person@zabbix.com".']
+					'error_message' => 'Invalid email address "Mr Person person@zabbix.com".'
 				]
 			],
 			// Email address without the recipient specified - just the domain.
@@ -229,7 +229,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => '@zabbix.com', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'Invalid email address "@zabbix.com".']
+					'error_message' => 'Invalid email address "@zabbix.com".'
 				]
 			],
 			// Email address that contains a space.
@@ -242,7 +242,7 @@ class testFormUserMedia extends CWebTest {
 					'emails' => [
 						['email' => 'person @zabbix.com', 'action' => USER_ACTION_UPDATE, 'index' => 0]
 					],
-					'error_message' => ['id:sendto_list_0' => 'Invalid email address "person @zabbix.com".']
+					'error_message' => 'Invalid email address "person @zabbix.com".'
 				]
 			],
 			// Empty MS Teams Workflow channel name.
@@ -253,7 +253,7 @@ class testFormUserMedia extends CWebTest {
 						'Type' => 'MS Teams Workflow',
 						'Send to' => ''
 					],
-					'error_message' => ['Send to' => 'This field cannot be empty.']
+					'error_message' => 'Incorrect value for field "sendto": cannot be empty.'
 				]
 			],
 			// Empty SMS recipient.
@@ -264,7 +264,7 @@ class testFormUserMedia extends CWebTest {
 						'Type' => 'SMS',
 						'Send to' => ''
 					],
-					'error_message' => ['Send to' => 'This field cannot be empty.']
+					'error_message' => 'Incorrect value for field "sendto": cannot be empty.'
 				]
 			],
 			// Empty Test script recipient.
@@ -275,7 +275,7 @@ class testFormUserMedia extends CWebTest {
 						'Type' => 'Test script',
 						'Send to' => ''
 					],
-					'error_message' => ['Send to' => 'This field cannot be empty.']
+					'error_message' => 'Incorrect value for field "sendto": cannot be empty.'
 				]
 			],
 			// String in when active.
@@ -287,7 +287,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '192.168.0.1',
 						'When active' => 'always'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// Only time period in when active.
@@ -299,7 +299,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '00:00-24:00'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// Only days in when active.
@@ -311,7 +311,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '1-5'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// When active value is set to a specific moment.
@@ -323,7 +323,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '1-5,15:00-15:00'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// When active defined with incorrect order.
@@ -335,7 +335,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '15:00-18:00,1-5'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// When active defined using a regular macro.
@@ -347,7 +347,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '{TIME}'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// When active defined using a LLD macro.
@@ -359,7 +359,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '{#DATE.TIME}'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			],
 			// Multiple When active periods separated by comma.
@@ -371,7 +371,7 @@ class testFormUserMedia extends CWebTest {
 						'Send to' => '12345678',
 						'When active' => '1-5,09:00-18:00,6-7,12:00-15:00'
 					],
-					'error_message' => ['When active' => 'Invalid period.']
+					'error_message' => 'Incorrect value for field "period": a time period is expected'
 				]
 			]
 		];
@@ -392,7 +392,7 @@ class testFormUserMedia extends CWebTest {
 		// Add media.
 		$add_button = $this->query('button:Add')->one();
 		$add_button->click();
-		$media_form = $this->setMediaValues($data);
+		$this->setMediaValues($data);
 
 		// Check if media was added and its configuration.
 		if ($data['expected'] === TEST_GOOD) {
@@ -411,7 +411,7 @@ class testFormUserMedia extends CWebTest {
 			}
 		}
 		else {
-			$this->assertInlineError($media_form, $data['error_message']);
+			$this->assertMessage(TEST_BAD, null, $data['error_message']);
 			$this->assertEquals($old_hash, CDBHelper::getHash(self::$mediatype_sql));
 		}
 	}
@@ -426,14 +426,14 @@ class testFormUserMedia extends CWebTest {
 		$edit_row = $this->getUserMediaTab('Admin')->asTable()->query('xpath:.//tr[@id="medias_0"]')->one()->asTableRow();
 		$original_period = $edit_row->getColumn('When active')->getText();
 		$edit_row->query('button:Edit')->one()->click();
-		$media_form = $this->setMediaValues($data);
+		$this->setMediaValues($data);
 
 		// Check if media was updated and its configuration.
 		if ($data['expected'] === TEST_GOOD) {
 			$this->checkMediaConfiguration($data, $original_period, true);
 		}
 		else {
-			$this->assertInlineError($media_form, $data['error_message']);
+			$this->assertMessage(TEST_BAD, null, $data['error_message']);
 			$this->assertEquals($old_hash, CDBHelper::getHash(self::$mediatype_sql));
 		}
 	}
@@ -448,7 +448,7 @@ class testFormUserMedia extends CWebTest {
 		$this->assertTrue($type_column->query('xpath:.//button['.CXPathHelper::fromClass('zi-i-warning').']')->one()->isValid());
 
 		$this->assertEquals('Media type disabled by Administration.', $type_column->query('tag:button')->one()
-				->getAttribute('data-hintbox-html'));
+				->getAttribute('data-hintbox-contents'));
 
 		// Check that status of disabled media types is not clickable.
 		$this->assertFalse($discord_row->getColumn('Status')->query('xpath:.//a')->one(false)->isValid());
@@ -456,7 +456,7 @@ class testFormUserMedia extends CWebTest {
 		// Check that disabled media types are shown in red color in media configuration form.
 		$discord_row->query('button:Edit')->one()->click();
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$this->assertEquals('focusable color-negative', $dialog->asForm()->getField('Type')->query('button:Discord')->one()->getAttribute('class'));
+		$this->assertEquals('focusable red', $dialog->asForm()->getField('Type')->query('button:Discord')->one()->getAttribute('class'));
 		$dialog->close();
 
 		// Check that there is no icon and no hintbox for disabled user media that belong to enabled media type.
@@ -492,16 +492,18 @@ class testFormUserMedia extends CWebTest {
 			$row = $table->findRow('Send to', 'test@zabbix.com');
 			$this->assertEquals($row->getColumn('Status')->getText(), 'Enabled');
 			$row->getColumn('Status')->click();
+			$this->page->waitUntilReady();
 			$this->assertEquals($row->getColumn('Status')->getText(), 'Disabled');
 
 			// Remove one of the media.
-			$row->getColumn('Actions')->query('button:Remove')->one()->click();
+			$row->getColumn('Action')->query('button:Remove')->one()->click();
 			$this->assertFalse($table->findRow('Send to', 'test@zabbix.com')->isValid());
 
 			$this->query('button', $action)->one()->click();
 			$this->query('link', 'Admin')->waitUntilVisible()->one()->click();
 			$this->query('id:tab_mediaTab')->waitUntilVisible()->one()->click();
 			if ($action === 'Update') {
+				$table = $this->query('xpath://ul[@id="userMediaFormList"]//table')->asTable()->one();
 				$this->assertFalse($table->findRow('Send to', 'test@zabbix.com')->isValid());
 			}
 			else {
@@ -610,7 +612,7 @@ class testFormUserMedia extends CWebTest {
 		if ($data['action'] !== 'delete') {
 			$user_form->selectTab('Media');
 			$user_form->query('button:Add')->one()->click();
-			$media_form = $this->query('id:media-form')->asForm()->waitUntilVisible()->one();
+			$media_form = $this->query('id:media_form')->asForm()->waitUntilVisible()->one();
 			$media_form->fill($data['media_fields']);
 			$media_form->submit();
 			$this->page->waitUntilReady();
@@ -688,11 +690,7 @@ class testFormUserMedia extends CWebTest {
 	 */
 	private function checkEmailNotPresent($email) {
 		$user_form = $this->query('name:user_form')->asForm()->waitUntilVisible()->one();
-		$media_table = $user_form->getField('Media')->asTable();
-
-		// The media row is re-rendered after the media form is submitted, so wait for it before reading the row.
-		$media_table->query('xpath:./tbody/tr[1]')->waitUntilPresent();
-		$row = $media_table->getRow(0);
+		$row = $user_form->getField('Media')->asTable()->getRow(0);
 		$this->assertStringNotContainsString($email, $row->getColumn('Send to')->getText());
 	}
 
@@ -702,13 +700,13 @@ class testFormUserMedia extends CWebTest {
 	 * @param array	$data	data provider
 	 */
 	private function setMediaValues($data) {
-		$media_form = $this->query('id:media-form')->waitUntilVisible()->asForm()->one();
+		$media_form = $this->query('id:media_form')->waitUntilVisible()->asForm()->one();
 		$media_form->fill($data['fields']);
 
 		// Check that there is possibility to add only multiple emails to media.
 		$clickable = ($data['fields']['Type'] === 'Email');
 
-		foreach (['button:Add', 'button:Remove'] as $selector) {
+		foreach (['id:email_send_to_add', 'button:Remove'] as $selector) {
 			$this->assertEquals($clickable, $media_form->query($selector)->one()->isClickable());
 		}
 
@@ -720,8 +718,6 @@ class testFormUserMedia extends CWebTest {
 
 		$media_form->submit();
 		$this->page->waitUntilReady();
-
-		return $media_form;
 	}
 
 	/**
@@ -740,15 +736,14 @@ class testFormUserMedia extends CWebTest {
 			$row = $media_field->getRow(0);
 		}
 		else {
-			$row = $this->query('xpath://tr[@id="medias_0"]')->waitUntilPresent()->asTableRow()->one();
+			$row = $this->query('xpath://tr[@id="medias_0"]')->asTableRow()->one();
 		}
 		$this->assertEquals($row->getColumn('Type')->getText(), $data['fields']['Type']);
 
 		// Check the value of the "Send to" field.
 		if (array_key_exists('emails', $data)) {
 			$row->getColumn('Send to')->hoverMouse();
-			$get_send_to = $this->query('xpath://div[contains(@class, "overlay-dialogue hintbox wordbreak")]')
-					->waitUntilVisible()->one()->getText();
+			$get_send_to = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilVisible()->one()->getText();
 
 			$media_emails = [];
 			foreach ($data['emails'] as $email) {
@@ -786,21 +781,21 @@ class testFormUserMedia extends CWebTest {
 			// Check that the passed severities are turned on.
 			foreach ($data['fields']['Use if severity'] as $used_severity) {
 				$actual_severity = $row->query('xpath:./td[4]/div/span['.$reference_severities[$used_severity].']')->one()
-						->getAttribute("data-hintbox-html");
+						->getAttribute("data-hintbox-contents");
 				$this->assertEquals($actual_severity, $used_severity.' (on)');
 				unset($reference_severities[$used_severity]);
 			}
 			// Check that other severities are turned off.
 			foreach ($reference_severities as $name => $unused_severity) {
 				$actual_severity = $row->query('xpath:./td[4]/div/span['.$unused_severity.']')->one()
-						->getAttribute("data-hintbox-html");
+						->getAttribute("data-hintbox-contents");
 				$this->assertEquals($name.' (off)', $actual_severity);
 			}
 		}
 		else {
 			// Check that when no severities are passed - they all are turned on by default.
 			for ($i = 1; $i < 7; $i++) {
-				$severity =  $row->query('xpath:./td[4]/div/span['.$i.']')->one()->getAttribute("data-hintbox-html");
+				$severity =  $row->query('xpath:./td[4]/div/span['.$i.']')->one()->getAttribute("data-hintbox-contents");
 				$this->assertStringContainsString('(on)', $severity);
 			}
 		}

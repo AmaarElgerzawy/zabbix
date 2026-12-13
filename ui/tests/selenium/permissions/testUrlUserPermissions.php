@@ -295,15 +295,15 @@ class testUrlUserPermissions extends CLegacyWebTest {
 				'users' => [
 					'guest' => false,
 					'user-zabbix' => false,
-					'test-admin' => true,
-					'admin-no-group' => true,
+					'test-admin' => false,
+					'admin-no-group' => false,
 					'super-no-group' => true,
 					'user-no-group' => false
 				]
 			]],
 			// #17.
 			[[
-				'url' => 'zabbix.php?action=availabilityreport.list',
+				'url' => 'report2.php',
 				'title' =>	'Availability report',
 				'header' =>	'Availability report',
 				'users' => [
@@ -345,17 +345,6 @@ class testUrlUserPermissions extends CLegacyWebTest {
 			]],
 			// #20.
 			[[
-				'url' => 'zabbix.php?action=auditlog.csv',
-				'users' => [
-					'guest' => false,
-					'user-zabbix' => false,
-					'test-admin' => false,
-					'admin-no-group' => false,
-					'user-no-group' => false
-				]
-			]],
-			// #21.
-			[[
 				'url' => 'zabbix.php?action=actionlog.list',
 				'title' =>	'Action log',
 				'header' =>	'Action log',
@@ -368,7 +357,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #22.
+			// #21.
 			[[
 				'url' => 'report4.php',
 				'title' =>	'Notification report',
@@ -382,7 +371,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #23 Configuration.
+			// #22 Configuration.
 			[[
 				'url' => 'zabbix.php?action=hostgroup.list',
 				'title' => 'Configuration of host groups',
@@ -396,10 +385,10 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #24.
+			// #23.
 			[[
-				'url' => 'zabbix.php?action=popup&popup=hostgroup.edit&groupid=4',
-				'title' => 'Host group edit',
+				'url' => 'zabbix.php?action=hostgroup.edit&groupid=4',
+				'title' => 'Configuration of host group',
 				'header' => 'Host group',
 				'users' => [
 					'guest' => false,
@@ -410,21 +399,21 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #25. Admin users should be uncommented after the bugfix: https://support.zabbix.com/browse/ZBX-26649
+			// #24.
 			[[
-				'url' => 'zabbix.php?action=popup&popup=hostgroup.edit&groupid=0',
-				'title' => 'Host group edit',
+				'url' => 'zabbix.php?action=hostgroup.edit',
+				'title' => 'Configuration of host group',
 				'header' => 'New host group',
 				'users' => [
 					'guest' => false,
 					'user-zabbix' => false,
-					//'test-admin' => false,
-					//'admin-no-group' => false,
+					'test-admin' => false,
+					'admin-no-group' => false,
 					'super-no-group' => true,
 					'user-no-group' => false
 				]
 			]],
-			// #26.
+			// #25.
 			[[
 				'url' => 'zabbix.php?action=templategroup.list',
 				'title' => 'Configuration of template groups',
@@ -438,10 +427,10 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #27.
+			// #26.
 			[[
-				'url' => 'zabbix.php?action=popup&popup=templategroup.edit&groupid=1',
-				'title' => 'Template group edit',
+				'url' => 'zabbix.php?action=templategroup.edit&groupid=1',
+				'title' => 'Configuration of template group',
 				'header' => 'Template group',
 				'users' => [
 					'guest' => false,
@@ -452,21 +441,21 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #28. Admin users should be uncommented after the bugfix: https://support.zabbix.com/browse/ZBX-26649
+			// #27.
 			[[
-				'url' => 'zabbix.php?action=popup&popup=templategroup.edit&groupid=0',
-				'title' =>	'Template group edit',
+				'url' => 'zabbix.php?action=templategroup.edit',
+				'title' =>	'Configuration of template group',
 				'header' => 'New template group',
 				'users' => [
 					'guest' => false,
 					'user-zabbix' => false,
-					//'test-admin' => false,
-					//'admin-no-group' => false,
+					'test-admin' => false,
+					'admin-no-group' => false,
 					'super-no-group' => true,
 					'user-no-group' => false
 				]
 			]],
-			// #29.
+			// #28.
 			[[
 				'url' => 'zabbix.php?action=template.list',
 				'title' =>	'Configuration of templates',
@@ -480,7 +469,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #30.
+			// #29.
 			[[
 				'url' => self::HOST_LIST_PAGE,
 				'title' =>	'Configuration of hosts',
@@ -494,10 +483,10 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #31.
+			// #30.
 			[[
-				'url' => 'zabbix.php?action=popup&popup=host.edit',
-				'title' =>	'Host edit',
+				'url' => 'zabbix.php?action=host.edit',
+				'title' =>	'Configuration of host',
 				'header' => 'New host',
 				'users' => [
 					'guest' => false,
@@ -508,7 +497,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #32.
+			// #31.
 			[[
 				'url' => 'zabbix.php?action=item.list&context=host',
 				'title' =>	'Configuration of items',
@@ -522,7 +511,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #33.
+			// #32.
 			[[
 				'url' => 'zabbix.php?action=trigger.list&context=host',
 				'title' =>	'Configuration of triggers',
@@ -536,9 +525,9 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #34.
+			// #33.
 			[[
-				'url' => 'zabbix.php?action=graph.list&context=host',
+				'url' => 'graphs.php?context=host',
 				'title' =>	'Configuration of graphs',
 				'header' => 'Graphs',
 				'users' => [
@@ -550,11 +539,11 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #35.
+			// #34.
 			[[
-				'url' => 'zabbix.php?action=lldrule.list&filter_set=1&filter_hostids[0]=10084&context=host',
+				'url' => 'host_discovery.php?context=host&hostid=10084',
 				'title' =>	'Configuration of discovery rules',
-				'header' => 'Discovery rules',
+				'no_permissions_to_object' => true,
 				'users' => [
 					'guest' => false,
 					'user-zabbix' => false,
@@ -563,18 +552,18 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #36. The super admin user was moved to a separate test case because this user has
+			// #35. The super admin user was moved to a separate test case because this user has
 			// special permissions that other users don't have.
 			// This user can access the "Discovery rules" section, which regular users can't see.
 			[[
-				'url' => 'zabbix.php?action=lldrule.list&filter_set=1&filter_hostids[0]=10084&context=host',
+				'url' => 'host_discovery.php?context=host&hostid=10084',
 				'title' =>	'Configuration of discovery rules',
 				'header' => 'Discovery rules',
 				'users' => [
 					'super-no-group' => true
 				]
 			]],
-			// #37.
+			// #36.
 			[[
 				'url' => 'httpconf.php?context=host',
 				'title' =>	'Configuration of web monitoring',
@@ -588,7 +577,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #38.
+			// #37.
 			[[
 				'url' => 'zabbix.php?action=maintenance.list',
 				'title' =>	'Configuration of maintenance periods',
@@ -602,7 +591,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #39.
+			// #38.
 			[[
 				'url' => 'zabbix.php?action=action.list&eventsource=0',
 				'title' =>	'Configuration of actions',
@@ -616,7 +605,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #40.
+			// #39.
 			[[
 				'url' => 'zabbix.php?action=action.list&eventsource=1',
 				'title' =>	'Configuration of actions',
@@ -630,7 +619,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #41.
+			// #40.
 			[[
 				'url' => 'zabbix.php?action=action.list&eventsource=2',
 				'title' =>	'Configuration of actions',
@@ -644,7 +633,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #42.
+			// #41.
 			[[
 				'url' => 'zabbix.php?action=action.list&eventsource=3',
 				'title' =>	'Configuration of actions',
@@ -658,7 +647,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #43.
+			// #42.
 			[[
 				'url' => 'zabbix.php?action=action.list&eventsource=4',
 				'title' =>	'Configuration of actions',
@@ -672,11 +661,11 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #44.
+			// #43.
 			[[
-				'url' => 'zabbix.php?action=ceprule.list',
-				'title' =>	'Configuration of event processing rules',
-				'header' => 'Event processing',
+				'url' => 'zabbix.php?action=correlation.list',
+				'title' =>	'Event correlation rules',
+				'header' => 'Event correlation',
 				'users' => [
 					'guest' => false,
 					'user-zabbix' => false,
@@ -686,7 +675,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #45.
+			// #44.
 			[[
 				'url' => 'zabbix.php?action=discovery.list',
 				'title' =>	'Configuration of discovery rules',
@@ -700,7 +689,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #46.
+			// #45.
 			[[
 				'url' => 'zabbix.php?action=service.list.edit',
 				'title' =>	'Services',
@@ -714,7 +703,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #47 Administration.
+			// #46 Administration.
 			[[
 				'url' => 'zabbix.php?action=gui.edit',
 				'title' =>	'Configuration of GUI',
@@ -728,7 +717,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #48.
+			// #47.
 			[[
 				'url' => 'zabbix.php?action=housekeeping.edit',
 				'title' =>	'Configuration of housekeeping',
@@ -742,7 +731,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #49.
+			// #48.
 			[[
 				'url' => 'zabbix.php?action=image.list',
 				'title' =>	'Configuration of images',
@@ -756,7 +745,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #50.
+			// #49.
 			[[
 				'url' => 'zabbix.php?action=iconmap.list',
 				'title' =>	'Configuration of icon mapping',
@@ -770,7 +759,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #51.
+			// #50.
 			[[
 				'url' => 'zabbix.php?action=regex.list',
 				'title' =>	'Configuration of regular expressions',
@@ -784,7 +773,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #52.
+			// #51.
 			[[
 				'url' => 'zabbix.php?action=macros.edit',
 				'title' =>	'Configuration of macros',
@@ -798,7 +787,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #53.
+			// #52.
 			[[
 				'url' => 'zabbix.php?action=trigdisplay.edit',
 				'title' =>	'Configuration of trigger displaying options',
@@ -812,7 +801,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #54.
+			// #53.
 			[[
 				'url' => 'zabbix.php?action=miscconfig.edit',
 				'title' =>	'Other configuration parameters',
@@ -826,7 +815,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #55.
+			// #54.
 			[[
 				'url' => 'zabbix.php?action=proxy.list',
 				'title' =>	'Configuration of proxies',
@@ -840,7 +829,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #56.
+			// #55.
 			[[
 				'url' => 'zabbix.php?action=authentication.edit',
 				'title' =>	'Configuration of authentication',
@@ -854,7 +843,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #57.
+			// #56.
 			[[
 				'url' => 'zabbix.php?action=usergroup.list',
 				'title' =>	'Configuration of user groups',
@@ -868,7 +857,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #58.
+			// #57.
 			[[
 				'url' => 'zabbix.php?action=user.list',
 				'title' =>	'Configuration of users',
@@ -882,7 +871,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #59.
+			// #58.
 			[[
 				'url' => 'zabbix.php?action=mediatype.list',
 				'title' =>	'Configuration of media types',
@@ -896,7 +885,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #60.
+			// #59.
 			[[
 				'url' => 'zabbix.php?action=script.list',
 				'title' =>	'Configuration of scripts',
@@ -910,7 +899,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #61.
+			// #60.
 			[[
 				'url' => 'zabbix.php?action=queue.overview',
 				'title' =>	'Queue [refreshed every 30 sec.]',
@@ -924,7 +913,7 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => false
 				]
 			]],
-			// #62 Misc.
+			// #61 Misc.
 			[[
 				'url' => 'zabbix.php?action=search&search=server',
 				'title' =>	'Search',
@@ -938,11 +927,11 @@ class testUrlUserPermissions extends CLegacyWebTest {
 					'user-no-group' => true
 				]
 			]],
-			// #63.
+			// #62.
 			[[
 				'url' => 'zabbix.php?action=userprofile.edit',
-				'title' =>	'Profile',
-				'header' => 'Profile',
+				'title' =>	'User profile',
+				'header' => 'User profile: ',
 				'users' => [
 					'guest' => false,
 					'user-zabbix' => true,
@@ -971,11 +960,10 @@ class testUrlUserPermissions extends CLegacyWebTest {
 				if ($alias === 'guest') {
 					$this->guestLogin();
 				}
+
 				$this->zbxTestCheckTitle($data['title']);
-				if (strpos($data['url'], 'action=popup')) {
-					$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-					$this->assertEquals($data['header'], $dialog->getTitle());
-					$dialog->close();
+				if ($data['url'] === 'zabbix.php?action=userprofile.edit') {
+					$this->zbxTestCheckHeader($data['header'].$alias);
 				}
 				else {
 					$this->zbxTestCheckHeader($data['header']);

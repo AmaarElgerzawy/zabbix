@@ -12,11 +12,12 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
+#include "zbxcomms.h"
 #include "zbxcommon.h"
 
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 
-#include "zbxcomms.h"
+#include "zbxcrypto.h"
 
 /******************************************************************************
  *                                                                            *

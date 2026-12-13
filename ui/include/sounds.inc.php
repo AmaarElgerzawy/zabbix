@@ -77,8 +77,7 @@ function getMessageSettings() {
 		$messages['triggers.severities'] = $defSeverities;
 	}
 	else {
-		$selected = json_decode($messages['triggers.severities'], true) ?: [];
-		$messages['triggers.severities'] = array_fill_keys($selected, 1);
+		$messages['triggers.severities'] = unserialize($messages['triggers.severities']);
 	}
 
 	return $messages;
@@ -89,10 +88,9 @@ function updateMessageSettings($messages) {
 		$messages['enabled'] = 0;
 	}
 	if (isset($messages['triggers.severities'])) {
-		$selected = array_filter($messages['triggers.severities'], function($v) {
+		$messages['triggers.severities'] = serialize(array_filter($messages['triggers.severities'], function($v) {
 			return $v == TRIGGER_SEVERITY_ON;
-		});
-		$messages['triggers.severities'] = json_encode(array_keys($selected));
+		}));
 	}
 
 	$dbProfiles = DBselect(

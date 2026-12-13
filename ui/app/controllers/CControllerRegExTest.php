@@ -16,15 +16,13 @@
 
 class CControllerRegExTest extends CController {
 
-	protected function init(): void {
+	protected function init() {
 		$this->disableCsrfValidation();
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
 	}
 
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
-			'expressions' => 'array',
-			'test_string' => 'string'
+			'ajaxdata' => 'array'
 		];
 
 		$ret = $this->validateInput($fields);
@@ -36,43 +34,47 @@ class CControllerRegExTest extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		return $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL);
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
+		$response = new CAjaxResponse();
+		$data = $this->getInput('ajaxdata', []);
+
 		$result = [
 			'expressions' => $this->getInput('expressions', []),
 			'errors' => [],
 			'final' => true
 		];
 
-		foreach ($this->getInput('expressions', []) as $id => $expression) {
-			try {
-				self::validateRegex($expression);
-				$is_match = CGlobalRegexp::matchExpression($expression, $this->getInput('test_string', ''));
-				$result['expressions'][$id] = $is_match;
-				$result['final'] = $result['final'] && $result['expressions'][$id];
-			}
-			catch (Exception $e) {
-				$result['expressions'][$id] = null;
-				$result['errors'][$id] = $e->getMessage();
-				$result['final'] = false;
+		if (array_key_exists('expressions', $data)) {
+			foreach ($data['expressions'] as $id => $expression) {
+				try {
+					self::validateRegex($expression);
+					$result['expressions'][$id] = CGlobalRegexp::matchExpression($expression, $data['testString']);
+					$result['final'] = $result['final'] && $result['expressions'][$id];
+				}
+				catch (Exception $e) {
+					$result['errors'][$id] = $e->getMessage();
+					$result['final'] = false;
+				}
 			}
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($result)]));
+		$response->success($result);
+		$response->send();
 	}
 
 	private static function validateRegex(array $expression): void {
 		$validator = new CRegexValidator([
 			'messageInvalid' => _('Regular expression must be a string'),
-			'messageRegex' => _('Incorrect regular expression: "%2$s"')
+			'messageRegex' => _('Incorrect regular expression "%1$s": "%2$s"')
 		]);
 
 		switch ($expression['expression_type']) {
-			case REGEX_TYPE_MATCHES_REGEX:
-			case REGEX_TYPE_NOT_MATCHES_REGEX:
+			case EXPRESSION_TYPE_TRUE:
+			case EXPRESSION_TYPE_FALSE:
 				if (!$validator->validate($expression['expression'])) {
 					throw new Exception($validator->getError());
 				}

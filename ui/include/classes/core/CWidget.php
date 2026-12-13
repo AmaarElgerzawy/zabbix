@@ -111,13 +111,13 @@ class CWidget extends CModule {
 		$actions['widget.'.$this->getId().'.view'] += [
 			'class' => CControllerDashboardWidgetView::class,
 			'view' => 'widget.view',
-			'layout' => ZBX_LAYOUT_WIDGET
+			'layout' => 'layout.widget'
 		];
 
 		$actions['widget.'.$this->getId().'.edit'] += [
 			'class' => CControllerDashboardWidgetEdit::class,
 			'view' => 'widget.edit',
-			'layout' => ZBX_LAYOUT_JSON
+			'layout' => 'layout.json'
 		];
 
 		return $actions;
@@ -179,15 +179,6 @@ class CWidget extends CModule {
 
 	public function getOut(): array {
 		return $this->manifest['widget']['out'];
-	}
-
-	/**
-	 * Get initial configuration for new widget editor. This will override form defaults for specified fields.
-	 *
-	 * @return array
-	 */
-	public function getInitialFieldsValues(): array {
-		return [];
 	}
 
 	public function getDefaultRefreshRate(): int {

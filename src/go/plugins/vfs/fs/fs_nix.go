@@ -40,101 +40,48 @@ func init() {
 	}
 }
 
-func filterByMountpoint(data []*FsInfo, mountpoint string) []*FsInfo {
-	if mountpoint == "" {
-		return data
-	}
-
-	filtered := make([]*FsInfo, 0)
-
-	for _, info := range data {
-		if *info.FsName == mountpoint {
-			filtered = append(filtered, info)
-		}
-	}
-
-	return filtered
-}
-
-func (p *Plugin) getFsInfoStats(mountpoint string) ([]*FsInfoNew, error) {
-	allData, err := p.getMountedFilesystems()
+func (p *Plugin) getFsInfoStats() (data []*FsInfoNew, err error) {
+	allData, err := p.getFsInfo()
 	if err != nil {
 		return nil, err
 	}
 
-	allData = filterByMountpoint(allData, mountpoint)
-
+	fsmap := make(map[string]*FsInfoNew)
 	fsStatCaller := p.newFSCaller(getFsStats, len(allData))
 	fsInodeCaller := p.newFSCaller(getFsInode, len(allData))
 
-	fsmap := make(map[string]*FsInfoNew, len(allData))
-
 	for _, info := range allData {
-		bytes, fsErr := fsStatCaller.run(*info.FsName)
-		if fsErr != nil {
-			p.Debugf(`cannot discern stats for the mount %s: %s`, *info.FsName, fsErr.Error())
+		bytes, err := fsStatCaller.run(*info.FsName)
+		if err != nil {
+			p.Debugf(`cannot discern stats for the mount %s: %s`, *info.FsName, err.Error())
 			continue
 		}
 
-		inodes, fsErr := fsInodeCaller.run(*info.FsName)
-		if fsErr != nil {
-			p.Debugf(`cannot discern inode for the mount %s: %s`, *info.FsName, fsErr.Error())
+		inodes, err := fsInodeCaller.run(*info.FsName)
+		if err != nil {
+			p.Debugf(`cannot discern inode for the mount %s: %s`, *info.FsName, err.Error())
 			continue
 		}
 
-		key := *info.FsName + *info.FsType
-		fsmap[key] = &FsInfoNew{
-			FsName:    info.FsName,
-			FsType:    info.FsType,
-			Bytes:     bytes,
-			Inodes:    inodes,
-			FsOptions: info.FsOptions,
-		}
+		fsmap[*info.FsName+*info.FsType] = &FsInfoNew{info.FsName, info.FsType, nil, nil, bytes, inodes, info.FsOptions}
 	}
 
-	allData, err = p.getMountedFilesystems()
+	allData, err = p.getFsInfo()
 	if err != nil {
 		return nil, err
 	}
 
-	allData = filterByMountpoint(allData, mountpoint)
-
-	data := make([]*FsInfoNew, 0, len(fsmap))
 	for _, info := range allData {
-		key := *info.FsName + *info.FsType
-		if fsInfo, ok := fsmap[key]; ok {
+		if fsInfo, ok := fsmap[*info.FsName+*info.FsType]; ok {
 			data = append(data, fsInfo)
 		}
 	}
 
-	return data, nil
+	return
 }
 
-func (p *Plugin) getFsInfoShort(mountpoint string) ([]*FsInfoNew, error) {
-	allData, err := p.getMountedFilesystems()
-	if err != nil {
-		return nil, err
-	}
-
-	allData = filterByMountpoint(allData, mountpoint)
-
-	data := make([]*FsInfoNew, 0)
-	for _, info := range allData {
-		data = append(data, &FsInfoNew{
-			FsName:    info.FsName,
-			FsType:    info.FsType,
-			FsOptions: info.FsOptions,
-		})
-	}
-
-	return data, nil
-}
-
-func (p *Plugin) readMounts(file io.Reader) ([]*FsInfo, error) {
+func (p *Plugin) readMounts(file io.Reader) (data []*FsInfo, err error) {
 	scanner := bufio.NewScanner(file)
-
-	var data []*FsInfo
-
 	for scanner.Scan() {
 		line := scanner.Text()
 		mnt := strings.Split(line, " ")
@@ -145,22 +92,21 @@ func (p *Plugin) readMounts(file io.Reader) ([]*FsInfo, error) {
 		data = append(data, &FsInfo{FsName: &mnt[1], FsType: &mnt[2], FsOptions: &mnt[3]})
 	}
 
-	err := scanner.Err()
-	if err != nil {
+	if err = scanner.Err(); err != nil {
 		return nil, err
 	}
 
-	return data, nil
+	return
 }
 
-func (p *Plugin) getMountedFilesystems() ([]*FsInfo, error) {
+func (p *Plugin) getFsInfo() (data []*FsInfo, err error) {
 	file, err := os.Open("/proc/mounts")
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
 
-	data, err := p.readMounts(file)
+	data, err = p.readMounts(file)
 	if err != nil {
 		return nil, err
 	}
@@ -168,12 +114,11 @@ func (p *Plugin) getMountedFilesystems() ([]*FsInfo, error) {
 	return data, nil
 }
 
-func getFsStats(path string) (*FsStats, error) {
+func getFsStats(path string) (stats *FsStats, err error) {
 	var pused float64
 
 	fs := unix.Statfs_t{}
-
-	err := unix.Statfs(path, &fs)
+	err = unix.Statfs(path, &fs)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +141,7 @@ func getFsStats(path string) (*FsStats, error) {
 		pused = 0
 	}
 
-	stats := &FsStats{
+	stats = &FsStats{
 		Total: total,
 		Free:  free,
 		Used:  used,
@@ -204,15 +149,14 @@ func getFsStats(path string) (*FsStats, error) {
 		PUsed: pused,
 	}
 
-	return stats, nil
+	return
 }
 
-func getFsInode(path string) (*FsStats, error) {
+func getFsInode(path string) (stats *FsStats, err error) {
 	var pfree, pused float64
 
 	fs := unix.Statfs_t{}
-
-	err := unix.Statfs(path, &fs)
+	err = unix.Statfs(path, &fs)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +173,7 @@ func getFsInode(path string) (*FsStats, error) {
 		pused = 0.0
 	}
 
-	stats := &FsStats{
+	stats = &FsStats{
 		Total: total,
 		Free:  free,
 		Used:  used,
@@ -237,5 +181,5 @@ func getFsInode(path string) (*FsStats, error) {
 		PUsed: pused,
 	}
 
-	return stats, nil
+	return
 }

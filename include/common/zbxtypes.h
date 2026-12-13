@@ -159,7 +159,11 @@ typedef off_t	zbx_offset_t;
 #define ZBX_FS_DBL_EXT(p)	"%." #p "lf"
 #define ZBX_FS_DBL64		"%.17G"
 
-#define ZBX_FS_DBL64_SQL	ZBX_FS_DBL64
+#ifdef HAVE_ORACLE
+#	define ZBX_FS_DBL64_SQL	ZBX_FS_DBL64 "d"
+#else
+#	define ZBX_FS_DBL64_SQL	ZBX_FS_DBL64
+#endif
 
 #define ZBX_PTR_SIZE		sizeof(void *)
 #define ZBX_FS_SIZE_T		ZBX_FS_UI64
@@ -208,11 +212,5 @@ typedef struct zbx_variant zbx_variant_t;
 #define	CONNECT_ERROR	-9
 #define	SEND_ERROR	-10
 #define	RECV_ERROR	-11
-
-#if !defined(_WINDOWS)
-/* database connection pool */
-typedef struct zbx_dbconn_pool zbx_dbconn_pool_t;
-
-#endif
 
 #endif

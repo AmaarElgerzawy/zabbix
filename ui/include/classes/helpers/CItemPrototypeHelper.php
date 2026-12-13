@@ -35,25 +35,17 @@ class CItemPrototypeHelper extends CItemGeneralHelper {
 	 */
 	public static function convertApiInputForForm(array $item): array {
 		$item = parent::convertApiInputForForm($item);
-		$parent_templates = getItemParentTemplates([$item], ZBX_FLAG_DISCOVERY_PROTOTYPE);
 		$item['parent_items'] = makeItemTemplatesHtml(
 			$item['itemid'],
-			$parent_templates,
+			getItemParentTemplates([$item], ZBX_FLAG_DISCOVERY_PROTOTYPE),
 			ZBX_FLAG_DISCOVERY_PROTOTYPE,
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES)
 		);
-		$item['parent_discoveryid'] = $item['discoveryRule']
-			? $item['discoveryRule']['itemid']
-			: $item['discoveryRulePrototype']['itemid'];
+		$item['parent_discoveryid'] = $item['discoveryRule']['itemid'];
 		$update_interval_parser = new CUpdateIntervalParser([
 			'usermacros' => true,
 			'lldmacros' => true
 		]);
-
-		if ($item['templated'] && $item['valuemap'] && !array_key_exists('inaccessible', $item['valuemap'])) {
-			$parent_template = $parent_templates['templates'][$item['valuemap']['hostid']];
-			$item['valuemap']['prefix'] = $parent_template['name'].NAME_DELIMITER;
-		}
 
 		if ($update_interval_parser->parse($item['delay']) == CParser::PARSE_SUCCESS) {
 			$item = static::addDelayWithFlexibleIntervals($update_interval_parser, $item);
@@ -117,16 +109,14 @@ class CItemPrototypeHelper extends CItemGeneralHelper {
 			}
 		}
 
-		$dst_master_itemids = self::getDestinationMasterItems($src_items, $dst_hosts, ZBX_FLAG_DISCOVERY_PROTOTYPE);
+		$dst_master_itemids = self::getDestinationMasterItems($src_items, $dst_hosts);
 
 		do {
 			$dst_items = [];
 
 			foreach ($dst_hosts as $dst_hostid => $dst_host) {
 				foreach ($src_items as $src_item) {
-					$dst_item = array_diff_key($src_item,
-						array_flip(['itemid', 'hosts', 'discoveryRule', 'discoveryRulePrototype'])
-					);
+					$dst_item = array_diff_key($src_item, array_flip(['itemid', 'hosts', 'discoveryRule']));
 
 					if (array_key_exists($src_item['itemid'], $dst_valuemapids)) {
 						$dst_item['valuemapid'] = $dst_valuemapids[$src_item['itemid']][$dst_hostid];
@@ -140,11 +130,9 @@ class CItemPrototypeHelper extends CItemGeneralHelper {
 						$dst_item['master_itemid'] = $dst_master_itemids[$src_item['itemid']][$dst_hostid];
 					}
 
-					$parent_lld = $src_item['discoveryRule'] ?: $src_item['discoveryRulePrototype'];
-
 					$dst_items[] = [
 						'hostid' => $dst_hostid,
-						'ruleid' => $dst_ruleids[$parent_lld['itemid']][$dst_hostid]
+						'ruleid' => $dst_ruleids[$src_item['discoveryRule']['itemid']][$dst_hostid]
 					] + getSanitizedItemFields([
 						'templateid' => 0,
 						'flags' => ZBX_FLAG_DISCOVERY_PROTOTYPE,
@@ -190,7 +178,7 @@ class CItemPrototypeHelper extends CItemGeneralHelper {
 	 * @return array
 	 */
 	private static function getSourceItemPrototypes(array $src_options): array {
-		$src_items = API::ItemPrototype()->get([
+		return API::ItemPrototype()->get([
 			'output' => ['itemid', 'name', 'type', 'key_', 'value_type', 'units', 'history', 'trends',
 				'valuemapid', 'logtimefmt', 'description', 'status', 'discover',
 
@@ -219,38 +207,13 @@ class CItemPrototypeHelper extends CItemGeneralHelper {
 				'snmp_oid',
 
 				// SSH item type specific fields.
-				'publickey', 'privatekey',
-
-				// Telemetry query
-				'time_shift', 'lookback_limit', 'granularity', 'query'
+				'publickey', 'privatekey'
 			],
 			'selectPreprocessing' => ['type', 'params', 'error_handler', 'error_handler_params'],
 			'selectTags' => ['tag', 'value'],
 			'selectHosts' => ['status'],
 			'selectDiscoveryRule' => ['itemid'],
-			'selectDiscoveryRulePrototype' => ['itemid'],
-			'filter' => [
-				'flags' => [ZBX_FLAG_DISCOVERY_PROTOTYPE]
-			],
 			'preservekeys' => true
 		] + $src_options);
-
-		return self::prepareSourceItemsForCopy($src_items);
-	}
-
-	public static function convertFormInputForApi(array $input): array {
-		if ($input['history_mode'] == ITEM_STORAGE_OFF) {
-			$input['history'] = ITEM_NO_STORAGE_VALUE;
-		}
-
-		if ($input['trends_mode'] == ITEM_STORAGE_OFF) {
-			$input['trends'] = ITEM_NO_STORAGE_VALUE;
-		}
-
-		if ($input['request_method'] == HTTPCHECK_REQUEST_HEAD) {
-			$input['retrieve_mode'] = HTTPTEST_STEP_RETRIEVE_MODE_HEADERS;
-		}
-
-		return parent::convertFormInputForApi($input);
 	}
 }

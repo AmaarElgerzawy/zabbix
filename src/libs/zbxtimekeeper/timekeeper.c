@@ -13,8 +13,9 @@
 **/
 
 #include "zbxtimekeeper.h"
-
+#include "zbxcommon.h"
 #include "zbxalgo.h"
+#include "zbxtimekeeper.h"
 
 #define MAX_HISTORY	60
 
@@ -152,7 +153,7 @@ static zbx_timekeeper_sync_t	*timekeeper_create_thread_sync(void)
 	if (0 != (err = pthread_mutex_init(mutex, NULL)))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot initialize timekeeper mutex: %s", zbx_strerror(err));
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_timekeeper_sync_init(sync, timekeeper_thread_lock, timekeeper_thread_unlock, (void *)mutex);
@@ -287,14 +288,9 @@ zbx_uint64_t	zbx_timekeeper_update(zbx_timekeeper_t *timekeeper, int index, unsi
 
 	if (0 == unit->cache.ticks_flush)
 	{
-		timekeeper->sync->lock(timekeeper->sync->data);
-
 		unit->cache.ticks_flush = ticks;
 		unit->cache.state = state;
 		unit->cache.ticks = ticks;
-
-		timekeeper->sync->unlock(timekeeper->sync->data);
-
 		return 0;
 	}
 
@@ -333,7 +329,7 @@ zbx_uint64_t	zbx_timekeeper_update(zbx_timekeeper_t *timekeeper, int index, unsi
 	unit->cache.state = state;
 	unit->cache.ticks = ticks;
 
-	return (zbx_uint64_t)((double)(elapsed * 1000) / (double)timekeeper->ticks_per_sec);
+	return  (zbx_uint64_t)((double)(elapsed * 1000) / (double)timekeeper->ticks_per_sec);
 }
 
 /******************************************************************************
@@ -387,17 +383,15 @@ void	zbx_timekeeper_collect(zbx_timekeeper_t *timekeeper)
 
 		if (unit->cache.ticks_flush < timekeeper->ticks_sync)
 		{
-			volatile unsigned char	state = unit->cache.state;
-
 			/* If the process local cache was not flushed during the last timekeeper       */
 			/* data collection interval update the process statistics based on the current */
 			/* process state and ticks passed during the collection interval.              */
 			/* This will serve as good estimate until the timekeeper cache is flushed and  */
 			/* its counters adjusted by those values.                                      */
-			unit->counter[state] += (zbx_uint64_t)ticks_done;
+			unit->counter[unit->cache.state] += (zbx_uint64_t)ticks_done;
 
 			/* store the estimated ticks to adjust the counters when flushing local cache */
-			unit->counter_used[state] += (zbx_uint64_t)ticks_done;
+			unit->counter_used[unit->cache.state] += (zbx_uint64_t)ticks_done;
 		}
 
 		for (int s = 0; s < ZBX_PROCESS_STATE_COUNT; s++)
@@ -597,6 +591,7 @@ out:
 	return ret;
 }
 
+
 /******************************************************************************
  *                                                                            *
  * Purpose: get raw counters for all processes/threads                        *
@@ -637,19 +632,4 @@ zbx_timekeeper_state_t	*zbx_timekeeper_get_counters(zbx_timekeeper_t *timekeeper
 		zbx_free(units);
 
 	return units;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: reset timekeeper unit at specified index                          *
- *                                                                            *
- * Parameters: timekeeper - [IN] timekeeper data                              *
- *             index      - [IN] unit index to reset                          *
- *                                                                            *
- ******************************************************************************/
-void	zbx_timekeeper_reset(zbx_timekeeper_t *timekeeper, int index)
-{
-	timekeeper->sync->lock(timekeeper->sync->data);
-	memset(&timekeeper->units[index], 0, sizeof(zbx_timekeeper_unit_t));
-	timekeeper->sync->unlock(timekeeper->sync->data);
 }

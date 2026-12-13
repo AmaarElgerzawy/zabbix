@@ -86,18 +86,18 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 
 	const DEFAULT_WIDGET_CONTENT = [
 		'Hostgroups page' => [
-			'Top items listener' => [
+			'Data overview listener' => [
 				[
 					'Hosts' => self::FIRST_HOST_NAME,
-					'Trapper item' => '3.00'
+					'Trapper item' => '3'
 				],
 				[
 					'Hosts' => self::SECOND_HOST_NAME,
-					'Trapper item' => '4.00'
+					'Trapper item' => '4'
 				],
 				[
 					'Hosts' => self::THIRD_HOST_NAME,
-					'Trapper item' => '5.00'
+					'Trapper item' => '5'
 				]
 			],
 			'Geomap listener' => [
@@ -233,18 +233,18 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 			]
 		],
 		'Hosts page' => [
-			'Top items listener' => [
+			'Data overview listener' => [
 				[
 					'Hosts' => self::FIRST_HOST_NAME,
-					'Trapper item' => '3.00'
+					'Trapper item' => '3'
 				],
 				[
 					'Hosts' => self::SECOND_HOST_NAME,
-					'Trapper item' => '4.00'
+					'Trapper item' => '4'
 				],
 				[
 					'Hosts' => self::THIRD_HOST_NAME,
-					'Trapper item' => '5.00'
+					'Trapper item' => '5'
 				]
 			],
 			'Geomap listener' => [
@@ -360,11 +360,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'count' => 1
 				]
 			],
-			'Host card listener' => null,
-			'Item card listener' => [
-				'Hostname' => self::FIRST_HOST_NAME,
-				'Last value' => 3
-			],
 			'Gauge listener' => [
 				'class' => 'svg-gauge-value',
 				'value' => 3
@@ -380,11 +375,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 				'class' => 'item-value-content',
 				'value' => 3
 			],
-			'URL listener' => 'No data',
-			'SVG graph listener' => [
-				'class' => 'svg-graph-legend-item',
-				'value' => self::FIRST_HOST_NAME.': Trapper item'
-			]
+			'URL listener' => 'No data'
 		]
 	];
 
@@ -409,9 +400,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Map hostgroup broadcaster',
 					'autoselected' => self::THIRD_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -486,9 +477,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Map hostgroup broadcaster',
 					'select_element' => self::FIRST_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -563,9 +554,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Map hostgroup broadcaster',
 					'select_element' => self::SECOND_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -647,9 +638,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Problem hosts hostgroup broadcaster',
 					'autoselected' => self::FIRST_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -724,9 +715,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Problem hosts hostgroup broadcaster',
 					'select_element' => self::SECOND_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -801,9 +792,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Problem hosts hostgroup broadcaster',
 					'select_element' => self::THIRD_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -878,9 +869,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Problems by severity hostgroup broadcaster',
 					'autoselected' => self::FIRST_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -955,9 +946,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Problems by severity hostgroup broadcaster',
 					'select_element' => self::SECOND_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1032,9 +1023,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Problems by severity hostgroup broadcaster',
 					'select_element' => self::THIRD_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1109,9 +1100,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Web monitoring hostgroup broadcaster',
 					'autoselected' => self::FIRST_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1186,9 +1177,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Web monitoring hostgroup broadcaster',
 					'select_element' => self::THIRD_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1263,9 +1254,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Web monitoring hostgroup broadcaster',
 					'select_element' => self::SECOND_HOSTGROUP_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1340,9 +1331,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Geomap host broadcaster',
 					'autoselected' => self::SECOND_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1384,13 +1375,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 4
@@ -1416,9 +1400,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Geomap host broadcaster',
 					'select_element' => self::GEOMAP_ICON_INDEXES[self::THIRD_HOST_NAME],
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1460,13 +1444,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 5
@@ -1492,9 +1469,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Geomap host broadcaster',
 					'select_element' => self::GEOMAP_ICON_INDEXES[self::SECOND_HOST_NAME],
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1536,13 +1513,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 4
@@ -1568,9 +1538,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Honeycomb host broadcaster',
 					'autoselected' => self::FIRST_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1612,13 +1582,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 3
@@ -1644,9 +1607,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Honeycomb host broadcaster',
 					'select_element' => self::THIRD_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1688,13 +1651,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 5
@@ -1720,9 +1676,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Honeycomb host broadcaster',
 					'select_element' => self::SECOND_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1763,13 +1719,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'severity' => 'warning',
 								'count' => 1
 							]
-						],
-						'Host card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
 						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
@@ -1804,9 +1753,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Map host broadcaster',
 					'select_element' => self::SECOND_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1848,13 +1797,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 4
@@ -1880,9 +1822,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Map host broadcaster',
 					'select_element' => self::THIRD_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -1923,13 +1865,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'severity' => 'high',
 								'count' => 1
 							]
-						],
-						'Host card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
 						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
@@ -1963,9 +1898,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Top hosts host broadcaster',
 					'autoselected' => self::THIRD_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -2007,13 +1942,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 5
@@ -2039,9 +1967,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Top hosts host broadcaster',
 					'select_element' => self::FIRST_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -2083,13 +2011,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 3
@@ -2115,9 +2036,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Top hosts host broadcaster',
 					'select_element' => self::SECOND_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -2159,13 +2080,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 4
@@ -2191,9 +2105,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Host navigator broadcaster',
 					'autoselected' => self::FIRST_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -2235,13 +2149,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 3
@@ -2267,9 +2174,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Host navigator broadcaster',
 					'select_element' => self::THIRD_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -2311,13 +2218,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'count' => 1
 							]
 						],
-						'Host card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
-						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
 							'value' => 5
@@ -2343,9 +2243,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Host navigator broadcaster',
 					'select_element' => self::FIRST_HOST_NAME,
 					'expected' => [
-						'Top items listener' => [
+						'Data overview listener' => [
 							'Hosts' => self::FIRST_HOST_NAME,
-							'Trapper item' => '3.00'
+							'Trapper item' => '3'
 						],
 						'Geomap listener' => [
 							self::GEOMAP_FILTERED_ICON_INDEX => [
@@ -2386,13 +2286,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 								'severity' => 'info',
 								'count' => 1
 							]
-						],
-						'Host card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
 						],
 						'Gauge listener' => [
 							'class' => 'svg-gauge-value',
@@ -2437,10 +2330,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::FIRST_HOST_NAME.': Trapper item',
 							'value' => 3
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
 						]
 					]
 				]
@@ -2469,10 +2358,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::THIRD_HOST_NAME.': Trapper item',
 							'value' => 5
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
 						]
 					]
 				]
@@ -2501,10 +2386,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::SECOND_HOST_NAME.': Trapper item',
 							'value' => 4
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
 						]
 					]
 				]
@@ -2533,10 +2414,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::FIRST_HOST_NAME.': Trapper item',
 							'value' => 3
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
 						]
 					]
 				]
@@ -2565,10 +2442,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::SECOND_HOST_NAME.': Trapper item',
 							'value' => 4
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
 						]
 					]
 				]
@@ -2597,10 +2470,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::THIRD_HOST_NAME.': Trapper item',
 							'value' => 5
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
 						]
 					]
 				]
@@ -2629,10 +2498,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::FIRST_HOST_NAME.': Trapper item',
 							'value' => 3
-						],
-						'Item card listener' => [
-							'Hostname' => self::FIRST_HOST_NAME,
-							'Last value' => 3
 						]
 					]
 				]
@@ -2661,10 +2526,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::THIRD_HOST_NAME.': Trapper item',
 							'value' => 5
-						],
-						'Item card listener' => [
-							'Hostname' => self::THIRD_HOST_NAME,
-							'Last value' => 5
 						]
 					]
 				]
@@ -2693,10 +2554,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Pie chart listener' => [
 							'name' => self::SECOND_HOST_NAME.': Trapper item',
 							'value' => 4
-						],
-						'Item card listener' => [
-							'Hostname' => self::SECOND_HOST_NAME,
-							'Last value' => 4
 						]
 					]
 				]
@@ -2741,9 +2598,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 	 */
 	public function testDashboardWidgetCommunication_CheckDataBroadcasting($data) {
 		// Change broadcasting widget, if required.
-		if ($data['broadcaster'] !== self::$current_broadcasters[$data['page']]) {
-			$this->changeBroadcaster($data['page'], $data['broadcaster']);
-		}
+		$this->changeBroadcaster($data['page'], $data['broadcaster']);
 
 		$this->page->login()->open('zabbix.php?action=dashboard.view&dashboardid='.self::$entityids['dashboardid'])
 				->waitUntilReady();
@@ -2794,7 +2649,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Map hostgroup broadcaster',
 					'select_element' => self::FIRST_HOSTGROUP_NAME,
 					'listeners_common_update' => [
-						'Top items listener',
+						'Data overview listener',
 						'Geomap listener',
 						'Honeycomb listener',
 						'Problem hosts listener',
@@ -2814,7 +2669,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						]
 					],
 					'expected' => [
-						'Top items listener' => 'No data found',
+						'Data overview listener' => 'No data found',
 						'Geomap listener' => 'Empty map',
 						'Honeycomb listener' => 'No data',
 						'Problem hosts listener' => 'No data found',
@@ -2834,7 +2689,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					'broadcaster' => 'Geomap host broadcaster',
 					'select_element' => self::GEOMAP_ICON_INDEXES[self::THIRD_HOST_NAME],
 					'listeners_common_update' => [
-						'Top items listener',
+						'Data overview listener',
 						'Geomap listener',
 						'Honeycomb listener',
 						'Problem hosts listener',
@@ -2849,9 +2704,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Host groups' => self::FIRST_HOSTGROUP_NAME
 					],
 					'listeners_different_update' => [
-						'Item card listener' => [
-							'Item' => 'Unique trapper item'
-						],
 						'Gauge listener' => [
 							'Item' => 'Unique trapper item'
 						],
@@ -2860,9 +2712,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						],
 						'Item value listener' => [
 							'Item' => 'Unique trapper item'
-						],
-						'SVG graph listener' => [
-							'xpath://div[@id="ds_0_items_"]/..' => 'Unique trapper item'
 						]
 					],
 					'multistep_listener_update' => [
@@ -2881,7 +2730,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						]
 					],
 					'expected' => [
-						'Top items listener' => 'No data found',
+						'Data overview listener' => 'No data found',
 						'Geomap listener' => 'Empty map',
 						'Honeycomb listener' => 'No data',
 						'Problem hosts listener' => 'No data found',
@@ -2890,13 +2739,11 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Top hosts listener' => 'No data found',
 						'Trigger overview listener' => 'No data found',
 						'Web monitoring listener' => 'No data found',
-						'Item card listener' => 'No data found',
 						'Item navigator listener' => 'No data found',
 						'Gauge listener' => 'No permissions to referred object or it does not exist!',
 						'Graph (classic) listener' => 'No permissions to referred object or it does not exist!',
-						'Item history listener' => 'No data found',
-						'Item value listener' => 'No permissions to referred object or it does not exist!',
-						'SVG graph listener' => 'No legend'
+						'Item history listener' => 'No data.',
+						'Item value listener' => 'No permissions to referred object or it does not exist!'
 					]
 				]
 			]
@@ -3040,13 +2887,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 				case 'problemhosts':
 				case 'problemsbysv':
 				case 'tophosts':
+				case 'web':
 				case 'map':
 					$selected_element = $this->getWidgetElement($selected, $widget);
-					break;
-
-				case 'web':
-					$selected_element = $widget->query('xpath:.//a[text()='.CXPathHelper::escapeQuotes($selected).']/../..')
-							->one();
 					break;
 
 				case 'navtree':
@@ -3123,7 +2966,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Host and group from different broadcasters' => [
 							[
 								'Hosts' => self::FIRST_HOST_NAME,
-								'Trapper item' => '3.00'
+								'Trapper item' => '3'
 							]
 						]
 					]
@@ -3143,7 +2986,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						],
 						'Host and group from different broadcasters' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						]
 					]
 				]
@@ -3161,7 +3004,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						],
 						'Host and group from different broadcasters' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						]
 					]
 				]
@@ -3255,7 +3098,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 		$reference_values = implode('\', \'', array_merge(array_values(self::BROADCASTER_REFERENCES),
 				array_values(self::SINGLE_ENTITY_BROADCASTER_REFERENCES)
 		));
-
 		DBexecute('DELETE FROM widget_field WHERE value_str IN (\''.$reference_values.'\')');
 	}
 
@@ -3324,7 +3166,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 			switch ($page) {
 				case 'Items page':
 					$listeners = ['Gauge listener', 'Graph (classic) listener', 'Item value listener', 'SVG graph listener',
-						'Pie chart listener', 'Item value', 'Item card listener'
+						'Pie chart listener', 'Item value'
 					];
 					break;
 
@@ -3456,8 +3298,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 		}
 		else {
 			if ($data['select']['widget'] === 'new') {
-				$broadcaster = $dashboard->query('xpath:(.//div[contains(@class, "dashboard-grid-widget-header")]'.
-						'/h4[text()='.CXPathHelper::escapeQuotes($data['copy']).'])[2]/../../..')->waitUntilPresent()->one();
+				$broadcaster = $dashboard->query('class:new-widget')->waitUntilPresent()->one();
 			}
 			else {
 				$broadcaster = $dashboard->getWidget($data['select']['widget']);
@@ -3465,7 +3306,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 
 			$this->getWidgetElement($data['select']['element'], $broadcaster)->click();
 			$dashboard->waitUntilReady();
-			$this->checkDataOnListener($data['expected'], array_key_exists('new', $data['expected']) ? $data['copy'] : null);
+			$this->checkDataOnListener($data['expected']);
 		}
 
 		$dashboard->cancelEditing();
@@ -3633,9 +3474,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Honeycomb re-broadcaster' => [
 							self::SECOND_HOST_NAME => 4
 						],
-						'Top item host listener from honeycomb' => [
+						'Data overview host listener from honeycomb' => [
 							'Hosts' => self::SECOND_HOST_NAME,
-							'Trapper item' => '4.00'
+							'Trapper item' => '4'
 						]
 					]
 				]
@@ -3648,9 +3489,9 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						'Honeycomb re-broadcaster' => [
 							self::THIRD_HOST_NAME => 5
 						],
-						'Top item host listener from honeycomb' => [
+						'Data overview host listener from honeycomb' => [
 							'Hosts' => self::THIRD_HOST_NAME,
-							'Trapper item' => '5.00'
+							'Trapper item' => '5'
 						]
 					]
 				]
@@ -4003,7 +3844,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 	 * Close popup or dialog that is opened when clicking on element in broadcaster widget.
 	 */
 	protected function closeOpenedPopup() {
-		$dialog = $this->query('xpath://div[contains(@class, "hintbox-static")]')->one(false);
+		$dialog = $this->query('xpath://div[@class="overlay-dialogue wordbreak"]')->one(false);
 		if ($dialog->isValid()) {
 			$dialog->query('class:btn-overlay-close')->one()->click();
 		}
@@ -4031,19 +3872,17 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 			if ($field) {
 				$widget_form = $listener_widget->edit();
 
-				if (in_array($listener_name, ['SVG graph listener', 'Pie chart listener']) && $field === 'Item') {
+				if (in_array($listener_name, ['SVG graph listener', 'Pie chart listener'])) {
 					$this->assertEquals('Unavailable widget', $widget_form->query('xpath:.//td[contains(@class,"table-col-name")]')
 							->one()->getText()
 					);
 					$error_field = 'Data set/1';
 				}
 				else {
-					$listeners_with_override = ['Item card listener', 'Gauge listener', 'Graph (classic) listener',
-						'Item history listener', 'Item value listener', 'URL listener', 'SVG graph listener'
-					];
-					$unavailable_field = ($field === 'Hosts' && in_array($listener_name, $listeners_with_override))
+					$unavailable_field = ($field === 'Hosts' && in_array($listener_name, ['Gauge listener',
+							'Graph (classic) listener', 'Item history listener', 'Item value listener', 'URL listener']))
 						? 'Override host'
-						: (($listener_name === 'Host card listener') ? 'Host' : $field);
+						: $field;
 
 					$this->assertEquals(['Unavailable widget'], $widget_form->getField($unavailable_field)->getValue());
 
@@ -4052,13 +3891,10 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 						$this->assertEquals(['Unavailable widget'], $widget_form->getField('Hosts')->getValue());
 					}
 
-					$error_field = ($listener_name === 'SVG graph listener')
-						? 'Data set/1/Override host'
-						: $unavailable_field;
+					$error_field = $unavailable_field;
 				}
 
 				$widget_form->submit();
-
 				// The below widget listens to the same broadcaster both for hosts and hostgroups.
 				if ($listener_name === 'Both host and group from single broadcaster') {
 					$this->assertMessage(TEST_BAD, null, ['Invalid parameter "Host groups": referred widget is unavailable.',
@@ -4077,16 +3913,14 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 	/**
 	 * Locate the required listener widget and verify displayed data based on listener widget type.
 	 *
-	 * @param array $expected				expected content on listener widget
-	 * @param string $new_listener_name		widget name of new listener
+	 * @param array $expected	expected content on listener widget
 	 */
-	protected function checkDataOnListener($expected, $new_listener_name = null) {
+	protected function checkDataOnListener($expected) {
 		$dashboard = CDashboardElement::find()->one();
 
 		foreach ($expected as $listener_name => $values) {
 			if ($listener_name === 'new') {
-				$listener = $dashboard->query('xpath:(.//div[contains(@class, "dashboard-grid-widget-header")]/h4[text()='.
-					CXPathHelper::escapeQuotes($new_listener_name).'])[2]/../../..')->waitUntilPresent()->one();
+				$listener = $dashboard->query('class:new-widget')->waitUntilPresent()->one();
 			}
 			else {
 				$listener = $dashboard->getWidget($listener_name);
@@ -4097,16 +3931,10 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 				$listener->waitUntilClassesNotPresent('is-loading');
 			}
 
-			if ($values === null) {
-				$this->assertEquals('Awaiting data', $listener->query('class:no-data-message')->one()->getText());
-
-				continue;
-			}
-
 			$listener_type = $this->getWidgetType($listener);
 
 			switch ($listener_type) {
-				case 'topitems':
+				case 'dataover':
 				case 'problemhosts':
 				case 'problems':
 				case 'problemsbysv':
@@ -4118,19 +3946,18 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					}
 
 					$table_selector = ($listener_name === 'new')
-						? 'xpath:(//h4[text()='.CXPathHelper::escapeQuotes($new_listener_name).'])[2]/../..//table'
+						? 'xpath://div[contains(@class, "new-widget")]//table'
 						: 'xpath://h4[text()='.CXPathHelper::escapeQuotes($listener_name).']/../..//table';
 
 					$this->assertTableData($values, $table_selector);
 					break;
 
 				case 'geomap':
+					$hintbox = 'xpath://div[contains(@class, "hintbox-static")]';
 					foreach ($values as $icon_index => $popup_values) {
-						$listener->query('xpath:.//img[contains(@class,"leaflet-marker-icon")]['.$icon_index.']')
-							->one()->click();
-						$this->assertTableData([$popup_values], 'xpath://div[contains(@class, "hintbox-static")]');
-						$this->query('xpath://div[contains(@class, "hintbox-static")]')->query('class:btn-overlay-close')
-							->one()->click();
+						$listener->query('xpath:.//img[contains(@class,"leaflet-marker-icon")]['.$icon_index.']')->one()->click();
+						$this->assertTableData([$popup_values], $hintbox);
+						$this->query($hintbox)->query('class:btn-overlay-close')->one()->click();
 					}
 					break;
 
@@ -4166,6 +3993,8 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					break;
 
 				case 'trigover':
+					$widget_table = $listener->asTable();
+
 					$this->assertTableDataColumn($values['triggers'], 'Triggers', 'xpath://h4[text()='.
 							CXPathHelper::escapeQuotes($listener_name).']/../..//table'
 					);
@@ -4209,19 +4038,6 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					}
 					break;
 
-				case 'hostcard':
-					$this->assertEquals($values['Hostname'], $listener->query('class:host-name')->one()->getText());
-					break;
-
-				case 'itemcard':
-					$this->assertEquals($values['Hostname'], $listener->query('class:section-path')->one()->getText());
-					$this->assertEquals('Trapper item', $listener->query('class:item-name')->one()->getText());
-					$this->assertEquals($values['Last value'], $listener->query('xpath://div[contains(@class, '.
-							'"section-latest-data")]//div[contains(@class,"center-column")]//'.
-							'div[contains(@class,"column-value")]/span')->one()->getText()
-					);
-					break;
-
 				case 'hostnavigator':
 				case 'itemnavigator':
 					$entries_count = $listener->query('class:navigation-tree-node-is-item')->all()->count();
@@ -4249,7 +4065,7 @@ class testDashboardWidgetCommunication extends testWidgetCommunication {
 					}
 					else {
 						$this->page->switchTo($listener->query('id:iframe')->one());
-						$this->assertEquals($values, $this->query('xpath:(//ul[@class="breadcrumbs"]//a)[2]')->one()->getText());
+						$this->assertEquals($values, $this->query('xpath://ul[@class="breadcrumbs"]//a[@data-hostid]')->one()->getText());
 						$this->page->switchTo();
 					}
 					break;

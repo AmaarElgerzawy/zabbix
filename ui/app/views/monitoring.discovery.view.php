@@ -22,6 +22,8 @@ $this->addJsFile('gtlc.js');
 $this->addJsFile('flickerfreescreen.js');
 $this->addJsFile('layout.mode.js');
 
+$this->includeJsFile('monitoring.discovery.view.js.php');
+
 $this->enableLayoutModes();
 $web_layout_mode = $this->getLayoutMode();
 
@@ -51,7 +53,7 @@ $html_page = (new CHtmlPage())
 							'parameters' => [
 								'srctbl' => 'drules',
 								'srcfld1' => 'druleid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_druleids_',
 								'enabled_only' => 1
 							]

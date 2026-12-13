@@ -15,6 +15,7 @@
 #include "dbupgrade.h"
 #include "dbupgrade_common.h"
 
+#include "zbxdbhigh.h"
 #include "zbxtasks.h"
 #include "zbxregexp.h"
 #include "zbxexpr.h"
@@ -586,7 +587,7 @@ static int	DBpatch_3050048(void)
 
 static int	DBpatch_3050049(void)
 {
-	const zbx_db_field_t	field = {"posts", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0};
+	const zbx_db_field_t	field = {"posts", "", NULL, NULL, 0, ZBX_TYPE_SHORTTEXT, ZBX_NOTNULL, 0};
 
 	return DBadd_field("items", &field);
 }
@@ -621,7 +622,7 @@ static int	DBpatch_3050053(void)
 
 static int	DBpatch_3050054(void)
 {
-	const zbx_db_field_t	field = {"headers", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0};
+	const zbx_db_field_t	field = {"headers", "", NULL, NULL, 0, ZBX_TYPE_SHORTTEXT, ZBX_NOTNULL, 0};
 
 	return DBadd_field("items", &field);
 }
@@ -1154,6 +1155,8 @@ static int	DBpatch_3050118(void)
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	result = zbx_db_select(
 			"select e.eventid,t.priority"
 			" from events e"
@@ -1172,8 +1175,9 @@ static int	DBpatch_3050118(void)
 		if (SUCCEED != (ret = zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset)))
 			goto out;
 	}
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+	if (16 < sql_offset && ZBX_DB_OK > zbx_db_execute("%s", sql))
 		ret = FAIL;
 out:
 	zbx_db_free_result(result);
@@ -1193,6 +1197,8 @@ static int	DBpatch_3050119(void)
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	result = zbx_db_select(
 			"select p.eventid,t.priority"
 			" from problem p"
@@ -1211,7 +1217,9 @@ static int	DBpatch_3050119(void)
 			goto out;
 	}
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset && ZBX_DB_OK > zbx_db_execute("%s", sql))
 		ret = FAIL;
 out:
 	zbx_db_free_result(result);
@@ -1235,6 +1243,8 @@ static int	DBpatch_3050120(void)
 
 	sql = zbx_malloc(NULL, sql_alloc);
 	zbx_hashset_create(&eventids, 1000, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	result = zbx_db_select("select acknowledgeid,eventid,action from acknowledges order by clock");
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -1261,7 +1271,9 @@ static int	DBpatch_3050120(void)
 			goto out;
 	}
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset && ZBX_DB_OK > zbx_db_execute("%s", sql))
 		ret = FAIL;
 out:
 	zbx_hashset_destroy(&eventids);
@@ -1308,6 +1320,8 @@ static int	DBpatch_3050122(void)
 	int		ret = FAIL;
 	char		*sql = NULL;
 	size_t		sql_alloc = 0, sql_offset = 0;
+
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	result = zbx_db_select("select functionid,parameter from functions where name='logsource'");
 
@@ -1381,8 +1395,13 @@ static int	DBpatch_3050122(void)
 			goto out;
 	}
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
-		goto out;
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset)
+	{
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
+			goto out;
+	}
 
 	ret = SUCCEED;
 out:

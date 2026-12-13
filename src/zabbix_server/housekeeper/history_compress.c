@@ -46,7 +46,6 @@ static zbx_history_table_compression_options_t	compression_tables[] = {
 	{"history_text",	"itemid",	"clock,ns",	POLICY_COMPRESS_AFTER},
 	{"history_log",		"itemid",	"clock,ns",	POLICY_COMPRESS_AFTER},
 	{"history_bin",		"itemid",	"clock,ns",	POLICY_COMPRESS_AFTER},
-	{"history_json",	"itemid",	"clock,ns",	POLICY_COMPRESS_AFTER},
 	{"trends",		"itemid",	"clock",	POLICY_COMPRESS_AFTER},
 	{"trends_uint",		"itemid",	"clock",	POLICY_COMPRESS_AFTER},
 	/* Since auditlog table uses CUID from auditid field to partition table into chunks we need to use different */
@@ -54,8 +53,8 @@ static zbx_history_table_compression_options_t	compression_tables[] = {
 	{"auditlog",		"auditid",	"clock",	POLICY_COMPRESS_CREATED_BEFORE}
 };
 
-static int	compression_status_cache = 0;
-static int	compress_older_cache = 0;
+static unsigned char	compression_status_cache = 0;
+static int		compress_older_cache = 0;
 
 /******************************************************************************
  *                                                                            *
@@ -444,8 +443,7 @@ void	hk_history_compression_init(void)
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	zbx_db_connect(ZBX_DB_CONNECT_NORMAL);
-	zbx_config_get(&cfg, ZBX_CONFIG_FLAGS_DB_EXTENSION | ZBX_CONFIG_FLAGS_DB_HISTORY_COMPRESION);
-
+	zbx_config_get(&cfg, ZBX_CONFIG_FLAGS_DB_EXTENSION);
 	compression_status_cache = cfg.db.history_compression_status;
 	compress_older_cache = cfg.db.history_compress_older;
 
@@ -481,11 +479,8 @@ void	hk_history_compression_init(void)
 	else if (ON == cfg.db.history_compression_status)
 		disable_compression = 1;
 
-	if (0 != disable_compression &&
-			ZBX_DB_OK > zbx_db_execute("update settings set value_int=0 where name='compression_status'"))
-	{
+	if (0 != disable_compression && ZBX_DB_OK > zbx_db_execute("update config set compression_status=0"))
 		zabbix_log(LOG_LEVEL_ERR, "cannot set database compression status");
-	}
 
 	zbx_config_clean(&cfg);
 
@@ -527,7 +522,6 @@ void	hk_history_compression_update(zbx_config_db_t *cfg)
 
 	compression_status_cache = cfg->history_compression_status;
 	compress_older_cache = cfg->history_compress_older;
-
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 #else
 	ZBX_UNUSED(cfg);

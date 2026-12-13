@@ -206,9 +206,6 @@ CViewSwitcher.prototype = {
 			case 'z-select':
 				obj.style.display = 'inline-grid';
 				break
-			case 'z-textarea-flexible':
-				obj.style.display = 'inline-grid';
-				break
 			default:
 				obj.style.display = 'inline';
 		}
@@ -350,7 +347,7 @@ ActionProcessor.prototype = {
 			failed = false;
 
 			for (elementId in conditions[i]) {
-				if (this.getValue(elementId) != conditions[i][elementId]) {
+				if (this.getValue(elementId) !== conditions[i][elementId]) {
 					failed = true;
 					break;
 				}
@@ -368,7 +365,6 @@ ActionProcessor.prototype = {
 
 		for (var i = 0; i < this.actions.length; i++) {
 			action = this.actions[i];
-
 			switch (action.action) {
 				case 'show':
 					this.actionToggle(action.value, this.checkConditions(action.cond));
@@ -377,10 +373,16 @@ ActionProcessor.prototype = {
 					this.actionToggle(action.value, !this.checkConditions(action.cond));
 					break;
 				case 'enable':
-					jQuery(action.value).prop('disabled', !this.checkConditions(action.cond));
+					jQuery(action.value)
+						.prop('disabled', !this.checkConditions(action.cond))
+						.closest('.color-picker')
+						.toggleClass('disabled', !this.checkConditions(action.cond));
 					break;
 				case 'disable':
-					jQuery(action.value).prop('disabled', this.checkConditions(action.cond));
+					jQuery(action.value)
+						.prop('disabled', this.checkConditions(action.cond))
+						.closest('.color-picker')
+						.toggleClass('disabled', this.checkConditions(action.cond));
 					break;
 			}
 		}

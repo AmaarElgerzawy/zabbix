@@ -25,7 +25,6 @@ import (
 	"golang.zabbix.com/agent2/pkg/win32"
 	"golang.zabbix.com/sdk/errs"
 	"golang.zabbix.com/sdk/plugin"
-	"golang.zabbix.com/sdk/zbxerr"
 )
 
 const (
@@ -35,10 +34,8 @@ const (
 )
 
 func init() {
-	impl := &Plugin{}
-
 	err := plugin.RegisterMetrics(
-		impl, "NetIf",
+		&impl, "NetIf",
 		"net.if.list", "Returns a list of network interfaces in text format.",
 		"net.if.in", "Returns incoming traffic statistics on network interface.",
 		"net.if.out", "Returns outgoing traffic statistics on network interface.",
@@ -110,7 +107,7 @@ func (p *Plugin) getGuidString(winGuid win32.GUID) string {
 	)
 }
 
-func (p *Plugin) getNetStats(networkIf, statName string, direction networkDirection) (result uint64, err error) {
+func (p *Plugin) getNetStats(networkIf, statName string, dir dirFlag) (result uint64, err error) {
 	var ifTable *win32.MIB_IF_TABLE2
 	if ifTable, err = win32.GetIfTable2(); err != nil {
 		return
@@ -138,31 +135,31 @@ func (p *Plugin) getNetStats(networkIf, statName string, direction networkDirect
 	var value uint64
 	switch statName {
 	case "bytes":
-		if direction == directionIn || direction == directionTotal {
+		if dir&dirIn != 0 {
 			value += row.InOctets
 		}
-		if direction == directionOut || direction == directionTotal {
+		if dir&dirOut != 0 {
 			value += row.OutOctets
 		}
 	case "packets":
-		if direction == directionIn || direction == directionTotal {
+		if dir&dirIn != 0 {
 			value += row.InUcastPkts + row.InNUcastPkts
 		}
-		if direction == directionOut || direction == directionTotal {
+		if dir&dirOut != 0 {
 			value += row.OutUcastPkts + row.OutNUcastPkts
 		}
 	case "errors":
-		if direction == directionIn || direction == directionTotal {
+		if dir&dirIn != 0 {
 			value += row.InErrors
 		}
-		if direction == directionOut || direction == directionTotal {
+		if dir&dirOut != 0 {
 			value += row.OutErrors
 		}
 	case "dropped":
-		if direction == directionIn || direction == directionTotal {
+		if dir&dirIn != 0 {
 			value += row.InDiscards + row.InUnknownProtos
 		}
-		if direction == directionOut || direction == directionTotal {
+		if dir&dirOut != 0 {
 			value += row.OutDiscards
 		}
 	default:
@@ -257,7 +254,7 @@ func (p *Plugin) getDevList() (devices string, err error) {
 
 // Export -
 func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider) (result interface{}, err error) {
-	var direction networkDirection
+	var direction dirFlag
 	var mode string
 
 	switch key {
@@ -280,11 +277,11 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 		}
 		return p.getDevList()
 	case "net.if.in":
-		direction = directionIn
+		direction = dirIn
 	case "net.if.out":
-		direction = directionOut
+		direction = dirOut
 	case "net.if.total":
-		direction = directionTotal
+		direction = dirIn | dirOut
 	default:
 		/* SHOULD_NEVER_HAPPEN */
 		return nil, errors.New(errorUnsupportedMetric)
@@ -295,7 +292,7 @@ func (p *Plugin) Export(key string, params []string, ctx plugin.ContextProvider)
 	}
 
 	if len(params) > 2 {
-		return nil, zbxerr.ErrorTooManyParameters
+		return nil, errors.New(errorTooManyParams)
 	}
 
 	if len(params) == 2 && params[1] != "" {

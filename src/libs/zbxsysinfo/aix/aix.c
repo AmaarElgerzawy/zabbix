@@ -15,7 +15,6 @@
 #include "zbxsysinfo.h"
 #include "../sysinfo.h"
 #include "../specsysinfo.h"
-#include "../common/stats.h"
 
 static zbx_metric_t	parameters_specific[] =
 /*	KEY			FLAG		FUNCTION		TEST PARAMETERS */
@@ -23,11 +22,10 @@ static zbx_metric_t	parameters_specific[] =
 	{"vfs.fs.size",		CF_HAVEPARAMS,	vfs_fs_size,		"/,free"},
 	{"vfs.fs.inode",	CF_HAVEPARAMS,	vfs_fs_inode,		"/,free"},
 	{"vfs.fs.discovery",	0,		vfs_fs_discovery,	NULL},
-	{"vfs.fs.get",		CF_HAVEPARAMS,	vfs_fs_get,		NULL},
+	{"vfs.fs.get",		0,		vfs_fs_get,		NULL},
 
 	{"vfs.dev.read",	CF_HAVEPARAMS,	vfs_dev_read,		"hdisk0,operations"},
 	{"vfs.dev.write",	CF_HAVEPARAMS,	vfs_dev_write,		"hdisk0,operations"},
-	{"vfs.dev.get",		CF_HAVEPARAMS,	vfs_dev_get,		"disks,hdisk0"},
 
 	{"net.if.in",		CF_HAVEPARAMS,	net_if_in,		"lo0,bytes"},
 	{"net.if.out",		CF_HAVEPARAMS,	net_if_out,		"lo0,bytes"},

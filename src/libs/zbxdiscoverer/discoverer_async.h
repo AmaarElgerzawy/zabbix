@@ -15,11 +15,9 @@
 #ifndef ZABBIX_DISCOVERER_ASYNC_H
 #define ZABBIX_DISCOVERER_ASYNC_H
 
+#include <event2/dns.h>
 #include "discoverer_int.h"
 #include "discoverer_job.h"
-#include "discoverer_queue.h"
-
-#include <event2/dns.h>
 
 typedef struct
 {
@@ -40,7 +38,7 @@ typedef struct
 }
 discovery_async_result_t;
 
-void	process_result_http(void *data);
+void	process_http_result(void *data);
 int	discovery_net_check_range(zbx_uint64_t druleid, zbx_discoverer_task_t *task, int worker_max, int *stop,
 		zbx_discoverer_manager_t *dmanager, char **error);
 int	discovery_pending_checks_count_decrease(zbx_discoverer_queue_t *queue, int worker_max,

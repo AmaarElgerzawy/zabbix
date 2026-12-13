@@ -19,7 +19,6 @@
 
 #include "zbxnum.h"
 #include "zbxexpr.h"
-#include "zbxstr.h"
 
 static void	compare_token(const char *prefix, const char *path, const char *expression, zbx_strloc_t strloc)
 {
@@ -207,8 +206,8 @@ void	zbx_mock_test_entry(void **state)
 
 		if (expected_token_type != token.type)
 		{
-			fail_msg("Expected token type 0x%02X does not match type found 0x%02X", expected_token_type,
-					token.type);
+			fail_msg("Expected token type 0x%02X does not match type found 0x%02X",
+					(unsigned int)expected_token_type, (unsigned int)token.type);
 		}
 
 		switch (expected_token_type)

@@ -14,10 +14,6 @@
 
 #include "datasender.h"
 
-#include "../taskmanager/taskmanager_proxy.h"
-
-#include "version.h"
-#include "zbxtimekeeper.h"
 #include "zbxcommshigh.h"
 #include "zbxlog.h"
 #include "zbxnix.h"
@@ -26,17 +22,15 @@
 #include "zbxtasks.h"
 #include "zbxcompress.h"
 #include "zbxtime.h"
+#include "../taskmanager/taskmanager_proxy.h"
 #include "zbxjson.h"
 #include "zbxproxybuffer.h"
+#include "version.h"
 #include "zbxcacheconfig.h"
-#include "zbxdb.h"
 #include "zbxdbhigh.h"
+#include "zbxtypes.h"
 #include "zbxrtc.h"
 #include "zbx_rtc_constants.h"
-#include "zbxipcservice.h"
-#ifdef HAVE_ARES_QUERY_CACHE
-#include "zbxresolver.h"
-#endif
 
 #define ZBX_DATASENDER_AVAILABILITY		0x0001
 #define ZBX_DATASENDER_HISTORY			0x0002
@@ -164,7 +158,7 @@ static int	proxy_data_sender(int *more, int now, int *hist_upload_state, int *ne
 		time_t	time_connect;
 
 		if (ZBX_PROXY_DATA_MORE == more_history || ZBX_PROXY_DATA_MORE == more_discovery ||
-				ZBX_PROXY_DATA_MORE == more_areg || ZBX_PROXY_UPLOAD_DISABLED == *hist_upload_state)
+				ZBX_PROXY_DATA_MORE == more_areg)
 		{
 			zbx_json_adduint64(&j, ZBX_PROTO_TAG_MORE, ZBX_PROXY_DATA_MORE);
 			*more = ZBX_PROXY_DATA_MORE;
@@ -309,9 +303,7 @@ ZBX_THREAD_ENTRY(datasender_thread, args)
 			server_num, get_process_type_string(process_type), process_num);
 
 	zbx_update_selfmon_counter(info, ZBX_PROCESS_STATE_BUSY);
-#ifdef HAVE_ARES_QUERY_CACHE
-	zbx_ares_library_init();
-#endif
+
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 	zbx_tls_init_child(datasender_args_in->zbx_config_tls, datasender_args_in->zbx_get_program_type_cb_arg,
 			zbx_dc_get_psk_by_identity);

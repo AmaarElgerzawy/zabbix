@@ -33,9 +33,8 @@ $form_grid = (new CFormGrid())
 	->addItem([
 		(new CLabel(_('Name'), 'name'))->setAsteriskMark(),
 		new CFormField(
-			(new CTextAreaFlexible('name', $data['form']['name']))
+			(new CTextBox('name', $data['form']['name'], false, DB::getFieldLength('sla_excluded_downtime', 'name')))
 				->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-				->setMaxlength(DB::getFieldLength('sla_excluded_downtime', 'name'))
 				->setAriaRequired()
 				->setAttribute('placeholder', _('short description'))
 				->setAttribute('autofocus', 'autofocus')
@@ -52,33 +51,32 @@ $form_grid = (new CFormGrid())
 	])
 	->addItem([
 		(new CLabel(_('Duration'), 'duration_days'))->setAsteriskMark(),
-		new CFormField([
+		new CFormField(
 			(new CDiv([
 				(new CNumericBox('duration_days', $data['form']['duration_days'], 4))
-					->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH)
-					->setErrorContainer('duration_length_error_container'),
+					->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH),
 				new CLabel(_('Days'), 'duration_days'),
 				(new CSelect('duration_hours'))
 					->setFocusableElementId('duration-hours-focusable')
 					->setValue($data['form']['duration_hours'])
-					->addOptions(CSelect::createOptionsFromArray(range(0, 23)))
-					->setErrorContainer('duration_length_error_container'),
+					->addOptions(CSelect::createOptionsFromArray(range(0, 23))),
 				new CLabel(_('Hours'), 'duration-hours-focusable'),
 				(new CSelect('duration_minutes'))
 					->setFocusableElementId('duration-minutes-focusable')
 					->setValue($data['form']['duration_minutes'])
-					->addOptions(CSelect::createOptionsFromArray(range(0, 59)))
-					->setErrorContainer('duration_length_error_container'),
+					->addOptions(CSelect::createOptionsFromArray(range(0, 59))),
 				new CLabel(_('Minutes'), 'duration-minutes-focusable')
-			]))->addClass(ZBX_STYLE_FORM_FIELDS_INLINE),
-			(new CDiv())
-				->addClass(ZBX_STYLE_ERROR_CONTAINER)
-				->setId('duration_length_error_container')
-		])
+			]))->addClass(ZBX_STYLE_FORM_FIELDS_INLINE)
+		)
 	]);
 
 $form
-	->addItem($form_grid);
+	->addItem($form_grid)
+	->addItem(
+		(new CScriptTag('
+			sla_excluded_downtime_edit_popup.init();
+		'))->setOnDocumentReady()
+	);
 
 $output = [
 	'header' => $data['title'],
@@ -92,11 +90,7 @@ $output = [
 		]
 	],
 	'script_inline' => getPagePostJs().
-		$this->readJsFile('popup.sla.excludeddowntime.edit.js.php').
-		'sla_excluded_downtime_edit_popup.init('.json_encode([
-			'rules' => $data['js_validation_rules']
-		]).');',
-	'dialogue_class' => 'modal-popup-medium'
+		$this->readJsFile('popup.sla.excludeddowntime.edit.js.php')
 ];
 
 if ($data['user']['debug_mode'] == GROUP_DEBUG_MODE_ENABLED) {

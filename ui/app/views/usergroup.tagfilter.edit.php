@@ -32,21 +32,19 @@ $form_grid = new CFormGrid();
 $new_tag_filter_table = (new CTable())
 	->setId('new-tag-filter-table')
 	->setAttribute('style', 'min-width: '.ZBX_TEXTAREA_FILTER_STANDARD_WIDTH.'px;')
-	->setHeader([_('Tag'), _('Value'), ''])
+	->setHeader([_('Tag'), _('Value'), _('Action')])
 	->addRow((new CRow())->addClass('js-tag-filter-row-placeholder'))
 	->addItem(
 		(new CTag('tfoot', true))
 			->addItem(new CCol((new CButtonLink(_('Add')))->addClass('js-add-tag-filter-row')))
-	)
-	->setAttribute('data-field-type', 'set')
-	->setAttribute('data-field-name', 'new_tag_filters');
+	);
 
 $form_grid
 	->addItem([
-		(new CLabel(_('Host groups'), 'new_tag_groups__ms'))->setAsteriskMark(),
+		(new CLabel(_('Host groups'), 'ms_new_tag_filter_groupids__ms'))->setAsteriskMark(),
 		new CFormField(
 			(new CMultiSelect([
-				'name' => 'new_tag_groups[]',
+				'name' => 'ms_new_tag_filter[groupids][]',
 				'object_name' => 'hostGroup',
 				'data' => $data['host_groups_ms'],
 				'popup' => [
@@ -54,7 +52,7 @@ $form_grid
 						'srctbl' => 'host_groups',
 						'srcfld1' => 'groupid',
 						'dstfrm' => $form->getName(),
-						'dstfld1' => 'new_tag_groups_',
+						'dstfld1' => 'ms_new_tag_filter_groupids_',
 						'disableids' => array_column($data['host_groups_ms'], 'id')
 					]
 				],
@@ -65,33 +63,37 @@ $form_grid
 		)
 	])
 	->addItem([
-		(new CLabel(_('Tags'), 'tag_filters')),
+		new CLabel(_('Filter'), 'filter_type'),
+		new CFormField(
+			(new CRadioButtonList('filter_type', TAG_FILTER_ALL))
+				->addValue(_('All tags'), TAG_FILTER_ALL)
+				->addValue(_('Tag list'), TAG_FILTER_LIST)
+				->setModern(true)
+		)
+	])
+	->addItem([
+		(new CLabel(_('Tags'), 'tag_filters'))->setAsteriskMark(),
 		(new CFormField(
 			(new CDiv($new_tag_filter_table))->addClass(ZBX_STYLE_TABLE_FORMS_SEPARATOR)
 		))
 		->setId('tag-list-form-field')
 	]);
 
-$tag_filter_row_template = (new CTemplateTag('tag-filter-row-template'))->addItem([
+$tag_filter_row_template = (new CTemplateTag('tag-filter-row-template'))->addItem(
 	(new CRow([
-		(new CTextAreaFlexible('new_tag_filters[#{rowid}][tag]', '#{tag}'))
+		(new CTextBox('new_tag_filter[#{rowid}][tag]', '#{tag}', false,
+			DB::getFieldLength('tag_filter', 'tag')
+		))
 			->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
-			->setMaxlength(DB::getFieldLength('tag_filter', 'tag'))
-			->setAttribute('placeholder', _('tag'))
-			->setErrorContainer('new-tag-filters-#{rowid}-error-container'),
-		(new CTextAreaFlexible('new_tag_filters[#{rowid}][value]', '#{value}'))
+			->setAttribute('placeholder', _('tag')),
+		(new CTextBox('new_tag_filter[#{rowid}][value]', '#{value}', false,
+			DB::getFieldLength('tag_filter', 'value')
+		))
 			->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
-			->setMaxlength(DB::getFieldLength('tag_filter', 'value'))
-			->setAttribute('placeholder', _('value'))
-			->setErrorContainer('new-tag-filters-#{rowid}-error-container'),
+			->setAttribute('placeholder', _('value')),
 		(new CButtonLink(_('Remove')))->addClass('js-remove-table-row')
-	]))->addClass('form_row'),
-	(new CRow([
-		(new CCol((new CDiv())->setId('new-tag-filters-#{rowid}-error-container')))
-			->addClass(ZBX_STYLE_ERROR_CONTAINER)
-			->setColSpan(3)
-	]))->addClass('error-container-row')
-]);
+	]))->addClass('form_row')
+);
 
 $form_grid->addItem($tag_filter_row_template);
 
@@ -99,8 +101,7 @@ $form
 	->addItem($form_grid)
 	->addItem(
 		(new CScriptTag('
-			window.tag_filter_edit.init('.json_encode([
-				'rules' => $data['js_validation_rules'],
+			tag_filter_edit.init('.json_encode([
 				'tag_filters' => $data['tag_filters'],
 				'groupid' => $data['groupid'] ?: 0
 			]).');
@@ -115,9 +116,9 @@ $output = [
 	'buttons' => [
 		[
 			'title' => $data['edit'] == 0 ? _('Add') : _('Update'),
-			'class' => 'js-submit',
 			'keepOpen' => true,
-			'isSubmit' => true
+			'isSubmit' => true,
+			'action' => 'tag_filter_edit.submit();'
 		]
 	]
 ];

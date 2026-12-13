@@ -13,7 +13,6 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-require_once __DIR__ .'/../../include/forms.inc.php';
 
 class CControllerUsergroupEdit extends CController {
 
@@ -22,11 +21,11 @@ class CControllerUsergroupEdit extends CController {
 	 */
 	private $user_group = [];
 
-	protected function init(): void {
+	protected function init() {
 		$this->disableCsrfValidation();
 	}
 
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
 			'usrgrpid' =>				'db usrgrp.usrgrpid',
 			'name' =>					'db usrgrp.name',
@@ -38,12 +37,8 @@ class CControllerUsergroupEdit extends CController {
 			'hostgroup_right' =>		'array',
 			'ms_templategroup_right' =>	'array',
 			'templategroup_right' =>	'array',
-			'proxy_mode' =>				'db usrgrp.proxy_mode|in '.PROXY_MODE_ALLOW.','.PROXY_MODE_DENY,
-			'proxies' =>				'array_db proxy.proxyid',
-			'proxy_group_mode' =>		'db usrgrp.proxy_group_mode|in '.PROXY_GROUP_MODE_ALLOW.','.PROXY_GROUP_MODE_DENY,
-			'proxy_groups' =>			'array_db proxy_group.proxy_groupid',
 			'tag_filters' =>			'array',
-			'apm_filters' =>			'array'
+			'form_refresh' =>			'int32'
 		];
 
 		$ret = $this->validateInput($fields);
@@ -55,7 +50,7 @@ class CControllerUsergroupEdit extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		if (!$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_USER_GROUPS)) {
 			return false;
 		}
@@ -63,12 +58,9 @@ class CControllerUsergroupEdit extends CController {
 		if ($this->hasInput('usrgrpid')) {
 			$user_groups = API::UserGroup()->get([
 				'output' => ['name', 'gui_access', 'users_status', 'debug_mode', 'userdirectoryid', 'mfa_status',
-					'mfaid', 'proxy_mode', 'proxy_group_mode'
+					'mfaid'
 				],
 				'selectTagFilters' => ['groupid', 'tag', 'value'],
-				'selectProxies' => ['proxyid', 'name'],
-				'selectProxyGroups' => ['proxy_groupid', 'name'],
-				'selectApmFilters' => ['key', 'value', 'signal_type'],
 				'usrgrpids' => $this->getInput('usrgrpid'),
 				'editable' => true
 			]);
@@ -83,20 +75,19 @@ class CControllerUsergroupEdit extends CController {
 		return true;
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$db_defaults = DB::getDefaults('usrgrp');
 		$mfa_config_status = CAuthenticationHelper::get(CAuthenticationHelper::MFA_STATUS);
 		$data = [
-			'usrgrpid' => null,
+			'usrgrpid' => 0,
 			'name' => $db_defaults['name'],
 			'gui_access' => $db_defaults['gui_access'],
 			'userdirectoryid' => 0,
 			'users_status' => $db_defaults['users_status'],
 			'debug_mode' => $db_defaults['debug_mode'],
-			'mfa_status' => $mfa_config_status == MFA_ENABLED ? GROUP_MFA_ENABLED : GROUP_MFA_DISABLED,
-			'mfaid' => 0,
-			'proxy_mode' => PROXY_MODE_ALLOW,
-			'proxy_group_mode' => PROXY_GROUP_MODE_ALLOW
+			'form_refresh' => 0,
+			'group_mfa_status' => $mfa_config_status ? GROUP_MFA_ENABLED : GROUP_MFA_DISABLED,
+			'mfaid' => 0
 		];
 
 		if ($this->hasInput('usrgrpid')) {
@@ -106,17 +97,11 @@ class CControllerUsergroupEdit extends CController {
 			$data['users_status'] = $this->user_group['users_status'];
 			$data['debug_mode'] = $this->user_group['debug_mode'];
 			$data['userdirectoryid'] = $this->user_group['userdirectoryid'];
-			$data['mfa_status'] = $this->user_group['mfa_status'];
-
-			if ($this->user_group['mfa_status'] == GROUP_MFA_ENABLED) {
-				$data['mfaid'] = $this->user_group['mfaid'];
-			}
-
-			$data['proxy_mode'] = $this->user_group['proxy_mode'];
-			$data['proxy_group_mode'] = $this->user_group['proxy_group_mode'];
+			$data['group_mfa_status'] = $this->user_group['mfa_status'];
+			$data['mfaid'] = $this->user_group['mfaid'];
 		}
 
-		$this->getInputs($data, ['name', 'gui_access', 'users_status', 'debug_mode']);
+		$this->getInputs($data, ['name', 'gui_access', 'users_status', 'debug_mode', 'form_refresh']);
 
 		$host_groups = API::HostGroup()->get([
 			'output' => ['groupid', 'name']
@@ -127,8 +112,6 @@ class CControllerUsergroupEdit extends CController {
 
 		// Get the sorted list of unique tag filters and hostgroup names.
 		$data['tag_filters'] = collapseTagFilters($this->hasInput('usrgrpid') ? $this->user_group['tag_filters'] : []);
-
-		$data['apm_filters'] = $this->hasInput('usrgrpid') ? $this->user_group['apm_filters'] : [];
 
 		if ($this->hasInput('tag_filters')) {
 			foreach ($this->getInput('tag_filters') as $tag_filter) {
@@ -159,55 +142,27 @@ class CControllerUsergroupEdit extends CController {
 			}
 		}
 
-		$data['tag_filters_badges'] = CTagHelper::getTagsHtml($tag_filters_badges, ZBX_TAG_OBJECT_HOST_GROUP);
-
-		$data['ms_proxy'] = $this->hasInput('usrgrpid')
-			? CArrayHelper::renameObjectsKeys(API::Proxy()->get([
-				'output' => ['proxyid', 'name'],
-				'proxyids' => array_column($this->user_group['proxies'], 'proxyid')
-			]), ['proxyid' => 'id'])
-			: [];
-
-		CArrayHelper::sort($data['ms_proxy'], ['name']);
-
-		$data['ms_proxy_group'] = $this->hasInput('usrgrpid')
-			? CArrayHelper::renameObjectsKeys(API::ProxyGroup()->get([
-				'output' => ['proxy_groupid', 'name'],
-				'proxy_groupids' => array_column($this->user_group['proxy_groups'], 'proxy_groupid')
-			]), ['proxy_groupid' => 'id'])
-			: [];
-
-		CArrayHelper::sort($data['ms_proxy_group'], ['name']);
-
+		$data['tag_filters_badges'] = makeTags($tag_filters_badges, true, 'groupid');
 		$data['users_ms'] = $this->getUsersMs();
-		$data['can_update_group'] = !$this->hasInput('usrgrpid') || !API::User()->get([
-			'output' => [],
-			'usrgrpids' => $this->getInput('usrgrpid'),
-			'userids' => CWebUser::$data['userid']
-		]);
-
-		$data['userdirectories'] = API::UserDirectory()->get([
-			'output' => ['userdirectoryid', 'name'],
-			'filter' => ['idp_type' => IDP_TYPE_LDAP],
-			'preservekeys' => true
-		]);
-		CArrayHelper::sort($data['userdirectories'], ['name']);
+		$data['can_update_group'] = (!$this->hasInput('usrgrpid') || granted2update_group($this->getInput('usrgrpid')));
 
 		if ($data['can_update_group']) {
+			$userdirectories = API::UserDirectory()->get([
+				'output' => ['userdirectoryid', 'name'],
+				'filter' => ['idp_type' => IDP_TYPE_LDAP]
+			]);
+			CArrayHelper::sort($userdirectories, ['name']);
+			$data['userdirectories'] = array_column($userdirectories, 'name', 'userdirectoryid');
+
 			$data['ldap_status'] = CAuthenticationHelper::get(CAuthenticationHelper::LDAP_AUTH_ENABLED);
 		}
 
-		$data['mfas'] = API::Mfa()->get([
+		$mfas = API::Mfa()->get([
 			'output' => ['mfaid', 'name'],
-			'sortfield' => ['name'],
-			'preservekeys' => true
+			'sortfield' => ['name']
 		]);
-		CArrayHelper::sort($data['mfas'], ['name']);
+		$data['mfas'] = array_column($mfas, 'name', 'mfaid');
 		$data['mfa_config_status'] = $mfa_config_status;
-
-		$data['js_validation_rules'] = $data['usrgrpid'] === null
-			? (new CFormValidator(CControllerUsergroupCreate::getValidationRules()))->getRules()
-			: (new CFormValidator(CControllerUsergroupUpdate::getValidationRules()))->getRules();
 
 		$response = new CControllerResponseData($data);
 		$response->setTitle(_('Configuration of user groups'));
@@ -339,12 +294,17 @@ class CControllerUsergroupEdit extends CController {
 		return $sorted_group_rights;
 	}
 
-	private function getUsersMs(): array {
+	/**
+	 * Returns all needed users formatted for multiselector.
+	 *
+	 * @return array
+	 */
+	private function getUsersMs() {
 		$options = [
 			'output' => ['userid', 'username', 'name', 'surname', 'userdirectoryid']
 		];
 
-		if ($this->hasInput('usrgrpid')) {
+		if ($this->hasInput('usrgrpid') && !$this->hasInput('form_refresh')) {
 			$options['usrgrpids'] = $this->getInput('usrgrpid');
 		}
 		else {

@@ -19,19 +19,7 @@
  */
 abstract class CTriggerGeneral extends CApiService {
 
-	public const DISCOVERY_DATA_OUTPUT_FIELDS = ['parent_triggerid', 'status', 'ts_delete', 'ts_disable',
-		'disable_source'
-	];
-
-	protected const INHERITED_TAG_OUTPUT_FIELDS = ['tag', 'value', 'object', 'objectid'];
-
-	private static function isTrigger(): bool {
-		return static::class === 'CTrigger';
-	}
-
-	private static function isTriggerPrototype(): bool {
-		return static::class === 'CTriggerPrototype';
-	}
+	protected const FLAGS = null;
 
 	/**
 	 * @abstract
@@ -41,86 +29,6 @@ abstract class CTriggerGeneral extends CApiService {
 	 * @return array
 	 */
 	abstract public function get(array $options = []);
-
-	protected static function addRelatedTags(array $options, array &$triggers): void {
-		if ($options['selectTags'] === null) {
-			return;
-		}
-
-		foreach ($triggers as &$trigger) {
-			$trigger['tags'] = [];
-		}
-		unset($trigger);
-
-		$sql_options = [
-			'output' => array_merge(['triggertagid', 'triggerid'], $options['selectTags']),
-			'filter' => ['triggerid' => array_keys($triggers)]
-		];
-		$resource = DBselect(DB::makeSql('trigger_tag', $sql_options));
-
-		while ($row = DBfetch($resource)) {
-			$triggers[$row['triggerid']]['tags'][] = array_diff_key($row, array_flip(['triggertagid', 'triggerid']));
-		}
-	}
-
-	protected static function addRelatedInheritedTags(array $options, array &$triggers): void {
-		if ($options['selectInheritedTags'] === null) {
-			return;
-		}
-
-		foreach ($triggers as &$trigger) {
-			$trigger['inheritedTags'] = [];
-		}
-		unset($trigger);
-
-		$item_tag_output = ['f.triggerid'];
-		$host_or_template_tag_output = ['f.triggerid'];
-
-		foreach ($options['selectInheritedTags'] as $field) {
-			$item_tag_output[] = match ($field) {
-				'tag', 'value' => 'it.'.$field,
-				'object' =>
-					'CASE WHEN i.flags IN ('.
-						implode(',', [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED]).
-					')'.
-					' THEN '.ZBX_TAG_OBJECT_ITEM_PROTOTYPE.
-					' ELSE '.ZBX_TAG_OBJECT_ITEM.
-					' END AS object',
-				'objectid' => 'f.itemid AS objectid'
-			};
-
-			$host_or_template_tag_output[] = match ($field) {
-				'tag', 'value' => 'ht.'.$field,
-				'object' =>
-					'CASE WHEN h.status='.HOST_STATUS_TEMPLATE.
-					' THEN '.ZBX_TAG_OBJECT_TEMPLATE.
-					' ELSE '.ZBX_TAG_OBJECT_HOST.
-					' END AS object',
-				'objectid' => 'itc.link_hostid AS objectid'
-			};
-		}
-
-		$triggerids = array_keys($triggers);
-
-		$resource = DBselect(
-			'SELECT '.implode(',', $item_tag_output).
-			' FROM functions f'.
-			' JOIN item_tag it ON f.itemid=it.itemid'.
-			(in_array('object', $options['selectInheritedTags']) ? ' JOIN items i ON f.itemid=i.itemid' : '').
-			' WHERE '.dbConditionId('f.triggerid', $triggerids).
-			' UNION ALL '.
-			'SELECT DISTINCT '.implode(',', $host_or_template_tag_output).
-			' FROM functions f'.
-			' JOIN item_template_cache itc ON f.itemid=itc.itemid'.
-			' JOIN host_tag ht ON itc.link_hostid=ht.hostid'.
-			(in_array('object', $options['selectInheritedTags']) ? ' JOIN hosts h ON itc.link_hostid=h.hostid' : '').
-			' WHERE '.dbConditionId('f.triggerid', $triggerids)
-		);
-
-		while ($row = DBfetch($resource)) {
-			$triggers[$row['triggerid']]['inheritedTags'][] = array_diff_key($row, array_flip(['triggerid']));
-		}
-	}
 
 	/**
 	 * Prepares and returns an array of child triggers, inherited from triggers $tpl_triggers on the given hosts.
@@ -212,11 +120,11 @@ abstract class CTriggerGeneral extends CApiService {
 
 		// List of triggers to check for duplicates. Grouped by description.
 		$descriptions = [];
+		$triggerids = [];
 
 		$output = ['url_name', 'url', 'status', 'priority', 'comments', 'type', 'correlation_mode', 'correlation_tag',
 			'manual_close', 'opdata', 'event_name'
 		];
-
 		if ($this instanceof CTriggerPrototype) {
 			$output[] = 'discover';
 		}
@@ -284,8 +192,6 @@ abstract class CTriggerGeneral extends CApiService {
 						while ($hist_function = prev($hist_functions));
 					}
 
-					$new_trigger['host_status'] = $host['status'];
-
 					if (array_key_exists($host['hostid'], $chd_triggers_all)
 							&& array_key_exists($tpl_trigger['triggerid'], $chd_triggers_all[$host['hostid']])) {
 						$chd_trigger = $chd_triggers_all[$host['hostid']][$tpl_trigger['triggerid']];
@@ -295,6 +201,7 @@ abstract class CTriggerGeneral extends CApiService {
 							'templateid' => $tpl_trigger['triggerid']
 						];
 						$db_triggers[$chd_trigger['triggerid']] = $chd_trigger;
+						$triggerids[] = $chd_trigger['triggerid'];
 
 						$check_duplicates = ($chd_trigger['description'] !== $new_trigger['description']
 							|| $chd_trigger['expression'] !== $new_trigger['expression']
@@ -319,12 +226,12 @@ abstract class CTriggerGeneral extends CApiService {
 			}
 		}
 
-		if ($db_triggers) {
+		if ($triggerids) {
 			// Add trigger tags.
 			$result = DBselect(
 				'SELECT tt.triggertagid,tt.triggerid,tt.tag,tt.value'.
 				' FROM trigger_tag tt'.
-				' WHERE '.dbConditionId('tt.triggerid', array_keys($db_triggers))
+				' WHERE '.dbConditionInt('tt.triggerid', $triggerids)
 			);
 
 			$trigger_tags = [];
@@ -344,18 +251,25 @@ abstract class CTriggerGeneral extends CApiService {
 			}
 			unset($db_trigger);
 
-			if (self::isTriggerPrototype()) {
+			// Add discovery rule IDs.
+			if ($this instanceof CTriggerPrototype) {
 				$result = DBselect(
-					'SELECT DISTINCT f.triggerid,id.lldruleid'.
-					' FROM functions f'.
-					' JOIN item_discovery id ON f.itemid=id.itemid'.
-					' JOIN items i ON id.lldruleid=i.itemid'.
-					' WHERE '.dbConditionId('f.triggerid', array_keys($db_triggers))
+					'SELECT id.parent_itemid,f.triggerid'.
+						' FROM item_discovery id,functions f'.
+						' WHERE '.dbConditionInt('f.triggerid', $triggerids).
+						' AND f.itemid=id.itemid'
 				);
 
+				$drule_by_triggerid = [];
+
 				while ($row = DBfetch($result)) {
-					$db_triggers[$row['triggerid']]['ruleid'] = $row['lldruleid'];
+					$drule_by_triggerid[$row['triggerid']] = $row['parent_itemid'];
 				}
+
+				foreach ($db_triggers as &$db_trigger) {
+					$db_trigger['discoveryRule']['itemid'] = $drule_by_triggerid[$db_trigger['triggerid']];
+				}
+				unset($db_trigger);
 			}
 		}
 
@@ -427,17 +341,16 @@ abstract class CTriggerGeneral extends CApiService {
 	private function getHostTriggersByTemplateId(array $tpl_triggerids, ?array $hostids = null) {
 		$output = 't.triggerid,t.expression,t.description,t.url_name,t.url,t.status,t.priority,t.comments,t.type,'.
 			't.recovery_mode,t.recovery_expression,t.correlation_mode,t.correlation_tag,t.manual_close,t.opdata,'.
-			't.templateid,t.event_name,i.hostid,h.status AS host_status';
+			't.templateid,t.event_name,i.hostid';
 		if ($this instanceof CTriggerPrototype) {
 			$output .= ',t.discover';
 		}
 
 		// Preparing list of triggers by templateid.
 		$sql = 'SELECT DISTINCT '.$output.
-			' FROM triggers t,functions f,items i,hosts h'.
+			' FROM triggers t,functions f,items i'.
 			' WHERE t.triggerid=f.triggerid'.
 				' AND f.itemid=i.itemid'.
-				' AND i.hostid=h.hostid'.
 				' AND '.dbConditionInt('t.templateid', $tpl_triggerids);
 		if ($hostids !== null) {
 			$sql .= ' AND '.dbConditionInt('i.hostid', $hostids);
@@ -491,7 +404,7 @@ abstract class CTriggerGeneral extends CApiService {
 
 		$output = 't.triggerid,t.expression,t.description,t.url_name,t.url,t.status,t.priority,t.comments,t.type,'.
 			't.recovery_mode,t.recovery_expression,t.correlation_mode,t.correlation_tag,t.manual_close,t.opdata,'.
-			't.event_name,i.hostid,h.host,h.status AS host_status';
+			't.event_name,i.hostid,h.host';
 		if ($this instanceof CTriggerPrototype) {
 			$output .= ',t.discover';
 		}
@@ -647,11 +560,14 @@ abstract class CTriggerGeneral extends CApiService {
 			}
 		}
 
-		$options = [
-			'output' => ['hostid', 'host', 'status'],
-			'filter' => ['host' => array_keys($hosts)]
-		];
-		$db_hosts = DBSelect(DB::makeSql('hosts', $options));
+		$db_hosts = DBselect(
+			'SELECT h.hostid,h.host,h.status'.
+			' FROM hosts h'.
+			' WHERE '.dbConditionString('h.host', array_keys($hosts)).
+				' AND '.dbConditionInt('h.status',
+					[HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED, HOST_STATUS_TEMPLATE]
+				)
+		);
 
 		while ($db_host = DBfetch($db_hosts)) {
 			foreach ($hosts[$db_host['host']] as $description => $indexes) {
@@ -675,28 +591,22 @@ abstract class CTriggerGeneral extends CApiService {
 		return $descriptions;
 	}
 
-	protected static function addHostStatus(array &$triggers, array $descriptions, ?array $db_triggers = null): void {
+	/**
+	 * @param array $triggers
+	 * @param array $descriptions
+	 *
+	 * @throws APIException
+	 */
+	private static function validateUuid(array $triggers, array $descriptions): void {
+		$triggers_validate_indexes = [];
+
 		foreach ($descriptions as $_triggers) {
 			foreach ($_triggers as $_trigger) {
 				$triggers[$_trigger['index']]['host_status'] = $_trigger['host']['status'];
+				$triggers_validate_indexes[] = $_trigger['index'];
 			}
 		}
 
-		if ($db_triggers === null) {
-			return;
-		}
-
-		foreach ($triggers as &$trigger) {
-			if (array_key_exists('host_status', $trigger)) {
-				continue;
-			}
-
-			$trigger['host_status'] = $db_triggers[$trigger['triggerid']]['host_status'];
-		}
-		unset($trigger);
-	}
-
-	private static function validateUuid(array $triggers): void {
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_ALLOW_UNEXPECTED | API_PRESERVE_KEYS, 'uniq' => [['uuid']], 'fields' => [
 			'host_status' =>	['type' => API_ANY],
 			'uuid' =>			['type' => API_MULTIPLE, 'rules' => [
@@ -704,6 +614,8 @@ abstract class CTriggerGeneral extends CApiService {
 									['else' => true, 'type' => API_STRING_UTF8, 'in' => DB::getDefault('triggers', 'uuid'), 'unset' => true]
 			]]
 		]];
+
+		$triggers = array_intersect_key($triggers, array_flip($triggers_validate_indexes));
 
 		if (!CApiInputValidator::validate($api_input_rules, $triggers, '/', $error)) {
 			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
@@ -755,19 +667,28 @@ abstract class CTriggerGeneral extends CApiService {
 		$duplicates = DB::select('triggers', [
 			'output' => ['uuid'],
 			'filter' => [
-				'flags' => self::isTrigger() ? ZBX_FLAG_DISCOVERY_NORMAL : ZBX_FLAG_DISCOVERY_PROTOTYPE,
+				'flags' => static::FLAGS,
 				'uuid' => array_keys($trigger_indexes)
 			],
 			'limit' => 1
 		]);
 
 		if ($duplicates) {
-			self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
-				'/'.($trigger_indexes[$duplicates[0]['uuid']] + 1),
-				self::isTrigger()
-					? _('trigger with the same UUID already exists')
-					: _('trigger prototype with the same UUID already exists')
-			));
+			switch (static::FLAGS) {
+				case ZBX_FLAG_DISCOVERY_NORMAL:
+					$error = _s('Invalid parameter "%1$s": %2$s.', '/'.($trigger_indexes[$duplicates[0]['uuid']] + 1),
+						_('trigger with the same UUID already exists')
+					);
+					break;
+
+				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
+					$error = _s('Invalid parameter "%1$s": %2$s.', '/'.($trigger_indexes[$duplicates[0]['uuid']] + 1),
+						_('trigger prototype with the same UUID already exists')
+					);
+					break;
+			}
+
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
 		}
 	}
 
@@ -777,7 +698,7 @@ abstract class CTriggerGeneral extends CApiService {
 	 * @param array  $descriptions
 	 * @param string $descriptions[<description>][]['expression']
 	 * @param string $descriptions[<description>][]['recovery_expression']
-	 * @param string $descriptions[<description>][]['host']['hostid']
+	 * @param string $descriptions[<description>][]['hostid']
 	 *
 	 * @throws APIException if at least one trigger exists
 	 */
@@ -787,6 +708,10 @@ abstract class CTriggerGeneral extends CApiService {
 			$expressions = [];
 
 			foreach ($triggers as $trigger) {
+				if (array_key_exists('name_updated', $trigger) && !$trigger['name_updated']) {
+					continue;
+				}
+
 				$hostids[$trigger['host']['hostid']] = true;
 				$expressions[$trigger['expression']][$trigger['recovery_expression']] = $trigger['host']['hostid'];
 			}
@@ -837,8 +762,10 @@ abstract class CTriggerGeneral extends CApiService {
 
 		$triggerids = array_keys($result);
 
-		$this->addRelatedHostGroups($options, $result);
-		$this->addRelatedTemplateGroups($options, $result);
+		// adding groups
+		$this->addRelatedGroups($options, $result, 'selectGroups');
+		$this->addRelatedGroups($options, $result, 'selectHostGroups');
+		$this->addRelatedGroups($options, $result, 'selectTemplateGroups');
 
 		// adding hosts
 		if ($options['selectHosts'] !== null && $options['selectHosts'] != API_OUTPUT_COUNT) {
@@ -886,140 +813,76 @@ abstract class CTriggerGeneral extends CApiService {
 			$result = $relationMap->mapMany($result, $functions, 'functions');
 		}
 
+		// Adding trigger tags.
+		if ($options['selectTags'] !== null && $options['selectTags'] != API_OUTPUT_COUNT) {
+			$tags = API::getApiService()->select('trigger_tag', [
+				'output' => $this->outputExtend($options['selectTags'], ['triggerid']),
+				'filter' => ['triggerid' => $triggerids],
+				'preservekeys' => true
+			]);
+
+			$relationMap = $this->createRelationMap($tags, 'triggerid', 'triggertagid');
+			$tags = $this->unsetExtraFields($tags, ['triggertagid', 'triggerid'], []);
+			$result = $relationMap->mapMany($result, $tags, 'tags');
+		}
+
 		return $result;
 	}
 
-	private function addRelatedHostGroups(array $options, array &$result): void {
-		if ($options['selectHostGroups'] === null || $options['selectHostGroups'] === API_OUTPUT_COUNT) {
+	/**
+	 * Adds related host or template groups requested by "select*" options to the resulting object set.
+	 *
+	 * @param array  $options [IN] Original input options.
+	 * @param array  $result  [IN/OUT] Result output.
+	 * @param string $option  [IN] Possible values:
+	 *                               - "selectGroups" (deprecated);
+	 *                               - "selectHostGroups";
+	 *                               - "selectTemplateGroups".
+	 */
+	private function addRelatedGroups(array $options, array &$result, string $option): void {
+		if ($options[$option] === null || $options[$option] === API_OUTPUT_COUNT) {
 			return;
 		}
 
-		$resource = DBselect(
+		$res = DBselect(
 			'SELECT f.triggerid,hg.groupid'.
-			' FROM functions f'.
-			' JOIN items i ON f.itemid=i.itemid'.
-			' JOIN hosts_groups hg ON i.hostid=hg.hostid'.
-			' JOIN hstgrp hgg ON hg.groupid=hgg.groupid'.
-				' AND '.dbConditionInt('hgg.type', [HOST_GROUP_TYPE_HOST_GROUP]).
-			' WHERE '.dbConditionId('f.triggerid', array_keys($result))
+			' FROM functions f,items i,hosts_groups hg'.
+			' WHERE '.dbConditionInt('f.triggerid', array_keys($result)).
+				' AND f.itemid=i.itemid'.
+				' AND i.hostid=hg.hostid'
 		);
-		$relation_map = new CRelationMap();
-
-		while ($relation = DBfetch($resource)) {
-			$relation_map->addRelation($relation['triggerid'], $relation['groupid']);
+		$relationMap = new CRelationMap();
+		while ($relation = DBfetch($res)) {
+			$relationMap->addRelation($relation['triggerid'], $relation['groupid']);
 		}
 
-		$related_ids = $relation_map->getRelatedIds();
-		$groups = $related_ids
-			? API::HostGroup()->get([
-				'output' => $options['selectHostGroups'],
-				'groupids' => $related_ids,
+		switch ($option) {
+			case 'selectGroups':
+				$output_tag = 'groups';
+				$entities = [API::HostGroup(), API::TemplateGroup()];
+				break;
+
+			case 'selectHostGroups':
+				$entities = [API::HostGroup()];
+				$output_tag = 'hostgroups';
+				break;
+
+			case 'selectTemplateGroups':
+				$entities = [API::TemplateGroup()];
+				$output_tag = 'templategroups';
+				break;
+		}
+
+		$groups = [];
+		foreach ($entities as $entity) {
+			$groups += $entity->get([
+				'output' => $options[$option],
+				'groupids' => $relationMap->getRelatedIds(),
 				'preservekeys' => true
-			])
-			: [];
-
-		$result = $relation_map->mapMany($result, $groups, 'hostgroups');
-	}
-
-	private function addRelatedTemplateGroups(array $options, array &$result): void {
-		if ($options['selectTemplateGroups'] === null || $options['selectTemplateGroups'] === API_OUTPUT_COUNT) {
-			return;
+			]);
 		}
 
-		$resource = DBselect(
-			'SELECT f.triggerid,hg.groupid'.
-			' FROM functions f'.
-			' JOIN items i ON f.itemid=i.itemid'.
-			' JOIN hosts_groups hg ON i.hostid=hg.hostid'.
-			' JOIN hstgrp hgg ON hg.groupid=hgg.groupid'.
-				' AND '.dbConditionInt('hgg.type', [HOST_GROUP_TYPE_TEMPLATE_GROUP]).
-			' WHERE '.dbConditionId('f.triggerid', array_keys($result))
-		);
-		$relation_map = new CRelationMap();
-
-		while ($relation = DBfetch($resource)) {
-			$relation_map->addRelation($relation['triggerid'], $relation['groupid']);
-		}
-
-		$related_ids = $relation_map->getRelatedIds();
-		$groups = $related_ids
-			? API::TemplateGroup()->get([
-				'output' => $options['selectTemplateGroups'],
-				'groupids' => $related_ids,
-				'preservekeys' => true
-			])
-			: [];
-
-		$result = $relation_map->mapMany($result, $groups, 'templategroups');
-	}
-
-	protected static function addRelatedDiscoveryRules(array $options, array &$result): void {
-		if ($options['selectDiscoveryRule'] === null) {
-			return;
-		}
-
-		foreach ($result as &$trigger) {
-			$trigger['discoveryRule'] = [];
-		}
-		unset($trigger);
-
-		$resource = self::isTrigger()
-			? DBselect(
-				'SELECT DISTINCT td.triggerid,id.lldruleid'.
-				' FROM trigger_discovery td'.
-				' JOIN functions f ON td.parent_triggerid=f.triggerid'.
-				' JOIN item_discovery id ON f.itemid=id.itemid'.
-				' WHERE '.dbConditionId('td.triggerid', array_keys($result))
-			)
-			: DBselect(
-				'SELECT DISTINCT f.triggerid,id.lldruleid'.
-				' FROM functions f'.
-				' JOIN item_discovery id ON f.itemid=id.itemid'.
-				' JOIN items i ON id.lldruleid=i.itemid'.
-				' WHERE '.dbConditionId('f.triggerid', array_keys($result)).
-					' AND '.dbConditionId('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED])
-		);
-
-		$triggerids = [];
-
-		while ($row = DBfetch($resource)) {
-			$triggerids[$row['lldruleid']][] = $row['triggerid'];
-		}
-
-		$parent_lld_rules = API::DiscoveryRule()->get([
-			'output' => $options['selectDiscoveryRule'],
-			'itemids' => array_keys($triggerids),
-			'nopermissions' => true,
-			'preservekeys' => true
-		]);
-
-		foreach ($parent_lld_rules as $lldruleid => $parent_lld_rule) {
-			foreach ($triggerids[$lldruleid] as $triggerid) {
-				$result[$triggerid]['discoveryRule'] = $parent_lld_rule;
-			}
-		}
-	}
-
-	protected static function addRelatedDiscoveryData(array $options, array &$result): void {
-		if ($options['selectDiscoveryData'] === null) {
-			return;
-		}
-
-		foreach ($result as &$trigger) {
-			$trigger['discoveryData'] = [];
-		}
-		unset($trigger);
-
-		$_options = [
-			'output' => array_merge(['triggerid'], $options['selectDiscoveryData']),
-			'triggerids' => array_keys($result)
-		];
-		$resource = DBselect(DB::makeSql('trigger_discovery', $_options));
-
-		while ($discovery_data = DBfetch($resource)) {
-			$result[$discovery_data['triggerid']]['discoveryData'] =
-				array_diff_key($discovery_data, array_flip(['triggerid']));
-		}
+		$result = $relationMap->mapMany($result, $groups, $output_tag);
 	}
 
 	/**
@@ -1156,9 +1019,7 @@ abstract class CTriggerGeneral extends CApiService {
 
 		$descriptions = $this->populateHostIds($descriptions);
 
-		self::addHostStatus($triggers, $descriptions);
-
-		self::validateUuid($triggers);
+		self::validateUuid($triggers, $descriptions);
 
 		self::addUuid($triggers, $descriptions);
 
@@ -1259,7 +1120,7 @@ abstract class CTriggerGeneral extends CApiService {
 				'comments', 'type', 'templateid', 'recovery_mode', 'recovery_expression', 'correlation_mode',
 				'correlation_tag', 'manual_close', 'opdata', 'event_name'
 			],
-			'triggerids' => array_column($triggers, 'triggerid'),
+			'triggerids' => zbx_objectValues($triggers, 'triggerid'),
 			'editable' => true,
 			'preservekeys' => true
 		];
@@ -1273,7 +1134,7 @@ abstract class CTriggerGeneral extends CApiService {
 
 				// Discovered fields, except status, cannot be updated.
 				$update_discovered_validator = new CUpdateDiscoveredValidator([
-					'allowed' => ['triggerid', 'status', 'tags'],
+					'allowed' => ['triggerid', 'status'],
 					'messageAllowedField' => _('Cannot update "%2$s" for a discovered trigger "%1$s".')
 				]);
 				break;
@@ -1281,7 +1142,7 @@ abstract class CTriggerGeneral extends CApiService {
 			case 'CTriggerPrototype':
 				$error_cannot_update = _('Cannot update "%1$s" for templated trigger prototype "%2$s".');
 				$options['output'][] = 'discover';
-				$options['filter'] = ['flags' => ZBX_FLAG_DISCOVERY_PROTOTYPE];
+				$options['selectDiscoveryRule'] = ['itemid'];
 				break;
 
 			default:
@@ -1298,19 +1159,7 @@ abstract class CTriggerGeneral extends CApiService {
 			'sources' => ['expression', 'recovery_expression']
 		]);
 
-		if (self::isTriggerPrototype()) {
-			$result = DBselect(
-				'SELECT DISTINCT f.triggerid,id.lldruleid'.
-				' FROM functions f'.
-				' JOIN item_discovery id ON f.itemid=id.itemid'.
-				' JOIN items i ON id.lldruleid=i.itemid'.
-				' WHERE '.dbConditionId('f.triggerid', array_keys($db_triggers))
-			);
-
-			while ($row = DBfetch($result)) {
-				$db_triggers[$row['triggerid']]['ruleid'] = $row['lldruleid'];
-			}
-		}
+		$this->addAffectedObjects($triggers, $db_triggers);
 
 		$read_only_fields = ['uuid', 'description', 'expression', 'recovery_mode', 'recovery_expression',
 			'correlation_mode', 'correlation_tag', 'manual_close'
@@ -1359,13 +1208,16 @@ abstract class CTriggerGeneral extends CApiService {
 			self::checkTriggerRecoveryMode($trigger);
 			self::checkTriggerCorrelationMode($trigger);
 
-			if ($trigger['expression'] !== $db_trigger['expression']
-					|| $trigger['recovery_expression'] !== $db_trigger['recovery_expression']
-					|| $trigger['description'] !== $db_trigger['description']) {
+			$name_updated = $trigger['expression'] !== $db_trigger['expression']
+				|| $trigger['recovery_expression'] !== $db_trigger['recovery_expression']
+				|| $trigger['description'] !== $db_trigger['description'];
+
+			if ($name_updated || array_key_exists('uuid', $trigger)) {
 				$descriptions[$trigger['description']][] = [
 					'index' => $index,
 					'expression' => $trigger['expression'],
-					'recovery_expression' => $trigger['recovery_expression']
+					'recovery_expression' => $trigger['recovery_expression'],
+					'name_updated' => $name_updated
 				];
 			}
 		}
@@ -1374,22 +1226,25 @@ abstract class CTriggerGeneral extends CApiService {
 		if ($descriptions) {
 			$descriptions = $this->populateHostIds($descriptions);
 
+			self::validateUuid($triggers, $descriptions);
+
+			self::checkUuidDuplicates($triggers, $db_triggers);
 			$this->checkDuplicates($descriptions);
 		}
 
-		self::addAffectedObjects($triggers, $db_triggers);
-
-		self::addHostStatus($triggers, $descriptions, $db_triggers);
-
-		self::validateUuid($triggers);
-
-		self::checkUuidDuplicates($triggers, $db_triggers);
 		$this->checkDependencies($triggers, $db_triggers);
 		$this->checkDependenciesLinks($triggers, $db_triggers);
 	}
 
-	private static function addAffectedObjects(array $triggers, array &$db_triggers): void {
-		self::addAffectedHosts($triggers, $db_triggers);
+	/**
+	 * @param array $triggers
+	 * @param array $db_triggers
+	 */
+	private function addAffectedObjects(array $triggers, array &$db_triggers): void {
+		if ($this instanceof CTrigger) {
+			self::addAffectedHosts($triggers, $db_triggers);
+		}
+
 		self::addAffectedTags($triggers, $db_triggers);
 		self::addAffectedDependencies($triggers, $db_triggers);
 	}
@@ -1402,8 +1257,14 @@ abstract class CTriggerGeneral extends CApiService {
 		$triggerids = [];
 
 		foreach ($triggers as $trigger) {
-			$triggerids[] = $trigger['triggerid'];
-			$db_triggers[$trigger['triggerid']]['hosts'] = [];
+			$db_trigger = $db_triggers[$trigger['triggerid']];
+
+			if ((array_key_exists('expression', $trigger) && $trigger['expression'] !== $db_trigger['expression'])
+					|| (array_key_exists('recovery_expression', $trigger)
+						&& $trigger['recovery_expression'] !== $db_trigger['recovery_expression'])) {
+				$triggerids[] = $trigger['triggerid'];
+				$db_triggers[$trigger['triggerid']]['hosts'] = [];
+			}
 		}
 
 		if (!$triggerids) {
@@ -1411,15 +1272,13 @@ abstract class CTriggerGeneral extends CApiService {
 		}
 
 		$result = DBselect(
-			'SELECT DISTINCT f.triggerid,i.hostid,h.status'.
-			' FROM functions f'.
-			' JOIN items i ON f.itemid=i.itemid'.
-			' JOIN hosts h ON i.hostid=h.hostid'.
-			' WHERE '.dbConditionId('f.triggerid', $triggerids)
+			'SELECT DISTINCT f.triggerid,i.hostid'.
+			' FROM functions f,items i'.
+			' WHERE f.itemid=i.itemid'.
+				' AND '.dbConditionId('f.triggerid', $triggerids)
 		);
 
 		while ($row = DBfetch($result)) {
-			$db_triggers[$row['triggerid']]['host_status'] = $row['status'];
 			$db_triggers[$row['triggerid']]['hosts'][$row['hostid']] = true;
 		}
 	}
@@ -1443,12 +1302,9 @@ abstract class CTriggerGeneral extends CApiService {
 		}
 
 		$options = [
-			'output' => self::isTrigger()
-				? ['triggertagid', 'triggerid', 'tag', 'value', 'automatic']
-				: ['triggertagid', 'triggerid', 'tag', 'value'],
+			'output' => ['triggertagid', 'triggerid', 'tag', 'value'],
 			'filter' => ['triggerid' => $triggerids]
 		];
-
 		$db_tags = DBselect(DB::makeSql('trigger_tag', $options));
 
 		while ($db_tag = DBfetch($db_tags)) {
@@ -1467,11 +1323,7 @@ abstract class CTriggerGeneral extends CApiService {
 		foreach ($triggers as $trigger) {
 			$db_trigger = $db_triggers[$trigger['triggerid']];
 
-			$expression_changed = self::isTrigger()
-				&& ($trigger['expression'] !== $db_trigger['expression']
-					|| $trigger['recovery_expression'] !== $db_trigger['recovery_expression']);
-
-			if (array_key_exists('dependencies', $trigger) || $expression_changed) {
+			if (array_key_exists('dependencies', $trigger) || array_key_exists('hosts', $db_trigger)) {
 				$triggerids[] = $trigger['triggerid'];
 				$db_triggers[$trigger['triggerid']]['dependencies'] = [];
 			}
@@ -1576,7 +1428,7 @@ abstract class CTriggerGeneral extends CApiService {
 			}
 
 			$result = DBselect(
-				'SELECT DISTINCT f.triggerid,id.lldruleid'.
+				'SELECT DISTINCT f.triggerid,id.parent_itemid'.
 				' FROM functions f,item_discovery id'.
 				' WHERE f.itemid=id.itemid'.
 					' AND '.dbConditionId('f.triggerid', array_keys($ins_dependencies + $triggerids))
@@ -1585,7 +1437,7 @@ abstract class CTriggerGeneral extends CApiService {
 			$lld_rules = [];
 
 			while ($row = DBfetch($result)) {
-				$lld_rules[$row['triggerid']] = $row['lldruleid'];
+				$lld_rules[$row['triggerid']] = $row['parent_itemid'];
 			}
 
 			foreach ($ins_dependencies as $triggerid_up => $triggerids) {
@@ -1709,7 +1561,6 @@ abstract class CTriggerGeneral extends CApiService {
 		$new_functions = [];
 		$triggers_functions = [];
 		$new_tags = [];
-		$ins_trigger_rtdata = [];
 		$this->implode_expressions($new_triggers, null, $triggers_functions, $inherited);
 
 		$triggerid = DB::reserveIds('triggers', count($new_triggers));
@@ -1726,9 +1577,6 @@ abstract class CTriggerGeneral extends CApiService {
 			if ($this instanceof CTriggerPrototype) {
 				$new_trigger['flags'] = ZBX_FLAG_DISCOVERY_PROTOTYPE;
 			}
-			elseif (in_array($new_trigger['host_status'], [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])) {
-				$ins_trigger_rtdata[] = ['triggerid' => $new_trigger['triggerid']];
-			}
 
 			if (array_key_exists('tags', $new_trigger)) {
 				foreach ($new_trigger['tags'] as $tag) {
@@ -1738,14 +1586,11 @@ abstract class CTriggerGeneral extends CApiService {
 			}
 
 			$triggerid = bcadd($triggerid, 1, 0);
-
-			unset($new_trigger['host_status']);
 		}
 		unset($new_trigger);
 
 		DB::insert('triggers', $new_triggers, false);
 		DB::insertBatch('functions', $new_functions, false);
-		DB::insertBatch('trigger_rtdata', $ins_trigger_rtdata, false);
 
 		if ($new_tags) {
 			DB::insert('trigger_tag', $new_tags);
@@ -1791,6 +1636,8 @@ abstract class CTriggerGeneral extends CApiService {
 	 * @param string $db_triggers[<tnum>]['comments']                [IN]
 	 * @param int    $db_triggers[<tnum>]['type']                    [IN]
 	 * @param string $db_triggers[<tnum>]['templateid']              [IN]
+	 * @param array  $db_triggers[<tnum>]['discoveryRule']           [IN] For trigger prototypes only.
+	 * @param string $db_triggers[<tnum>]['discoveryRule']['itemid'] [IN]
 	 * @param array  $db_triggers[<tnum>]['tags']                    [IN]
 	 * @param string $db_triggers[<tnum>]['tags'][]['tag']           [IN]
 	 * @param string $db_triggers[<tnum>]['tags'][]['value']         [IN]
@@ -1807,8 +1654,6 @@ abstract class CTriggerGeneral extends CApiService {
 		$new_functions = [];
 		$del_functions_triggerids = [];
 		$triggers_functions = [];
-		$ins_trigger_rtdata = [];
-		$del_trigger_rtdata_triggerids = [];
 		$new_tags = [];
 		$del_triggertagids = [];
 		$upd_discovered_triggers = [];
@@ -1881,16 +1726,6 @@ abstract class CTriggerGeneral extends CApiService {
 				$upd_trigger['values']['manual_close'] = $trigger['manual_close'];
 			}
 
-			if (self::isTrigger() && $trigger['host_status'] != $db_trigger['host_status']) {
-				if ($trigger['host_status'] == HOST_STATUS_TEMPLATE) {
-					$del_trigger_rtdata_triggerids[] = $trigger['triggerid'];
-				}
-				elseif ($db_trigger['host_status'] == HOST_STATUS_TEMPLATE) {
-					$ins_trigger_rtdata[] = ['triggerid' => $trigger['triggerid']];
-				}
-			}
-			unset($save_triggers[$tnum]['host_status']);
-
 			if ($upd_trigger['values']) {
 				$upd_triggers[] = $upd_trigger;
 			}
@@ -1910,10 +1745,6 @@ abstract class CTriggerGeneral extends CApiService {
 							unset($tags_delete[$dt_key], $tags_add[$nt_key]);
 							continue 2;
 						}
-					}
-
-					if (array_key_exists('automatic', $tag_delete) && $tag_delete['automatic'] == ZBX_TAG_AUTOMATIC) {
-						unset($tags_delete[$dt_key]);
 					}
 				}
 
@@ -1944,12 +1775,6 @@ abstract class CTriggerGeneral extends CApiService {
 		if ($new_functions) {
 			DB::insertBatch('functions', $new_functions, false);
 		}
-
-		if ($del_trigger_rtdata_triggerids) {
-			DB::delete('trigger_rtdata', ['triggerid' => $del_trigger_rtdata_triggerids]);
-		}
-		DB::insertBatch('trigger_rtdata', $ins_trigger_rtdata, false);
-
 		if ($del_triggertagids) {
 			DB::delete('trigger_tag', ['triggertagid' => $del_triggertagids]);
 		}
@@ -2045,12 +1870,8 @@ abstract class CTriggerGeneral extends CApiService {
 
 		foreach ($triggers as $trigger) {
 			$expressions_changed = ($db_triggers === null
-				|| $trigger['expression'] !== $db_triggers[$trigger['triggerid']]['expression']
-				|| $trigger['recovery_expression'] !== $db_triggers[$trigger['triggerid']]['recovery_expression']
-				|| (array_key_exists('event_name', $trigger)
-						&& $trigger['event_name'] !== $db_triggers[$trigger['triggerid']]['event_name']
-				)
-			);
+				|| ($trigger['expression'] !== $db_triggers[$trigger['triggerid']]['expression']
+				|| $trigger['recovery_expression'] !== $db_triggers[$trigger['triggerid']]['recovery_expression']));
 
 			if (!$expressions_changed) {
 				continue;
@@ -2061,31 +1882,11 @@ abstract class CTriggerGeneral extends CApiService {
 				[CExpressionParserResult::TOKEN_TYPE_HIST_FUNCTION]
 			);
 
-			$hostnames = $expression_parser->getResult()->getHosts();
-
 			if ($trigger['recovery_mode'] == ZBX_RECOVERY_MODE_RECOVERY_EXPRESSION) {
 				$expression_parser->parse($trigger['recovery_expression']);
 				$hist_functions = array_merge($hist_functions, $expression_parser->getResult()->getTokensOfTypes(
 					[CExpressionParserResult::TOKEN_TYPE_HIST_FUNCTION]
 				));
-
-				$hostnames = array_merge($hostnames, $expression_parser->getResult()->getHosts());
-			}
-
-			$event_name = array_key_exists('event_name', $trigger)
-				? $trigger['event_name']
-				: ($db_triggers === null ? '' : $db_triggers[$trigger['triggerid']]['event_name']);
-
-			if ($event_name !== '') {
-				$event_name_validator = new CEventNameValidator([
-					'hostnames' => $hostnames,
-					'message_hostnames' =>
-						_('Only hosts referenced in problem or recovery expressions can be used in event name.')
-				]);
-
-				if (!$event_name_validator->validate($event_name)) {
-					self::exception(ZBX_API_ERROR_PARAMETERS, $event_name_validator->getError());
-				}
 			}
 
 			foreach ($hist_functions as $hist_function) {
@@ -2145,27 +1946,14 @@ abstract class CTriggerGeneral extends CApiService {
 			$host_keys['status'] = $_db_host['status'];
 
 			if ($class === 'CTriggerPrototype') {
-				$sql = $db_triggers === null && !$inherited
-					? 'SELECT i.itemid,i.key_,i.value_type,i.flags,id.lldruleid'.
-						' FROM items i'.
+				$sql = 'SELECT i.itemid,i.key_,i.value_type,i.flags,id.parent_itemid'.
+					' FROM items i'.
 						' LEFT JOIN item_discovery id ON i.itemid=id.itemid'.
-						' LEFT JOIN items ii ON id.lldruleid=ii.itemid'.
-						' WHERE i.hostid='.$host_keys['hostid'].
-							' AND '.dbConditionString('i.key_', array_keys($host_keys['keys'])).
-							' AND '.dbConditionInt('i.flags', [
-								ZBX_FLAG_DISCOVERY_NORMAL, ZBX_FLAG_DISCOVERY_CREATED, ZBX_FLAG_DISCOVERY_PROTOTYPE
-							]).
-							' AND (id.lldruleid IS NULL OR '.dbConditionInt('ii.flags', [
-								ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE
-							]).')'
-					: 'SELECT i.itemid,i.key_,i.value_type,i.flags,id.lldruleid'.
-						' FROM items i'.
-						' LEFT JOIN item_discovery id ON i.itemid=id.itemid'.
-						' WHERE i.hostid='.$host_keys['hostid'].
+					' WHERE i.hostid='.$host_keys['hostid'].
 						' AND '.dbConditionString('i.key_', array_keys($host_keys['keys'])).
-						' AND '.dbConditionInt('i.flags', [
-							ZBX_FLAG_DISCOVERY_NORMAL, ZBX_FLAG_DISCOVERY_CREATED, ZBX_FLAG_DISCOVERY_PROTOTYPE
-						]);
+						' AND '.dbConditionInt('i.flags',
+							[ZBX_FLAG_DISCOVERY_NORMAL, ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_CREATED]
+						);
 			}
 			else {
 				$sql = 'SELECT i.itemid,i.key_,i.value_type,i.flags'.
@@ -2183,7 +1971,7 @@ abstract class CTriggerGeneral extends CApiService {
 				$host_keys['keys'][$_db_item['key_']]['flags'] = $_db_item['flags'];
 
 				if ($class === 'CTriggerPrototype' && $_db_item['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
-					$host_keys['keys'][$_db_item['key_']]['lld_ruleid'] = $_db_item['lldruleid'];
+					$host_keys['keys'][$_db_item['key_']]['lld_ruleid'] = $_db_item['parent_itemid'];
 				}
 			}
 
@@ -2358,12 +2146,11 @@ abstract class CTriggerGeneral extends CApiService {
 						$trigger['description']
 					));
 				}
-				elseif ($db_triggers !== null) {
-					if (bccomp($lld_ruleids[0], $db_triggers[$trigger['triggerid']]['ruleid']) != 0) {
-						self::exception(ZBX_API_ERROR_PARAMETERS, _s('Cannot update trigger prototype "%1$s": %2$s.',
-							$trigger['description'], _('trigger prototype cannot be moved to another template or host')
-						));
-					}
+				elseif ($db_triggers !== null
+						&& !idcmp($lld_ruleids[0], $db_triggers[$trigger['triggerid']]['discoveryRule']['itemid'])) {
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Cannot update trigger prototype "%1$s": %2$s.',
+						$trigger['description'], _('trigger prototype cannot be moved to another template or host')
+					));
 				}
 			}
 		}
@@ -2531,6 +2318,38 @@ abstract class CTriggerGeneral extends CApiService {
 				_('trigger with linkages cannot be moved to another template or host')
 			));
 		}
+	}
+
+	/**
+	 * Adds triggers and trigger prototypes from template to hosts.
+	 *
+	 * @param array $data
+	 */
+	public function syncTemplates(array $data) {
+		$data['templateids'] = zbx_toArray($data['templateids']);
+		$data['hostids'] = zbx_toArray($data['hostids']);
+
+		$output = ['triggerid', 'description', 'expression', 'recovery_mode', 'recovery_expression', 'url_name', 'url',
+			'status', 'priority', 'comments', 'type', 'correlation_mode', 'correlation_tag', 'manual_close', 'opdata',
+			'event_name'
+		];
+		if ($this instanceof CTriggerPrototype) {
+			$output[] = 'discover';
+		}
+
+		$triggers = $this->get([
+			'output' => $output,
+			'selectTags' => ['tag', 'value'],
+			'hostids' => $data['templateids'],
+			'preservekeys' => true,
+			'nopermissions' => true
+		]);
+
+		$triggers = CMacrosResolverHelper::resolveTriggerExpressions($triggers,
+			['sources' => ['expression', 'recovery_expression']]
+		);
+
+		$this->inherit($triggers, $data['hostids']);
 	}
 
 	/**

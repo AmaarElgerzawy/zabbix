@@ -25,84 +25,6 @@ class CHistoryManager {
 	private $primary_keys_enabled = false;
 
 	/**
-	 * Configuration array of each configured storage providers without class instance, by item value_type.
-	 *
-	 * @var array $value_type_config
-	 */
-	protected $value_type_config = [];
-
-	/**
-	 * Instances of configured storage providers classes.
-	 *
-	 * @var array $storages
-	 */
-	protected $storages = [];
-
-	/**
-	 * Set storage providers configuration.
-	 *
-	 * @param array $configs         Array of storage providers configuration arrays.
-	 * @param array $value_type_ttl  Array where key is value type and value is that value type TTL in seconds.
-	 */
-	public function setStorageProviders(array $configs, array $value_type_ttl): void {
-		foreach ($configs as $config) {
-			$config['value_type_ttl'] = [];
-			foreach ($config['types'] as $value_type) {
-				$config['value_type_ttl'][$value_type] = $value_type_ttl[$value_type] ?? null;
-			}
-
-			if ($config['provider'] === ZBX_HISTORY_SOURCE_CLICKHOUSE) {
-				$this->storages[] = new CClickHouseStorage($config);
-
-				continue;
-			}
-
-			$this->value_type_config += array_fill_keys($config['types'], $config);
-		}
-	}
-
-	/**
-	 * Get storage provider instance for value type.
-	 *
-	 * @param int $value_type  Item value type to get storage for.
-	 */
-	public function getStorageProviderInstance(int $value_type) {
-		foreach ($this->storages as $storage) {
-			if ($storage->isValueTypeSupported($value_type)) {
-				return $storage;
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * Get array of value type TTL values. Value type is key, TTL is value.
-	 * Value is set to null when no TTL exists for specific value type.
-	 */
-	public function getValueTypesStorageTtls(): array {
-		$value_type_ttl = [];
-
-		foreach ($this->value_type_config as $value_type => $config) {
-			$value_type_ttl[$value_type] = [
-				'provider' => $config['provider'],
-				'value_ttl' => $config['value_type_ttl'][$value_type]
-			];
-		}
-
-		foreach ($this->storages as $storage) {
-			foreach ($storage->getValueTypesTtl() as $value_type => $value_ttl) {
-				$value_type_ttl[$value_type] = [
-					'provider' => $storage::PROVIDER_TYPE,
-					'value_ttl' => $value_ttl
-				];
-			}
-		}
-
-		return $value_type_ttl;
-	}
-
-	/**
 	 * Whether to enable optimizations that make use of PRIMARY KEY (itemid, clock, ns) on the history tables.
 	 *
 	 * @param bool $enabled
@@ -123,29 +45,14 @@ class CHistoryManager {
 	 *
 	 * @return array  An array with items IDs as keys and the original item data as values.
 	 */
-	public function getItemsHavingValues(array $items, ?int $period = null) {
-		$items = array_column($items, null, 'itemid');
+	public function getItemsHavingValues(array $items, $period = null) {
+		$items = zbx_toHash($items, 'itemid');
 
 		$results = [];
 		$grouped_items = $this->getItemsGroupedByStorage($items);
 
 		if (array_key_exists(ZBX_HISTORY_SOURCE_ELASTIC, $grouped_items)) {
-			$length = 1;
-			$results += $this->getLastValuesFromElasticsearch($grouped_items[ZBX_HISTORY_SOURCE_ELASTIC], 1,
-				$period, $length
-			);
-		}
-
-		if (array_key_exists(ZBX_HISTORY_SOURCE_CLICKHOUSE, $grouped_items)) {
-			foreach ($this->getProviderItemPairs($grouped_items[ZBX_HISTORY_SOURCE_CLICKHOUSE]) as
-					[$storage_provider, $itemids_by_value_type]) {
-				/** @var CClickHouseStorage $storage_provider */
-				$results += $storage_provider->getItemsHavingValues($itemids_by_value_type, $period);
-
-				if ($storage_provider->getErrorCode() !== null) {
-					error($storage_provider->getErrorMessage(), true);
-				}
-			}
+			$results += $this->getLastValuesFromElasticsearch($grouped_items[ZBX_HISTORY_SOURCE_ELASTIC], 1, $period);
 		}
 
 		if (array_key_exists(ZBX_HISTORY_SOURCE_SQL, $grouped_items)) {
@@ -160,7 +67,7 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getItemsHavingValues
 	 */
-	private function getItemsHavingValuesFromSql(array $items, ?int $period) {
+	private function getItemsHavingValuesFromSql(array $items, $period = null) {
 		$results = [];
 
 		if (CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL) == 1) {
@@ -172,15 +79,15 @@ class CHistoryManager {
 			$period = time() - $period;
 		}
 
-		$items = array_column($items, null, 'itemid');
+		$items = zbx_toHash($items, 'itemid');
 
-		$itemids_by_value_type = [];
+		$itemids_by_type = [];
 
 		foreach ($items as $itemid => $item) {
-			$itemids_by_value_type[$item['value_type']][] = $itemid;
+			$itemids_by_type[$item['value_type']][] = $itemid;
 		}
 
-		foreach ($itemids_by_value_type as $type => $type_itemids) {
+		foreach ($itemids_by_type as $type => $type_itemids) {
 			$type_results = DBfetchColumn(DBselect(
 				'SELECT DISTINCT itemid'.
 				' FROM '.self::getTableName($type).
@@ -200,42 +107,25 @@ class CHistoryManager {
 	 * @param array $items   An array of items with the 'itemid' and 'value_type' properties.
 	 * @param int   $limit   Max object count to be returned.
 	 * @param int   $period  The maximum period to retrieve data for.
-	 * @param int   $length  The maximum length of value to be returned.
 	 *
 	 * @return array  An array with items IDs as keys and arrays of history objects as values.
 	 */
-	public function getLastValues(array $items, int $limit = 1, ?int $period = null, ?int $length = null) {
+	public function getLastValues(array $items, $limit = 1, $period = null) {
 		$results = [];
 		$grouped_items = $this->getItemsGroupedByStorage($items);
 
 		if (array_key_exists(ZBX_HISTORY_SOURCE_ELASTIC, $grouped_items)) {
 			$results += $this->getLastValuesFromElasticsearch($grouped_items[ZBX_HISTORY_SOURCE_ELASTIC], $limit,
-				$period, $length
+					$period
 			);
-		}
-
-		if (array_key_exists(ZBX_HISTORY_SOURCE_CLICKHOUSE, $grouped_items)) {
-			foreach ($this->getProviderItemPairs($grouped_items[ZBX_HISTORY_SOURCE_CLICKHOUSE]) as
-					[$storage_provider, $itemids_by_value_type]) {
-				/** @var CClickHouseStorage $storage_provider */
-				$results += $storage_provider->getLastValues($itemids_by_value_type, $limit, $period, $length);
-
-				if ($storage_provider->getErrorCode() !== null) {
-					error($storage_provider->getErrorMessage(), true);
-				}
-			}
 		}
 
 		if (array_key_exists(ZBX_HISTORY_SOURCE_SQL, $grouped_items)) {
 			if ($this->primary_keys_enabled) {
-				$results += $this->getLastValuesFromSqlWithPk($grouped_items[ZBX_HISTORY_SOURCE_SQL], $limit, $period,
-					$length
-				);
+				$results += $this->getLastValuesFromSqlWithPk($grouped_items[ZBX_HISTORY_SOURCE_SQL], $limit, $period);
 			}
 			else {
-				$results += $this->getLastValuesFromSql($grouped_items[ZBX_HISTORY_SOURCE_SQL], $limit, $period,
-					$length
-				);
+				$results += $this->getLastValuesFromSql($grouped_items[ZBX_HISTORY_SOURCE_SQL], $limit, $period);
 			}
 		}
 
@@ -247,7 +137,7 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getLastValues
 	 */
-	private function getLastValuesFromElasticsearch(array $items, int $limit, ?int $period, ?int $length) {
+	private function getLastValuesFromElasticsearch($items, $limit, $period) {
 		$terms = [];
 		$results = [];
 		$filter = [];
@@ -262,7 +152,16 @@ class CHistoryManager {
 					'terms' => [
 						'field' => 'itemid'
 					],
-					'aggs' => []
+					'aggs' => [
+						'group_by_docs' => [
+							'top_hits' => [
+								'size' => $limit,
+								'sort' => [
+									'clock' => ZBX_SORT_DOWN
+								]
+							]
+						]
+					]
 				]
 			],
 			'size' => 0
@@ -272,37 +171,18 @@ class CHistoryManager {
 			$filter[] = [
 				'range' => [
 					'clock' => [
-						'format' => CElasticsearchHelper::DATE_FORMAT,
 						'gt' => (time() - $period)
 					]
 				]
 			];
 		}
 
-		foreach ($this->getElasticsearchEndpoints(array_keys($terms)) as $type => $endpoint) {
+		foreach (self::getElasticsearchEndpoints(array_keys($terms)) as $type => $endpoint) {
 			$query['query']['bool']['must'] = array_merge([[
 				'terms' => [
 					'itemid' => $terms[$type]
 				]
 			]], $filter);
-			$query['aggs']['group_by_itemid']['aggs']['group_by_docs'] = [
-				'top_hits' => [
-					'size' => $limit,
-					'sort' => [
-						'clock' => ZBX_SORT_DOWN
-					]
-				]
-			];
-
-			if ($type == ITEM_VALUE_TYPE_JSON && $length !== null) {
-				$query['aggs']['group_by_itemid']['aggs']['group_by_docs']['top_hits'] += [
-					'_source' => ['itemid', 'clock', 'ns'],
-					'script_fields' => [
-						'value' => CElasticsearchHelper::getSubstring('value', $length)
-					]
-				];
-			}
-
 			// Assure that aggregations for all terms are returned.
 			$query['aggs']['group_by_itemid']['terms']['size'] = count($terms[$type]);
 			$data = CElasticsearchHelper::query('POST', $endpoint, $query);
@@ -322,18 +202,11 @@ class CHistoryManager {
 				}
 
 				foreach ($item['group_by_docs']['hits']['hits'] as $row) {
-					if (!array_key_exists('_source', $row) && !array_key_exists('fields', $row)) {
+					if (!array_key_exists('_source', $row) || !is_array($row['_source'])) {
 						continue;
 					}
 
-					if (array_key_exists('fields', $row)) {
-						foreach ($row['fields'] as $name => $value) {
-							// Elasticsearch returns field values as arrays and first element holds the value.
-							$row['_source'][$name] = $value[0];
-						}
-					}
-
-					$results[$item['key']][] = CElasticsearchHelper::normalizeDocument($row['_source'], $type);
+					$results[$item['key']][] = $row['_source'];
 				}
 			}
 		}
@@ -348,7 +221,7 @@ class CHistoryManager {
 	 *
 	 * @return array  Of itemid => [up to $limit values].
 	 */
-	private function getLastValuesFromSqlWithPk(array $items, int $limit, ?int $period, ?int $length): array {
+	private function getLastValuesFromSqlWithPk(array $items, int $limit, ?int $period): array {
 		$results = [];
 
 		if (CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL) == 1) {
@@ -357,16 +230,9 @@ class CHistoryManager {
 		}
 
 		$period_condition = $period === null ? '' : ' AND h.clock>'.(time() - $period);
-		$value_expression = $length === null ? 'h.value' : dbSubstring('value', 1, $length);
 
 		foreach ($items as $item) {
-			$select_fields = DB::getSchema(self::getTableName($item['value_type']))['fields'];
-			$select_fields = array_diff(array_keys($select_fields), ['value']);
-			$db_values = DBselect(
-				'SELECT h.'.implode(',h.', $select_fields).','.
-					($item['value_type'] == ITEM_VALUE_TYPE_JSON || $item['value_type'] == ITEM_VALUE_TYPE_BINARY
-						? $value_expression
-						: 'h.value').
+			$db_values = DBselect('SELECT *'.
 				' FROM '.self::getTableName($item['value_type']).' h'.
 				' WHERE h.itemid='.zbx_dbstr($item['itemid']).
 					$period_condition.
@@ -387,9 +253,8 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getLastValues
 	 */
-	private function getLastValuesFromSql(array $items, int $limit, ?int $period, ?int $length) {
+	private function getLastValuesFromSql($items, $limit, $period) {
 		$results = [];
-		$value_expression = $length === null ? 'h.value' : dbSubstring('value', 1, $length);
 
 		if (CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL) == 1) {
 			$hk_history = timeUnitToSeconds(CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY));
@@ -410,41 +275,32 @@ class CHistoryManager {
 					' WHERE h.itemid='.zbx_dbstr($item['itemid']).
 						($period !== null ? ' AND h.clock>'.$period : '')
 				), false);
-				$clock_max = $clock_max ? reset($clock_max) : null;
 
-				if ($clock_max === null) {
-					continue;
-				}
+				if ($clock_max) {
+					$clock_max = reset($clock_max);
 
-				$select_fields = DB::getSchema(self::getTableName($item['value_type']))['fields'];
-				$select_fields = array_diff(array_keys($select_fields), ['value']);
-				$db_values = DBfetchArray(DBselect(
-					'SELECT h.'.implode(',h.', $select_fields).','.
-						($item['value_type'] == ITEM_VALUE_TYPE_JSON || $item['value_type'] == ITEM_VALUE_TYPE_BINARY
-							? $value_expression
-							: 'h.value').
-					' FROM '.self::getTableName($item['value_type']).' h'.
-					' WHERE h.itemid='.zbx_dbstr($item['itemid']).
-						' AND h.clock='.zbx_dbstr($clock_max).
-					' ORDER BY h.ns DESC',
-					$limit
-				));
+					if ($clock_max !== null) {
+						$values = DBfetchArray(DBselect(
+							'SELECT *'.
+							' FROM '.self::getTableName($item['value_type']).' h'.
+							' WHERE h.itemid='.zbx_dbstr($item['itemid']).
+								' AND h.clock='.zbx_dbstr($clock_max).
+							' ORDER BY h.ns DESC',
+							$limit
+						));
 
-				if ($db_values) {
-					$results[$item['itemid']] = $db_values;
+						if ($values) {
+							$results[$item['itemid']] = $values;
+						}
+					}
 				}
 			}
 		}
 		else {
 			foreach ($items as $item) {
-				$select_fields = DB::getSchema(self::getTableName($item['value_type']))['fields'];
-				$select_fields = array_diff(array_keys($select_fields), ['value']);
 				// Cannot order by h.ns directly here due to performance issues.
 				$values = DBfetchArray(DBselect(
-					'SELECT h.'.implode(',h.', $select_fields).','.
-						($item['value_type'] == ITEM_VALUE_TYPE_JSON || $item['value_type'] == ITEM_VALUE_TYPE_BINARY
-							? $value_expression
-							: 'h.value').
+					'SELECT *'.
 					' FROM '.self::getTableName($item['value_type']).' h'.
 					' WHERE h.itemid='.zbx_dbstr($item['itemid']).
 						($period !== null ? ' AND h.clock>'.$period : '').
@@ -452,53 +308,48 @@ class CHistoryManager {
 					$limit + 1
 				));
 
-				if (!$values) {
-					continue;
-				}
+				if ($values) {
+					$count = count($values);
+					$clock = $values[$count - 1]['clock'];
 
-				$count = count($values);
-				$clock = $values[$count - 1]['clock'];
+					if ($count == $limit + 1 && $values[$count - 2]['clock'] == $clock) {
+						/*
+						 * The last selected entries having the same clock means the selection (not just the order)
+						 * of the last entries is possibly wrong due to unordered by nanoseconds.
+						 */
 
-				if ($count == $limit + 1 && $values[$count - 2]['clock'] == $clock) {
-					/*
-					 * The last selected entries having the same clock means the selection (not just the order)
-					 * of the last entries is possibly wrong due to unordered by nanoseconds.
-					 */
+						do {
+							unset($values[--$count]);
+						} while ($values && $values[$count - 1]['clock'] == $clock);
 
-					do {
-						unset($values[--$count]);
-					} while ($values && $values[$count - 1]['clock'] == $clock);
+						$db_values = DBselect(
+							'SELECT *'.
+							' FROM '.self::getTableName($item['value_type']).' h'.
+							' WHERE h.itemid='.zbx_dbstr($item['itemid']).
+								' AND h.clock='.$clock.
+							' ORDER BY h.ns DESC',
+							$limit - $count
+						);
 
-					$db_values = DBselect(
-						'SELECT h.'.implode(',h.', $select_fields).','.
-							($item['value_type'] == ITEM_VALUE_TYPE_JSON || $item['value_type'] == ITEM_VALUE_TYPE_BINARY
-								? $value_expression
-								: 'h.value').
-						' FROM '.self::getTableName($item['value_type']).' h'.
-						' WHERE h.itemid='.zbx_dbstr($item['itemid']).
-							' AND h.clock='.$clock.
-						' ORDER BY h.ns DESC',
-						$limit - $count
-					);
-
-					while ($db_value = DBfetch($db_values)) {
-						$values[] = $db_value;
-						$count++;
+						while ($db_value = DBfetch($db_values)) {
+							$values[] = $db_value;
+							$count++;
+						}
 					}
+
+					CArrayHelper::sort($values, [
+						['field' => 'clock', 'order' => ZBX_SORT_DOWN],
+						['field' => 'ns', 'order' => ZBX_SORT_DOWN]
+					]);
+
+					$values = array_values($values);
+
+					while ($count > $limit) {
+						unset($values[--$count]);
+					}
+
+					$results[$item['itemid']] = $values;
 				}
-
-				CArrayHelper::sort($values, [
-					['field' => 'clock', 'order' => ZBX_SORT_DOWN],
-					['field' => 'ns', 'order' => ZBX_SORT_DOWN]
-				]);
-
-				$values = array_values($values);
-
-				while ($count > $limit) {
-					unset($values[--$count]);
-				}
-
-				$results[$item['itemid']] = $values;
 			}
 		}
 
@@ -519,20 +370,10 @@ class CHistoryManager {
 	 *
 	 * @return array|null  Item data at specified time of first data before specified time. null if data is not found.
 	 */
-	public function getValueAt(array $item, int $clock, int $ns) {
-		switch ($this->getDataSourceType($item['value_type'])) {
+	public function getValueAt(array $item, $clock, $ns) {
+		switch (self::getDataSourceType($item['value_type'])) {
 			case ZBX_HISTORY_SOURCE_ELASTIC:
 				return $this->getValueAtFromElasticsearch($item, $clock, $ns);
-
-			case ZBX_HISTORY_SOURCE_CLICKHOUSE:
-				$storage_provider = $this->getStorageProviderInstance($item['value_type']);
-				$result = $storage_provider->getValueAt($item, $clock, $ns);
-
-				if ($storage_provider->getErrorCode() !== null) {
-					error($storage_provider->getErrorMessage(), true);
-				}
-
-				return $result;
 
 			default:
 				return $this->primary_keys_enabled
@@ -546,7 +387,7 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getValueAt
 	 */
-	private function getValueAtFromElasticsearch(array $item, int $clock, int $ns) {
+	private function getValueAtFromElasticsearch(array $item, $clock, $ns) {
 		$query = [
 			'sort' => [
 				'clock' => ZBX_SORT_DOWN,
@@ -564,7 +405,7 @@ class CHistoryManager {
 				],
 				[
 					'term' => [
-						'clock' => (string) $clock
+						'clock' => $clock
 					]
 				],
 				[
@@ -584,7 +425,6 @@ class CHistoryManager {
 				[
 					'range' => [
 						'clock' => [
-							'format' => CElasticsearchHelper::DATE_FORMAT,
 							'lt' => $clock,
 							'gte' => $clock - timeUnitToSeconds(CSettingsHelper::get(CSettingsHelper::HISTORY_PERIOD))
 						]
@@ -595,7 +435,7 @@ class CHistoryManager {
 
 		foreach ($filters as $filter) {
 			$query['query']['bool']['must'] = $filter;
-			$endpoints = $this->getElasticsearchEndpoints($item['value_type']);
+			$endpoints = self::getElasticsearchEndpoints($item['value_type']);
 
 			if (count($endpoints) !== 1) {
 				break;
@@ -604,7 +444,7 @@ class CHistoryManager {
 			$result = CElasticsearchHelper::query('POST', reset($endpoints), $query);
 
 			if (count($result) === 1 && is_array($result[0]) && array_key_exists('value', $result[0])) {
-				return CElasticsearchHelper::normalizeDocument($result[0], $item['value_type']);
+				return $result[0];
 			}
 		}
 
@@ -622,7 +462,7 @@ class CHistoryManager {
 	 *
 	 * @return array|null  Item data at specified time of first data before specified time. null if data is not found.
 	 */
-	private function getValueAtFromSqlWithPk(array $item, int $clock, int $ns): ?array {
+	private function getValueAtFromSqlWithPk(array $item, $clock, $ns): ?array {
 		$hk_history_global = CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL);
 		$hk_history = timeUnitToSeconds(CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY));
 
@@ -646,14 +486,14 @@ class CHistoryManager {
 		$time_from = $clock - timeUnitToSeconds(CSettingsHelper::get(CSettingsHelper::HISTORY_PERIOD));
 
 		if ($hk_history_global == 1) {
-			$time_from = max($time_from, time() - $hk_history);
+			$time_from = max($time_from, time() - $hk_history + 1);
 		}
 
 		$sql = 'SELECT *'.
 			' FROM '.$history_table.
 			' WHERE itemid='.zbx_dbstr($item['itemid']).
 				' AND clock<'.zbx_dbstr($clock).
-				' AND clock>'.zbx_dbstr($time_from).
+				' AND clock>='.zbx_dbstr($time_from).
 			' ORDER BY clock DESC,ns DESC';
 
 		if (($row = DBfetch(DBselect($sql, 1))) !== false) {
@@ -668,7 +508,7 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getValueAt
 	 */
-	private function getValueAtFromSql(array $item, int $clock, int $ns) {
+	private function getValueAtFromSql(array $item, $clock, $ns) {
 		$hk_history_global = CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL);
 		$hk_history = timeUnitToSeconds(CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY));
 
@@ -772,20 +612,6 @@ class CHistoryManager {
 			);
 		}
 
-		if (array_key_exists(ZBX_HISTORY_SOURCE_CLICKHOUSE, $grouped_items)) {
-			foreach ($this->getProviderItemPairs($grouped_items[ZBX_HISTORY_SOURCE_CLICKHOUSE]) as
-					[$storage_provider, $itemids_by_value_type]) {
-				/** @var CClickHouseStorage $storage_provider */
-				$results += $storage_provider->getAggregationByInterval($itemids_by_value_type, $time_from, $time_to,
-					$function, $interval
-				);
-
-				if ($storage_provider->getErrorCode() !== null) {
-					error($storage_provider->getErrorMessage(), true);
-				}
-			}
-		}
-
 		if (array_key_exists(ZBX_HISTORY_SOURCE_SQL, $grouped_items)) {
 			$results += $this->getAggregationByIntervalFromSql($grouped_items[ZBX_HISTORY_SOURCE_SQL],
 				$time_from, $time_to, $function, $interval
@@ -874,7 +700,7 @@ class CHistoryManager {
 		];
 
 		$results = [];
-		foreach ($this->getElasticsearchEndpoints(array_keys($terms)) as $type => $endpoint) {
+		foreach (self::getElasticsearchEndpoints(array_keys($terms)) as $type => $endpoint) {
 			$query['query']['bool']['must'] = [
 				[
 					'terms' => [
@@ -884,7 +710,6 @@ class CHistoryManager {
 				[
 					'range' => [
 						'clock' => [
-							'format' => CElasticsearchHelper::DATE_FORMAT,
 							'gte' => $time_from,
 							'lte' => $time_to
 						]
@@ -893,10 +718,6 @@ class CHistoryManager {
 			];
 
 			$data = CElasticsearchHelper::query('POST', $endpoint, $query);
-
-			if (!array_key_exists('group_by_itemid', $data)) {
-				continue;
-			}
 
 			foreach ($data['group_by_itemid']['buckets'] as $item) {
 				if (!is_array($item['group_by_script']) || !array_key_exists('buckets', $item['group_by_script'])
@@ -1115,7 +936,7 @@ class CHistoryManager {
 	 *
 	 * @return array  History value aggregation for graphs.
 	 */
-	public function getGraphAggregationByWidth(array $items, int $time_from, int $time_to, ?int $width = null) {
+	public function getGraphAggregationByWidth(array $items, $time_from, $time_to, $width = null) {
 		$grouped_items = $this->getItemsGroupedByStorage($items);
 
 		$results = [];
@@ -1123,20 +944,6 @@ class CHistoryManager {
 			$results += $this->getGraphAggregationByWidthFromElasticsearch($grouped_items[ZBX_HISTORY_SOURCE_ELASTIC],
 					$time_from, $time_to, $width
 			);
-		}
-
-		if (array_key_exists(ZBX_HISTORY_SOURCE_CLICKHOUSE, $grouped_items)) {
-			foreach ($this->getProviderItemPairs($grouped_items[ZBX_HISTORY_SOURCE_CLICKHOUSE]) as
-					[$storage_provider, $itemids_by_value_type]) {
-				/** @var CClickHouseStorage $storage_provider */
-				$results += $storage_provider->getGraphAggregationByWidth($itemids_by_value_type, $time_from,
-					$time_to, $width
-				);
-
-				if ($storage_provider->getErrorCode() !== null) {
-					error($storage_provider->getErrorMessage(), true);
-				}
-			}
 		}
 
 		if (array_key_exists(ZBX_HISTORY_SOURCE_SQL, $grouped_items)) {
@@ -1153,8 +960,7 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getGraphAggregationByWidth
 	 */
-	private function getGraphAggregationByWidthFromElasticsearch(array $items, int $time_from, int $time_to,
-			?int $width) {
+	private function getGraphAggregationByWidthFromElasticsearch(array $items, $time_from, $time_to, $width) {
 		$terms = [];
 
 		foreach ($items as $item) {
@@ -1205,7 +1011,6 @@ class CHistoryManager {
 						[
 							'range' => [
 								'clock' => [
-									'format' => CElasticsearchHelper::DATE_FORMAT,
 									'gte' => $time_from,
 									'lte' => $time_to
 								]
@@ -1257,7 +1062,7 @@ class CHistoryManager {
 
 		$results = [];
 
-		foreach ($this->getElasticsearchEndpoints(array_keys($terms)) as $type => $endpoint) {
+		foreach (self::getElasticsearchEndpoints(array_keys($terms)) as $type => $endpoint) {
 			$query['query']['bool']['must'] = [
 				[
 					'terms' => [
@@ -1267,7 +1072,6 @@ class CHistoryManager {
 				[
 					'range' => [
 						'clock' => [
-							'format' => CElasticsearchHelper::DATE_FORMAT,
 							'gte' => $time_from,
 							'lte' => $time_to
 						]
@@ -1324,7 +1128,7 @@ class CHistoryManager {
 	 *
 	 * @see CHistoryManager::getGraphAggregationByWidth
 	 */
-	private function getGraphAggregationByWidthFromSql(array $items, int $time_from, int $time_to, ?int $width) {
+	private function getGraphAggregationByWidthFromSql(array $items, $time_from, $time_to, $width) {
 		$sql_select_extra = '';
 		$group_by = 'itemid';
 		$order_by = '';
@@ -1332,6 +1136,7 @@ class CHistoryManager {
 		if ($width !== null) {
 			$period = $time_to - $time_from;
 
+			// Required for 'group by' support of Oracle.
 			$calc_field = 'round('.$width.'.0*(clock-'.$time_from.')/'.$period.',0)';
 
 			$sql_select_extra = ','.$calc_field.' AS i';
@@ -1427,20 +1232,6 @@ class CHistoryManager {
 			);
 		}
 
-		if (array_key_exists(ZBX_HISTORY_SOURCE_CLICKHOUSE, $grouped_items)) {
-			foreach ($this->getProviderItemPairs($grouped_items[ZBX_HISTORY_SOURCE_CLICKHOUSE]) as
-					[$storage_provider, $itemids_by_value_type]) {
-				/** @var CClickHouseStorage $storage_provider */
-				$results += $storage_provider->getAggregatedValues($itemids_by_value_type, $function, $time_from,
-					$time_to
-				);
-
-				if ($storage_provider->getErrorCode() !== null) {
-					error($storage_provider->getErrorMessage(), true);
-				}
-			}
-		}
-
 		if (array_key_exists(ZBX_HISTORY_SOURCE_SQL, $grouped_items)) {
 			$results += $this->getAggregatedValuesFromSql($grouped_items[ZBX_HISTORY_SOURCE_SQL], $function, $time_from,
 				$time_to
@@ -1508,7 +1299,7 @@ class CHistoryManager {
 
 		$result = [];
 
-		foreach ($this->getElasticsearchEndpoints(array_keys($itemids_by_value_type)) as $value_type => $endpoint) {
+		foreach (self::getElasticsearchEndpoints(array_keys($itemids_by_value_type)) as $value_type => $endpoint) {
 			$query = [
 				'query' => [
 					'bool' => [
@@ -1520,8 +1311,7 @@ class CHistoryManager {
 							],
 							[
 								'range' => [
-									'clock' => ['format' => CElasticsearchHelper::DATE_FORMAT, 'gte' => $time_from]
-										+ ($time_to !== null ? ['lte' => $time_to] : [])
+									'clock' => ['gte' => $time_from] + ($time_to !== null ? ['lte' => $time_to] : [])
 								]
 							]
 						]
@@ -1712,28 +1502,14 @@ class CHistoryManager {
 	}
 
 	/**
-	 * Clear item history and trends by provided item IDs.
-	 * History is deleted from SQL, Elasticsearch and ClickHouse storages.
+	 * Clear item history and trends by provided item IDs. History is deleted from both SQL and Elasticsearch.
 	 *
 	 * @param array $items  Key - itemid, value - value_type.
 	 *
 	 * @return bool
 	 */
 	public function deleteHistory(array $items) {
-		$result = $this->deleteHistoryFromSql($items) && $this->deleteHistoryFromElasticsearch(array_keys($items));
-
-		if (!$result) {
-			return false;
-		}
-
-		foreach ($this->storages as $storage) {
-			/** @var CClickHouseStorage $storage */
-			if (!$storage->deleteHistory($items)) {
-				return false;
-			}
-		}
-
-		return true;
+		return $this->deleteHistoryFromSql($items) && $this->deleteHistoryFromElasticsearch(array_keys($items));
 	}
 
 	/**
@@ -1742,15 +1518,11 @@ class CHistoryManager {
 	 * @see CHistoryManager::deleteHistory
 	 */
 	private function deleteHistoryFromElasticsearch(array $itemids) {
-		$value_types = [];
+		global $HISTORY;
 
-		foreach ($this->value_type_config as $value_type => $config) {
-			if ($config['provider'] === ZBX_HISTORY_SOURCE_ELASTIC) {
-				$value_types[] = $value_type;
-			}
-		}
+		if (is_array($HISTORY) && array_key_exists('types', $HISTORY) && is_array($HISTORY['types'])
+				&& count($HISTORY['types']) > 0) {
 
-		if ($value_types) {
 			$query = [
 				'query' => [
 					'terms' => [
@@ -1759,7 +1531,12 @@ class CHistoryManager {
 				]
 			];
 
-			foreach ($this->getElasticsearchEndpoints($value_types, '_delete_by_query') as $endpoint) {
+			$types = [];
+			foreach ($HISTORY['types'] as $type) {
+				$types[] = self::getTypeIdByTypeName($type);
+			}
+
+			foreach (self::getElasticsearchEndpoints($types, '_delete_by_query') as $endpoint) {
 				if (!CElasticsearchHelper::query('POST', $endpoint, $query)) {
 					return false;
 				}
@@ -1808,20 +1585,120 @@ class CHistoryManager {
 	}
 
 	/**
-	 * Get data source (SQL, Elasticsearch or ClickHouse) type based on value type id.
+	 * Get type name by value type id.
+	 *
+	 * @param int $value_type  Value type id.
+	 *
+	 * @return string  Value type name.
+	 */
+	public static function getTypeNameByTypeId($value_type) {
+		$mapping = [
+			ITEM_VALUE_TYPE_FLOAT => 'dbl',
+			ITEM_VALUE_TYPE_STR => 'str',
+			ITEM_VALUE_TYPE_LOG => 'log',
+			ITEM_VALUE_TYPE_UINT64 => 'uint',
+			ITEM_VALUE_TYPE_TEXT => 'text',
+			ITEM_VALUE_TYPE_BINARY => 'binary'
+		];
+
+		if (array_key_exists($value_type, $mapping)) {
+			return $mapping[$value_type];
+		}
+
+		// Fallback to float.
+		return $mapping[ITEM_VALUE_TYPE_FLOAT];
+	}
+
+	/**
+	 * Get type id by value type name.
+	 *
+	 * @param int $type_name  Value type name.
+	 *
+	 * @return int  Value type id.
+	 */
+	public static function getTypeIdByTypeName($type_name) {
+		$mapping = [
+			'dbl' => ITEM_VALUE_TYPE_FLOAT,
+			'str' => ITEM_VALUE_TYPE_STR,
+			'log' => ITEM_VALUE_TYPE_LOG,
+			'uint' => ITEM_VALUE_TYPE_UINT64,
+			'text' => ITEM_VALUE_TYPE_TEXT,
+			'binary' => ITEM_VALUE_TYPE_BINARY
+		];
+
+		if (array_key_exists($type_name, $mapping)) {
+			return $mapping[$type_name];
+		}
+
+		// Fallback to float.
+		return ITEM_VALUE_TYPE_FLOAT;
+	}
+
+	/**
+	 * Get data source (SQL or Elasticsearch) type based on value type id.
 	 *
 	 * @param int $value_type  Value type id.
 	 *
 	 * @return string  Data source type.
 	 */
-	public function getDataSourceType($value_type) {
-		if (array_key_exists($value_type, $this->value_type_config)) {
-			return $this->value_type_config[$value_type]['provider'];
+	public static function getDataSourceType($value_type) {
+		static $cache = [];
+
+		if (!array_key_exists($value_type, $cache)) {
+			global $HISTORY;
+
+			if (is_array($HISTORY) && array_key_exists('types', $HISTORY) && is_array($HISTORY['types'])) {
+				$cache[$value_type] = in_array(self::getTypeNameByTypeId($value_type), $HISTORY['types'])
+						? ZBX_HISTORY_SOURCE_ELASTIC : ZBX_HISTORY_SOURCE_SQL;
+			}
+			else {
+				// SQL is a fallback data source.
+				$cache[$value_type] = ZBX_HISTORY_SOURCE_SQL;
+			}
 		}
 
-		$storage_provider = $this->getStorageProviderInstance($value_type);
+		return $cache[$value_type];
+	}
 
-		return $storage_provider === null ? ZBX_HISTORY_SOURCE_SQL : $storage_provider::PROVIDER_TYPE;
+	private static function getElasticsearchUrl($value_name) {
+		static $urls = [];
+		static $invalid = [];
+
+		// Additional check to limit error count produced by invalid configuration.
+		if (array_key_exists($value_name, $invalid)) {
+			return null;
+		}
+
+		if (!array_key_exists($value_name, $urls)) {
+			global $HISTORY;
+
+			if (!is_array($HISTORY) || !array_key_exists('url', $HISTORY)) {
+				$invalid[$value_name] = true;
+				error(_s('Elasticsearch URL is not set for type: %1$s.', $value_name));
+
+				return null;
+			}
+
+			$url = $HISTORY['url'];
+			if (is_array($url)) {
+				if (!array_key_exists($value_name, $url)) {
+					$invalid[$value_name] = true;
+					error(_s('Elasticsearch URL is not set for type: %1$s.', $value_name));
+
+					return null;
+				}
+
+				$url = $url[$value_name];
+			}
+
+			if (substr($url, -1) !== '/') {
+				$url .= '/';
+			}
+
+			$urls[$value_name] = $url;
+		}
+
+		return $urls[$value_name];
 	}
 
 	/**
@@ -1831,25 +1708,23 @@ class CHistoryManager {
 	 *
 	 * @return array  Elasticsearch query endpoints.
 	 */
-	public function getElasticsearchEndpoints($value_types, $action = '_search') {
+	public static function getElasticsearchEndpoints($value_types, $action = '_search') {
 		if (!is_array($value_types)) {
 			$value_types = [$value_types];
 		}
 
+		$indices = [];
 		$endpoints = [];
-		// Star character in the table name is to allow store history data in multiple date-based indices.
-		$value_type_index = [
-			ITEM_VALUE_TYPE_LOG => 'log*',
-			ITEM_VALUE_TYPE_TEXT => 'text*',
-			ITEM_VALUE_TYPE_STR => 'str*',
-			ITEM_VALUE_TYPE_FLOAT => 'dbl*',
-			ITEM_VALUE_TYPE_UINT64 => 'uint*',
-			ITEM_VALUE_TYPE_JSON => 'json*'
-		];
 
-		foreach ($this->value_type_config as $value_type => $config) {
-			if ($config['provider'] === ZBX_HISTORY_SOURCE_ELASTIC && in_array($value_type, $value_types)) {
-				$endpoints[$value_type] = $config['url'].'/'.$value_type_index[$value_type].'/'.$action;
+		foreach (array_unique($value_types) as $type) {
+			if (self::getDataSourceType($type) === ZBX_HISTORY_SOURCE_ELASTIC) {
+				$indices[$type] = self::getTypeNameByTypeId($type);
+			}
+		}
+
+		foreach ($indices as $type => $index) {
+			if (($url = self::getElasticsearchUrl($index)) !== null) {
+				$endpoints[$type] = $url.$index.'*/'.$action;
 			}
 		}
 
@@ -1870,8 +1745,7 @@ class CHistoryManager {
 			ITEM_VALUE_TYPE_STR => 'history_str',
 			ITEM_VALUE_TYPE_FLOAT => 'history',
 			ITEM_VALUE_TYPE_UINT64 => 'history_uint',
-			ITEM_VALUE_TYPE_BINARY => 'history_bin',
-			ITEM_VALUE_TYPE_JSON => 'history_json'
+			ITEM_VALUE_TYPE_BINARY => 'history_bin'
 		];
 
 		return ($value_type === null) ? $tables : $tables[$value_type];
@@ -1887,52 +1761,11 @@ class CHistoryManager {
 	private function getItemsGroupedByStorage(array $items) {
 		$grouped_items = [];
 
-		$value_type_source = [];
 		foreach ($items as $item) {
-			if (!array_key_exists($item['value_type'], $value_type_source)) {
-				$value_type_source[$item['value_type']] = $this->getDataSourceType((int) $item['value_type']);
-			}
-
-			$source = $value_type_source[$item['value_type']];
+			$source = self::getDataSourceType($item['value_type']);
 			$grouped_items[$source][] = $item;
 		}
 
 		return $grouped_items;
-	}
-
-	/**
-	 * Get iterator returning pairs storage provider and supported itemids grouped by value type.
-	 *
-	 * @param array $items
-	 * @param int   $items['itemid']
-	 * @param int   $items['value_type']
-	 */
-	private function getProviderItemPairs(array $items): Iterator {
-		$itemids_by_value_type = [];
-
-		foreach (array_column($items, 'value_type', 'itemid') as $itemid => $value_type) {
-			$itemids_by_value_type[$value_type][$itemid] = true;
-		}
-
-		foreach ($this->storages as $storage) {
-			$_items = [];
-
-			foreach (array_keys($itemids_by_value_type) as $value_type) {
-				if (!$storage->isValueTypeSupported($value_type)) {
-					continue;
-				}
-
-				$_items[$value_type] = $itemids_by_value_type[$value_type];
-				unset($itemids_by_value_type[$value_type]);
-			}
-
-			if ($_items) {
-				yield [$storage, $_items];
-			}
-
-			if (!$itemids_by_value_type) {
-				break;
-			}
-		}
 	}
 }

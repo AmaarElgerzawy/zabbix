@@ -163,7 +163,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 		$url = 'https://intranet.zabbix.com/secure/admin.jspa';
 
 		return [
-			// #0 Simple parse with name only.
+			// Simple parse with name only.
 			[
 				[
 					'url' => $url.'?login',
@@ -173,7 +173,6 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #1.
 			[
 				[
 					'url' => $url.'?login',
@@ -187,7 +186,6 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #2.
 			[
 				[
 					'url' => $url.'?login',
@@ -201,7 +199,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #3 Simple parse with name and value.
+			// Simple parse with name and value.
 			[
 				[
 					'url' => $url.'?login=admin&password=s00p3r%24ecr3%26',
@@ -212,7 +210,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #4 After parse added new query fields.
+			// After parse added new query fields.
 			[
 				[
 					'url' => $url.'?password=s00p3r%24ecr3%26',
@@ -226,7 +224,6 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #5.
 			[
 				[
 					'url' => $url.'?login=admin&password=s00p3r%24ecr3%26',
@@ -243,7 +240,6 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #6.
 			[
 				[
 					'url' => $url.'?login=user&password=a123%24bcd4%26',
@@ -260,7 +256,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #7 URL fragment part ignored.
+			// URL fragment part ignored.
 			[
 				[
 					'step_name' => 'Step URL fragment part ignored',
@@ -271,7 +267,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => 'https://www.zabbix.com/enterprise_ready'
 				]
 			],
-			// #8 User macro in url.
+			// User macro in url.
 			[
 				[
 					'step_name' => 'Step URL fragment part ignored',
@@ -283,7 +279,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #9 Host and item macro in url.
+			// Host and item macro in url.
 			[
 				[
 					'step_name' => 'Step URL fragment part ignored',
@@ -295,7 +291,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => $url
 				]
 			],
-			// #10 Call to Prometheus API.
+			// Call to Prometheus API.
 			[
 				[
 					'step_name' => 'Step call to Prometheus API',
@@ -306,7 +302,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'parsed_url' => 'http://localhost:9090/api/v1/query'
 				]
 			],
-			// #11 URL parse failed.
+			// URL parse failed.
 			[
 				[
 					'url' => 'http://localhost/zabbix/index.php?test=%11',
@@ -392,26 +388,34 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 			$this->processPairFields($data['headers'], 'headers');
 		}
 
-		// Trigger the validation error by submitting the form and check the result in DB.
-		$button = ($action === 'update') ? 'Update' : 'Add';
-		$dialog->getFooter()->query('button', $button)->one()->click();
+		// Press action button and check the result in DB.
+		switch ($action) {
+			case 'create':
+				$dialog->getFooter()->query('button:Add')->one()->click();
+				if (!array_key_exists('check_db', $data) || $data['check_db'] === true) {
+					$this->assertEquals(0, CDBHelper::getCount('SELECT NULL FROM items WHERE name='.zbx_dbstr($data['fields']['Name'])));
+				}
+				break;
 
-		if ($action === 'create' && CTestArrayHelper::get($data, 'check_db', true)) {
-			$this->assertEquals(0, CDBHelper::getCount('SELECT NULL FROM items WHERE name='
-					.zbx_dbstr($data['fields']['Name'])
-			));
-		}
-		else {
-			$this->assertEquals($old_hash, CDBHelper::getHash($sql_hash));
+			case 'update':
+				$dialog->getFooter()->query('button:Update')->one()->click();
+				$this->assertEquals($old_hash, CDBHelper::getHash($sql_hash));
+				if (!array_key_exists('error', $data)) {
+					$data['error'] = 'Cannot update item';
+				}
+				break;
+
+			case 'clone':
+				$dialog->getFooter()->query('button:Add')->one()->click();
+				$this->assertEquals($old_hash, CDBHelper::getHash($sql_hash));
+				if (!array_key_exists('error', $data)) {
+					$data['error'] = 'Cannot add item';
+				}
+				break;
 		}
 
 		// Check error message on posting the form.
-		if (array_key_exists('inline_errors', $data)) {
-			$this->assertInlineError($form, $data['inline_errors']);
-		}
-		else {
-			$this->assertMessage(TEST_BAD, 'Cannot '.lcfirst($button).' item', $data['error_details']);
-		}
+		$this->assertMessage(TEST_BAD, $data['error'], $data['error_details']);
 
 		$dialog->close();
 	}
@@ -421,15 +425,23 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 			// Check error message on posting the form with empty values.
 			[
 				[
-					'fields' => [
-						'Name' => '',
-						'Key' => '',
-						'URL' => ''
+					'error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "key": cannot be empty.'
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Key' => 'This field cannot be empty.',
-						'URL' => 'This field cannot be empty.'
+					'check_db' => false,
+					'error' => 'Cannot add item'
+				]
+			],
+			[
+				[
+					'fields' => [
+						'Name' => 'item without url',
+						'Key' => 'item-without-url'
+					],
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/url": cannot be empty.'
 					]
 				]
 			],
@@ -440,8 +452,9 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'Key' => 'item-space-url',
 						'URL' => ' '
 					],
-					'inline_errors' => [
-						'URL' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/url": cannot be empty.'
 					]
 				]
 			],
@@ -454,10 +467,11 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'URL' => 'zabbix.com'
 					],
 					'query' => [
-						['name' => '', 'value' => 'value']
+						['value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:query_fields[0][name]' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/query_fields/1/name": cannot be empty.'
 					]
 				]
 			],
@@ -470,10 +484,11 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					],
 					'query' => [
 						['name' => 'user', 'value' => 'admin'],
-						['name' => '', 'value' => 'admin']
+						['value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:query_fields[1][name]' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/query_fields/2/name": cannot be empty.'
 					]
 				]
 			],
@@ -487,8 +502,9 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'query' => [
 						['name' => ' ', 'value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:query_fields[0][name]' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/query_fields/1/name": cannot be empty.'
 					]
 				]
 			],
@@ -501,10 +517,11 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'URL' => 'zabbix.com'
 					],
 					'headers' => [
-						['name' => '', 'value'=> 'value']
+						['value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:headers[0][name]' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/headers/1/name": cannot be empty.'
 					]
 				]
 			],
@@ -517,10 +534,11 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					],
 					'headers' => [
 						['name' => 'user', 'value' => 'admin'],
-						['name' => '', 'value' => 'zabbix']
+						['value' => 'zabbix']
 					],
-					'inline_errors' => [
-						'name:headers[1][name]' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/headers/2/name": cannot be empty.'
 					]
 				]
 			],
@@ -534,8 +552,9 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'headers' => [
 						['name' => ' ', 'value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:headers[0][name]' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/headers/1/name": cannot be empty.'
 					]
 				]
 			],
@@ -548,8 +567,24 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'URL' => 'zabbix.com'
 					],
 					'request_type' => 'JSON data',
-					'inline_errors' => [
-						'Request body' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/posts": cannot be empty.'
+					]
+				]
+			],
+			[
+				[
+					'fields' => [
+						'Name' => 'item with wrong JSON request body',
+						'Key' => 'check-json',
+						'URL' => 'zabbix.com',
+						'Request body' => '{"<key>": "<value>"'
+					],
+					'request_type' => 'JSON data',
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/posts": JSON is expected.'
 					]
 				]
 			],
@@ -561,8 +596,39 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'URL' => 'zabbix.com'
 					],
 					'request_type' => 'XML data',
-					'inline_errors' => [
-						'Request body' => 'This field cannot be empty.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/posts": cannot be empty.'
+					]
+				]
+			],
+			[
+				[
+					'fields' => [
+						'Name' => 'item with wrong XML request body',
+						'Key' => 'check-wrong-xml',
+						'URL' => 'zabbix.com',
+						'Request body' => 'test'
+					],
+					'request_type' => 'XML data',
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/posts": (4) Start tag expected, \'<\' not found'
+					]
+				]
+			],
+			[
+				[
+					'fields' => [
+						'Name' => 'item with wrong XML request body',
+						'Key' => 'check-xml',
+						'URL' => 'zabbix.com',
+						'Request body' => '<foo>bar</foo'
+					],
+					'request_type' => 'XML data',
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/posts": (73) expected \'>\''
 					]
 				]
 			],
@@ -575,8 +641,9 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'URL' => 'zabbix.com',
 						'Required status codes' => '*'
 					],
-					'inline_errors' => [
-						'Required status codes' => 'Invalid HTTP status code or range.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/status_codes": invalid range expression.'
 					]
 				]
 			],
@@ -588,8 +655,9 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'URL' => 'zabbix.com',
 						'Required status codes' => 'test'
 					],
-					'inline_errors' => [
-						'Required status codes' => 'Invalid HTTP status code or range.'
+					'error' => 'Cannot add item',
+					'error_details' => [
+						'Invalid parameter "/1/status_codes": invalid range expression.'
 					]
 				]
 			]
@@ -615,10 +683,9 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'Key' => '',
 						'URL' => ''
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Key' => 'This field cannot be empty.',
-						'URL' => 'This field cannot be empty.'
+					'error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "key": cannot be empty.'
 					]
 				]
 			],
@@ -628,8 +695,8 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'query' => [
 						['name' => '', 'value' => 'admin', 'action' => 'update', 'index' => 0]
 					],
-					'inline_errors' => [
-						'name:query_fields[0][name]' => 'This field cannot be empty.'
+					'error_details' => [
+						'Invalid parameter "/1/query_fields/1/name": cannot be empty.'
 					]
 				]
 			],
@@ -637,10 +704,10 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 				[
 					'query' => [
 						['name' => 'user update', 'value' => 'admin update', 'action' => 'update', 'index' => 0],
-						['name' => '', 'value' => 'admin']
+						['value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:query_fields[1][name]' => 'This field cannot be empty.'
+					'error_details' => [
+						'Invalid parameter "/1/query_fields/2/name": cannot be empty.'
 					]
 				]
 			],
@@ -649,8 +716,8 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'headers' => [
 						['name' => '', 'value' => 'admin update', 'action' => 'update', 'index' => 0]
 					],
-					'inline_errors' => [
-						'name:headers[0][name]' => 'This field cannot be empty.'
+					'error_details' => [
+						'Invalid parameter "/1/headers/1/name": cannot be empty.'
 					]
 				]
 			],
@@ -658,33 +725,38 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 				[
 					'headers' => [
 						['name' => 'user update', 'value' => 'admin update', 'action' => 'update', 'index' => 0],
-						['name' => '', 'value' => 'admin']
+						['value' => 'admin']
 					],
-					'inline_errors' => [
-						'name:headers[1][name]' => 'This field cannot be empty.'
+					'error_details' => [
+						'Invalid parameter "/1/headers/2/name": cannot be empty.'
 					]
 				]
 			],
 			// Check request body.
 			[
 				[
-					'fields' => [
-						'Request body' => ''
-					],
 					'request_type' => 'JSON data',
-					'inline_errors' => [
-						'Request body' => 'This field cannot be empty.'
+					'error_details' => [
+						'Invalid parameter "/1/posts": cannot be empty.'
+					]
+				]
+			],
+			[
+				[
+					'request_type' => 'XML data',
+					'error_details' => [
+						'Invalid parameter "/1/posts": cannot be empty.'
 					]
 				]
 			],
 			[
 				[
 					'fields' => [
-						'Request body' => ''
+						'Request body' => 'test'
 					],
 					'request_type' => 'XML data',
-					'inline_errors' => [
-						'Request body' => 'This field cannot be empty.'
+					'error_details' => [
+						'Invalid parameter "/1/posts": (4) Start tag expected, \'<\' not found [Line: 1 | Column: 1].'
 					]
 				]
 			],
@@ -694,8 +766,8 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'fields' => [
 						'Required status codes' => '*'
 					],
-					'inline_errors' => [
-						'Required status codes' => 'Invalid HTTP status code or range.'
+					'error_details' => [
+						'Invalid parameter "/1/status_codes": invalid range expression.'
 					]
 				]
 			],
@@ -704,8 +776,8 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'fields' => [
 						'Required status codes' => 'test'
 					],
-					'inline_errors' => [
-						'Required status codes' => 'Invalid HTTP status code or range.'
+					'error_details' => [
+						'Invalid parameter "/1/status_codes": invalid range expression.'
 					]
 				]
 			]
@@ -730,7 +802,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 		$this->executeValidation($data, 'clone');
 	}
 
-	public static function getCreateData() {
+	public static function getCreataData() {
 		return [
 			// Fill required fields and check default values.
 			[
@@ -756,7 +828,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'check_form' => true
 				]
 			],
-			// Symbols in query and headers field.
+			// Symbols in query and headers field
 			[
 				[
 					'fields' => [
@@ -774,7 +846,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					]
 				]
 			],
-			// JSON body.
+			// JSON body
 			[
 				[
 					'fields' => [
@@ -786,20 +858,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'request_type' => 'JSON data'
 				]
 			],
-			// ZBXNEXT-9595: Invalid JSON structure in "Request body" field.
-			[
-				[
-					'fields' => [
-						'Name' => 'item with invalid JSON body',
-						'Key' => 'http.json.123',
-						'URL' => 'zabbix.com',
-						'Request body' => '{"{{{KEY}}}}}{VALUE}"}'
-					],
-					'request_type' => 'JSON data',
-					'check_form' => true
-				]
-			],
-			// XML body.
+			// XML body
 			[
 				[
 					'fields' => [
@@ -809,19 +868,6 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 						'Request body' => '<data><macro>{$MACRO}</macro><![CDATA[{$MACRO}<foo></bar>]]></data>'
 					],
 					'request_type' => 'XML data'
-				]
-			],
-			// ZBXNEXT-9595: Invalid XML structure in "Request body" field.
-			[
-				[
-					'fields' => [
-						'Name' => 'item with invalid XML body',
-						'Key' => 'http.xml.123',
-						'URL' => 'zabbix.com',
-						'Request body' => '<data><macro>KEY<ma'
-					],
-					'request_type' => 'XML data',
-					'check_form' => true
 				]
 			],
 			// All possible fields.
@@ -866,7 +912,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'screenshot' => true
 				]
 			],
-			// Empty Basic authentication user/password.
+			// Empty Basic authentication user/password
 			[
 				[
 					'fields' => [
@@ -878,7 +924,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'check_form' => true
 				]
 			],
-			// Empty NTLM authentication user/password.
+			// Empty NTLM authentication user/password
 			[
 				[
 					'fields' => [
@@ -922,7 +968,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 	/**
 	 * Test creation of a HTTP agent item.
 	 *
-	 * @dataProvider getCreateData
+	 * @dataProvider getCreataData
 	 */
 	public function testFormItemHttpAgent_Create($data) {
 		$this->zbxTestLogin('zabbix.php?action=item.list&context=host&filter_set=1&filter_hostids[0]='.self::$hostid);
@@ -942,10 +988,8 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 		// Take a screenshot to test draggable object position of query and headers fields.
 		if (array_key_exists('screenshot', $data)) {
 			$this->page->removeFocus();
-			// It is necessary because of unexpected viewport shift on Jenkins.
-			$this->page->updateViewport();
-			$this->assertScreenshot($form->query('id:query-fields-table')->one(), 'Query fields');
-			$this->assertScreenshot($form->query('id:headers-table')->one(), 'Headers fields');
+			$this->assertScreenshot($this->query('id:query-fields-table')->one(), 'Query fields');
+			$this->assertScreenshot($this->query('id:headers-table')->one(), 'Headers fields');
 		}
 
 		if (array_key_exists('request_type', $data)) {
@@ -1049,16 +1093,6 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'check_form' => true
 				]
 			],
-			// ZBXNEXT-9595: Invalid JSON structure in "Request body" field.
-			[
-				[
-					'fields' => [
-						'Request body' => '{"KEY":"{'
-					],
-					'request_type' => 'JSON data',
-					'check_form' => true
-				]
-			],
 			// XML body with macro.
 			[
 				[
@@ -1069,17 +1103,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'check_form' => true
 				]
 			],
-			// ZBXNEXT-9595: Invalid XML structure in "Request body" field.
-			[
-				[
-					'fields' => [
-						'Request body' => '<data><macro>KEY<'
-					],
-					'request_type' => 'XML data',
-					'check_form' => true
-				]
-			],
-			// Empty Basic authentication user/password.
+			// Empty Basic authentication user/password
 			[
 				[
 					'fields' => [
@@ -1088,7 +1112,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 					'check_form' => true
 				]
 			],
-			// Empty NTLM authentication user/password.
+			// Empty NTLM authentication user/password
 			[
 				[
 					'fields' => [
@@ -1227,6 +1251,7 @@ class testFormItemHttpAgent extends CLegacyWebTest {
 			$this->zbxTestWaitForPageToLoad();
 			$dialog = COverlayDialogElement::find()->one()->waitUntilready();
 			$dialog->getFooter()->query('button:Update')->one()->click();
+			$this->page->waitUntilReady();
 			$this->assertMessage(TEST_GOOD, 'Item updated');
 			$dialog->ensureNotPresent();
 			CMessageElement::find()->one()->close();

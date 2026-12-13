@@ -15,10 +15,7 @@
 #define ZABBIX_VMWARE_SHMEM_H
 
 #include "zbxvmware.h"
-
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-#	include "vmware_internal.h"
-#endif
+#include "vmware_internal.h"
 
 #include "zbxshmem.h"
 #include "zbxalgo.h"

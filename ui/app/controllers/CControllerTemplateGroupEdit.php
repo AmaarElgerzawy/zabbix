@@ -30,13 +30,7 @@ class CControllerTemplateGroupEdit extends CController{
 		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$this->setResponse(
-				(new CControllerResponseData(['main_block' => json_encode([
-					'error' => [
-						'messages' => array_column(get_and_clear_messages(), 'message')
-					]
-				])]))->disableView()
-			);
+			$this->setResponse(new CControllerResponseFatal());
 		}
 
 		return $ret;
@@ -63,15 +57,10 @@ class CControllerTemplateGroupEdit extends CController{
 	}
 
 	protected function doAction(): void {
-		$js_validation_rules = $this->hasInput('groupid')
-			? CControllerTemplateGroupUpdate::getValidationRules()
-			: CControllerTemplateGroupCreate::getValidationRules();
-
 		$data = [
 			'groupid' => null,
 			'name' => '',
-			'subgroups' => 0,
-			'js_validation_rules' => (new CFormValidator($js_validation_rules))->getRules()
+			'subgroups' => 0
 		];
 
 		if ($this->getInput('groupid', 0)) {

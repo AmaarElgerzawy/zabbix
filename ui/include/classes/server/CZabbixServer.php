@@ -57,11 +57,6 @@ class CZabbixServer {
 	 */
 	const READ_BYTES_LIMIT = 8192;
 
-	const ERROR_CODE_NONE = 0;
-	const ERROR_CODE_TLS = 1;
-	const ERROR_CODE_TCP = 2;
-	const ERROR_CODE_DEVICE_NOT_FOUND = 3;
-
 	/**
 	 * Zabbix server host name.
 	 *
@@ -95,7 +90,7 @@ class CZabbixServer {
 	 *
 	 * @var int
 	 */
-	protected $total_bytes_limit;
+	protected $totalBytesLimit;
 
 	/**
 	 * Zabbix server socket resource.
@@ -123,25 +118,21 @@ class CZabbixServer {
 	 */
 	protected $debug = [];
 
-	protected array $tls_config;
-	protected int $error_code;
-
 	/**
+	 * Class constructor.
+	 *
 	 * @param string|null $host
 	 * @param int|null    $port
 	 * @param int         $connect_timeout
 	 * @param int         $timeout
-	 * @param int         $total_bytes_limit
-	 * @param array       $tls_config
+	 * @param int         $totalBytesLimit
 	 */
-	public function __construct($host, $port, $connect_timeout, $timeout, $total_bytes_limit, array $tls_config = []) {
+	public function __construct($host, $port, $connect_timeout, $timeout, $totalBytesLimit) {
 		$this->host = $host;
 		$this->port = $port;
 		$this->connect_timeout = $connect_timeout;
 		$this->timeout = $timeout;
-		$this->total_bytes_limit = $total_bytes_limit;
-		$this->tls_config = $tls_config ?: APP::getConfig()['ZBX_SERVER_TLS'];
-		$this->error_code = self::ERROR_CODE_NONE;
+		$this->totalBytesLimit = $totalBytesLimit;
 	}
 
 	/**
@@ -274,6 +265,7 @@ class CZabbixServer {
 	 * @param array  $data                       Array of report test data to send.
 	 * @param string $data['name']               Report name (used to make attachment file name).
 	 * @param string $data['dashboardid']        Dashboard ID.
+	 * @param string $data['userid']             User ID used to access the dashboard.
 	 * @param string $data['period']             Report period. Possible values:
 	 *                                            0 - ZBX_REPORT_PERIOD_DAY;
 	 *                                            1 - ZBX_REPORT_PERIOD_WEEK;
@@ -292,43 +284,6 @@ class CZabbixServer {
 			'request' => 'report.test',
 			'sid' => $sid,
 			'data' => $data
-		]);
-	}
-
-	/**
-	 * Request server to init mobile device.
-	 *
-	 * @param array  $data
-	 * @param string $data['userid']  User ID.
-	 * @param string $data['uuid']    External device ID.
-	 * @param string $sid             User session ID or token.
-	 *
-	 * @return array|bool
-	 */
-	public function initDevice(array $data, string $sid) {
-		return $this->request([
-			'request' => 'device.init',
-			'data' => $data,
-			'sid' => $sid,
-			'clientip' => CWebUser::getIp()
-		]);
-	}
-
-	/**
-	 * Request server to offboard mobile device.
-	 *
-	 * @param array  $data
-	 * @param string $data['uuid']  External device ID.
-	 * @param string $sid           User session ID or token.
-	 *
-	 * @return array|bool
-	 */
-	public function offboardDevice(array $data, string $sid) {
-		return $this->request([
-			'request' => 'device.offboard',
-			'data' => $data,
-			'sid' => $sid,
-			'clientip' => CWebUser::getIp()
 		]);
 	}
 
@@ -401,7 +356,14 @@ class CZabbixServer {
 		return $response;
 	}
 
-	public function isRunning(): bool {
+	/**
+	 * Returns true if the Zabbix server is running and false otherwise.
+	 *
+	 * @param $sid
+	 *
+	 * @return bool
+	 */
+	public function isRunning($sid) {
 		$active_node = API::getApiService('hanode')->get([
 			'output' => ['address', 'port', 'lastaccess'],
 			'filter' => ['status' => ZBX_NODE_STATUS_ACTIVE],
@@ -417,10 +379,6 @@ class CZabbixServer {
 			}
 		}
 
-		return false;
-	}
-
-	public function canConnect(string $sid): bool {
 		$response = $this->request([
 			'request' => 'status.get',
 			'type' => 'ping',
@@ -469,30 +427,12 @@ class CZabbixServer {
 	}
 
 	/**
-	 * Request server to reset CEP rule.
-	 * This involves CEP rule time window reset.
-	 *
-	 * @param string[] $data  Array of CEP rule IDs.
-	 */
-	public function resetCepRule(array $data, string $sid): array|bool {
-		return $this->request([
-			'request' => 'cep.rule.reset',
-			'data' => $data,
-			'sid' => $sid
-		]);
-	}
-
-	/**
 	 * Returns the error message.
 	 *
 	 * @return string
 	 */
 	public function getError() {
 		return $this->error;
-	}
-
-	public function getErrorCode(): int {
-		return $this->error_code;
 	}
 
 	/**
@@ -594,10 +534,10 @@ class CZabbixServer {
 				$expected_len = unpack('Vlen', substr($response, ZBX_TCP_HEADER_LEN, 4))['len'];
 				$expected_len += ZBX_TCP_HEADER_LEN + ZBX_TCP_DATALEN_LEN;
 
-				if ($this->total_bytes_limit != 0 && $expected_len >= $this->total_bytes_limit) {
+				if ($this->totalBytesLimit != 0 && $expected_len >= $this->totalBytesLimit) {
 					$this->error = _s(
 						'Size of the response received from Zabbix server "%1$s" exceeds the allowed size of %2$s bytes. This value can be increased in the ZBX_SOCKET_BYTES_LIMIT constant in include/defines.inc.php.',
-						$this->host, $this->total_bytes_limit
+						$this->host, $this->totalBytesLimit
 					);
 					fclose($this->socket);
 
@@ -638,185 +578,50 @@ class CZabbixServer {
 		}
 
 		// An error on the server side occurred.
-		$this->error = match ($params['request']) {
-			'device.init', 'device.offboard' => $this->getDeviceRequestError($params['request'], $response['info']),
-			default => rtrim($response['info'])
-		};
+		$this->error = rtrim($response['info']);
 
 		return false;
 	}
 
 	/**
-	 * @param string $request           Request name. Possible values: 'device.init', 'device.offboard'.
-	 * @param array  $error             Contains either an error message or both an error domain and a reason.
-	 * @param string $error['message']  Error message prepared by Zabbix server.
-	 * @param string $error['domain]    Error domain code propagated from Bridge adapter.
-	 * @param string $error['reason']   Error reason code propagated from Bridge adapter.
+	 * Opens a socket to the Zabbix server. Returns the socket resource if the connection has been established or
+	 * false otherwise.
 	 *
-	 * @return string
+	 * @return bool|resource
 	 */
-	private function getDeviceRequestError(string $request, array $error): string {
-		if (array_key_exists('message', $error)) {
-			return $error['message'];
-		}
+	protected function connect() {
+		if (!$this->socket) {
+			if ($this->host === null || $this->port === null) {
+				$this->error = _('Connection to Zabbix server failed. Incorrect configuration.');
+				return false;
+			}
 
-		$default_error = _s('Failed to process "%1$s" request. Please contact your system administrator.', $request);
+			if (!$socket = @fsockopen($this->host, $this->port, $errorCode, $errorMsg, $this->connect_timeout)) {
+				$host_port = $this->host.':'.$this->port;
+				switch ($errorMsg) {
+					case 'Connection refused':
+						$dErrorMsg = _s("Connection to Zabbix server \"%1\$s\" refused. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Security environment (for example, SELinux) is blocking the connection;\n3. Zabbix server daemon not running;\n4. Firewall is blocking TCP connection.\n", $host_port);
+						break;
 
-		if ($error['domain'] === 'bridge.device') {
-			return match ($request) {
-				'device.init' => $this->getDeviceInitError($error['reason'], $default_error),
-				'device.offboard' => $this->getDeviceOffboardError($error['reason'], $default_error)
-			};
-		}
+					case 'No route to host':
+						$dErrorMsg = _s("Zabbix server \"%1\$s\" cannot be reached. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Incorrect network configuration.\n", $host_port);
+						break;
 
-		return $default_error;
-	}
+					case 'Connection timed out':
+						$dErrorMsg = _s("Connection to Zabbix server \"%1\$s\" timed out. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Firewall is blocking TCP connection.\n", $host_port);
+						break;
 
-	private function getDeviceInitError(string $reason, string $default_error): string {
-		return match ($reason) {
-			'INSTANCE_NOT_FOUND', 'DEVICE_DISABLED_OR_REDEEMED', 'FIELDS_VALIDATION_FAILED' => _('Cannot add device. Please contact your system administrator.'),
-			'REGISTRATION_FAILED' => _('Cannot add device. Please try again later. If error persists, please contact your system administrator.'),
-			'DEVICE_LIMIT_EXCEEDED' => _('Cannot add device because the device limit has been reached. Please remove redundant devices, or contact your system administrator.'),
-			default => $default_error
-		};
-	}
-
-	private function getDeviceOffboardError(string $reason, string $default_error): string {
-		return match ($reason) {
-			'DEVICE_NOT_FOUND' => $this->deviceNotFoundError(),
-			'INSTANCE_NOT_FOUND', 'FIELDS_VALIDATION_FAILED' => _('Cannot unlink device. Please contact your system administrator.'),
-			'DEACTIVATION_FAILED', 'EXTERNAL_UNAVAILABLE' => _('Cannot unlink device. Please try again later. If error persists, please contact your system administrator.'),
-			default => $default_error
-		};
-	}
-
-	private function deviceNotFoundError(): string {
-		$this->error_code = self::ERROR_CODE_DEVICE_NOT_FOUND;
-
-		return _('Cannot unlink device. Please contact your system administrator.');
-	}
-
-	protected function connect(): bool {
-		if ($this->socket && is_resource($this->socket)) {
-			return true;
-		}
-
-		if ($this->host === null || $this->port === null) {
-			$this->error = _('Connection to Zabbix server failed. Incorrect configuration.');
-
-			return false;
-		}
-
-		if ($this->tls_config['ACTIVE']) {
-			$this->socket = $this->connectTLS();
-		}
-		else {
-			$this->socket = $this->connectTCP();
-		}
-
-		return $this->socket !== null;
-	}
-
-	/**
-	 * @return resource|null
-	 */
-	protected function connectTCP() {
-		$address = $this->host.':'.$this->port;
-		$socket = @stream_socket_client($address, $error_code, $error_msg, $this->connect_timeout);
-
-		if (!is_resource($socket)) {
-			$this->error = $this->connectionErrorMessage($error_msg);
-			$this->error_code = self::ERROR_CODE_TCP;
-
-			return null;
-		}
-
-		return $socket;
-	}
-
-	/**
-	 * @return resource|null
-	 */
-	protected function connectTLS() {
-		if (!extension_loaded('openssl')) {
-			$this->error = _('OpenSSL extension is not available.');
-			$this->error_code = self::ERROR_CODE_TLS;
-
-			return null;
-		}
-
-		$required_files = [
-			'CA_FILE' => $this->tls_config['CA_FILE'] ?? '',
-			'KEY_FILE' => $this->tls_config['KEY_FILE'] ?? '',
-			'CERT_FILE' => $this->tls_config['CERT_FILE'] ?? ''
-		];
-
-		if (CWebUser::getType() == USER_TYPE_SUPER_ADMIN) {
-			foreach ($required_files as $required_file => $path) {
-				if ($error_message = self::checkTLSFile($required_file, $path)) {
-					$this->error = $error_message;
-					$this->error_code = self::ERROR_CODE_TLS;
+					default:
+						$dErrorMsg = _s("Connection to Zabbix server \"%1\$s\" failed. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Incorrect DNS server configuration.\n", $host_port);
 				}
-			}
-		}
 
-		$capture_peer_cert = $this->tls_config['CERTIFICATE_ISSUER'] || $this->tls_config['CERTIFICATE_SUBJECT'];
-		$context = stream_context_create([
-			'ssl' => [
-				'cafile' => $this->tls_config['CA_FILE'],
-				'local_pk' => $this->tls_config['KEY_FILE'],
-				'local_cert' => $this->tls_config['CERT_FILE'],
-				'capture_peer_cert' => $capture_peer_cert,
-				'verify_peer_name' => false
-			]
-		]);
-
-		$address = 'tls://'.$this->host.':'.$this->port;
-		$socket = @stream_socket_client($address, $error_code, $error_msg, $this->connect_timeout, context: $context);
-
-		if (!is_resource($socket)) {
-			$this->error = $this->connectionErrorMessage($error_msg);
-			$this->error_code = self::ERROR_CODE_TCP;
-
-			if ($this->connectTCP()) {
-				$this->error = _('Unable to connect to the Zabbix server due to TLS settings. Some functions are unavailable.');
-				$this->error_code = self::ERROR_CODE_TLS;
+				$this->error = rtrim($dErrorMsg.$errorMsg);
 			}
 
-			return null;
+			$this->socket = $socket;
 		}
 
-		if ($capture_peer_cert && !$this->validatePeerCertificate($socket)) {
-			$this->error = _('Unable to connect to the Zabbix server due to TLS settings. Some functions are unavailable.');
-			$this->error_code = self::ERROR_CODE_TLS;
-
-			return null;
-		}
-
-		return $socket;
-	}
-
-	protected function connectionErrorMessage(string $error_msg): string {
-		$host_port = $this->host.':'.$this->port;
-
-		switch ($error_msg) {
-			case 'Connection refused':
-				$descriptive_error_msg = _s("Connection to Zabbix server \"%1\$s\" refused. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Security environment (for example, SELinux) is blocking the connection;\n3. Zabbix server daemon not running;\n4. Firewall is blocking TCP connection.\n", $host_port);
-				break;
-
-			case 'No route to host':
-				$descriptive_error_msg = _s("Zabbix server \"%1\$s\" cannot be reached. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Incorrect network configuration.\n", $host_port);
-				break;
-
-			case 'Connection timed out':
-				$descriptive_error_msg = _s("Connection to Zabbix server \"%1\$s\" timed out. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Firewall is blocking TCP connection.\n", $host_port);
-				break;
-
-			default:
-				$descriptive_error_msg = _s("Connection to Zabbix server \"%1\$s\" failed. Possible reasons:\n1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n2. Incorrect DNS server configuration.\n", $host_port);
-		}
-
-		return rtrim($descriptive_error_msg.$error_msg);
+		return $this->socket;
 	}
 
 	/**
@@ -826,88 +631,9 @@ class CZabbixServer {
 	 *
 	 * @return bool
 	 */
-	protected function normalizeResponse(array &$response): bool {
+	protected function normalizeResponse(array &$response) {
 		return (array_key_exists('response', $response) && ($response['response'] == self::RESPONSE_SUCCESS
 				|| $response['response'] == self::RESPONSE_FAILED && array_key_exists('info', $response))
 		);
-	}
-
-	protected static function checkTLSFile(string $type, string $path): ?string {
-		$configFields = [
-			'CA_FILE' => _('TLS CA file'),
-			'KEY_FILE' => _('TLS key file'),
-			'CERT_FILE' => _('TLS certificate file')
-		];
-		$error_message = null;
-
-		if ($path === '') {
-			$error_message = _s('%1$s: %2$s.', $configFields[$type], _('cannot be empty'));
-		}
-		elseif (!file_exists($path)) {
-			$error_message = _s('%1$s: invalid path or file not found.', $configFields[$type]);
-		}
-		elseif (!is_readable($path)) {
-			$error_message = _s('%1$s: file is not readable.', $configFields[$type]);
-		}
-
-		if ($error_message !== null) {
-			CMessageHelper::addMessage([
-				'type' => CMessageHelper::MESSAGE_TYPE_ERROR,
-				'message' => $error_message,
-				'is_technical_error' => false
-			]);
-		}
-
-		return $error_message;
-	}
-
-	/**
-	 * Constructs issuer string according to Zabbix rules for matching Issuer and Subject strings.
-	 *
-	 * @param array<string|string[]>  Parsed and structured issuer or subject field from openssl_x509_parse result.
-	 */
-	protected static function implodeDn(array $attributes): string {
-		// Correcting the mixed type from openssl extension, where multivalue RDN is list of values.
-		$attributes = array_map(fn (string|array $value) => (array) $value, $attributes);
-		$attributes = array_map(fn (array $value) => array_reverse($value), $attributes);
-		$attributes = array_reverse($attributes, true);
-
-		$result = [];
-		foreach ($attributes as $name => $values) {
-			$multivalue = [];
-			foreach ($values as $value) {
-				$value = addcslashes($value, ',+');
-				$value = preg_replace_callback('/(^\s+)|(\s+$)/', function($matches) {
-					return str_replace(' ', '\\ ', $matches[0]);
-				}, $value);
-
-				$multivalue[] = "{$name}={$value}";
-			}
-			$result[] = implode(',', $multivalue);
-		}
-
-		return implode(',', $result);
-	}
-
-	protected function validatePeerCertificate($socket): bool {
-		$subject_dn = $this->tls_config['CERTIFICATE_SUBJECT'];
-		$issuer_dn = $this->tls_config['CERTIFICATE_ISSUER'];
-
-		$params = stream_context_get_params($socket);
-		$cert = $params['options']['ssl']['peer_certificate'];
-
-		if ($info = @openssl_x509_parse($cert)) {
-			if ($subject_dn && self::implodeDn((array) $info['subject']) !== $subject_dn) {
-				return false;
-			}
-
-			if ($issuer_dn && self::implodeDn((array) $info['issuer']) !== $issuer_dn) {
-				return false;
-			}
-
-			return true;
-		}
-
-		return false;
 	}
 }

@@ -12,9 +12,9 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
+#include "zbxcommon.h"
+
 #include "zbxdbhigh.h"
-#include "zbxdb.h"
-#include "zbxstr.h"
 
 /******************************************************************************
  *                                                                            *

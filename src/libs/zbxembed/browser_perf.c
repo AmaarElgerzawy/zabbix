@@ -13,13 +13,13 @@
 **/
 
 #include "browser_perf.h"
-#include "zbxjson.h"
-
-#ifdef HAVE_LIBCURL
-
 #include "zbxalgo.h"
+#include "zbxcommon.h"
+#include "zbxjson.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
+
+#ifdef HAVE_LIBCURL
 
 #define WD_PERF_TAG_ENTRY_TYPE	"entryType"
 

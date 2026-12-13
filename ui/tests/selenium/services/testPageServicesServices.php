@@ -70,7 +70,6 @@ class testPageServicesServices extends CWebTest {
 		];
 
 		$service_ids = [];
-
 		$i = 0;
 		foreach ($service_statuses as $service => $status) {
 			$service_ids[$service] = CDBHelper::getValue('SELECT serviceid FROM services WHERE name='.zbx_dbstr($service));

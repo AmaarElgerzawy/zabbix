@@ -15,11 +15,9 @@
 #ifndef ZABBIX_CHECKS_SIMPLE_VMWARE_H
 #define ZABBIX_CHECKS_SIMPLE_VMWARE_H
 
-#include "zbxcommon.h"
+#include "zbxpoller.h"
 
 #if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-
-#include "zbxpoller.h"
 #include "zbxcacheconfig.h"
 
 int	check_vcenter_version(AGENT_REQUEST *request, const char *username, const char *password,
@@ -184,8 +182,6 @@ int	check_vcenter_vm_discovery(AGENT_REQUEST *request, const char *username, con
 int	check_vcenter_vm_guest_memory_size_swapped(AGENT_REQUEST *request, const char *username, const char *password,
 		AGENT_RESULT *result);
 int	check_vcenter_vm_guest_uptime(AGENT_REQUEST *request, const char *username, const char *password,
-		AGENT_RESULT *result);
-int	check_vcenter_vm_hv_maintenance(AGENT_REQUEST *request, const char *username, const char *password,
 		AGENT_RESULT *result);
 int	check_vcenter_vm_hv_name(AGENT_REQUEST *request, const char *username, const char *password,
 		AGENT_RESULT *result);

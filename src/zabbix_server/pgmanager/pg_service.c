@@ -19,8 +19,6 @@
 #include "zbxcacheconfig.h"
 #include "zbxnix.h"
 #include "zbxpgservice.h"
-#include "zbxprof.h"
-#include "zbxregexp.h"
 #include "zbxserialize.h"
 #include "zbxthreads.h"
 #include "zbxtime.h"
@@ -111,7 +109,7 @@ static void	pg_update_proxy_rtdata(zbx_pg_service_t *pgs, zbx_ipc_message_t *mes
 
 	ptr += zbx_deserialize_value(ptr, &proxyid);
 	ptr += zbx_deserialize_value(ptr, &lastaccess);
-	(void)zbx_deserialize_value(ptr, &version);
+	ptr += zbx_deserialize_value(ptr, &version);
 
 	pg_cache_lock(pgs->cache);
 
@@ -362,13 +360,10 @@ static void	*pg_service_entry(void *data)
 	zbx_timespec_t		timeout = {1, 0};
 	zbx_ipc_client_t	*client;
 	zbx_ipc_message_t	*message;
-	sigjmp_buf		jmp_ret;
-
-	ZBX_INIT_THREAD_OR_RETURN(jmp_ret, NULL);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	while (0 == atomic_load(&pgs->stop))
+	while (ZBX_IS_RUNNING())
 	{
 		(void)zbx_ipc_service_recv(&pgs->service, &timeout, &client, &message);
 
@@ -392,8 +387,7 @@ static void	*pg_service_entry(void *data)
 					pg_get_all_pgroup_rtdata(pgs, client);
 					break;
 				case ZBX_IPC_PGM_STOP:
-					atomic_store(&pgs->stop, 1);
-					break;
+					goto out;
 			}
 
 			zbx_ipc_message_free(message);
@@ -402,11 +396,7 @@ static void	*pg_service_entry(void *data)
 		if (NULL != client)
 			zbx_ipc_client_release(client);
 	}
-
-	zbx_deinit_regexp_env();
-
-	zbx_prof_destroy();
-
+out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 
 	return NULL;
@@ -427,7 +417,6 @@ int	pg_service_init(zbx_pg_service_t *pgs, zbx_pg_cache_t *cache, char **error)
 		goto out;
 
 	pgs->cache = cache;
-	pgs->stop = 0;
 
 	pthread_attr_t	attr;
 	int		err;
@@ -453,16 +442,21 @@ out:
  ******************************************************************************/
 void	pg_service_destroy(zbx_pg_service_t *pgs)
 {
-	void	*retval;
-	char	*error = NULL;
+	zbx_ipc_socket_t	sock;
+	char			*error = NULL;
 
-	if (FAIL == zbx_pg_stop(&error))
+	if (FAIL == zbx_ipc_socket_open(&sock, ZBX_IPC_SERVICE_PGSERVICE, ZBX_PG_SERVICE_TIMEOUT, &error))
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "cannot stop pg service: %s", error);
+		zabbix_log(LOG_LEVEL_ERR, "cannot connect to proxy group manager service: %s", error);
 		zbx_free(error);
+		return;
 	}
 
-	atomic_store(&pgs->stop, 1);
+	zbx_ipc_socket_write(&sock, ZBX_IPC_PGM_STOP, NULL, 0);
+	zbx_ipc_socket_close(&sock);
+
+	void	*retval;
+
 	pthread_join(pgs->thread, &retval);
 
 	zbx_ipc_service_close(&pgs->service);

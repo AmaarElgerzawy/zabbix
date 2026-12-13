@@ -19,7 +19,6 @@
 #include "zbxvariant.h"
 #include "zbxserialize.h"
 #include "zbxnum.h"
-#include "zbxeval.h"
 
 #define ZBX_EVAL_STATIC_BUFFER_SIZE	4096
 
@@ -514,35 +513,30 @@ static int	eval_has_usermacro(const char *str, size_t len)
 
 /******************************************************************************
  *                                                                            *
- * Purpose: substitutes macros in item query using resolver callback          *
+ * Purpose: expands user macros in item query                                 *
  *                                                                            *
  * Parameters: itemquery    - [IN]                                            *
  *             len          - [IN] item query length                          *
- *             out          - [IN/OUT] item query with expanded macros        *
+ *             hostids      - [IN] linked hostids                             *
+ *             hostids_num  - [IN] number of linked hostids                   *
+ *             um_expand_cb - [IN] resolver callback                          *
+ *             um_data      - [IN] resolver callback data                     *
+ *             out          - [OUT] item query with expanded macros           *
  *             error        - [OUT] Error message, optional. If specified,    *
  *                                  the function will return failure at the   *
  *                                  first failed macro expansion.             *
- *             resolver     - [IN] resolver callback                          *
- *                                                                            *
- * Return value: SUCCEED - query is successfully parsed and substituted       *
- *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-int	zbx_eval_query_subtitute_user_macros(const char *itemquery, size_t len, char **out, char **error,
-		zbx_eval_subst_macros_func_t resolver, ...)
+static int	eval_query_expand_user_macros(const char *itemquery, size_t len, const zbx_uint64_t *hostids,
+		int hostids_num, zbx_macro_expand_func_t um_expand_cb, void *um_data, char **out, char **error)
 {
 	zbx_eval_context_t	ctx;
-	zbx_item_query_t	query = {0};
+	zbx_item_query_t	query;
 	int			i, ret = FAIL;
 	char			*errmsg = NULL, *filter = NULL;
-	va_list			args;
-
-	va_start(args, resolver);
 
 	if (len != zbx_eval_parse_query(itemquery, len, &query))
 	{
-		va_end(args);
-
 		if (NULL != error)
 		{
 			*error = zbx_strdup(NULL, "cannot parse item query");
@@ -573,16 +567,12 @@ int	zbx_eval_query_subtitute_user_macros(const char *itemquery, size_t len, char
 	{
 		zbx_eval_token_t	*token = &ctx.stack.values[i];
 		char			*value = NULL;
-		va_list			pargs;
 
 		switch (token->type)
 		{
 			case ZBX_EVAL_TOKEN_VAR_USERMACRO:
 				value = zbx_substr_unquote(ctx.expression, token->loc.l, token->loc.r);
-
-				va_copy(pargs, args);
-				ret = resolver(token->type, &value, error, pargs);
-				va_end(pargs);
+				ret = um_expand_cb(um_data, &value, hostids, hostids_num, error);
 				break;
 			case ZBX_EVAL_TOKEN_VAR_STR:
 				if (SUCCEED != eval_has_usermacro(ctx.expression + token->loc.l,
@@ -591,10 +581,7 @@ int	zbx_eval_query_subtitute_user_macros(const char *itemquery, size_t len, char
 					continue;
 				}
 				value = zbx_substr_unquote(ctx.expression, token->loc.l, token->loc.r);
-
-				va_copy(pargs, args);
-				ret = resolver(token->type, &value, error, pargs);
-				va_end(pargs);
+				ret = um_expand_cb(um_data, &value, hostids, hostids_num, error);
 				break;
 			default:
 				continue;
@@ -614,10 +601,9 @@ int	zbx_eval_query_subtitute_user_macros(const char *itemquery, size_t len, char
 	zbx_eval_compose_expression(&ctx, &filter);
 	zbx_eval_clear(&ctx);
 
-	*out = zbx_dsprintf(*out, "/%s/%s?[%s]", ZBX_NULL2EMPTY_STR(query.host), query.key, filter);
+	*out = zbx_dsprintf(NULL, "/%s/%s?[%s]", ZBX_NULL2EMPTY_STR(query.host), query.key, filter);
 	ret = SUCCEED;
 out:
-	va_end(args);
 	zbx_free(filter);
 	zbx_eval_clear_query(&query);
 
@@ -626,72 +612,44 @@ out:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: substitutes macros in parsed expression using resolver callback   *
+ * Purpose: expands user macros in parsed expression                          *
  *                                                                            *
- * Parameters: ctx      - [IN] evaluation context                             *
- *             error    - [OUT] Error message, optional. If specified the     *
- *                              function will return failure at the first     *
- *                              failed macro expansion.                       *
- *             resolver - [IN] pointer to resolver function:                  *
- *             ...      - [IN/OUT] additional variadic arguments passed to    *
- *                                 resolver function                          *
+ * Parameters: ctx          - [IN] evaluation context                         *
+ *             hostids      - [IN] linked hostids                             *
+ *             hostids_num  - [IN] number of linked hostids                   *
+ *             um_expand_cb - [IN] resolver callback                          *
+ *             data         - [IN] resolver callback data                     *
+ *             error        - [OUT] Error message, optional. If specified     *
+ *                                  the function will return failure at the   *
+ *                                  first failed macro expansion.             *
  *                                                                            *
- * Return value: SUCCEED - macros were substituted successfully               *
+ * Return value: SUCCEED - macros were expanded successfully                  *
  *               FAIL    - error parameter was given and at least one of      *
- *                         macros was not substituted                         *
- *                                                                            *
- * Macro resolver parameters:                                                 *
- *             token_type - [IN] evaluation token type                        *
- *             value      - [IN/OUT] replaceable value                        *
- *             error      - [OUT] pointer to error message                    *
- *             args       - [IN] list of variadic arguments passed from       *
- *                               caller                                       *
- *                                                                            *
- * Macro resolver return value:                                               *
- *               SUCCEED - supported macros were replaced                     *
- *               FAIL    - supported macro substitution failed                *
+ *                         macros was not expanded                            *
  *                                                                            *
  ******************************************************************************/
-int	zbx_eval_substitute_macros(const zbx_eval_context_t *ctx, char **error,
-		zbx_eval_subst_macros_func_t resolver, ...)
+int	zbx_eval_expand_user_macros(const zbx_eval_context_t *ctx, const zbx_uint64_t *hostids, int hostids_num,
+		zbx_macro_expand_func_t um_expand_cb, void *data, char **error)
 {
-	va_list	args;
+	int	i;
 
-	va_start(args, resolver);
-
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	for (int i = 0; i < ctx->stack.values_num; i++)
+	for (i = 0; i < ctx->stack.values_num; i++)
 	{
 		zbx_eval_token_t	*token = &ctx->stack.values[i];
 		char			*value = NULL;
 		int			ret;
 
-		va_list	pargs;
-
-		va_copy(pargs, args); /* copy current argument position */
-
 		switch (token->type)
 		{
-			case ZBX_EVAL_TOKEN_VAR_MACRO:
 			case ZBX_EVAL_TOKEN_VAR_USERMACRO:
-				if (ZBX_VARIANT_NONE == token->value.type)
-					value = zbx_substr_unquote(ctx->expression, token->loc.l, token->loc.r);
-				else if (ZBX_VARIANT_STR == token->value.type)
-					value = zbx_strdup(NULL, token->value.data.str);
-				else
-					ret = SUCCEED_PARTIAL;
-
-				if (NULL != value)
-					ret = resolver(token->type, &value, error, pargs);
-
+				value = zbx_substr_unquote(ctx->expression, token->loc.l, token->loc.r);
+				ret = um_expand_cb(data, &value, hostids, hostids_num, error);
 				break;
 			case ZBX_EVAL_TOKEN_VAR_STR:
 				if (SUCCEED != eval_has_usermacro(ctx->expression + token->loc.l,
 						token->loc.r - token->loc.l + 1))
 				{
-					ret = SUCCEED_PARTIAL;
-					break;
+					continue;
 				}
 
 				if (ZBX_VARIANT_NONE != token->value.type)
@@ -721,45 +679,36 @@ int	zbx_eval_substitute_macros(const zbx_eval_context_t *ctx, char **error,
 				else
 					value = zbx_substr_unquote(ctx->expression, token->loc.l, token->loc.r);
 
-				ret = resolver(token->type, &value, error, pargs);
+				ret = um_expand_cb(data, &value, hostids, hostids_num, error);
 				break;
 			case ZBX_EVAL_TOKEN_VAR_NUM:
 			case ZBX_EVAL_TOKEN_ARG_PERIOD:
 				if (SUCCEED != eval_has_usermacro(ctx->expression + token->loc.l,
 						token->loc.r - token->loc.l + 1))
 				{
-					ret = SUCCEED_PARTIAL;
-					break;
+					continue;
 				}
 				value = zbx_substr_unquote(ctx->expression, token->loc.l, token->loc.r);
-				ret = resolver(token->type, &value, error, pargs);
+				ret = um_expand_cb(data, &value, hostids, hostids_num, error);
 				break;
 			case ZBX_EVAL_TOKEN_ARG_QUERY:
 				if (SUCCEED != eval_has_usermacro(ctx->expression + token->loc.l,
 						token->loc.r - token->loc.l + 1))
 				{
-					ret = SUCCEED_PARTIAL;
-					break;
+					continue;
 				}
-				value = zbx_substr(ctx->expression, token->loc.l, token->loc.r);
-				ret = resolver(token->type, &value, error, pargs);
+				ret = eval_query_expand_user_macros(ctx->expression + token->loc.l,
+						token->loc.r - token->loc.l + 1, hostids, hostids_num,
+						um_expand_cb, data, &value, error);
 				break;
 			default:
-				ret = SUCCEED_PARTIAL;
-				break;
+				continue;
 		}
 
-		/* it is required to call this, otherwise it's undefined behaviour */
-		va_end(pargs);
-
-		switch (ret)
+		if (FAIL == ret)
 		{
-			case FAIL:
-				zbx_free(value);
-				va_end(args);
-				return FAIL;
-			case SUCCEED_PARTIAL:
-				continue;
+			zbx_free(value);
+			return FAIL;
 		}
 
 		if (NULL != value)
@@ -768,10 +717,6 @@ int	zbx_eval_substitute_macros(const zbx_eval_context_t *ctx, char **error,
 			zbx_variant_set_str(&token->value, value);
 		}
 	}
-
-	va_end(args);
-
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 
 	return SUCCEED;
 }
@@ -1081,7 +1026,7 @@ void	zbx_eval_get_constant(const zbx_eval_context_t *ctx, int index, char **valu
 			case ZBX_EVAL_TOKEN_VAR_STR:
 			case ZBX_EVAL_TOKEN_VAR_NUM:
 			case ZBX_EVAL_TOKEN_VAR_USERMACRO:
-				if (index == (int)token->opt)
+				if (index == (int)token->opt + 1)
 				{
 					zbx_free(*value);
 					if (ZBX_VARIANT_NONE != token->value.type)

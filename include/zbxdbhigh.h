@@ -22,9 +22,12 @@
 #include "zbxnum.h"
 #include "zbxversion.h"
 #include "zbxtime.h"
-#include "zbxregexp.h"
 
 #include "zbxtagfilter.h"
+
+#define ZBX_DB_CONNECT_NORMAL	0
+#define ZBX_DB_CONNECT_EXIT	1
+#define ZBX_DB_CONNECT_ONCE	2
 
 /* type of database */
 #define ZBX_DB_UNKNOWN	0
@@ -52,10 +55,6 @@
 #define ZBX_ITEM_SNMP_COMMUNITY_LEN_MAX		(ZBX_ITEM_SNMP_COMMUNITY_LEN + 1)
 #define ZBX_ITEM_SNMP_OID_LEN			512
 #define ZBX_ITEM_SNMP_OID_LEN_MAX		(ZBX_ITEM_SNMP_OID_LEN + 1)
-#define ZBX_ITEM_SNMP_MAXREPETITIONS_LEN	255
-#define ZBX_ITEM_SNMP_MAXREPETITIONS_LEN_MAX	(ZBX_ITEM_SNMP_MAXREPETITIONS_LEN + 1)
-#define ZBX_ITEM_SNMP_RETRIES_LEN		255
-#define ZBX_ITEM_SNMP_RETRIES_LEN_MAX		(ZBX_ITEM_SNMP_RETRIES_LEN + 1)
 #define ZBX_ITEM_ERROR_LEN			2048
 #define ZBX_ITEM_ERROR_LEN_MAX			(ZBX_ITEM_ERROR_LEN + 1)
 #define ZBX_ITEM_TRAPPER_HOSTS_LEN		255
@@ -99,18 +98,19 @@
 #define ZBX_ITEM_SSL_KEY_FILE_LEN		255
 #define ZBX_ITEM_SSL_KEY_FILE_LEN_MAX		(ZBX_ITEM_SSL_KEY_FILE_LEN + 1)
 #define ZBX_ITEM_PREPROC_PARAMS_LEN		65535
-#define ZBX_ITEM_PARAM_LEN			65535
-#define ZBX_ITEM_DESCRIPTION_LEN		65535
-#define ZBX_ITEM_POSTS_LEN			65535
-#define ZBX_ITEM_HEADERS_LEN			65535
-#define ZBX_ITEM_QUERY_LEN			65535
-#define ZBX_ITEM_QUERY_LEN_MAX			(ZBX_ITEM_QUERY_LEN + 1)
-#define ZBX_ITEM_TIME_SHIFT_LEN			255
-#define ZBX_ITEM_TIME_SHIFT_LEN_MAX		(ZBX_ITEM_TIME_SHIFT_LEN + 1)
-#define ZBX_ITEM_LOOKBACK_LIMIT_LEN		255
-#define ZBX_ITEM_LOOKBACK_LIMIT_LEN_MAX		(ZBX_ITEM_LOOKBACK_LIMIT_LEN + 1)
-#define ZBX_ITEM_GRANULARITY_LEN		255
-#define ZBX_ITEM_GRANULARITY_LEN_MAX		(ZBX_ITEM_GRANULARITY_LEN + 1)
+
+#if defined(HAVE_ORACLE)
+#	define ZBX_ITEM_PARAM_LEN		2048
+#	define ZBX_ITEM_DESCRIPTION_LEN		2048
+#	define ZBX_ITEM_POSTS_LEN		2048
+#	define ZBX_ITEM_HEADERS_LEN		2048
+#else
+#	define ZBX_ITEM_PARAM_LEN		65535
+#	define ZBX_ITEM_DESCRIPTION_LEN		65535
+#	define ZBX_ITEM_POSTS_LEN		65535
+#	define ZBX_ITEM_HEADERS_LEN		65535
+#endif
+
 #define ZBX_ITEM_PARAMETER_NAME_LEN		255
 #define ZBX_ITEM_PARAMETER_VALUE_LEN		2048
 #define ZBX_ITEM_TAG_FIELD_LEN			255
@@ -126,18 +126,72 @@
 /* Binary item type can only be as a dependent item. */
 #define ZBX_HISTORY_BIN_VALUE_LEN		(ZBX_MEBIBYTE * 16)
 
-#define ZBX_HISTORY_JSON_VALUE_LEN		(ZBX_MEBIBYTE * 128)
-
 #define ZBX_HISTORY_LOG_SOURCE_LEN		64
+#define ZBX_HISTORY_LOG_SOURCE_LEN_MAX		(ZBX_HISTORY_LOG_SOURCE_LEN + 1)
 
 #define ZBX_GRAPH_NAME_LEN			128
 #define ZBX_GRAPH_ITEM_COLOR_LEN		6
 #define ZBX_GRAPH_ITEM_COLOR_LEN_MAX		(ZBX_GRAPH_ITEM_COLOR_LEN + 1)
 
-#define ZBX_DSERVICE_VALUE_LEN			255
+#define ZBX_DSERVICE_VALUE_LEN		255
 #define ZBX_MAX_DISCOVERED_VALUE_SIZE	(ZBX_DSERVICE_VALUE_LEN * ZBX_MAX_BYTES_IN_UTF8_CHAR + 1)
 
-#define ZBX_EVENT_NAME_LEN			2048
+typedef zbx_uint64_t	(*zbx_dc_get_nextid_func_t)(const char *table_name, int num);
+
+#ifdef HAVE_ORACLE
+#	define ZBX_PLSQL_BEGIN	"begin\n"
+#	define ZBX_PLSQL_END	"end;"
+#	define	zbx_db_begin_multiple_update(sql, sql_alloc, sql_offset)			\
+			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_PLSQL_BEGIN)
+#	define	zbx_db_end_multiple_update(sql, sql_alloc, sql_offset)			\
+			zbx_strcpy_alloc(sql, sql_alloc, sql_offset, ZBX_PLSQL_END)
+#	define	ZBX_SQL_STRCMP		"%s%s%s"
+#	define	ZBX_SQL_STRVAL_EQ(str)				\
+			'\0' != *str ? "='"  : "",		\
+			'\0' != *str ? str   : " is null",	\
+			'\0' != *str ? "'"   : ""
+#	define	ZBX_SQL_STRVAL_NE(str)				\
+			'\0' != *str ? "<>'" : "",		\
+			'\0' != *str ? str   : " is not null",	\
+			'\0' != *str ? "'"   : ""
+#else
+#	define	zbx_db_begin_multiple_update(sql, sql_alloc, sql_offset)	do {} while (0)
+#	define	zbx_db_end_multiple_update(sql, sql_alloc, sql_offset)	do {} while (0)
+#	ifdef HAVE_MYSQL
+#		define	ZBX_SQL_STRCMP		"%s binary '%s'"
+#	else
+#		define	ZBX_SQL_STRCMP		"%s'%s'"
+#	endif
+#	define	ZBX_SQL_STRVAL_EQ(str)	"=", str
+#	define	ZBX_SQL_STRVAL_NE(str)	"<>", str
+#endif
+
+#ifdef HAVE_MYSQL
+#	define ZBX_SQL_CONCAT()		"concat(%s,%s)"
+#else
+#	define ZBX_SQL_CONCAT()		"%s||%s"
+#endif
+
+#define ZBX_SQL_NULLCMP(f1, f2)	"((" f1 " is null and " f2 " is null) or " f1 "=" f2 ")"
+
+#define ZBX_DBROW2UINT64(uint, row)			\
+	do {						\
+		if (SUCCEED == zbx_db_is_null(row))	\
+			uint = 0;			\
+		else					\
+			zbx_is_uint64(row, &uint);	\
+	}						\
+	while (0)
+
+#define ZBX_DB_MAX_ID	(zbx_uint64_t)__UINT64_C(0x7fffffffffffffff)
+
+#ifdef HAVE_MYSQL
+#	define ZBX_SQL_SORT_ASC(field)	field " asc"
+#	define ZBX_SQL_SORT_DESC(field)	field " desc"
+#else
+#	define ZBX_SQL_SORT_ASC(field)	field " asc nulls first"
+#	define ZBX_SQL_SORT_DESC(field)	field " desc nulls last"
+#endif
 
 typedef struct
 {
@@ -159,37 +213,26 @@ zbx_db_dhost;
 
 typedef struct
 {
-	zbx_uint64_t		triggerid;
-	char			*description;
-	char			*expression;
-	char			*recovery_expression;
-	char			*url;
-	char			*url_name;
-	char			*comments;
-	char			*correlation_tag;
-	char			*opdata;
-	char			*event_name;
-	unsigned char		value;
-	unsigned char		priority;
-	unsigned char		type;
-	unsigned char		recovery_mode;
-	unsigned char		correlation_mode;
-	zbx_vector_uint64_t	dep_triggerids;
+	zbx_uint64_t	triggerid;
+	char		*description;
+	char		*expression;
+	char		*recovery_expression;
+	char		*url;
+	char		*url_name;
+	char		*comments;
+	char		*correlation_tag;
+	char		*opdata;
+	char		*event_name;
+	unsigned char	value;
+	unsigned char	priority;
+	unsigned char	type;
+	unsigned char	recovery_mode;
+	unsigned char	correlation_mode;
 
 	/* temporary trigger cache for related data */
-	void			*cache;
+	void		*cache;
 }
 zbx_db_trigger;
-
-typedef struct
-{
-	zbx_uint64_t	maintenanceid;
-	zbx_uint64_t	cep_ruleid;
-	int		until;
-}
-zbx_db_event_suppress_t;
-
-ZBX_VECTOR_LITE_DECL(db_event_suppress, zbx_db_event_suppress_t)
 
 typedef struct
 {
@@ -206,7 +249,7 @@ typedef struct
 	int			severity;
 	unsigned char		suppressed;
 
-	zbx_vector_db_event_suppress_t	*suppress;
+	zbx_vector_uint64_t	*maintenanceids;
 
 	zbx_vector_tags_ptr_t	tags;
 
@@ -223,15 +266,6 @@ typedef struct
 zbx_db_event;
 
 ZBX_PTR_VECTOR_DECL(db_event, zbx_db_event *)
-
-typedef struct
-{
-	zbx_db_event		*event;
-	zbx_vector_uint64_t	p_eventids;
-}
-zbx_db_event_recovery_t;
-
-ZBX_VECTOR_DECL(db_event_recovery, zbx_db_event_recovery_t)
 
 /* data structures used to create new and recover existing escalations */
 typedef struct
@@ -262,8 +296,7 @@ typedef enum
 	MEDIA_TYPE_EMAIL = 0,
 	MEDIA_TYPE_EXEC,
 	MEDIA_TYPE_SMS,
-	MEDIA_TYPE_WEBHOOK = 4,
-	MEDIA_TYPE_PUSH = 5
+	MEDIA_TYPE_WEBHOOK = 4
 }
 zbx_media_type_t;
 
@@ -315,7 +348,6 @@ typedef struct ZBX_DB_MEDIATYPE
 {
 	zbx_uint64_t		mediatypeid;
 	zbx_media_type_t	type;
-	char			*name;
 	char			*smtp_server;
 	char			*smtp_helo;
 	char			*smtp_email;
@@ -349,6 +381,15 @@ typedef struct
 	char		*message;
 }
 zbx_db_alert;
+
+typedef struct
+{
+	zbx_uint64_t	housekeeperid;
+	char		*tablename;
+	char		*field;
+	zbx_uint64_t	value;
+}
+zbx_db_housekeeper;
 
 typedef struct
 {
@@ -438,6 +479,54 @@ typedef struct
 }
 zbx_service_alarm_t;
 
+zbx_config_dbhigh_t	*zbx_config_dbhigh_new(void);
+void			zbx_config_dbhigh_free(zbx_config_dbhigh_t *config_dbhigh);
+
+void	zbx_init_library_dbhigh(const zbx_config_dbhigh_t *config_dbhigh);
+int	zbx_db_init(zbx_dc_get_nextid_func_t cb_nextid, int log_slow_queries, char **error);
+void	zbx_db_deinit(void);
+
+void	zbx_db_init_autoincrement_options(void);
+
+int	zbx_db_connect(int flag);
+void	zbx_db_close(void);
+
+int	zbx_db_validate_config_features(unsigned char program_type, const zbx_config_dbhigh_t *config_dbhigh);
+#if defined(HAVE_MYSQL) || defined(HAVE_POSTGRESQL)
+void	zbx_db_validate_config(const zbx_config_dbhigh_t *config_dbhigh);
+#endif
+
+#ifdef HAVE_ORACLE
+void	zbx_db_statement_prepare(const char *sql);
+void	zbx_db_table_prepare(const char *tablename, struct zbx_json *json);
+int	zbx_db_check_oracle_colum_type(const char *table_name, const char *column_name, int expected_type);
+#endif
+int		zbx_db_execute(const char *fmt, ...) __zbx_attr_format_printf(1, 2);
+int		zbx_db_execute_once(const char *fmt, ...) __zbx_attr_format_printf(1, 2);
+zbx_db_result_t	zbx_db_select_once(const char *fmt, ...)__zbx_attr_format_printf(1, 2);
+zbx_db_result_t	zbx_db_select(const char *fmt, ...) __zbx_attr_format_printf(1, 2);
+zbx_db_result_t	zbx_db_select_n(const char *query, int n);
+zbx_db_row_t	zbx_db_fetch(zbx_db_result_t result);
+int		zbx_db_is_null(const char *field);
+void		zbx_db_begin(void);
+int		zbx_db_commit(void);
+void		zbx_db_rollback(void);
+int		zbx_db_end(int ret);
+
+const zbx_db_table_t	*zbx_db_get_table(const char *tablename);
+const zbx_db_field_t	*zbx_db_get_field(const zbx_db_table_t *table, const char *fieldname);
+int		zbx_db_validate_field_size(const char *tablename, const char *fieldname, const char *str);
+
+#define zbx_db_get_maxid(table)	zbx_db_get_maxid_num(table, 1)
+zbx_uint64_t	zbx_db_get_maxid_num(const char *tablename, int num);
+
+void	zbx_db_extract_version_info(struct zbx_db_version_info_t *version_info);
+int	zbx_db_check_extension(struct zbx_db_version_info_t *info, int allow_unsupported);
+void	zbx_db_flush_version_requirements(const char *version);
+#ifdef HAVE_POSTGRESQL
+char	*zbx_db_get_schema_esc(void);
+#endif
+
 /******************************************************************************
  *                                                                            *
  * Type: ZBX_GRAPH_ITEMS                                                      *
@@ -494,6 +583,18 @@ void	zbx_append_trigger_diff(zbx_vector_trigger_diff_ptr_t *trigger_diff, zbx_ui
 		unsigned char priority, zbx_uint64_t flags, unsigned char value, unsigned char state, int lastchange,
 		const char *error);
 
+char	*zbx_db_dyn_escape_field(const char *table_name, const char *field_name, const char *src);
+char	*zbx_db_dyn_escape_string(const char *src);
+char	*zbx_db_dyn_escape_string_len(const char *src, size_t length);
+char	*zbx_db_dyn_escape_like_pattern(const char *src);
+
+void	zbx_db_add_condition_alloc(char **sql, size_t *sql_alloc, size_t *sql_offset, const char *fieldname,
+		const zbx_uint64_t *values, const int num);
+void	zbx_db_add_str_condition_alloc(char **sql, size_t *sql_alloc, size_t *sql_offset, const char *fieldname,
+		const char * const *values, const int num);
+void	add_batch_select_condition(char **sql, size_t *sql_alloc, size_t *sql_offset, const char* column,
+		const zbx_vector_uint64_t *itemids, int *index);
+
 int	zbx_check_user_permissions(const zbx_uint64_t *userid, const zbx_uint64_t *recipient_userid);
 
 const char	*zbx_host_string(zbx_uint64_t hostid);
@@ -512,32 +613,40 @@ zbx_connector_filter_t;
 ZBX_PTR_VECTOR_DECL(connector_filter, zbx_connector_filter_t)
 
 /* events callbacks */
-typedef void	(*zbx_add_event_func_t)(zbx_db_event *event);
+typedef zbx_db_event	*(*zbx_add_event_func_t)(unsigned char source, unsigned char object, zbx_uint64_t objectid,
+		const zbx_timespec_t *timespec, int value, const char *trigger_description,
+		const char *trigger_expression, const char *trigger_recovery_expression, unsigned char trigger_priority,
+		unsigned char trigger_type, const zbx_vector_tags_ptr_t *trigger_tags,
+		unsigned char trigger_correlation_mode, const char *trigger_correlation_tag,
+		unsigned char trigger_value, const char *trigger_opdata, const char *event_name, const char *error);
 
-typedef int	(*zbx_process_events_func_t)(void);
+typedef int	(*zbx_process_events_func_t)(zbx_vector_trigger_diff_ptr_t *trigger_diff,
+		zbx_vector_uint64_t *triggerids_lock, zbx_vector_escalation_new_ptr_t *escalations);
 typedef void	(*zbx_clean_events_func_t)(void);
+typedef void	(*zbx_reset_event_recovery_func_t)(void);
+typedef void	(*zbx_export_events_func_t)(int events_export_enabled, zbx_vector_connector_filter_t *connector_filters,
+		unsigned char **data, size_t *data_alloc, size_t *data_offset);
+typedef void	(*zbx_events_update_itservices_func_t)(void);
 
 typedef struct
 {
 	zbx_add_event_func_t			add_event_cb;
 	zbx_process_events_func_t		process_events_cb;
 	zbx_clean_events_func_t			clean_events_cb;
-}
-zbx_events_funcs_t;
+	zbx_reset_event_recovery_func_t		reset_event_recovery_cb;
+	zbx_export_events_func_t		export_events_cb;
+	zbx_events_update_itservices_func_t	events_update_itservices_cb;
+} zbx_events_funcs_t;
 
 /* events callbacks end */
 
-typedef struct
-{
-	zbx_uint64_t	userid;
-	char		*username;
-	char		*name;
-	char		*surname;
-} zbx_user_names_t;
+int	zbx_db_get_user_names(zbx_uint64_t userid, char **username, char **name, char **surname);
 
-int	zbx_db_get_user_names(zbx_uint64_t userid, zbx_user_names_t **names);
-void	zbx_user_names_clean(zbx_user_names_t **names);
+int	zbx_db_execute_overflowed_sql(char **sql, size_t *sql_alloc, size_t *sql_offset);
 char	*zbx_db_get_unique_hostname_by_sample(const char *host_name_sample, const char *field_name);
+
+const char	*zbx_db_sql_id_ins(zbx_uint64_t id);
+const char	*zbx_db_sql_id_cmp(zbx_uint64_t id);
 
 typedef enum
 {
@@ -548,6 +657,22 @@ typedef enum
 zbx_conn_flags_t;
 
 const char	*zbx_db_get_inventory_field(unsigned char inventory_link);
+
+int	zbx_db_table_exists(const char *table_name);
+int	zbx_db_field_exists(const char *table_name, const char *field_name);
+#ifndef HAVE_SQLITE3
+int	zbx_db_trigger_exists(const char *table_name, const char *trigger_name);
+int	zbx_db_index_exists(const char *table_name, const char *index_name);
+int	zbx_db_pk_exists(const char *table_name);
+#endif
+
+int	zbx_db_prepare_multiple_query(const char *query, const char *field_name, const zbx_vector_uint64_t *ids,
+		char **sql, size_t *sql_alloc, size_t *sql_offset);
+int	zbx_db_execute_multiple_query(const char *query, const char *field_name, const zbx_vector_uint64_t *ids);
+int	zbx_db_execute_multiple_query_str(const char *query, const char *field_name, const zbx_vector_uint64_t *ids);
+int	zbx_db_lock_record(const char *table, zbx_uint64_t id, const char *add_field, zbx_uint64_t add_id);
+int	zbx_db_lock_records(const char *table, const zbx_vector_uint64_t *ids);
+int	zbx_db_lock_ids(const char *table_name, const char *field_name, zbx_vector_uint64_t *ids);
 
 #define zbx_db_lock_hostid(id)			zbx_db_lock_record("hosts", id, NULL, 0)
 #define zbx_db_lock_triggerid(id)		zbx_db_lock_record("triggers", id, NULL, 0)
@@ -560,33 +685,63 @@ const char	*zbx_db_get_inventory_field(unsigned char inventory_link);
 #define zbx_db_lock_group_prototypeids(ids)	zbx_db_lock_records("group_prototype", ids)
 #define zbx_db_lock_hgsetids(ids)		zbx_db_lock_records("hgset", ids)
 
+void	zbx_db_select_uint64(const char *sql, zbx_vector_uint64_t *ids);
+
+void	zbx_db_check_character_set(void);
+
+ZBX_PTR_VECTOR_DECL(db_field_ptr, zbx_db_field_t *)
+ZBX_PTR_VECTOR_DECL(db_value_ptr, zbx_db_value_t *)
+
+/* bulk insert support */
+
+/* database bulk insert data */
+typedef struct
+{
+	/* the target table */
+	const zbx_db_table_t		*table;
+	/* the fields to insert (pointers to the zbx_db_field_t structures from database schema) */
+	zbx_vector_db_field_ptr_t	fields;
+	/* the values rows to insert (pointers to arrays of zbx_db_value_t structures) */
+	zbx_vector_db_value_ptr_t	rows;
+	/* index of autoincrement field */
+	int				autoincrement;
+	/* the last id assigned by autoincrement */
+	zbx_uint64_t			lastid;
+	char				*clause;
+}
+zbx_db_insert_t;
+
+void	zbx_db_insert_prepare_dyn(zbx_db_insert_t *self, const zbx_db_table_t *table, const zbx_db_field_t **fields,
+		int fields_num);
+void	zbx_db_insert_prepare(zbx_db_insert_t *self, const char *table, ...);
+void	zbx_db_insert_add_values_dyn(zbx_db_insert_t *self, zbx_db_value_t **values, int values_num);
+void	zbx_db_insert_add_values(zbx_db_insert_t *self, ...);
+int	zbx_db_insert_execute(zbx_db_insert_t *self);
+void	zbx_db_insert_clean(zbx_db_insert_t *self);
+void	zbx_db_insert_autoincrement(zbx_db_insert_t *self, const char *field_name);
+void	zbx_db_insert_clause(zbx_db_insert_t *self, const char *clause);
+zbx_uint64_t	zbx_db_insert_get_lastid(zbx_db_insert_t *self);
+
 int	zbx_db_get_database_type(void);
 
 typedef struct
 {
-	zbx_uint64_t			eventid;
-	int				clock;
-	int				ns;
-	int				value;
-	int				severity;
-	int				mtime;
-	zbx_vector_tags_ptr_t		tags;
+	zbx_uint64_t		eventid;
+	int			clock;
+	int			ns;
+	int			value;
+	int			severity;
+	int			mtime;
+	zbx_vector_tags_ptr_t	tags;
+
+	zbx_vector_uint64_t	*maintenanceids;
 }
 zbx_event_t;
 
 ZBX_PTR_VECTOR_DECL(events_ptr, zbx_event_t *)
 
-typedef enum
-{
-	ZBX_AUTH_LOOKUP_GENERIC = 0,
-	ZBX_AUTH_LOOKUP_DEVICE_OFFBOARD
-}
-zbx_auth_lookup_mode_t;
-
 int	zbx_db_get_user_by_active_session(const char *sessionid, zbx_user_t *user);
 int	zbx_db_get_user_by_auth_token(const char *formatted_auth_token_hash, zbx_user_t *user);
-int	zbx_db_get_user_by_offboard_token(const char *formatted_auth_token_hash, const char *device_uuid,
-		zbx_user_t *user);
 void	zbx_user_init(zbx_user_t *user);
 void	zbx_user_free(zbx_user_t *user);
 
@@ -627,7 +782,7 @@ typedef struct
 	time_t				lastaccess;
 	time_t				last_version_error_time;
 	int				proxy_delay;
-	int				pending_history;
+	int				more_data;
 	zbx_proxy_suppress_t		nodata_win;
 
 #define ZBX_FLAGS_PROXY_DIFF_UNSET				__UINT64_C(0x0000)
@@ -637,7 +792,6 @@ typedef struct
 #define ZBX_FLAGS_PROXY_DIFF_UPDATE_PROXYDELAY			__UINT64_C(0x0010)
 #define ZBX_FLAGS_PROXY_DIFF_UPDATE_SUPPRESS_WIN		__UINT64_C(0x0020)
 #define ZBX_FLAGS_PROXY_DIFF_UPDATE_CONFIG			__UINT64_C(0x0080)
-#define ZBX_FLAGS_PROXY_DIFF_UPDATE_PENDING_HISTORY		__UINT64_C(0x0100)
 #define ZBX_FLAGS_PROXY_DIFF_UPDATE (			\
 		ZBX_FLAGS_PROXY_DIFF_UPDATE_VERSION |	\
 		ZBX_FLAGS_PROXY_DIFF_UPDATE_LASTACCESS)
@@ -652,7 +806,6 @@ void	zbx_db_save_item_changes(char **sql, size_t *sql_alloc, size_t *sql_offset,
 
 int	zbx_db_check_instanceid(void);
 int	zbx_db_update_software_update_checkid(void);
-int	zbx_db_check_serverid(void);
 
 /* tags */
 typedef struct
@@ -721,8 +874,7 @@ typedef enum
 	ZBX_LLD_OVERRIDE_OP_OBJECT_ITEM = 0,
 	ZBX_LLD_OVERRIDE_OP_OBJECT_TRIGGER,
 	ZBX_LLD_OVERRIDE_OP_OBJECT_GRAPH,
-	ZBX_LLD_OVERRIDE_OP_OBJECT_HOST,
-	ZBX_LLD_OVERRIDE_OP_OBJECT_LLDRULE,
+	ZBX_LLD_OVERRIDE_OP_OBJECT_HOST
 }
 zbx_lld_override_op_object_t;
 
@@ -747,66 +899,16 @@ zbx_lld_override_operation_t;
 
 ZBX_PTR_VECTOR_DECL(lld_override_operation, zbx_lld_override_operation_t*)
 
-
-/* lld rule filter condition (item_condition table record) */
-typedef struct
-{
-	zbx_uint64_t		id;
-	char			*macro;
-	char			*regexp;
-	zbx_vector_expression_t	regexps;
-	unsigned char		op;
-}
-zbx_lld_condition_t;
-
-ZBX_PTR_VECTOR_DECL(lld_condition_ptr, zbx_lld_condition_t *)
-
-/* lld rule filter */
-typedef struct
-{
-	zbx_vector_lld_condition_ptr_t	conditions;
-	char				*expression;
-	int				evaltype;
-}
-zbx_lld_filter_t;
-
-/* lld rule override */
-typedef struct
-{
-	zbx_uint64_t				overrideid;
-	zbx_uint64_t				itemid;
-	char					*name;
-	zbx_lld_filter_t			filter;
-	zbx_vector_lld_override_operation_t	override_operations;
-	int					step;
-	unsigned char				stop;
-}
-zbx_lld_override_t;
-
-ZBX_PTR_VECTOR_DECL(lld_override_ptr, zbx_lld_override_t *)
-
 void	zbx_lld_override_operation_free(zbx_lld_override_operation_t *override_operation);
 
 void	zbx_load_lld_override_operations(const zbx_vector_uint64_t *overrideids, char **sql, size_t *sql_alloc,
 		zbx_vector_lld_override_operation_t *ops);
 
-void	zbx_lld_override_free(zbx_lld_override_t *override);
-int	zbx_lld_override_compare_func(const void *d1, const void *d2);
-zbx_lld_condition_t	*zbx_lld_filter_condition_create(const char *id, const char *operator, const char *macro,
-		const char *value);
-zbx_lld_override_t	*zbx_lld_override_create(const char *lld_overrideid, const char *itemid, const char *name,
-		const char *step, const char *evaltype, const char *formula, const char *stop);
-
-void	zbx_lld_filter_init(zbx_lld_filter_t *filter);
-void	zbx_lld_filter_clean(zbx_lld_filter_t *filter);
-
 #define ZBX_TIMEZONE_DEFAULT_VALUE	"default"
 
-int	zbx_db_verify_version_info(struct zbx_db_version_info_t *info, int allow_unsupported,
-		unsigned char program_type);
 int	zbx_db_check_version_info(struct zbx_db_version_info_t *info, int allow_unsupported,
 		unsigned char program_type);
-void	zbx_db_flush_version_requirements(const char *version);
+void	zbx_db_version_info_clear(struct zbx_db_version_info_t *version_info);
 
 #define ZBX_PROXY_DATA_DONE	0
 #define ZBX_PROXY_DATA_MORE	1
@@ -851,88 +953,8 @@ int	zbx_get_proxy_protocol_version_int(const char *version_str);
 #define ZBX_CONDITION_TYPE_EVENT_TAG_VALUE		26
 #define ZBX_CONDITION_TYPE_SERVICE			27
 #define ZBX_CONDITION_TYPE_SERVICE_NAME			28
-#define ZBX_CONDITION_TYPE_PROXY_GROUP			29
-#define ZBX_CONDITION_TYPE_EVENT_OPEN			30
-#define ZBX_CONDITION_TYPE_EVENT_FIRST			31
-#define ZBX_CONDITION_TYPE_EVENT_LAST			32
-#define ZBX_CONDITION_TYPE_EVENT_SYMPTOM		33
-#define ZBX_CONDITION_TYPE_EVENT_COPIED			34
-#define ZBX_CONDITION_TYPE_EVENT_SUPPRESSED		35
-#define ZBX_CONDITION_TYPE_HOST_VISIBLE_NAME		36
-#define ZBX_CONDITION_TYPE_HOST_GROUP_NAME		37
 
 #define PROXY_OPERATING_MODE_ACTIVE	0
 #define PROXY_OPERATING_MODE_PASSIVE	1
-
-int	zbx_db_setting_exists(const char *config_name);
-
-/* rowset sync */
-
-#define ZBX_SYNC_ROW_NONE	0x00000000
-#define ZBX_SYNC_ROW_INSERT	0x40000000
-#define ZBX_SYNC_ROW_DELETE	0x80000000
-
-#define ZBX_SYNC_ROW_UPDATE	(~(ZBX_SYNC_ROW_INSERT | ZBX_SYNC_ROW_DELETE))
-
-typedef struct
-{
-	zbx_uint64_t	rowid;
-	zbx_uint64_t	parent_rowid;
-	char		**cols;
-	char		**cols_orig;
-	int		cols_num;
-	zbx_uint64_t	flags;
-	void		*data;
-}
-zbx_sync_row_t;
-
-ZBX_PTR_VECTOR_DECL(sync_row_ptr, zbx_sync_row_t *)
-
-void	zbx_sync_row_free(zbx_sync_row_t *row);
-
-typedef struct
-{
-	zbx_vector_sync_row_ptr_t	rows;
-	int				cols_num;
-}
-zbx_sync_rowset_t;
-
-void	zbx_sync_row_rollback_col(zbx_sync_row_t *row, int col_num);
-void	zbx_sync_rowset_init(zbx_sync_rowset_t *rowset, int cols_num);
-void	zbx_sync_rowset_clear(zbx_sync_rowset_t *rowset);
-void	zbx_sync_rowset_clear_ext(zbx_sync_rowset_t *rowset, void (*free_func)(void *data));
-zbx_sync_row_t	*zbx_sync_rowset_add_row(zbx_sync_rowset_t *rowset, ...);
-void	zbx_sync_rowset_sort_by_rows(zbx_sync_rowset_t *rowset);
-void	zbx_sync_rowset_sort_by_id(zbx_sync_rowset_t *rowset);
-void	zbx_sync_rowset_merge(zbx_sync_rowset_t *dst, const zbx_sync_rowset_t *src);
-const zbx_sync_row_t	*zbx_sync_rowset_search_by_id(const zbx_sync_rowset_t *rowset, zbx_uint64_t rowid);
-zbx_sync_row_t	*zbx_sync_rowset_search_by_parent(zbx_sync_rowset_t *rowset, zbx_uint64_t parent_rowid);
-void	zbx_sync_rowset_rollback(zbx_sync_rowset_t *rowset);
-void	zbx_sync_rowset_copy(zbx_sync_rowset_t *dst, const zbx_sync_rowset_t *src);
-
-zbx_db_event	*zbx_create_event(unsigned char source, unsigned char object, zbx_uint64_t objectid,
-	int clock, int ns, int value);
-zbx_vector_db_event_suppress_t	*zbx_create_event_suppress(int size);
-
-typedef struct
-{
-	zbx_uint64_t		eventid;
-	int			source;
-	zbx_vector_tag_t	tags;
-}
-zbx_event_tags_t;
-
-ZBX_VECTOR_DECL(event_tags, zbx_event_tags_t)
-ZBX_PTR_VECTOR_DECL(event_tags_ptr, zbx_event_tags_t *)
-
-void	zbx_db_write_tags(zbx_dbconn_t *db, const zbx_vector_event_tags_ptr_t *etags, const char *table,
-		const char *field, const char *tag_table, const char *tag_key, zbx_vector_uint64_t *eventids);
-void	zbx_db_validate_tags(zbx_dbconn_t *db, zbx_vector_event_tags_ptr_t *event_tags);
-
-
-void	zbx_event_tags_clear(zbx_event_tags_t *event_tags);
-int	zbx_event_tags_compare(const void *d1, const void *d2);
-
-int	zbx_db_settings_set_value(const char *name, const void *value, int type);
 
 #endif

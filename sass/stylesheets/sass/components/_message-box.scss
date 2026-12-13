@@ -10,7 +10,7 @@ output {
 	background: $ui-bg-color;
 	border-style: solid;
 	border-width: 2px 2px 2px 60px;
-	border-radius: var(--surface-border-radius);
+	border-radius: 4px;
 
 	&::before {
 		@extend %icons-font;
@@ -154,14 +154,6 @@ output {
 		}
 	}
 
-	&.msg-info {
-		border-color: $msg-info-color;
-
-		&::before {
-			content: $zi-circle-info-filled;
-		}
-	}
-
 	&.msg-warning {
 		border-color: $msg-warning-color;
 
@@ -171,8 +163,7 @@ output {
 	}
 
 	&.msg-global {
-		max-width: fit-content;
-		min-width: 475px;
+		max-width: 475px;
 		margin: 5% auto 0;
 	}
 

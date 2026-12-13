@@ -14,7 +14,7 @@
 
 #include "dbconfigworker.h"
 
-#include "zbxtimekeeper.h"
+#include "zbx_host_constants.h"
 #include "zbxlog.h"
 #include "zbxself.h"
 #include "zbxipcservice.h"
@@ -23,8 +23,7 @@
 #include "zbxtime.h"
 #include "zbxcacheconfig.h"
 #include "zbxalgo.h"
-#include "zbxdb.h"
-#include "zbxstr.h"
+#include "zbxdbhigh.h"
 #include "zbxrtc.h"
 #include "zbx_rtc_constants.h"
 
@@ -56,6 +55,7 @@ static void	dbsync_item_rtname(zbx_vector_uint64_t *hostids, int *processed_num,
 	um_handle = zbx_dc_open_user_macros();
 
 	zbx_db_begin();
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	for (zbx_uint64_t *batch = hostids->values; batch < hostids->values + hostids->values_num;
 			batch += ZBX_DBCONFIG_BATCH_SIZE)
@@ -112,7 +112,10 @@ static void	dbsync_item_rtname(zbx_vector_uint64_t *hostids, int *processed_num,
 		zbx_db_free_result(result);
 	}
 
-	(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (sql_offset > 16)	/* In ORACLE always present begin..end; */
+		zbx_db_execute("%s", sql);
 
 	zbx_free(sql_select);
 	zbx_free(sql);
@@ -152,7 +155,7 @@ ZBX_THREAD_ENTRY(zbx_dbconfig_worker_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start %s service: %s", get_process_type_string(process_type), error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_rtc_subscribe_service(ZBX_PROCESS_TYPE_DBCONFIGWORKER, 0, NULL, 0, SEC_PER_MIN,
@@ -225,7 +228,7 @@ ZBX_THREAD_ENTRY(zbx_dbconfig_worker_thread, args)
 
 	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(process_type), process_num);
 
-	zbx_exit(EXIT_SUCCESS);
+	exit(EXIT_SUCCESS);
 #undef ZBX_DBCONFIG_WORKER_DELAY
 }
 
@@ -241,14 +244,14 @@ static void	dbconfig_worker_send(zbx_uint32_t code, unsigned char *data, zbx_uin
 		if (FAIL == zbx_ipc_socket_open(&socket, ZBX_IPC_SERVICE_DBCONFIG_WORKER, SEC_PER_MIN, &error))
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot connect to connector manager service: %s", error);
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 	}
 
 	if (FAIL == zbx_ipc_socket_write(&socket, code, data, size))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot send data to connector manager service");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 }
 

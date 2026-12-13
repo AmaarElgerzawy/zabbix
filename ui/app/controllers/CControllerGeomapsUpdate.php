@@ -19,35 +19,31 @@
  */
 class CControllerGeomapsUpdate extends CController {
 
-	protected function init(): void {
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-	}
-
-	public static function getValidationRules(): array {
-		return ['object', 'fields' => [
-			'geomaps_tile_provider' => ['setting geomaps_tile_provider', 'required'],
-			'geomaps_tile_url' => ['setting geomaps_tile_url', 'required', 'not_empty'],
-			'geomaps_max_zoom' => ['setting geomaps_max_zoom', 'required', 'min' => 1, 'max' => ZBX_GEOMAP_MAX_ZOOM],
-			'geomaps_attribution' => ['setting geomaps_attribution']
-		]];
-	}
-
 	protected function checkInput(): bool {
-		$ret = $this->validateInput(self::getValidationRules());
+		$fields = [
+			'geomaps_tile_provider'		=> 'required|db config.geomaps_tile_provider',
+			'geomaps_tile_url'			=> 'required|not_empty|db config.geomaps_tile_url',
+			'geomaps_max_zoom'			=> 'required|not_empty|db config.geomaps_max_zoom|ge 1|le '.ZBX_GEOMAP_MAX_ZOOM,
+			'geomaps_attribution'		=> 'db config.geomaps_attribution'
+		];
+
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
-			$form_errors = $this->getValidationError();
-			$response = $form_errors
-				? ['form_errors' => $form_errors]
-				: ['error' => [
-					'title' => _('Cannot update configuration'),
-					'messages' => array_column(get_and_clear_messages(), 'message')
-				]];
+			switch ($this->GetValidationError()) {
+				case self::VALIDATION_ERROR:
+					$response = new CControllerResponseRedirect(
+						(new CUrl('zabbix.php'))->setArgument('action', 'geomaps.edit')
+					);
+					$response->setFormData($this->getInputAll());
+					CMessageHelper::setErrorTitle(_('Cannot update configuration'));
+					$this->setResponse($response);
+					break;
 
-			$this->setResponse(
-				new CControllerResponseData(['main_block' => json_encode($response)])
-			);
+				case self::VALIDATION_FATAL_ERROR:
+					$this->setResponse(new CControllerResponseFatal());
+					break;
+			}
 		}
 
 		return $ret;
@@ -67,24 +63,18 @@ class CControllerGeomapsUpdate extends CController {
 
 		$result = API::Settings()->update($settings);
 
-		$output = [];
+		$response = new CControllerResponseRedirect(
+			(new CUrl('zabbix.php'))->setArgument('action', 'geomaps.edit')
+		);
 
 		if ($result) {
-			$success = ['title' => _('Configuration updated')];
-
-			if ($messages = get_and_clear_messages()) {
-				$success['messages'] = array_column($messages, 'message');
-			}
-
-			$output['success'] = $success;
+			CMessageHelper::setSuccessTitle(_('Configuration updated'));
 		}
 		else {
-			$output['error'] = [
-				'title' => _('Cannot update configuration'),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
+			$response->setFormData($this->getInputAll());
+			CMessageHelper::setErrorTitle(_('Cannot update configuration'));
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$this->setResponse($response);
 	}
 }

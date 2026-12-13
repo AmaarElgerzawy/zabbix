@@ -24,12 +24,24 @@ my %mysql = (
 	"exec_cmd"	=>	";\n"
 );
 
+my %oracle = (
+	"database"	=>	"oracle",
+	"before"	=>	"SET DEFINE OFF\n",
+	"after"		=>	"",
+	"exec_cmd"	=>	"\n/\n\n"
+);
+
 my %postgresql = (
 	"database"	=>	"postgresql",
 	"before"	=>	"START TRANSACTION;\n",
 	"after"		=>	"COMMIT;\n",
 	"exec_cmd"	=>	";\n"
 );
+
+# Maximum line length that SQL*Plus can read from .sql file is 2499 characters.
+# Splitting long entries in 'media_type' table have to happen before SQL*Plus limit has been reached and end-of-line
+# character has to stay intact in one line.
+my $oracle_field_limit = 2048;
 
 sub process_table
 {
@@ -140,13 +152,74 @@ sub process_row
 				$_ =~ s/&eol;/\\r\\n/g;
 				$_ =~ s/&bsn;/\\n/g;
 			}
+			elsif ($output{'database'} eq 'oracle')
+			{
+				$_ =~ s/&eol;/' || chr(13) || chr(10) || '/g;
+				$_ =~ s/&bsn;/' || chr(10) || '/g;
+
+				if (length($_) > $oracle_field_limit)
+				{
+					my @sections = unpack("(a$oracle_field_limit)*", $_);
+					my $move_to_next;
+					my $first_part = 1;
+					my $script;
+
+					$split_script_field = 1;
+
+					foreach (@sections)
+					{
+						# split after 'end of line' character and move what is left to the next line
+						if (/(.*' \|\| (?:chr\(13\) \|\| )?chr\(10\) \|\| ')(.*)/)
+						{
+							if ($first_part == 1)
+							{
+								$script = "TO_NCLOB('$1')";
+								$first_part = 0;
+							}
+							else
+							{
+								$script = "${script}||\nTO_NCLOB('$move_to_next$1')";
+							}
+
+							$move_to_next = $2;
+						}
+						else
+						{
+							$move_to_next = "$move_to_next$_";
+						}
+					}
+
+					if (length($move_to_next) > 0)
+					{
+						if (length($script) + length($move_to_next) < $oracle_field_limit)
+						{
+							substr($script, length($script) - 2, 2, "$move_to_next')");
+						}
+						else
+						{
+							substr($script, length($script), 0, "||\nTO_NCLOB('$move_to_next')");
+						}
+					}
+
+					$_ = $script;
+				}
+			}
 			else
 			{
 				$_ =~ s/&eol;/\x0D\x0A/g;
 				$_ =~ s/&bsn;/\x0A/g;
 			}
 
-			$values = "$values$modifier'$_'";
+			# can be set to 1 only if Oracle DB is used
+			if ($split_script_field == 1)
+			{
+				$values = "$values$modifier$_";
+				$split_script_field = 0;
+			}
+			else
+			{
+				$values = "$values$modifier'$_'";
+			}
 		}
 	}
 
@@ -159,7 +232,9 @@ sub process_row
 sub flush_bulk_insert
 {
 	if (@values_list) {
-		my $bulk_insert = "$insert_into $fields VALUES ".join(",\n", @values_list).$output{'exec_cmd'};
+		my $bulk_insert = $output{'database'} eq 'mysql' || $output{'database'} eq 'postgresql'
+			? "$insert_into $fields VALUES ".join(",\n", @values_list).$output{'exec_cmd'}
+			: "$insert_into $fields\nvalues ".join("\n/\n\n$insert_into $fields\nvalues ", @values_list).$output{'exec_cmd'};
 		print $bulk_insert;
 		@values_list = ();  # Clear the values list after printing
 	}
@@ -167,7 +242,7 @@ sub flush_bulk_insert
 
 sub usage
 {
-	print "Usage: $0 [mysql|postgresql]\n";
+	print "Usage: $0 [mysql|oracle|postgresql]\n";
 	print "The script generates Zabbix SQL data files for different database engines.\n";
 	exit;
 }
@@ -180,6 +255,7 @@ sub main
 	}
 
 	if ($ARGV[0] eq 'mysql')		{ %output = %mysql; }
+	elsif ($ARGV[0] eq 'oracle')		{ %output = %oracle; }
 	elsif ($ARGV[0] eq 'postgresql')	{ %output = %postgresql; }
 	else					{ usage(); }
 

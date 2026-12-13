@@ -16,7 +16,6 @@
 require_once 'vendor/autoload.php';
 
 require_once dirname(__FILE__).'/../../include/defines.inc.php';
-require_once dirname(__FILE__).'/../../include/classes/core/ZBase.php';
 require_once dirname(__FILE__).'/../../include/classes/server/CZabbixServer.php';
 
 /**
@@ -27,7 +26,7 @@ class CZabbixClient extends CZabbixServer {
 	/**
 	 * @inheritdoc
 	 */
-	protected function normalizeResponse(array &$response): bool {
+	protected function normalizeResponse(array &$response) {
 		// Response for item data requests contain success status without data.
 		if (array_key_exists('response', $response) && $response['response'] === self::RESPONSE_SUCCESS
 				&& !array_key_exists('data', $response) && array_key_exists('info', $response)) {
@@ -91,10 +90,7 @@ class CZabbixClient extends CZabbixServer {
 			$proxy = null) {
 		$id = 1;
 		foreach ($data as &$item) {
-			// Non-object rows are passed as-is to allow malformed data in tests.
-			if (is_array($item)) {
-				$item['id'] = $id++;
-			}
+			$item['id'] = $id++;
 		}
 		unset($item);
 
@@ -172,29 +168,5 @@ class CZabbixClient extends CZabbixServer {
 			'host' => $host,
 			'heartbeat_freq' => $heartbeat_freq
 		], $extra));
-	}
-
-	/**
-	 * Send a batch of autoregistration entries to server, impersonating a proxy.
-	 *
-	 * @param string $proxy      proxy name to send as
-	 * @param array  $entries    autoregistration entries (each with keys such as: clock, host,
-	 *                           host_metadata, ip)
-	 * @param string $version    proxy version to report to server
-	 *
-	 * @return bool    true on success, false otherwise
-	 */
-	public function sendAutoregistrationData(string $proxy, array $entries, string $version = ZABBIX_VERSION) {
-		$response = parent::request([
-			'request' => 'proxy data',
-			'host' => $proxy,
-			'version' => $version,
-			'session' => md5(uniqid('', true)),
-			'auto registration' => $entries,
-			'clock' => time(),
-			'ns' => 0
-		]);
-
-		return ($response !== false && $this->error === null);
 	}
 }

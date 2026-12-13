@@ -136,10 +136,10 @@ class testPageGroups extends CWebTest {
 			$icon = $row->getColumn('Info')->query('tag:button')->one();
 			$this->assertTrue($icon->hasClass('zi-i-warning'));
 			$icon->click();
-			$hintbox = $this->query('xpath://div[contains(@class, "hintbox-static")]')->waitUntilVisible();
+			$hintbox = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilVisible()->one();
 			$this->assertEquals('The host group is not discovered anymore and will be deleted the next time discovery'.
 					' rule is processed.',
-					$hintbox->one()->getText()
+					$hintbox->getText()
 			);
 			$hintbox->query('class:btn-overlay-close')->one()->click()->waitUntilNotPresent();
 		}
@@ -161,9 +161,12 @@ class testPageGroups extends CWebTest {
 		$row->getColumn(ucfirst($this->object).'s')->query('link', $links['host_template'])->one()->click();
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
 
-		$this->assertStringContainsString('zabbix.php?action=popup&popup='.$this->object.'.edit&'.$this->object.
-				'id='.$id, $this->page->getCurrentUrl()
-		);
+		if ($this->object === 'host') {
+			$this->assertStringContainsString('zabbix.php?action=host.edit&hostid='.$id, $this->page->getCurrentUrl());
+		}
+		else {
+			$this->assertStringContainsString($this->link, $this->page->getCurrentUrl());
+		}
 
 		$this->assertEquals(ucfirst($this->object), $dialog->getTitle());
 		$dialog->asForm()->checkValue([ucfirst($this->object).' name' => $links['host_template']]);
@@ -179,27 +182,28 @@ class testPageGroups extends CWebTest {
 		);
 		$this->page->assertHeader(ucfirst($this->object).'s');
 		CFilterElement::find()->one()->getForm()->checkValue([ucfirst($this->object).' groups' => $links['name']]);
-
-		// Host or template name.
-		$name = array_key_exists('lld', $links)
-			? $links['lld'].': '.$links['host_template']
-			: $links['host_template'];
-
-		$host_row = $this->query('class:datatable')->asDatatable()->one()->findRow('Name',  $name);
-		$this->assertEquals($name, $host_row->getColumn('Name')->getAllText());
+		$this->assertTableHasData([
+			[
+				'Name' => array_key_exists('lld', $links)
+					? $links['lld'].': '.$links['host_template']
+					: $links['host_template']
+			]
+		]);
 		$this->page->open($this->link)->waitUntilReady();
 
 		// Check link to host prototype from host group name.
 		if (array_key_exists('lld', $links)) {
 			$row->getColumn('Name')->query('link', $links['lld'])->one()->click();
-			$this->assertStringContainsString('zabbix.php?action=popup&popup=host.prototype.edit&parent_discoveryid=',
+			$this->assertStringContainsString('host_prototypes.php?form=update&parent_discoveryid=',
 					$this->page->getCurrentUrl()
 			);
-			$this->page->assertHeader('Host groups');
-			$this->query('id:host-prototype-form')->asForm()->waitUntilVisible()->one()
+			$this->page->assertHeader('Host prototypes');
+			$this->query('id:host-prototype-form')->asForm(['normalized' => true])->waitUntilVisible()->one()
 					->checkValue(['Host name' => self::HOST_PROTOTYPE]);
 			$this->query('button:Cancel')->one()->click();
-			$this->assertStringContainsString('zabbix.php?action=hostgroup.list', $this->page->getCurrentUrl());
+			$this->assertStringContainsString('host_prototypes.php?cancel=1&parent_discoveryid=',
+					$this->page->getCurrentUrl()
+			);
 			$this->page->open($this->link)->waitUntilReady();
 		}
 	}

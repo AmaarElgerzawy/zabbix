@@ -63,10 +63,9 @@ class testInheritanceGraph extends CLegacyWebTest {
 		$sqlGraphs = 'SELECT * FROM graphs ORDER BY graphid';
 		$oldHashGraphs = CDBHelper::getHash($sqlGraphs);
 
-		$this->zbxTestLogin('zabbix.php?action=popup&popup=graph.edit&graphid='.$data['graphid'].'&context=host');
-		$this->zbxTestCheckTitle('Graph edit');
-		$this->query('class:overlay-dialogue-footer')->one()
-				->query('button:Update')->waitUntilClickable()->one()->click();
+		$this->zbxTestLogin('graphs.php?form=update&context=host&graphid='.$data['graphid']);
+		$this->zbxTestCheckTitle('Configuration of graphs');
+		$this->zbxTestClickWait('update');
 		$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Graph updated');
 
 		$this->assertEquals($oldHashGraphs, CDBHelper::getHash($sqlGraphs));
@@ -94,8 +93,9 @@ class testInheritanceGraph extends CLegacyWebTest {
 					'addItems' => [
 						['itemName' => 'testInheritanceItem1']
 					],
-					'inline_errors' => [
-						'Name' => 'This object already exists.'
+					'error_msg' => 'Cannot add graph',
+					'errors'=> [
+						'Graph "testInheritanceGraph4" already exists on the template "Inheritance test template".'
 					]
 				]
 			]
@@ -106,8 +106,7 @@ class testInheritanceGraph extends CLegacyWebTest {
 	 * @dataProvider create
 	 */
 	public function testInheritanceGraph_SimpleCreate($data) {
-		$this->zbxTestLogin('zabbix.php?action=popup&popup=graph.edit&context=template&hostid='.$this->templateid);
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
+		$this->zbxTestLogin('graphs.php?form=create&context=template&hostid='.$this->templateid);
 
 		$this->zbxTestInputType('name', $data['name']);
 		$this->assertEquals($data['name'], $this->zbxTestGetValue("//input[@id='name']"));
@@ -118,12 +117,10 @@ class testInheritanceGraph extends CLegacyWebTest {
 			$this->zbxTestClickLinkTextWait($item['itemName']);
 			$this->zbxTestTextPresent($this->template.': '.$item['itemName']);
 		}
-
-		$dialog->getFooter()->query('button:Add')->waitUntilClickable()->one()->click();
+		$this->query('id:add')->one()->click();
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
-				$this->page->waitUntilReady();
 				$this->assertMessage(TEST_GOOD, 'Graph added');
 				$this->zbxTestCheckTitle('Configuration of graphs');
 				$this->zbxTestCheckHeader('Graphs');
@@ -131,14 +128,15 @@ class testInheritanceGraph extends CLegacyWebTest {
 				$filter = $this->query('name:zbx_filter')->asForm()->one();
 				$filter->getField('Templates')->clear()->fill($this->template);
 				$filter->submit();
-				$this->page->waitUntilReady();
 				$this->query('link', $data['name'])->one()->waitUntilVisible();
 				break;
 
 			case TEST_BAD:
-				$this->zbxTestCheckTitle('Graph edit');
+				$this->assertMessage(TEST_BAD, $data['error_msg']);
+				$this->zbxTestCheckTitle('Configuration of graphs');
+				$this->zbxTestCheckHeader('Graphs');
 				$this->zbxTestTextNotPresent('Graph added');
-				$this->assertInlineError($dialog->asForm(), $data['inline_errors']);
+				$this->zbxTestTextPresent($data['errors']);
 				break;
 		}
 	}

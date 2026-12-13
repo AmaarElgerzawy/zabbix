@@ -31,7 +31,7 @@ class CWidgetElement extends CElement {
 	 */
 	public function getRefreshInterval() {
 		$this->getHeader()->hoverMouse();
-		$this->query('xpath:.//button[contains(@class, "js-widget-action")]')->waitUntilPresent()->one()->forceClick();
+		$this->query('xpath:.//button[contains(@class, "js-widget-action")]')->waitUntilPresent()->one()->click(true);
 		$menu = CPopupMenuElement::find()->waitUntilVisible()->one();
 		$aria_label = explode(', ', $menu->getSelected()->getAttribute('aria-label'), 3);
 
@@ -96,19 +96,15 @@ class CWidgetElement extends CElement {
 	 * @return CFormElement
 	 */
 	public function edit() {
-		/*
-		 * Query the button first: it reloads the widget if the dashboard re-rendered (the mouse actions below would
-		 * throw on a stale widget instead of reloading it).
-		 */
+		// Query the button first: it reloads the widget if the dashboard re-rendered (the mouse actions below would
+		// throw on a stale widget instead of reloading it).
 		$button = $this->query('xpath:.//button[contains(@class, "js-widget-edit")]')->waitUntilPresent()->one();
 		$this->hoverMouse();
 		$button->hoverMouse();
 
-		/*
-		 * Hovering a widget in edit mode adds resize handles, and the top resize border (ui-resizable-border-n) can
-		 * overlap the edit button and intercept the click. If that happens, re-query the button (the widget may have
-		 * re-rendered), scroll it into view to clear the overlap, then click again.
-		 */
+		// Hovering a widget in edit mode adds resize handles, and the top resize border (ui-resizable-border-n) can
+		// overlap the edit button and intercept the click. If that happens, re-query the button (the widget may have
+		// re-rendered), scroll it into view to clear the overlap, then click again.
 		try {
 			$button->click();
 		}
@@ -118,7 +114,7 @@ class CWidgetElement extends CElement {
 			$button->click();
 		}
 
-		return $this->query('xpath://div[@data-dialogueid="widget_form"]//form')->waitUntilVisible()
+		return $this->query('xpath://div[@data-dialogueid="widget_properties"]//form')->waitUntilVisible()
 				->asForm()->one();
 	}
 

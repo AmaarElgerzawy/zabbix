@@ -17,7 +17,6 @@
 require_once __DIR__.'/../../include/CWebTest.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 require_once __DIR__.'/../behaviors/CTableBehavior.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
 require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 
 /**
@@ -26,21 +25,21 @@ require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 class testFormHost extends CWebTest {
 
 	/**
-	 * Attach MessageBehavior, DatatableBehaviour and TableBehavior to the test.
+	 * Attach MessageBehavior and TableBehavior to the test.
 	 *
 	 * @return array
 	 */
 	public function getBehaviors() {
 		return [
 			CMessageBehavior::class,
-			CTableBehavior::class,
-			CDatatableBehavior::class
+			CTableBehavior::class
 		];
 	}
 
+	/**
+	 * All objects created in dataSource DiscoveredHosts.
+	 */
 	const DISCOVERED_HOST = 'Discovered host from prototype 1'; // "LLD for Discovered host tests", Host: "Test of discovered host".
-	const TEST_FORM_HOST = 'testFormHost with items';
-	const HOST_UPDATE_VISIBLE_NAME = 'testFormHost_Update Visible name';
 	const TEMPLATE_NAMES = [
 		'Test of discovered host 1 template for unlink',
 		'Test of discovered host 2 template for clear',
@@ -51,6 +50,11 @@ class testFormHost extends CWebTest {
 	 * Link to page for opening host form.
 	 */
 	public $link;
+
+	/**
+	 * Flag for host form opened by direct link.
+	 */
+	public $standalone = false;
 
 	/**
 	 * Flag for form opened from Monitoring -> Hosts section.
@@ -68,11 +72,18 @@ class testFormHost extends CWebTest {
 	private $interface_snmp_sql = 'SELECT * FROM interface_snmp ORDER BY interfaceid, community';
 
 	/**
-	 * Id of the agent host interface. Required for locating the field with inline validation for Update scenario.
+	 * Ids of the hosts that are created within this test specifically for the update scenario.
 	 *
 	 * @var array
 	 */
-	protected static $agent_interfaceid;
+	protected static $hostids;
+
+	/**
+	 * Ids of the items that are created within this test.
+	 *
+	 * @var array
+	 */
+	protected static $itemids;
 
 	/**
 	 * Default values of interfaces.
@@ -93,8 +104,6 @@ class testFormHost extends CWebTest {
 			'port' => 161,
 			'SNMP version' => 'SNMPv2',
 			'SNMP community' => '{$SNMP_COMMUNITY}',
-			'Max repetition count' => 10,
-			'Retries' => 5,
 			'Use combined requests' => true
 		],
 		'JMX' => [
@@ -164,7 +173,7 @@ class testFormHost extends CWebTest {
 		$result = CDataHelper::createHosts([
 			[
 				'host' => 'testFormHost_Update',
-				'name' => self::HOST_UPDATE_VISIBLE_NAME,
+				'name' => 'testFormHost_Update Visible name',
 				'description' => 'Created host via API to test update functionality in host form and interfaces',
 				'interfaces' => $interfaces,
 				'groups' => $groups,
@@ -173,7 +182,7 @@ class testFormHost extends CWebTest {
 				'status' => HOST_STATUS_MONITORED
 			],
 			[
-				'host' => self::TEST_FORM_HOST,
+				'host' => 'testFormHost with items',
 				'description' => 'Created host via API to test clone functionality in host form and interfaces 😀',
 				'interfaces' => $interfaces,
 				'groups' => $groups,
@@ -220,16 +229,18 @@ class testFormHost extends CWebTest {
 			]
 		]);
 
-		self::$agent_interfaceid = CDBHelper::getValue('SELECT interfaceid FROM interface WHERE type=1 AND'.
-				' hostid='.zbx_dbstr($result['hostids']['testFormHost_Update'])
-		);
+		self::$hostids = $result['hostids'];
+		self::$itemids = $result['itemids'];
 	}
 
 	/**
 	 * Test for checking host form layout.
 	 */
 	public function checkHostLayout() {
-		$form = $this->openForm($this->link, self::TEST_FORM_HOST);
+		$host = 'testFormHost with items';
+		$hostid = CDBHelper::getValue('SELECT hostid FROM hosts WHERE name='.zbx_dbstr($host));
+
+		$form = $this->openForm(($this->standalone ? $this->link.$hostid : $this->link), $host);
 
 		// Check tabs available in the form.
 		$tabs = ['Host', 'IPMI', 'Tags', 'Macros', 'Inventory', 'Encryption', 'Value mapping'];
@@ -257,9 +268,8 @@ class testFormHost extends CWebTest {
 		}
 		// Interface fields maxlength attribute.
 		foreach (['IP address' => 64, 'DNS name' => 255, 'Port' => 64] as $field => $maxlength) {
-			$tag = ($field === 'Port') ? 'input' : 'z-textarea-flexible';
 			$this->assertEquals($maxlength, $interfaces_form->getRow(0)->getColumn($field)
-					->query('tag', $tag)->one()->getAttribute('maxlength')
+					->query('tag:input')->one()->getAttribute('maxlength')
 			);
 		}
 
@@ -268,10 +278,10 @@ class testFormHost extends CWebTest {
 		$snmp_form = $interfaces_form->getRow(1)->query('xpath:.//div[@class="form-grid"]')->one()->parents()
 				->asGridForm(['normalized' => true])->one();
 		$data = [
-			'SNMPv1' => ['SNMP version', 'SNMP community', 'Retries', 'Use combined requests'],
-			'SNMPv2' => ['SNMP version', 'SNMP community', 'Max repetition count', 'Retries', 'Use combined requests'],
-			'SNMPv3' => ['SNMP version', 'Max repetition count', 'Retries', 'Context name', 'Security name', 'Security level', 'Use combined requests'],
-			'authNoPriv' => ['SNMP version', 'Max repetition count', 'Retries', 'Context name', 'Security name', 'Security level',
+			'SNMPv1' => ['SNMP version', 'SNMP community', 'Use combined requests'],
+			'SNMPv2' => ['SNMP version', 'SNMP community', 'Max repetition count', 'Use combined requests'],
+			'SNMPv3' => ['SNMP version', 'Max repetition count', 'Context name', 'Security name', 'Security level', 'Use combined requests'],
+			'authNoPriv' => ['SNMP version', 'Max repetition count', 'Context name', 'Security name', 'Security level',
 				'Authentication protocol', 'Authentication passphrase', 'Use combined requests'
 			]
 		];
@@ -289,8 +299,7 @@ class testFormHost extends CWebTest {
 			if ($field === 'SNMPv3') {
 				// Check fields' lengths.
 				$field_lengths = [
-					'Max repetition count' => 255,
-					'Retries' => 255,
+					'Max repetition count' => 10,
 					'Context name' => 255,
 					'Security name' => 64,
 					'Authentication passphrase' => 64,
@@ -333,7 +342,9 @@ class testFormHost extends CWebTest {
 		}
 
 		// Close host form popup to avoid unexpected alert in further cases.
-		COverlayDialogElement::find()->one()->close();
+		if (!$this->standalone) {
+			COverlayDialogElement::find()->one()->close();
+		}
 	}
 
 	public static function getCreateData() {
@@ -342,11 +353,7 @@ class testFormHost extends CWebTest {
 			[
 				[
 					'expected' => TEST_BAD,
-					'inline_errors' => [
-						'Host name' => 'This field cannot be empty.',
-						'Host groups' => 'This field cannot be empty.'
-					],
-					'submit_form' => true
+					'error' => ['Field "groups" is mandatory.', 'Incorrect value for field "host": cannot be empty.']
 				]
 			],
 			// #1.
@@ -354,11 +361,9 @@ class testFormHost extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
-						'Host name' => ''
+						'Host groups' => 'Zabbix servers'
 					],
-					'inline_errors' => [
-						'Host name' => 'This field cannot be empty.'
-					]
+					'error' => 'Incorrect value for field "host": cannot be empty.'
 				]
 			],
 			// #2.
@@ -366,12 +371,9 @@ class testFormHost extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
-						'Host name' => 'Host name',
-						'Host groups' => ''
+						'Host name' => 'Empty host group'
 					],
-					'inline_errors' => [
-						'Host groups' => 'This field cannot be empty.'
-					]
+					'error' => 'Field "groups" is mandatory.'
 				]
 			],
 			// #3 Existing host name and visible name.
@@ -382,9 +384,8 @@ class testFormHost extends CWebTest {
 						'Host name' => 'Available host',
 						'Host groups' => 'Zabbix servers'
 					],
-					'inline_errors' => [
-						'Host name' => 'This object already exists.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Host with the same name "Available host" already exists.'
 				]
 			],
 			// #4.
@@ -395,9 +396,8 @@ class testFormHost extends CWebTest {
 						'Host name' => 'Empty template',
 						'Host groups' => 'Zabbix servers'
 					],
-					'inline_errors' => [
-						'Host name' => 'This object already exists.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Template with the same name "Empty template" already exists.'
 				]
 			],
 			// #5.
@@ -405,13 +405,12 @@ class testFormHost extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
-						'Host name' => 'Existing visible name',
+						'Host name' => 'Existed visible name',
 						'Host groups' => 'Zabbix servers',
 						'Visible name' => 'ЗАББИКС Сервер'
 					],
-					'inline_errors' => [
-						'Visible name' => 'This object already exists.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Host with the same visible name "ЗАББИКС Сервер" already exists.'
 				]
 			],
 			// #6 Host name field validation.
@@ -422,9 +421,8 @@ class testFormHost extends CWebTest {
 						'Host name' => '@#$%^&*()_+',
 						'Host groups' => 'Zabbix servers'
 					],
-					'inline_errors' => [
-						'Host name' => 'Incorrect characters used for host name.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Incorrect characters used for host name "@#$%^&*()_+".'
 				]
 			],
 			// #7 UTF8MB4 check.
@@ -432,12 +430,11 @@ class testFormHost extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
-						'Host name' => '😀',
-						'Host groups' => 'Zabbix servers'
+						'Host groups' => 'Zabbix servers',
+						'Host name' => '😀'
 					],
-					'inline_errors' => [
-						'Host name' => 'Incorrect characters used for host name.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Incorrect characters used for host name "😀".'
 				]
 			],
 			// #8 Interface fields validation.
@@ -455,9 +452,8 @@ class testFormHost extends CWebTest {
 							'ip' => ''
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_ip' => 'IP address: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'IP and DNS cannot be empty for host interface.'
 				]
 			],
 			// #9.
@@ -476,9 +472,8 @@ class testFormHost extends CWebTest {
 							'Connect to' => 'DNS'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_dns' => 'DNS name: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'IP and DNS cannot be empty for host interface.'
 				]
 			],
 			// 10.
@@ -497,9 +492,8 @@ class testFormHost extends CWebTest {
 							'dns' => 'test'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_ip' => 'IP address: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Interface with DNS "test" cannot have empty IP address.'
 				]
 			],
 			// 11.
@@ -517,9 +511,9 @@ class testFormHost extends CWebTest {
 							'Connect to' => 'DNS'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_dns' => 'DNS name: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Interface with IP "127.0.0.1" cannot have empty DNS name while having'.
+						' "Use DNS" property on "Empty dns and filled in IP".'
 				]
 			],
 			// 12.
@@ -537,9 +531,8 @@ class testFormHost extends CWebTest {
 							'port' => ''
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_port' => 'Port: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Port cannot be empty for host interface.'
 				]
 			],
 			// #13 IP validation.
@@ -557,9 +550,8 @@ class testFormHost extends CWebTest {
 							'ip' => 'test'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_ip' => 'IP address: Invalid IP address.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Invalid IP address "test".'
 				]
 			],
 			// #14.
@@ -577,9 +569,8 @@ class testFormHost extends CWebTest {
 							'ip' => '127.0.0.'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_ip' => 'IP address: Invalid IP address.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Invalid IP address "127.0.0.".'
 				]
 			],
 			// #15 Port validation.
@@ -597,41 +588,11 @@ class testFormHost extends CWebTest {
 							'port' => '100500'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_port' => 'Port: Value must be less than or equal to 65535.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Incorrect interface port "100500" provided.'
 				]
 			],
-			// #16 Agent port validation.
-			[
-				[
-					'expected' => TEST_BAD,
-					'default_values' => true,
-					'host_fields' => [
-						'Host name' => 'Host for port validation',
-						'Host groups' => 'Zabbix servers'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'Agent',
-							'ip' => '127.1.1.1',
-							'port' => '1023'
-						],
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'Agent',
-							'ip' => '127.2.2.2',
-							'port' => '32768'
-						]
-					],
-					'inline_errors' => [
-						'id:interfaces_1_port' => 'Port: Value must be greater than or equal to 1024.',
-						'id:interfaces_2_port' => 'Port: Value must be less than or equal to 32767.'
-					]
-				]
-			],
-			// #17.
+			// #16.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -646,12 +607,11 @@ class testFormHost extends CWebTest {
 							'port' => 'test'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_port' => 'Port: Value is not a valid integer.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Incorrect interface port "test" provided.'
 				]
 			],
-			// #18.
+			// #17.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -666,12 +626,11 @@ class testFormHost extends CWebTest {
 							'port' => '10.5'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_1_port' => 'Port: Value is not a valid integer.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Incorrect interface port "10.5" provided.'
 				]
 			],
-			// #19 Empty SNMP community.
+			// #18 Empty SNMP community.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -686,17 +645,16 @@ class testFormHost extends CWebTest {
 							'SNMP community' => ''
 						]
 					],
-					'inline_errors' => [
-						'SNMP community' => 'This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'interfaces/1: Incorrect value for field "community": cannot be empty.'
 				]
 			],
-			// #20 Too low max repetition count.
+			// #19 Zero in SNMP Max repetition count.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
-						'Host name' => 'Too low max repetition count',
+						'Host name' => 'Invalid snmp community',
 						'Host groups' => 'Zabbix servers'
 					],
 					'interfaces' => [
@@ -706,61 +664,37 @@ class testFormHost extends CWebTest {
 							'Max repetition count' => '0'
 						]
 					],
-					'inline_errors' => [
-						'Max repetition count' => 'Value must be greater than or equal to 1.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'interfaces/1: Incorrect value for field "max_repetitions": value must be no less than "1".'
 				]
 			],
-			// #21 Empty proxy multiselect.
+			// #20 Empty proxy multiselect.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => 'Empty proxy multiselect',
 						'Host groups' => 'Zabbix servers',
-						'Monitored by' => 'Proxy',
-						'xpath:.//div[@id="proxyid"]/..' => ''
+						'Monitored by' => 'Proxy'
 					],
-					'inline_errors' => [
-						'xpath:.//div[@id="proxyid"]/..' => 'This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Invalid parameter "/1/proxyid": object does not exist, or you have no permissions to it'
 				]
 			],
-			// #22 Empty proxy group multiselect.
+			// #21 Empty proxy group multiselect.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => 'Empty proxy multiselect',
 						'Host groups' => 'Zabbix servers',
-						'Monitored by' => 'Proxy group',
-						'xpath:.//div[@id="proxy_groupid"]/..' => ''
+						'Monitored by' => 'Proxy group'
 					],
-					'inline_errors' => [
-						'xpath:.//div[@id="proxy_groupid"]/..' => 'This field cannot be empty.'
-					]
+					'error_title' => 'Cannot add host',
+					'error' => 'Invalid parameter "/1/proxy_groupid": object does not exist, or you have no permissions to it'
 				]
 			],
-			// #23 Too high value in Max repetition count.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Too high max repetition count'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'SNMP',
-							'Max repetition count' => '2147483648'
-						]
-					],
-					'inline_errors' => [
-						'Max repetition count' => 'Value must be less than or equal to 2147483647.'
-					]
-				]
-			],
-			// #24 Host without interface.
+			// #22 Host without interface.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -770,7 +704,7 @@ class testFormHost extends CWebTest {
 					]
 				]
 			],
-			// #25 UTF8MB4 check.
+			// #23 UTF8MB4 check.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -782,7 +716,7 @@ class testFormHost extends CWebTest {
 					]
 				]
 			],
-			// #26 Default values of all interfaces.
+			// #24 Default values of all interfaces.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -810,7 +744,7 @@ class testFormHost extends CWebTest {
 					]
 				]
 			],
-			// #27 Change default host interface.
+			// #25 Change default host interface.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -824,19 +758,19 @@ class testFormHost extends CWebTest {
 							'action' => USER_ACTION_ADD,
 							'type' => 'Agent',
 							'ip' => '127.1.1.1',
-							'port' => '1024'
+							'port' => '111'
 						],
 						[
 							'action' => USER_ACTION_ADD,
 							'type' => 'Agent',
 							'ip' => '127.2.2.2',
-							'port' => '32767',
+							'port' => '222',
 							'Default' => true
 						]
 					]
 				]
 			],
-			// #28 Different versions of SNMP interface and encryption.
+			// #26 Different versions of SNMP interface and encryption.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -858,8 +792,7 @@ class testFormHost extends CWebTest {
 							'type' => 'SNMP',
 							'SNMP version' => 'SNMPv2',
 							'SNMP community' => '{$SNMP_TEST}',
-							'Max repetition count' => '20',
-							'Retries' => '19'
+							'Max repetition count' => '20'
 						],
 						[
 							'action' => USER_ACTION_ADD,
@@ -895,7 +828,7 @@ class testFormHost extends CWebTest {
 					]
 				]
 			],
-			// #29 All interfaces and all fields in form.
+			// #27 All interfaces and all fields in form.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -915,7 +848,7 @@ class testFormHost extends CWebTest {
 							'ip' => '::1',
 							'dns' => '1211',
 							'Connect to' => 'DNS',
-							'port' => '1025'
+							'port' => '100'
 						],
 						[
 							'action' => USER_ACTION_ADD,
@@ -926,7 +859,6 @@ class testFormHost extends CWebTest {
 							'port' => '200',
 							'SNMP version' => 'SNMPv3',
 							'Max repetition count' => '15',
-							'Retries' => '10',
 							'Context name' => 'aaa',
 							'Security name' => 'bbb',
 							'Security level' => 'authPriv',
@@ -971,86 +903,6 @@ class testFormHost extends CWebTest {
 						]
 					]
 				]
-			],
-			// #30 SNMP too high retries count.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Too high retries count',
-						'Host groups' => 'Zabbix servers'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'SNMP',
-							'Retries' => '101'
-						]
-					],
-					'inline_errors' => [
-						'Retries' => 'Value must be less than or equal to 100.'
-					]
-				]
-			],
-			// #31 SNMP characters in retries.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Characters in SNMP retries',
-						'Host groups' => 'Zabbix servers'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'SNMP',
-							'Retries' => 'aaa'
-						]
-					],
-					'inline_errors' => [
-						'Retries' => 'Value is not a valid integer.'
-					]
-				]
-			],
-			// #32 User macros in SNMP max repetition and retries
-			[
-				[
-					'expected' => TEST_GOOD,
-					'host_fields' => [
-						'Host name' => 'Host with user macro in SNMP interface',
-						'Host groups' => 'Zabbix servers'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'SNMP',
-							'Max repetition count' => '{$MACRO}',
-							'Retries' => '{$MACRO}'
-						]
-					]
-				]
-			],
-			// #33 SNMP retries and max repetition empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Empty SNMP retries',
-						'Host groups' => 'Zabbix servers'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'SNMP',
-							'Retries' => '',
-							'Max repetition count' => ''
-						]
-					],
-					'inline_errors' => [
-						'Retries' => 'This field cannot be empty.',
-						'Max repetition count' => 'This field cannot be empty.'
-					]
-				]
 			]
 		];
 	}
@@ -1068,8 +920,13 @@ class testFormHost extends CWebTest {
 
 		$this->page->login()->open($this->link)->waitUntilReady();
 
-		$this->query('button:Create host')->one()->waitUntilClickable()->click();
-		$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+		if ($this->standalone) {
+			$form = $this->query('id:host-form')->asForm()->waitUntilReady()->one();
+		}
+		else {
+			$this->query('button:Create host')->one()->waitUntilClickable()->click();
+			$form = COverlayDialogElement::find()->asForm()->one()->waitUntilReady();
+		}
 
 		$form->fill(CTestArrayHelper::get($data, 'host_fields', []));
 
@@ -1078,12 +935,7 @@ class testFormHost extends CWebTest {
 		$interfaces_form = $form->getFieldContainer('Interfaces')->asHostInterfaceElement(['names' => $names]);
 		$interfaces = CTestArrayHelper::get($data, 'interfaces', []);
 		$interfaces_form->fill($interfaces);
-
-		$this->page->removeFocus();
-
-		if (!array_key_exists('inline_errors', $data) || CTestArrayHelper::get($data, 'submit_form')) {
-			$form->submit();
-		}
+		$form->submit();
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
@@ -1123,15 +975,18 @@ class testFormHost extends CWebTest {
 			case TEST_BAD:
 				$this->assertEquals($old_hash, CDBHelper::getHash($this->hosts_sql));
 				$this->assertEquals($interface_old_hash, CDBHelper::getHash($this->interface_snmp_sql));
-				$this->assertInlineError($form, $data['inline_errors']);
-				COverlayDialogElement::find()->one()->close();
+				$this->assertMessage(TEST_BAD, CTestArrayHelper::get($data, 'error_title', 'Cannot add host'), $data['error']);
+
+				if (!$this->standalone) {
+					COverlayDialogElement::find()->one()->close();
+				}
 				break;
 		}
 	}
 
 	public static function getValidationUpdateData() {
 		return [
-			// #0 Host form validation.
+			// Host form validation.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1157,13 +1012,10 @@ class testFormHost extends CWebTest {
 							'index' => 0
 						]
 					],
-					'inline_errors' => [
-						'Host name' => 'This field cannot be empty.',
-						'Host groups' => 'This field cannot be empty.'
+					'error' => ['Field "groups" is mandatory.', 'Incorrect value for field "host": cannot be empty.'
 					]
 				]
 			],
-			// #1.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1171,25 +1023,18 @@ class testFormHost extends CWebTest {
 						'Host name' => '',
 						'Host groups' => ''
 					],
-					'inline_errors' => [
-						'Host name' => 'This field cannot be empty.',
-						'Host groups' => 'This field cannot be empty.'
-					]
+					'error' => ['Field "groups" is mandatory.', 'Incorrect value for field "host": cannot be empty.']
 				]
 			],
-			// 2.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => ''
 					],
-					'inline_errors' => [
-						'Host name' => 'This field cannot be empty.'
-					]
+					'error' => 'Incorrect value for field "host": cannot be empty.'
 				]
 			],
-			// #3.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1197,72 +1042,63 @@ class testFormHost extends CWebTest {
 						'Host name' => 'Empty host group',
 						'Host groups' => ''
 					],
-					'inline_errors' => [
-						'Host groups' => 'This field cannot be empty.'
-					]
+					'error' => 'Field "groups" is mandatory.'
 				]
 			],
-			// #4 Existing host name and visible name.
+			// Existing host name and visible name.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => 'Available host'
 					],
-					'inline_errors' => [
-						'Host name' => 'This object already exists.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Host with the same name "Available host" already exists.'
 				]
 			],
-			// #5.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => 'Empty template'
 					],
-					'inline_errors' => [
-						'Host name' => 'This object already exists.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Template with the same name "Empty template" already exists.'
 				]
 			],
-			// #6.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Visible name' => 'ЗАББИКС Сервер'
 					],
-					'inline_errors' => [
-						'Visible name' => 'This object already exists.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Host with the same visible name "ЗАББИКС Сервер" already exists.'
 				]
 			],
-			// #7 Host name field validation.
+			// Host name field validation.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => '@#$%^&*()_+'
 					],
-					'inline_errors' => [
-						'Host name' => 'Incorrect characters used for host name.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Incorrect characters used for host name "@#$%^&*()_+".'
 				]
 			],
-			// #8 UTF8MB4 check.
+			// UTF8MB4 check.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => '😀'
 					],
-					'inline_errors' => [
-						'Host name' => 'Incorrect characters used for host name.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Incorrect characters used for host name "😀".'
 				]
 			],
-			// #9 Interface fields validation.
+			// Interface fields validation.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1273,12 +1109,10 @@ class testFormHost extends CWebTest {
 							'ip' => ''
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_ip' => 'IP address: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'IP and DNS cannot be empty for host interface.'
 				]
 			],
-			// #10.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1289,17 +1123,14 @@ class testFormHost extends CWebTest {
 						[
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
-							'Connect to' => 'DNS',
-							'ip' => ''
-
+							'ip' => '',
+							'Connect to' => 'DNS'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_dns' => 'DNS name: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'IP and DNS cannot be empty for host interface.'
 				]
 			],
-			// #11.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1314,12 +1145,10 @@ class testFormHost extends CWebTest {
 							'dns' => 'test'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_ip' => 'IP address: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Interface with DNS "test" cannot have empty IP address.'
 				]
 			],
-			// #12.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1333,12 +1162,11 @@ class testFormHost extends CWebTest {
 							'Connect to' => 'DNS'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_dns' => 'DNS name: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Interface with IP "127.1.1.1" cannot have empty DNS name while having'.
+						' "Use DNS" property on "Empty dns and filled in IP".'
 				]
 			],
-			// #13.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1352,12 +1180,11 @@ class testFormHost extends CWebTest {
 							'port' => ''
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_port' => 'Port: This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Port cannot be empty for host interface.'
 				]
 			],
-			// #14 IP validation.
+			// IP validation.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1371,12 +1198,10 @@ class testFormHost extends CWebTest {
 							'ip' => 'test'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_ip' => 'IP address: Invalid IP address.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Invalid IP address "test".'
 				]
 			],
-			// #15.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1390,12 +1215,11 @@ class testFormHost extends CWebTest {
 							'ip' => '127.0.0.'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_ip' => 'IP address: Invalid IP address.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Invalid IP address "127.0.0.".'
 				]
 			],
-			// #16 Port validation.
+			// Port validation.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1409,31 +1233,10 @@ class testFormHost extends CWebTest {
 							'port' => '100500'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_port' => 'Port: Value must be less than or equal to 32767.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Incorrect interface port "100500" provided.'
 				]
 			],
-			// #17 Port validation.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Invalid port'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_UPDATE,
-							'index' => 0,
-							'port' => '1'
-						]
-					],
-					'inline_errors' => [
-						'id:interfaces_{id}_port' => 'Port: Value must be greater than or equal to 1024.'
-					]
-				]
-			],
-			// #18.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1447,12 +1250,10 @@ class testFormHost extends CWebTest {
 							'port' => 'test'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_port' => 'Port: Value is not a valid integer.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Incorrect interface port "test" provided.'
 				]
 			],
-			// #19.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1466,12 +1267,11 @@ class testFormHost extends CWebTest {
 							'port' => '10.5'
 						]
 					],
-					'inline_errors' => [
-						'id:interfaces_{id}_port' => 'Port: Value is not a valid integer.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Incorrect interface port "10.5" provided.'
 				]
 			],
-			// #20 Empty SNMP community.
+			// Empty SNMP community.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1485,17 +1285,16 @@ class testFormHost extends CWebTest {
 							'SNMP community' => ''
 						]
 					],
-					'inline_errors' => [
-						'SNMP community' => 'This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'interfaces/2: Incorrect value for field "community": cannot be empty.'
 				]
 			],
-			// #21 Zero Max repetition count.
+			// Zero Max repetition count.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
-						'Host name' => 'Too low max repetition count'
+						'Host name' => 'Invalid max repetition count'
 					],
 					'interfaces' => [
 						[
@@ -1506,33 +1305,11 @@ class testFormHost extends CWebTest {
 							'Max repetition count' => '0'
 						]
 					],
-					'inline_errors' => [
-						'Max repetition count' => 'Value must be greater than or equal to 1.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'interfaces/2: Incorrect value for field "max_repetitions": value must be no less than "1".'
 				]
 			],
-			// #22 Too high value in Max repetition count.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Too high max repetition count'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_UPDATE,
-							'index' => 1,
-							'SNMP version' => 'SNMPv2',
-							'SNMP community' => '{$SNMP_COMMUNITY}',
-							'Max repetition count' => '2147483648'
-						]
-					],
-					'inline_errors' => [
-						'Max repetition count' => 'Value must be less than or equal to 2147483647.'
-					]
-				]
-			],
-			// #23 Empty proxy.
+			// Empty proxy.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1541,87 +1318,20 @@ class testFormHost extends CWebTest {
 						'Monitored by' => 'Proxy',
 						'xpath:.//div[@id="proxyid"]/..' => ''
 					],
-					'inline_errors' => [
-						'xpath:.//div[@id="proxyid"]/..' => 'This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Invalid parameter "/1/proxyid": object does not exist, or you have no permissions to it'
 				]
 			],
-			// #24 Empty proxy group.
+			// Empty proxy group.
 			[
 				[
 					'expected' => TEST_BAD,
 					'host_fields' => [
 						'Host name' => 'Empty proxy',
-						'Monitored by' => 'Proxy group',
-						'xpath:.//div[@id="proxy_groupid"]/..' => ''
+						'Monitored by' => 'Proxy group'
 					],
-					'inline_errors' => [
-						'xpath:.//div[@id="proxy_groupid"]/..' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #25 SNMP too high value in retries.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Too high retries count'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_UPDATE,
-							'index' => 1,
-							'SNMP version' => 'SNMPv2',
-							'SNMP community' => '{$SNMP_COMMUNITY}',
-							'Retries' => '101'
-						]
-					],
-					'inline_errors' => [
-						'Retries' => 'Value must be less than or equal to 100.'
-					]
-				]
-			],
-			// #26 SNMP characters in retries.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Characters in retries count'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_UPDATE,
-							'index' => 1,
-							'SNMP version' => 'SNMPv2',
-							'SNMP community' => '{$SNMP_COMMUNITY}',
-							'Retries' => 'aaa'
-						]
-					],
-					'inline_errors' => [
-						'Retries' => 'Value is not a valid integer.'
-					]
-				]
-			],
-			// #27 SNMP retries and max repetition empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'host_fields' => [
-						'Host name' => 'Empty SNMP retries',
-						'Host groups' => 'Zabbix servers'
-					],
-					'interfaces' => [
-						[
-							'action' => USER_ACTION_ADD,
-							'type' => 'SNMP',
-							'Retries' => '',
-							'Max repetition count' => ''
-						]
-					],
-					'inline_errors' => [
-						'Retries' => 'This field cannot be empty.',
-						'Max repetition count' => 'This field cannot be empty.'
-					]
+					'error_title' => 'Cannot update host',
+					'error' => 'Invalid parameter "/1/proxy_groupid": object does not exist, or you have no permissions to it'
 				]
 			]
 		];
@@ -1882,7 +1592,7 @@ class testFormHost extends CWebTest {
 		$source = [
 			'host_fields' => [
 				'Host name' => 'testFormHost_Update',
-				'Visible name' => self::HOST_UPDATE_VISIBLE_NAME,
+				'Visible name' => 'testFormHost_Update Visible name',
 				'Host groups' => 'Zabbix servers',
 				'Description' => 'Created host via API to test update functionality in host form and interfaces',
 				'Monitored by' => 'Proxy',
@@ -1931,20 +1641,18 @@ class testFormHost extends CWebTest {
 			]
 		];
 
-		$form = $this->openForm($this->link, self::HOST_UPDATE_VISIBLE_NAME);
+		$host = 'testFormHost_Update Visible name';
+		$hostid = CDBHelper::getValue('SELECT hostid FROM hosts WHERE name='.zbx_dbstr($host));
+
+		$form = $this->openForm(($this->standalone ? $this->link.$hostid : $this->link), $host);
+		$form->fill(CTestArrayHelper::get($data, 'host_fields', []));
 
 		// Set name for field "Default".
 		$names = ['1' => 'default'];
 		$interfaces_form = $form->getFieldContainer('Interfaces')->asHostInterfaceElement(['names' => $names]);
-
 		$interfaces_form->fill(CTestArrayHelper::get($data, 'interfaces', []));
-		$form->fill(CTestArrayHelper::get($data, 'host_fields', []));
-		$this->page->removeFocus();
-
-		if (!array_key_exists('inline_errors', $data) || CTestArrayHelper::get($data, 'submit_form')) {
-			$form->submit();
-			$this->page->WaitUntilReady();
-		}
+		$form->submit();
+		$this->page->WaitUntilReady();
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
@@ -1952,7 +1660,7 @@ class testFormHost extends CWebTest {
 
 				$host = (CTestArrayHelper::get($data, 'host_fields.Visible name') === "")
 					? CTestArrayHelper::get($data, 'host_fields.Host name', 'testFormHost_Update')
-					: CTestArrayHelper::get($data, 'host_fields.Visible name', self::HOST_UPDATE_VISIBLE_NAME);
+					: CTestArrayHelper::get($data, 'host_fields.Visible name', 'testFormHost_Update Visible name');
 
 				$form = $this->filterAndSelectHost($host);
 
@@ -2047,17 +1755,12 @@ class testFormHost extends CWebTest {
 				$this->assertEquals($host_old_hash, CDBHelper::getHash($this->hosts_sql));
 				$this->assertEquals($interface_old_hash, CDBHelper::getHash($this->interface_snmp_sql));
 
-				$result = [];
-				foreach ($data['inline_errors'] as $field_name => $error_text) {
-					if (str_contains($field_name, '{id}')) {
-						$field_name = str_replace('{id}', self::$agent_interfaceid, $field_name);
-					}
+				$error_title = CTestArrayHelper::get($data, 'error_title', 'Cannot update host');
+				$this->assertMessage(TEST_BAD, $error_title, $data['error']);
 
-					$result[$field_name] = $error_text;
+				if (!$this->standalone) {
+					COverlayDialogElement::find()->one()->close();
 				}
-
-				$this->assertInlineError($form, $result);
-				COverlayDialogElement::find()->one()->close();
 				break;
 		}
 	}
@@ -2069,7 +1772,11 @@ class testFormHost extends CWebTest {
 		$host_old_hash = CDBHelper::getHash($this->hosts_sql);
 		$interface_old_hash = CDBHelper::getHash($this->interface_snmp_sql);
 
-		$form = $this->openForm($this->link, self::HOST_UPDATE_VISIBLE_NAME);
+		$host = 'testFormHost_Update';
+		$visible_name = 'testFormHost_Update Visible name';
+		$hostid = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($host));
+
+		$form = $this->openForm(($this->standalone ? $this->link.$hostid : $this->link), $visible_name);
 		$this->page->waitUntilReady();
 		$form->submit();
 		$this->assertMessage(TEST_GOOD, 'Host updated');
@@ -2094,7 +1801,7 @@ class testFormHost extends CWebTest {
 			],
 			[
 				[
-					'host' => self::TEST_FORM_HOST,
+					'host' => 'testFormHost with items',
 					'items' => 3,
 					'fields' => [
 						'Host name' => microtime().' clone without interface changes'
@@ -2103,7 +1810,7 @@ class testFormHost extends CWebTest {
 			],
 			[
 				[
-					'host' => self::TEST_FORM_HOST,
+					'host' => 'testFormHost with items',
 					'items' => 3,
 					'fields' => [
 						'Host name' => microtime().' clone with interface changes',
@@ -2141,21 +1848,26 @@ class testFormHost extends CWebTest {
 	 * @param array     $data		   data provider with fields values
 	 */
 	public function cloneHost($data) {
-		$form = $this->openForm($this->link, $data['host']);
+		$hostid = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($data['host']));
+		$form = $this->openForm(($this->standalone ? 'zabbix.php?action=host.edit&hostid='.$hostid : $this->link), $data['host']);
 
 		// Get values from form.
 		$form->fill($data['fields']);
 		$original = $form->getFields()->filter(new CElementFilter(CElementFilter::VISIBLE))->asValues();
 
 		// Clone host.
-		$this->query('button:Clone')->waitUntilClickable()->one()->click();
+		$this->query('button', 'Clone')->waitUntilClickable()->one()->click();
+
+		$cloned_form = (!$this->standalone)
+			? COverlayDialogElement::find()->asForm()->waitUntilReady()->one()
+			: $this->query('id:host-form')->asForm()->waitUntilVisible()->one();
 
 		if (CTestArrayHelper::get($data, 'expected')) {
 			$this->assertMessage(TEST_ERROR, null, $data['error']);
 			CMessageElement::find()->one()->close();
 		}
 
-		COverlayDialogElement::find()->asForm()->waitUntilReady()->one()->submit();
+		$cloned_form->submit();
 		$this->page->waitUntilReady();
 		$this->assertMessage(TEST_GOOD, 'Host added');
 
@@ -2237,7 +1949,10 @@ class testFormHost extends CWebTest {
 	public function checkCancel($data) {
 		$host_old_hash = CDBHelper::getHash($this->hosts_sql);
 		$interface_old_hash = CDBHelper::getHash($this->interface_snmp_sql);
-		$new_name = microtime(true).' Cancel '.self::TEST_FORM_HOST;
+
+		$host = 'testFormHost with items';
+		$hostid = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($host));
+		$new_name = microtime(true).' Cancel '.$host;
 
 		$interface = [
 			[
@@ -2254,14 +1969,20 @@ class testFormHost extends CWebTest {
 
 		if ($data['action'] === 'Add') {
 			$this->page->login()->open($this->link)->waitUntilReady();
-			$this->query('button:Create host')->one()->waitUntilClickable()->click();
-			$form = COverlayDialogElement::find()->waitUntilReady()->one()->asForm();
+
+			if (!$this->standalone) {
+				$this->query('button:Create host')->one()->waitUntilClickable()->click();
+				$form = COverlayDialogElement::find()->waitUntilReady()->one()->asForm();
+			}
+			else {
+				$form = $this->query('id:host-form')->asForm()->waitUntilReady()->one();
+			}
 		}
 		else {
-			$form = $this->openForm($this->link, self::TEST_FORM_HOST);
+			$form = $this->openForm(($this->standalone ? 'zabbix.php?action=host.edit&hostid='.$hostid : $this->link), $host);
 		}
 
-		$form_type = COverlayDialogElement::find()->waitUntilReady()->one();
+		$form_type = ($this->standalone) ? $form : COverlayDialogElement::find()->waitUntilReady()->one();
 
 		// Change the host data to make sure that the changes are not saved to the database after cancellation.
 		$form->fill(['Host name' => $new_name]);
@@ -2286,8 +2007,8 @@ class testFormHost extends CWebTest {
 		// Check that the host creation page is open after cloning.
 		if ($data['action'] === 'Clone') {
 			$form_type->invalidate();
-			$id = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr(self::TEST_FORM_HOST));
-			$expected_url = PHPUNIT_URL.'zabbix.php?action=popup&popup=host.edit&hostid='.$id;
+			$id = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host='.zbx_dbstr($host));
+			$expected_url = PHPUNIT_URL.'zabbix.php?action=host.edit&hostid='.$id.'&clone=1';
 
 			$this->assertEquals($expected_url, $this->page->getCurrentUrl());
 			$this->assertFalse($form_type->query("xpath:.//ul[".CXPathHelper::fromClass('filter-breadcrumb')."]")
@@ -2312,7 +2033,7 @@ class testFormHost extends CWebTest {
 			[
 				[
 					'expected' => TEST_GOOD,
-					'name' => self::TEST_FORM_HOST
+					'name' => 'testFormHost with items'
 				]
 			],
 			[
@@ -2320,7 +2041,7 @@ class testFormHost extends CWebTest {
 					'expected' => TEST_BAD,
 					'name' => 'Host for suppression',
 					'error' => 'Cannot delete host "Host for suppression" because maintenance "Maintenance for suppression test"'.
-							' must contain at least one host group, host or trigger.'
+							' must contain at least one host or host group.'
 				]
 			]
 		];
@@ -2343,8 +2064,8 @@ class testFormHost extends CWebTest {
 			$ids = array_column($interfaceids, 'interfaceid');
 		}
 
-		$this->openForm($this->link, $data['name']);
-		$form_type = COverlayDialogElement::find()->waitUntilReady()->one();
+		$form = $this->openForm(($this->standalone ? $this->link.$hostid : $this->link), $data['name']);
+		$form_type = ($this->standalone) ? $form : COverlayDialogElement::find()->waitUntilReady()->one();
 		$form_type->query('button:Delete')->waitUntilClickable()->one()->click();
 		$this->page->acceptAlert();
 		$this->page->waitUntilReady();
@@ -2368,7 +2089,10 @@ class testFormHost extends CWebTest {
 			case TEST_BAD:
 				$this->assertEquals($old_hash, CDBHelper::getHash($this->hosts_sql));
 				$this->assertMessage(TEST_BAD, 'Cannot delete host', $data['error']);
-				$form_type->close();
+
+				if (!$this->standalone) {
+					$form_type->close();
+				}
 		}
 	}
 
@@ -2381,7 +2105,9 @@ class testFormHost extends CWebTest {
 	private function openForm($url, $host) {
 		$this->page->login()->open($url)->waitUntilReady();
 
-		return $this->filterAndSelectHost($host);
+		return ($this->standalone)
+			? $this->query('id:host-form')->asForm()->waitUntilReady()->one()
+			: $this->filterAndSelectHost($host);
 	}
 
 	/**
@@ -2392,26 +2118,24 @@ class testFormHost extends CWebTest {
 	 * @return CFormElement
 	 */
 	public function filterAndSelectHost($host) {
+		$table = $this->query('xpath://table['.CXPathHelper::fromClass('list-table').']')->asTable()->waitUntilVisible(25)->one();
 		$this->query('button:Reset')->one()->click();
-		$this->page->waitUntilReady();
-		$table = $this->getDatatable();
-		$headers = $table->getHeaders();
-		$this->query('name:zbx_filter')->asForm()->one()->waitUntilReady()->fill(['Name' => $host]);
+		$table->waitUntilReloaded();
+		$this->query('name:zbx_filter')->asForm()->waitUntilReady()->one()->fill(['Name' => $host]);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
-		$this->page->waitUntilReady();
-		$headers->waitUntilStalled();
-		$table->waitUntilReady()->invalidate();
+		$table->waitUntilReloaded();
 
-		$host_link = $table->findRow('Name', $host, true)->getColumn('Name')->query('link', $host)->waitUntilPresent();
+		$host_link = $table->findRow('Name', $host, true)->getColumn('Name')
+				->query($this->monitoring ? 'tag:a' : "xpath:.//a[@onclick]")->waitUntilClickable();
 
 		if ($this->monitoring) {
 			$host_link->asPopupButton()->one()->select('Host');
 		}
 		else {
-			$host_link->one()->click(true);
+			$host_link->one()->click();
 		}
 
-		return COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
+		return COverlayDialogElement::find()->asForm()->one()->waitUntilReady();
 	}
 
 	/**
@@ -2426,8 +2150,13 @@ class testFormHost extends CWebTest {
 	}
 
 	public function checkDiscoveredHostLayout() {
-		$form = $this->openForm($this->link, self::DISCOVERED_HOST);
-		$form_type = COverlayDialogElement::find()->waitUntilReady()->one();
+		$form = $this->openForm((
+				($this->standalone)
+					? $this->link.CDataHelper::get('DiscoveredHosts.discovered_hostid')
+					: $this->link
+				), self::DISCOVERED_HOST
+		);
+		$form_type = ($this->standalone) ? $form : COverlayDialogElement::find()->waitUntilReady()->one();
 
 		// Check tabs available in the form.
 		$tabs = ['Host', 'IPMI', 'Tags', 'Macros', 'Inventory', 'Encryption'];
@@ -2492,9 +2221,9 @@ class testFormHost extends CWebTest {
 					$hint->waitUntilNotPresent();
 
 					$host_templates = [
-						['Name' => self::TEMPLATE_NAMES[0], 'Actions' => 'UnlinkUnlink and clear'],
-						['Name' => self::TEMPLATE_NAMES[1], 'Actions' => 'UnlinkUnlink and clear'],
-						['Name' => self::TEMPLATE_NAMES[2], 'Actions' => 'UnlinkUnlink and clear']
+						['Name' => self::TEMPLATE_NAMES[0], 'Action' => 'UnlinkUnlink and clear'],
+						['Name' => self::TEMPLATE_NAMES[1], 'Action' => 'UnlinkUnlink and clear'],
+						['Name' => self::TEMPLATE_NAMES[2], 'Action' => 'UnlinkUnlink and clear']
 					];
 					$this->assertTableData($host_templates, 'id:linked-templates');
 
@@ -2528,16 +2257,16 @@ class testFormHost extends CWebTest {
 
 					$expected_tags = [
 						[
-							'Name' => 'action',
-							'Value' => 'update'
+							'tag' => 'action',
+							'value' => 'update'
 						],
 						[
-							'Name' => 'tag without value',
-							'Value' => ''
+							'tag' => 'tag without value',
+							'value' => ''
 						],
 						[
-							'Name' => 'test',
-							'Value' => 'update'
+							'tag' => 'test',
+							'value' => 'update'
 						]
 					];
 					$tags_table->checkValue($expected_tags);
@@ -2554,7 +2283,7 @@ class testFormHost extends CWebTest {
 				case 'Macros':
 					$radio_switcher = $this->query('id:show_inherited_macros')->asSegmentedRadio()->waitUntilPresent()->one();
 					$macros_table = $this->query('id:tbl_macros')->asMultifieldTable()->one();
-					$macros_table->checkValue([['Macro' => '', 'Value' => '', 'description' => '']]);
+					$macros_table->checkValue([['Macro' => '','Value' => '', 'Description' => '']]);
 					$radio_switcher->select('Inherited and host macros');
 					$macros_table->waitUntilReloaded();
 					$this->assertSame(['Macro', 'Effective value', '', '', 'Template value', '', 'Global value (configure)'],
@@ -2584,6 +2313,8 @@ class testFormHost extends CWebTest {
 				->filter(new CElementFilter(CElementFilter::CLICKABLE))->count()
 		);
 
-		$form_type->close();
+		if (!$this->standalone) {
+			$form_type->close();
+		}
 	}
 }

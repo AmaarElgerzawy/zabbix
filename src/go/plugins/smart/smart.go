@@ -159,7 +159,7 @@ func setSingleDiskFields(dev []byte) (map[string]any, error) {
 
 	diskType := getType(getTypeFromJSON(attr), getRateFromJSON(attr), getTablesFromJSON(attr))
 
-	out := map[string]any{}
+	out := make(map[string]any)
 	out["disk_type"] = diskType
 	out["firmware_version"] = sd.Firmware
 	out["model_name"] = sd.ModelName

@@ -17,7 +17,7 @@
 require_once dirname(__FILE__).'/common/testAuditlogCommon.php';
 
 /**
- * @backup config_autoreg_tls, settings
+ * @backup config_autoreg_tls, config
  */
 class testAuditlogAutoregistration extends testAuditlogCommon {
 
@@ -39,6 +39,6 @@ class testAuditlogAutoregistration extends testAuditlogCommon {
 			'tls_psk' => '11111595725ac58dd977beef14b97461a7c1045b9a1c923453302c5473193478'
 		]);
 
-		$this->getAuditDetails('details', self::ACTION_UPDATE, $updated, null, self::RESOURCE_TYPE);
+		$this->getAuditDetails('details', self::ACTION_UPDATE, $updated, 1, self::RESOURCE_TYPE);
 	}
 }

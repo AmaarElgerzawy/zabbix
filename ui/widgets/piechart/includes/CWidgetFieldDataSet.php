@@ -37,12 +37,12 @@ class CWidgetFieldDataSet extends CWidgetField {
 
 	// Predefined colors for data-sets in JSON format. Each next data set takes next sequential value from palette.
 	public const DEFAULT_COLOR_PALETTE = [
-		'FFD54F', '0EC9AC', '524BBC', 'ED1248', 'D1E754', '2AB5FF', '385CC7', 'EC1594', 'BAE37D', '6AC8FF', 'EE2B29',
-		'3CA20D', '6F4BBC', '00A1FF', 'F3601B', '1CAE59', '45CFDB', '894BBC', '6D6D6D'
+		'FF465C', 'FFD54F', '0EC9AC', '524BBC', 'ED1248', 'D1E754', '2AB5FF', '385CC7', 'EC1594', 'BAE37D',
+		'6AC8FF', 'EE2B29', '3CA20D', '6F4BBC', '00A1FF', 'F3601B', '1CAE59', '45CFDB', '894BBC', '6D6D6D'
 	];
 
-	// First palette from predefined palettes.
-	private const DEFAULT_PALETTE = 0;
+	// First color from the default color palette.
+	private const DEFAULT_COLOR = 'FF465C';
 
 	public function __construct(string $name, ?string $label = null) {
 		parent::__construct($name, $label);
@@ -55,18 +55,11 @@ class CWidgetFieldDataSet extends CWidgetField {
 				'items'					=> ['type' => API_STRINGS_UTF8],
 				'itemids'				=> ['type' => API_IDS],
 				'references'			=> ['type' => API_STRINGS_UTF8],
-				'color'					=> ['type' => API_COLOR, 'flags' => API_NOT_EMPTY],
-				'color_palette'			=> ['type' => API_INT32, 'flags' => API_NOT_EMPTY],
+				'color'					=> ['type' => API_COLOR, 'flags' => API_REQUIRED | API_NOT_EMPTY],
 				'aggregate_function'	=> ['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [AGGREGATE_MIN, AGGREGATE_MAX, AGGREGATE_AVG, AGGREGATE_COUNT, AGGREGATE_SUM, AGGREGATE_FIRST, AGGREGATE_LAST])],
 				'dataset_aggregation'	=> ['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [AGGREGATE_NONE, AGGREGATE_MIN, AGGREGATE_MAX, AGGREGATE_AVG, AGGREGATE_COUNT, AGGREGATE_SUM])],
 				'type'					=> ['type' => API_INTS32, 'flags' => null, 'in' => implode(',', [self::ITEM_TYPE_NORMAL, self::ITEM_TYPE_TOTAL])],
-				'data_set_label'		=> ['type' => API_STRING_UTF8, 'length' => 255],
-				'item_tags_evaltype'	=> ['type' => API_INT32, 'in' => implode(',', [TAG_EVAL_TYPE_AND_OR, TAG_EVAL_TYPE_OR])],
-				'item_tags'				=> ['type' => API_OBJECTS, 'fields' => [
-					'tag'					=> ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => 255],
-					'operator'				=> ['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [TAG_OPERATOR_LIKE, TAG_OPERATOR_EQUAL, TAG_OPERATOR_NOT_LIKE, TAG_OPERATOR_NOT_EQUAL, TAG_OPERATOR_EXISTS, TAG_OPERATOR_NOT_EXISTS])],
-					'value'					=> ['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => 255]
-				]]
+				'data_set_label'		=> ['type' => API_STRING_UTF8, 'length' => 255]
 			]]);
 	}
 
@@ -97,14 +90,6 @@ class CWidgetFieldDataSet extends CWidgetField {
 				$data_set['itemids'] = array_values($data_set['itemids']);
 			}
 
-			if (array_key_exists('item_tags', $data_set)) {
-				foreach ($data_set['item_tags'] as $tag_index => $tag) {
-					if ($tag['tag'] === '' && $tag['value'] === '') {
-						unset($data_set['item_tags'][$tag_index]);
-					}
-				}
-			}
-
 			$data_sets[] = $data_set + self::getDefaults();
 		}
 
@@ -117,13 +102,11 @@ class CWidgetFieldDataSet extends CWidgetField {
 			'hosts' => [],
 			'items' => [],
 			'itemids' => [],
-			'color_palette' => self::DEFAULT_PALETTE,
+			'color' => self::DEFAULT_COLOR,
 			'aggregate_function' => AGGREGATE_LAST,
 			'dataset_aggregation' => AGGREGATE_NONE,
 			'type' => [],
-			'data_set_label' => '',
-			'item_tags_evaltype' => TAG_EVAL_TYPE_AND_OR,
-			'item_tags' => []
+			'data_set_label' => ''
 		];
 	}
 
@@ -244,8 +227,7 @@ class CWidgetFieldDataSet extends CWidgetField {
 			'dataset_type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 			'aggregate_function' => ZBX_WIDGET_FIELD_TYPE_INT32,
 			'dataset_aggregation' => ZBX_WIDGET_FIELD_TYPE_INT32,
-			'data_set_label' => ZBX_WIDGET_FIELD_TYPE_STR,
-			'item_tags_evaltype' => TAG_EVAL_TYPE_AND_OR
+			'data_set_label' => ZBX_WIDGET_FIELD_TYPE_STR
 		];
 		$dataset_defaults = self::getDefaults();
 
@@ -284,24 +266,6 @@ class CWidgetFieldDataSet extends CWidgetField {
 				}
 			}
 
-			foreach ($value['item_tags'] as $tag_index => $tag) {
-				$widget_fields[] = [
-					'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-					'name' => $this->name.'.'.$index.'.item_tags.'.$tag_index.'.tag',
-					'value' => $tag['tag']
-				];
-				$widget_fields[] = [
-					'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-					'name' => $this->name.'.'.$index.'.item_tags.'.$tag_index.'.operator',
-					'value' => $tag['operator']
-				];
-				$widget_fields[] = [
-					'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-					'name' => $this->name.'.'.$index.'.item_tags.'.$tag_index.'.value',
-					'value' => $tag['value']
-				];
-			}
-
 			foreach ($value['type'] as $type_index => $type) {
 				$widget_fields[] = [
 					'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
@@ -321,20 +285,11 @@ class CWidgetFieldDataSet extends CWidgetField {
 				}
 			}
 			else {
-				if (array_key_exists('color', $value)) {
-					$widget_fields[] = [
-						'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-						'name' => $this->name.'.'.$index.'.color',
-						'value' => $value['color']
-					];
-				}
-				elseif (array_key_exists('color_palette', $value)) {
-					$widget_fields[] = [
-						'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-						'name' => $this->name.'.'.$index.'.color_palette',
-						'value' => $value['color_palette']
-					];
-				}
+				$widget_fields[] = [
+					'type' => ZBX_WIDGET_FIELD_TYPE_STR,
+					'name' => $this->name.'.'.$index.'.color',
+					'value' => $value['color']
+				];
 			}
 
 			// Other dataset fields are stored if different from the defaults.

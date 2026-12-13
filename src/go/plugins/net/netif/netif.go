@@ -19,30 +19,28 @@ import (
 )
 
 const (
-	errorInvalidSecondParam   = "invalid second parameter"
-	errorEmptyIfName          = "network interface name cannot be empty"
-	errorUnsupportedMetric    = "unsupported metric"
-	errorParametersNotAllowed = "item does not allow parameters"
+	errorInvalidSecondParam   = "Invalid second parameter."
+	errorEmptyIfName          = "Network interface name cannot be empty."
+	errorTooManyParams        = "Too many parameters."
+	errorUnsupportedMetric    = "Unsupported metric."
+	errorParametersNotAllowed = "Item does not allow parameters."
 )
 
-const (
-	directionIn networkDirection = iota
-	directionOut
-	directionTotal
-)
-
-// Plugin netif plugin implementation.
+// Plugin -
 type Plugin struct {
 	plugin.Base
-
-	netDevFilepath     string
-	netDevStatsCount   int
-	sysClassNetDirpath string
 }
 
-type networkDirection uint8
+var impl Plugin
+
+type dirFlag uint8
+
+const (
+	dirIn dirFlag = 1 << iota
+	dirOut
+)
 
 type msgIfDiscovery struct {
-	Ifname string  `json:"{#IFNAME}"`           //nolint:tagliatelle // legacy compatibility
-	Ifguid *string `json:"{#IFGUID},omitempty"` //nolint:tagliatelle // legacy compatibility
+	Ifname string  `json:"{#IFNAME}"`
+	Ifguid *string `json:"{#IFGUID},omitempty"`
 }

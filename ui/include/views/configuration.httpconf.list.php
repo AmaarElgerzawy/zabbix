@@ -33,7 +33,7 @@ $filter_column_left = (new CFormList())
 				'parameters' => [
 					'srctbl' => $data['context'] === 'host' ? 'host_groups' : 'template_groups',
 					'srcfld1' => 'groupid',
-					'dstfrm' => CFilter::FORM_NAME,
+					'dstfrm' => 'zbx_filter',
 					'dstfld1' => 'filter_groupids_',
 					'editable' => true,
 					'enrich_parent_groups' => true
@@ -55,7 +55,7 @@ $filter_column_left = (new CFormList())
 				'parameters' => [
 					'srctbl' => $data['context'] === 'host' ? 'hosts' : 'templates',
 					'srcfld1' => 'hostid',
-					'dstfrm' => CFilter::FORM_NAME,
+					'dstfrm' => 'zbx_filter',
 					'dstfld1' => 'filter_hostids_',
 					'editable' => 1
 				]
@@ -184,14 +184,10 @@ foreach ($http_tests as $httpTestId => $httpTest) {
 		}
 	}
 
-	$host_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', $data['context'] === 'host' ? 'host.edit' : 'template.edit')
-		->setArgument($data['context'] === 'host' ? 'hostid' : 'templateid', $httpTest['hostid'])
-		->getUrl();
-
 	$host = $this->data['hostid'] == 0
-		? new CLink($httpTest['hostname'], $host_url)
+		? (new CLink($httpTest['hostname']))
+			->setAttribute('data-hostid', $httpTest['hostid'])
+			->addClass('js-edit-'.$data['context'])
 		: null;
 
 	$httpTable->addRow([

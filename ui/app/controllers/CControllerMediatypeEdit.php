@@ -46,8 +46,7 @@ class CControllerMediatypeEdit extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		if (!CMediatypeHelper::getSupportedMediaTypes()
-				|| !$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_MEDIA_TYPES)) {
+		if (!$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_MEDIA_TYPES)) {
 			return false;
 		}
 
@@ -57,8 +56,7 @@ class CControllerMediatypeEdit extends CController {
 					'exec_path', 'gsm_modem', 'username', 'status', 'smtp_security', 'smtp_verify_peer',
 					'smtp_verify_host', 'smtp_authentication', 'maxsessions', 'maxattempts', 'attempt_interval',
 					'message_format', 'script', 'timeout', 'process_tags', 'show_event_menu', 'event_menu_url',
-					'event_menu_name', 'parameters', 'description', 'provider', 'redirection_url', 'client_id',
-					'authorization_url', 'token_url', 'tokens_status', 'access_token_updated', 'access_expires_in'
+					'event_menu_name', 'parameters', 'description', 'provider'
 				],
 				'selectMessageTemplates' => ['eventsource', 'recovery', 'subject', 'message'],
 				'mediatypeids' => $this->getInput('mediatypeid')
@@ -118,8 +116,7 @@ class CControllerMediatypeEdit extends CController {
 			'description' => '',
 			'message_format' => $email_defaults['message_format'],
 			'message_templates' => [],
-			'providers' => CMediatypeHelper::getEmailProviders(),
-			'tokens_status' => 0
+			'providers' => CMediatypeHelper::getEmailProviders()
 		];
 
 		$message_templates = [];
@@ -131,7 +128,7 @@ class CControllerMediatypeEdit extends CController {
 				case MEDIA_TYPE_EMAIL:
 					$data['smtp_username'] = $this->mediatype['username'];
 					$data['display_password_input'] =
-						$this->mediatype['smtp_authentication'] != SMTP_AUTHENTICATION_PASSWORD;
+						$this->mediatype['smtp_authentication'] != SMTP_AUTHENTICATION_NORMAL;
 					break;
 
 				case MEDIA_TYPE_EXEC:
@@ -173,18 +170,6 @@ class CControllerMediatypeEdit extends CController {
 		}
 
 		$data['user'] = ['debug_mode' => $this->getDebugMode()];
-		$curl_status = (new CFrontendSetup())->checkPhpCurlModule();
-
-		if ($curl_status['result'] != CFrontendSetup::CHECK_OK) {
-			$data['curl_error'] = $curl_status['error'];
-		}
-
-		$data['js_validation_rules'] = $data['mediatypeid'] == null
-			? (new CFormValidator(CControllerMediatypeCreate::getValidationRules()))->getRules()
-			: (new CFormValidator(CControllerMediatypeUpdate::getValidationRules()))->getRules();
-
-		$data['js_clone_validation_rules'] = (new CFormValidator(CControllerMediatypeCreate::getValidationRules()))
-			->getRules();
 
 		$response = new CControllerResponseData($data);
 		$response->setTitle(_('Configuration of media types'));

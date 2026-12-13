@@ -22,23 +22,10 @@
 <script>
 	const view = new class {
 
-		/**
-		 * @type {HTMLFormElement}
-		 */
-		#form_element;
-
-		/**
-		 * @type {CForm}
-		 */
-		#form;
-
-		init({rules, ldap_servers, ldap_default_row_index, db_authentication_type, saml_provision_groups,
-				saml_provision_media, templates, mfa_methods, mfa_default_row_index, is_http_auth_allowed,
-				saml_idp_certificate_exists, saml_sp_certificate_exists, saml_sp_private_key_exists,
-				saml_filesize_error_message, saml_certs_editable
+		init({ldap_servers, ldap_default_row_index, db_authentication_type, saml_provision_groups,
+				saml_provision_media, templates, mfa_methods, mfa_default_row_index, is_http_auth_allowed
 		}) {
-			this.#form_element = document.getElementById('authentication-form');
-			this.#form = new CForm(this.#form_element, rules);
+			this.form = document.getElementById('authentication-form');
 			this.db_authentication_type = db_authentication_type;
 			this.saml_provision_status = document.getElementById('saml_provision_status');
 			this.saml_provision_groups_table = document.getElementById('saml-group-table');
@@ -47,21 +34,15 @@
 			this.ldap_servers_table = document.getElementById('ldap-servers');
 			this.templates = templates;
 			this.is_http_auth_allowed = is_http_auth_allowed;
-			this.ldap_provisioning_fields = this.#form_element.querySelectorAll(
+			this.ldap_provisioning_fields = this.form.querySelectorAll(
 				'[name="ldap_jit_status"],[name="ldap_case_sensitive"],[name="jit_provision_interval"]'
 			);
-			this.jit_provision_interval = this.#form_element.querySelector('[name="jit_provision_interval"]');
-			this.ldap_auth_enabled = this.#form_element.querySelector('[type="checkbox"][name="ldap_auth_enabled"]');
+			this.jit_provision_interval = this.form.querySelector('[name="jit_provision_interval"]');
+			this.ldap_auth_enabled = this.form.querySelector('[type="checkbox"][name="ldap_auth_enabled"]');
 			this.mfa_table = document.getElementById('mfa-methods');
-			this.saml_idp_certificate_exists = saml_idp_certificate_exists;
-			this.saml_sp_certificate_exists = saml_sp_certificate_exists;
-			this.saml_sp_private_key_exists = saml_sp_private_key_exists;
-			this.saml_filesize_error_message = saml_filesize_error_message;
-			this.saml_certs_editable = saml_certs_editable;
-			const saml_readonly = !this.#form_element
-				.querySelector('[type="checkbox"][name="saml_auth_enabled"]').checked;
+			const saml_readonly = !this.form.querySelector('[type="checkbox"][name="saml_auth_enabled"]').checked;
 			const ldap_disabled = this.ldap_auth_enabled === null || !this.ldap_auth_enabled.checked;
-			const mfa_readonly = !this.#form_element.querySelector('[type="checkbox"][name="mfa_status"]').checked;
+			const mfa_readonly = !this.form.querySelector('[type="checkbox"][name="mfa_status"]').checked;
 
 			this._addEventListeners();
 			this._addLdapServers(ldap_servers, ldap_default_row_index);
@@ -75,14 +56,7 @@
 			this.#setTableVisiblityState(this.mfa_table, mfa_readonly);
 			this.#disableRemoveLinksWithUserGroups(this.mfa_table);
 
-			if (this.saml_certs_editable) {
-				this.#updateSpCertificateRequiredState();
-			}
-
-			this.#form_element.querySelector('[type="checkbox"][name="saml_auth_enabled"]')
-				.dispatchEvent(new Event('change'));
-
-			this.#form.discoverAllFields();
+			this.form.querySelector('[type="checkbox"][name="saml_auth_enabled"]').dispatchEvent(new Event('change'));
 		}
 
 		_addEventListeners() {
@@ -90,27 +64,28 @@
 
 			if (this.is_http_auth_allowed) {
 				document.getElementById('http_auth_enabled').addEventListener('change', (e) => {
-					this.#form_element.querySelectorAll('[name^=http_]').forEach(field => {
+					this.form.querySelectorAll('[name^=http_]').forEach(field => {
 						if (!field.isSameNode(e.target)) {
 							field.disabled = !e.target.checked;
 						}
 					});
 
 					if (e.target.checked) {
-						let form_fields = this.#form_element.querySelectorAll('[name^=http_]');
+						let form_fields = this.form.querySelectorAll('[name^=http_]');
 
 						const http_auth_enabled = document.getElementById('http_auth_enabled');
 						const overlay = overlayDialogue({
-							title: <?= json_encode(_('Confirm changes')) ?>,
-							content: document.createElement('span').innerText = <?= json_encode(
+							'title': <?= json_encode(_('Confirm changes')) ?>,
+							'class': 'position-middle',
+							'content': document.createElement('span').innerText = <?= json_encode(
 								_('Enable HTTP authentication for all users.')
 							) ?>,
-							buttons: [
+							'buttons': [
 								{
-									title: <?= json_encode(_('Cancel')) ?>,
-									cancel: true,
-									class: '<?= ZBX_STYLE_BTN_ALT ?>',
-									action: function () {
+									'title': <?= json_encode(_('Cancel')) ?>,
+									'cancel': true,
+									'class': '<?= ZBX_STYLE_BTN_ALT ?>',
+									'action': function () {
 										for (const form_field of form_fields) {
 											if (form_field !== http_auth_enabled) {
 												form_field.disabled = true;
@@ -122,27 +97,23 @@
 									}
 								},
 								{
-									title: <?= json_encode(_('Ok')) ?>,
-									focused: true,
-									action: function () {}
+									'title': <?= json_encode(_('Ok')) ?>,
+									'focused': true,
+									'action': function () {}
 								}
 							]
-						}, {
-							position: Overlay.prototype.POSITION_CENTER,
-							trigger_element: e.target
-						});
+						}, e.target);
 
 						// Display the close button after the screen reader announces the dialog title.
-						overlay.$dialogue.$head.$close_button.show();
+						overlay.$dialogue.$close_btn.show();
 					}
 				});
 			}
 
-			this.#form_element.querySelector('[type="checkbox"][name="saml_auth_enabled"]')
-					.addEventListener('change', (e) => {
+			this.form.querySelector('[type="checkbox"][name="saml_auth_enabled"]').addEventListener('change', (e) => {
 				const is_readonly = !e.target.checked;
 
-				this.#form_element.querySelectorAll('.saml-enabled').forEach(field => {
+				this.form.querySelectorAll('.saml-enabled').forEach(field => {
 					field.toggleAttribute('readonly', is_readonly);
 					field.toggleAttribute('disabled', is_readonly);
 					field.setAttribute('tabindex', is_readonly ? -1 : 0);
@@ -152,37 +123,10 @@
 			});
 
 			this.saml_provision_status.addEventListener('change', (e) => {
-				this.#form_element.querySelectorAll('.saml-provision-status').forEach(field =>
+				this.form.querySelectorAll('.saml-provision-status').forEach(field =>
 					field.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !e.target.checked)
 				);
 			});
-
-			for (const button of this.#form_element.querySelectorAll('.js-saml-cert-change-button')) {
-				button.addEventListener('click', e => {
-					const container = button.nextElementSibling.classList.contains('js-saml-cert-input') ? button.nextElementSibling : null;
-
-					if (container) {
-						const textarea = container.querySelector('textarea');
-						container.style.display = '';
-						textarea.classList.add('saml-enabled');
-						textarea.removeAttribute('disabled');
-						button.remove();
-					}
-				});
-			}
-
-			for (const button of this.#form_element.querySelectorAll('.js-saml-cert-file-button')) {
-				button.addEventListener('click', e => {
-					const textarea = e.target.parentNode.querySelector('textarea');
-					const extension_filter = textarea.name === 'sp_private_key'
-						? '.key, .pem, .txt'
-						: '.cer, .crt, .pem, .txt';
-
-					this.#setSelectedFileContentTo(textarea, extension_filter);
-				});
-			}
-
-			this.#form.findFieldByName('saml_provision_groups').setButtonOnBlur('js-add', 'user_group_edit');
 
 			this.saml_provision_groups_table.addEventListener('click', (e) => {
 				if (e.target.classList.contains('disabled')) {
@@ -215,12 +159,11 @@
 					}
 				});
 
-			this.#form_element.addEventListener('submit', (e) => {
-				e.preventDefault();
-				this.#submit();
+			this.form.addEventListener('submit', (e) => {
+				if (!this._authFormSubmit()) {
+					e.preventDefault();
+				}
 			});
-
-			this.#form.findFieldByName('mfa_methods').setButtonOnBlur('js-add', 'mfa_edit');
 
 			this.mfa_table.addEventListener('click', (e) => {
 				if (e.target.classList.contains('disabled')) {
@@ -242,8 +185,7 @@
 						input.type = 'hidden';
 						input.name = 'mfa_removed_mfaids[]';
 						input.value = mfaid_input.value;
-						input.setAttribute('data-field-type', 'hidden');
-						document.getElementById('mfa_removed_mfaids').appendChild(input);
+						this.form.appendChild(input);
 					}
 
 					e.target.closest('tr').remove();
@@ -253,102 +195,29 @@
 
 						if (default_mfa !== null) {
 							default_mfa.checked = true;
-							document.getElementById('mfa_default_row_index').value = default_mfa.value;
 						}
 					}
 				}
-				else if (e.target.name === 'mfa_default_row_index') {
-					document.getElementById('mfa_default_row_index').value = e.target.value;
-				}
 			});
 
-			document.getElementById('mfa_status').addEventListener('change', (e) => {
+			this.form.querySelector('[type="checkbox"][name="mfa_status"]').addEventListener('change', (e) => {
 				const is_readonly = !e.target.checked;
-				const default_index = this.#form_element.querySelector('input[name="mfa_default_row_index"]:checked');
+				const default_index = this.form.querySelector('input[name="mfa_default_row_index"]:checked');
+				const default_index_hidden = this.form.querySelector('[type="hidden"][name="mfa_default_row_index"]');
 
 				this.#setTableVisiblityState(this.mfa_table, is_readonly);
 				this.#disableRemoveLinksWithUserGroups(this.mfa_table);
 
-				document.getElementById('mfa_default_row_index').value = default_index ? default_index.value : 0;
-			});
-
-			if (this.saml_certs_editable) {
-				[...this.#getSpCertificateCheckboxes()].forEach(checkbox => {
-					checkbox.addEventListener('change', () => {
-						this.#updateSpCertificateRequiredState();
-					})
-				});
-			}
-		}
-
-		#getSpCertificateCheckboxes() {
-			const selector = [
-				'sign_messages', 'sign_assertions', 'sign_authn_requests', 'sign_logout_requests',
-				'sign_logout_responses', 'encrypt_nameid', 'encrypt_assertions'
-			].map(n => `[name="${n}"]`).join(',');
-
-			return this.#form_element.querySelectorAll(selector);
-		}
-
-		#isSpCertificateRequired() {
-			const checked = [...this.#getSpCertificateCheckboxes()].filter(checkbox => checkbox.checked);
-
-			return checked.length > 0;
-		}
-
-		#updateSpCertificateRequiredState() {
-			const required = this.#isSpCertificateRequired();
-
-			this.#form_element.querySelector('label[for="sp_private_key"]')
-				.classList.toggle(ZBX_STYLE_FIELD_LABEL_ASTERISK, required);
-			this.#form_element.querySelector('textarea[name="sp_private_key"]')
-				.toggleAttribute('aria-required', ZBX_STYLE_FIELD_LABEL_ASTERISK, required);
-			this.#form_element.querySelector('label[for="sp_certificate"]')
-				.classList.toggle(ZBX_STYLE_FIELD_LABEL_ASTERISK, required);
-			this.#form_element.querySelector('textarea[name="sp_certificate"]')
-				.toggleAttribute('aria-required', ZBX_STYLE_FIELD_LABEL_ASTERISK, required);
-		}
-
-		#setSelectedFileContentTo(textarea, extension_filter) {
-			const input = document.createElement('input');
-			const wrapper = textarea.parentElement;
-
-			input.type = 'file';
-			input.accept = extension_filter;
-
-			textarea.addEventListener('input', e => {
-				wrapper.querySelector('.error')?.remove();
-				textarea.classList.remove('has-error');
-			});
-
-			input.addEventListener('change', e => {
-				wrapper.querySelector('.error')?.remove();
-				textarea.classList.remove('has-error');
-
-				const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
-
-				if (!file) {
-					return;
+				if (is_readonly && default_index) {
+					default_index_hidden.value = default_index.value;
 				}
-
-				const reader = new FileReader();
-
-				reader.onload = (e) => {
-					textarea.value = e.target.result;
-					this.#form.validateChanges([textarea.getAttribute('name')]);
-				};
-
-				reader.readAsText(file);
 			});
-			input.dispatchEvent(new MouseEvent('click'));
 		}
 
 		#addLdapSettingsEventListeners() {
 			if (this.ldap_auth_enabled === null) {
 				return;
 			}
-
-			this.#form.findFieldByName('ldap_servers').setButtonOnBlur('js-add', 'ldap_edit');
 
 			this.ldap_servers_table.addEventListener('click', (e) => {
 				if (e.target.classList.contains('disabled')) {
@@ -370,8 +239,7 @@
 						input.type = 'hidden';
 						input.name = 'ldap_removed_userdirectoryids[]';
 						input.value = userdirectoryid_input.value;
-						input.setAttribute('data-field-type', 'hidden');
-						document.getElementById('ldap_removed_userdirectoryids').appendChild(input);
+						this.form.appendChild(input);
 					}
 
 					e.target.closest('tr').remove();
@@ -381,12 +249,8 @@
 
 						if (default_ldap !== null) {
 							default_ldap.checked = true;
-							document.getElementById('ldap_default_row_index').value = default_ldap.value;
 						}
 					}
-				}
-				else if (e.target.name === 'ldap_default_row_index') {
-					document.getElementById('ldap_default_row_index').value = e.target.value;
 				}
 			});
 
@@ -407,39 +271,18 @@
 		_authFormSubmit() {
 			const fields_to_trim = ['#http_strip_domains', '#idp_entityid', '#sso_url', '#slo_url',
 				'#username_attribute', '#sp_entityid', '#nameid_format', '#saml_group_name', '#saml_user_username',
-				'#saml_user_lastname', '#idp_certificate', '#sp_certificate', '#sp_private_key'
+				'#saml_user_lastname'
 			];
 			document.querySelectorAll(fields_to_trim.join(', ')).forEach((elem) => {
 				elem.value = elem.value.trim();
 			});
 
-			let warnings = [];
-
 			const auth_type = document.querySelector('[name=authentication_type]:checked').value;
-			if (auth_type != this.db_authentication_type) {
-				warnings.push(<?= json_encode(
-					_('Changing the authentication method will reset all sessions, except the current one.')
-				) ?>);
-			}
+			const warning_msg = <?= json_encode(
+				_('Switching authentication method will reset all except this session! Continue?')
+			) ?>;
 
-			if (!this.#isSpCertificateRequired()) {
-				const sp_certificate_input = document.getElementById('sp_certificate');
-				const sp_private_key_input = document.getElementById('sp_private_key');
-
-				if (this.saml_sp_certificate_exists && !sp_certificate_input.disabled && sp_certificate_input.value === '') {
-					warnings.push(<?= json_encode(
-						_('Current SP certificate will be deleted.')
-					) ?>);
-				}
-
-				if (this.saml_sp_private_key_exists && !sp_private_key_input.disabled && sp_private_key_input.value === '') {
-					warnings.push(<?= json_encode(
-						_('Current SP private key will be deleted.')
-					) ?>);
-				}
-			}
-
-			return warnings.length > 0 ? confirm(warnings.join("\n")) : true;
+			return (auth_type == this.db_authentication_type || confirm(warning_msg));
 		}
 
 		_addLdapServers(ldap_servers, ldap_default_row_index) {
@@ -495,7 +338,7 @@
 				popup_params.name = row.querySelector(`[name="saml_provision_groups[${row_index}][name]"`).value;
 
 				const user_groups = row.querySelectorAll(
-					`[name="saml_provision_groups[${row_index}][user_groups][]"`
+					`[name="saml_provision_groups[${row_index}][user_groups][][usrgrpid]"`
 				);
 				if (user_groups.length) {
 					popup_params.usrgrpid = [...user_groups].map(usrgrp => usrgrp.value);
@@ -505,8 +348,6 @@
 				if (roleid) {
 					popup_params.roleid = roleid.value;
 				}
-
-				popup_params.existing_names = this.#getExistingNames('saml_provision_groups', row_index);
 			}
 			else {
 				while (this.saml_provision_groups_table.querySelector(`[data-row_index="${row_index}"]`) !== null) {
@@ -515,8 +356,7 @@
 
 				popup_params = {
 					add_group: 1,
-					name: '',
-					existing_names: this.#getExistingNames('saml_provision_groups')
+					name: ''
 				};
 			}
 
@@ -595,7 +435,7 @@
 
 				const provision_groups = provision_group_indexes.map((i) => {
 					let user_groups = row.querySelectorAll(
-						`[name^="ldap_servers[${row_index}][provision_groups][${i}][user_groups]"`
+						`[name="ldap_servers[${row_index}][provision_groups][${i}][user_groups][][usrgrpid]"`
 					);
 					let group_name = row.querySelector(
 						`[name="ldap_servers[${row_index}][provision_groups][${i}][name]"`
@@ -651,8 +491,7 @@
 					user_username: row.querySelector(`[name="ldap_servers[${row_index}][user_username]"`).value,
 					user_lastname: row.querySelector(`[name="ldap_servers[${row_index}][user_lastname]"`).value,
 					provision_groups,
-					provision_media,
-					existing_names: this.#getExistingNames('ldap_servers', row_index)
+					provision_media
 				};
 
 				const userdirectoryid_input = row.querySelector(`[name="ldap_servers[${row_index}][userdirectoryid]"`);
@@ -673,8 +512,7 @@
 
 				popup_params = {
 					row_index,
-					add_ldap_server: 1,
-					existing_names: this.#getExistingNames('ldap_servers')
+					add_ldap_server: 1
 				};
 			}
 
@@ -716,30 +554,19 @@
 				for (const [group_index, provision_group] of Object.entries(ldap.provision_groups)) {
 					for (const [name, value] of Object.entries(provision_group)) {
 						if (name === 'user_groups') {
-							const div = document.createElement('div');
-							div.setAttribute('data-field-type', 'array');
-							div.setAttribute('data-field-name',
-								'ldap_servers[' + ldap.row_index + '][provision_groups]['+group_index+'][user_groups]'
-							);
-
 							for (const usrgrp of value) {
 								const input = document.createElement('input');
-								input.name = 'ldap_servers[' + ldap.row_index + '][provision_groups]['
-									+ group_index + '][user_groups][]';
+								input.name = 'ldap_servers[' + ldap.row_index + '][provision_groups][' + group_index + '][user_groups][][usrgrpid]';
 								input.value = usrgrp.usrgrpid;
 								input.type = 'hidden';
-								input.setAttribute('data-field-type', 'hidden');
-								div.appendChild(input);
+								row.appendChild(input);
 							}
-
-							row.appendChild(div);
 						}
 						else {
 							const input = document.createElement('input');
 							input.name = 'ldap_servers[' + ldap.row_index + '][provision_groups][' + group_index + '][' + name + ']';
 							input.value = value;
 							input.type = 'hidden';
-							input.setAttribute('data-field-type', 'hidden');
 							row.appendChild(input);
 						}
 					}
@@ -756,7 +583,6 @@
 						input.name = 'ldap_servers[' + ldap.row_index + '][provision_media][' + group_index + '][' + name + ']';
 						input.value = value;
 						input.type = 'hidden';
-						input.setAttribute('data-field-type', 'hidden');
 						row.appendChild(input);
 					}
 				}
@@ -789,16 +615,13 @@
 			const row = template.content.firstChild;
 
 			if ('user_groups' in saml_provision_group) {
-				const div = row.querySelector(`#saml-provision-groups-${saml_provision_group.row_index}-user-groups`);
-
 				for (const user_group of Object.values(saml_provision_group.user_groups)) {
 					const input = document.createElement('input');
-					input.name = 'saml_provision_groups[' + saml_provision_group.row_index + '][user_groups][]';
+					input.name = 'saml_provision_groups[' + saml_provision_group.row_index + '][user_groups][][usrgrpid]';
 					input.value = user_group.usrgrpid;
 					input.type = 'hidden';
-					input.setAttribute('data-field-type', 'hidden');
 
-					div.appendChild(input);
+					row.appendChild(input);
 				}
 			}
 
@@ -807,7 +630,6 @@
 				input.name = 'saml_provision_groups[' + saml_provision_group.row_index + '][roleid]';
 				input.value = saml_provision_group.roleid;
 				input.type = 'hidden';
-				input.setAttribute('data-field-type', 'hidden');
 
 				row.appendChild(input);
 			}
@@ -817,14 +639,15 @@
 
 		_renderProvisionMediaRow(saml_media) {
 			const template_saml_media_mapping_row = new Template(this.templates.saml_provisioning_media_row);
+			const template = document.createElement('template');
 
-			const template = template_saml_media_mapping_row.evaluateToElement(saml_media);
+			template.innerHTML = template_saml_media_mapping_row.evaluate(saml_media).trim();
 
 			if (saml_media.userdirectory_mediaid === undefined) {
 				template.content.firstChild.querySelector('[name$="[userdirectory_mediaid]"]').remove();
 			}
 
-			return template.content;
+			return template.content.firstChild;
 		}
 
 		#addMfaMethods(mfa_methods, mfa_default_row_index) {
@@ -864,21 +687,6 @@
 			return row;
 		}
 
-		#getExistingNames(fieldname, exclude_row_index = null) {
-			const fields = this.#form.getAllValues();
-			const result = [];
-
-			if (fieldname in fields && typeof fields[fieldname] === 'object') {
-				Object.entries(fields[fieldname]).forEach(([key, row]) => {
-					if (key !== exclude_row_index) {
-						result.push(row.name);
-					}
-				});
-			}
-
-			return result;
-		}
-
 		editMfaMethod(row = null) {
 			let popup_params;
 			let row_index = 0;
@@ -895,8 +703,7 @@
 					code_length: row.querySelector(`[name="mfa_methods[${row_index}][code_length]"`)?.value,
 					api_hostname: row.querySelector(`[name="mfa_methods[${row_index}][api_hostname]"`)?.value,
 					clientid: row.querySelector(`[name="mfa_methods[${row_index}][clientid]"`)?.value,
-					client_secret: row.querySelector(`[name="mfa_methods[${row_index}][client_secret]"`)?.value,
-					existing_names: this.#getExistingNames('mfa_methods', row_index)
+					client_secret: row.querySelector(`[name="mfa_methods[${row_index}][client_secret]"`)?.value
 				};
 
 				const mfaid_input = row.querySelector(`[name="mfa_methods[${row_index}][mfaid]"`);
@@ -912,7 +719,6 @@
 
 				popup_params = {
 					row_index,
-					existing_names: this.#getExistingNames('mfa_methods'),
 					add_mfa_method: 1
 				};
 			}
@@ -941,101 +747,6 @@
 					row.remove();
 				}
 			});
-		}
-
-		#submit() {
-			clearMessages();
-			this.#setLoadingStatus(['update']);
-			const fields = this.#form.getAllValues();
-
-			this.#form.validateSubmit(fields)
-				.then((result) => {
-					if (!result) {
-						this.#unsetLoadingStatus();
-						return;
-					}
-
-					if (this._authFormSubmit()) {
-						const curl = new Curl('zabbix.php');
-						curl.setArgument('action', 'authentication.update');
-
-						fetch(curl.getUrl(), {
-							method: 'POST',
-							headers: {'Content-Type': 'application/json'},
-							body: JSON.stringify(fields)
-						})
-							.then((response) => response.json())
-							.then((response) => {
-								if ('error' in response) {
-									throw {error: response.error};
-								}
-
-
-								if ('form_errors' in response) {
-									this.#form.setErrors(response.form_errors, true, true);
-									this.#form.renderErrors();
-									return;
-								}
-
-								if ('success' in response) {
-									postMessageOk(response.success.title);
-
-									if ('messages' in response.success) {
-										postMessageDetails('success', response.success.messages);
-									}
-
-									location.href = new URL(response.success.redirect, location.href).href;
-								}
-							})
-							.catch((exception) => this.#ajaxExceptionHandler(exception))
-							.finally(() => this.#unsetLoadingStatus());
-					}
-					else {
-						this.#unsetLoadingStatus();
-					}
-				});
-		}
-
-		#ajaxExceptionHandler(exception) {
-			let title, messages;
-
-			if (typeof exception === 'object' && 'error' in exception) {
-				title = exception.error.title;
-				messages = exception.error.messages;
-			}
-			else {
-				messages = [<?= json_encode(_('Unexpected server error.')) ?>];
-			}
-
-			addMessage(makeMessageBox('bad', messages, title)[0]);
-		}
-
-		#setLoadingStatus(loading_ids) {
-			this.#form_element.classList.add('is-loading', 'is-loading-fadein');
-			[
-				document.getElementById('update')
-			].forEach(button => {
-				if (button) {
-					button.setAttribute('disabled', 'disabled');
-
-					if (loading_ids.includes(button.id)) {
-						button.classList.add('is-loading');
-					}
-				}
-			});
-		}
-
-		#unsetLoadingStatus() {
-			[
-				document.getElementById('update')
-			].forEach(button => {
-				if (button) {
-					button.classList.remove('is-loading');
-					button.removeAttribute('disabled');
-				}
-			});
-
-			this.#form_element.classList.remove('is-loading', 'is-loading-fadein');
 		}
 	};
 </script>

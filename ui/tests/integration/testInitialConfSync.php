@@ -20,12 +20,12 @@ require_once dirname(__FILE__) . '/../include/CIntegrationTest.php';
  *
  * @required-components server
  * @configurationDataProvider serverConfigurationProvider
- * @backup hosts, regexps, settings, config_autoreg_tls, globalmacro, auditlog, changelog, ha_node, ids
+ * @backup hosts, regexps, config_autoreg_tls, globalmacro, auditlog, changelog, ha_node, ids
  */
 class testInitialConfSync extends CIntegrationTest
 {
 	private $expected_initial = [
-			'settings' =>
+			'config' =>
 			[
 				'insert' => '1',
 				'update' => '0',
@@ -250,7 +250,7 @@ class testInitialConfSync extends CIntegrationTest
 
 	private $expected_update =
 	[
-		"settings" =>
+		"config" =>
 		[
 			"insert" =>
 			"1",
@@ -559,7 +559,7 @@ class testInitialConfSync extends CIntegrationTest
 	];
 
 	private $expected_delete = [
-		"settings" =>
+		"config" =>
 		[
 			"insert" =>
 			"1",
@@ -925,7 +925,7 @@ class testInitialConfSync extends CIntegrationTest
 
 		$sync_lines1 = preg_replace(
 			[
-				"/^\s*[0-9]+:[0-9]+:[0-9]+\.[0-9]+ \[configuration syncer #1\] zbx_dc_sync_configuration\(\) /",
+				"/^\s*[0-9]+:[0-9]+:[0-9]+\.[0-9]+ zbx_dc_sync_configuration\(\) /",
 				"/\s+/",
 				"/-?[0-9]+bytes/",
 				"/:sql:[0-9]+\.[0-9]+sync:[0-9]+\.[0-9]+sec/",
@@ -1272,7 +1272,7 @@ class testInitialConfSync extends CIntegrationTest
 			'expressions' => [
 				[
 					'expression' => '.*',
-					'expression_type' => REGEX_TYPE_NOT_MATCHES_REGEX,
+					'expression_type' => EXPRESSION_TYPE_FALSE,
 					'case_sensitive' => 1
 				]
 			]
@@ -1289,7 +1289,7 @@ class testInitialConfSync extends CIntegrationTest
 			'expressions' => [
 				[
 					'expression' => '.*a',
-					'expression_type' => REGEX_TYPE_MATCHES_REGEX,
+					'expression_type' => EXPRESSION_TYPE_TRUE,
 					'case_sensitive' => 1
 				]
 			]
@@ -1725,7 +1725,7 @@ class testInitialConfSync extends CIntegrationTest
 		$got = $this->parseSyncResults();
 		foreach ($got as $obj_name => $ops)
 		{
-			if ($obj_name === 'settings') {
+			if ($obj_name === 'config') {
 				continue;
 			}
 			if ($obj_name === 'hosts' && $ops['insert'] === '0' && $ops['update'] === '1'
@@ -1793,7 +1793,6 @@ class testInitialConfSync extends CIntegrationTest
 		$this->updateAction();
 		$this->updateTlsForHost();
 
-		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of zbx_dc_sync_configuration()", true, 30, 1);
 		$this->clearLog(self::COMPONENT_SERVER);
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER);
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of zbx_dc_sync_configuration()", true, 30, 1);
@@ -1808,7 +1807,7 @@ class testInitialConfSync extends CIntegrationTest
 		$got = $this->parseSyncResults();
 		foreach ($got as $obj_name => $ops)
 		{
-			if ($obj_name === 'settings') {
+			if ($obj_name === 'config') {
 				continue;
 			}
 			$this->assertEquals('0', $ops['insert'], 'unexpected inserts for '.$obj_name);
@@ -1832,7 +1831,6 @@ class testInitialConfSync extends CIntegrationTest
 		$this->purgeExisting('item', 'itemids');
 		$this->purgeHostGroups();
 
-		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of zbx_dc_sync_configuration()", true, 30, 1);
 		$this->clearLog(self::COMPONENT_SERVER);
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER);
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of zbx_dc_sync_configuration()", true, 30, 1);
@@ -1847,7 +1845,7 @@ class testInitialConfSync extends CIntegrationTest
 		$got = $this->parseSyncResults();
 		foreach ($got as $obj_name => $ops)
 		{
-			if ($obj_name === 'settings') {
+			if ($obj_name === 'config') {
 				continue;
 			}
 			$this->assertEquals('0', $ops['insert'], 'unexpected inserts for '.$obj_name);

@@ -330,8 +330,7 @@ class testItemRate extends CIntegrationTest {
 				'key_' => $item['key'],
 				'value_type' => $item['value_type'],
 				'type' => ITEM_TYPE_TRAPPER,
-				'hostid' => self::$hostid,
-				'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+				'hostid' => self::$hostid
 			];
 		}
 
@@ -448,9 +447,12 @@ class testItemRate extends CIntegrationTest {
 			break;
 		}
 
-		$this->reloadConfigurationCache();
-
 		if ($expected_error === false) {
+			$this->callUntilDataIsPresent('history.get', [
+				'itemids'       => $api_request['itemids'],
+				'history'       => ITEM_VALUE_TYPE_FLOAT
+			]);
+
 			$result = $this->call('history.get', $api_request, $expected_error);
 		} else {
 			$result = $this->call('item.get',[

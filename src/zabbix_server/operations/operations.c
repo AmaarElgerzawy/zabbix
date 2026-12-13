@@ -74,26 +74,20 @@ static void	dinterface_free(zbx_op_dinterface_t *d_if)
  * Purpose: selects hostid of discovered host                                 *
  *                                                                            *
  * Parameters: event          - [IN] source event data                        *
- *             h              - [IN/OUT] host where event occurred            *
+ *             hostname       - [OUT] hostname where event occurred           *
  *                                                                            *
  * Return value: hostid - existing hostid,                                    *
  *                    0 - if not found                                        *
  *                                                                            *
  ******************************************************************************/
-static zbx_uint64_t	select_discovered_host(const zbx_db_event *event, zbx_op_host_t *h)
+static zbx_uint64_t	select_discovered_host(const zbx_db_event *event, char **hostname)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	zbx_uint64_t	proxyid;
+	zbx_uint64_t	hostid = 0, proxyid;
 	char		*sql = NULL, *ip_esc;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() eventid:" ZBX_FS_UI64, __func__, event->eventid);
-
-	if (0 != h->hostid)
-	{
-		zabbix_log(LOG_LEVEL_TRACE, "in %s() skipped hostid=" ZBX_FS_UI64, __func__, h->hostid);
-		goto exit;
-	}
 
 	switch (event->object)
 	{
@@ -119,7 +113,7 @@ static zbx_uint64_t	select_discovered_host(const zbx_db_event *event, zbx_op_hos
 			zbx_db_free_result(result);
 
 			sql = zbx_dsprintf(sql,
-					"select h.hostid,h.name,h.status"
+					"select h.hostid,h.name"
 					" from hosts h,interface i"
 					" where h.hostid=i.hostid"
 						" and i.ip='%s'"
@@ -135,7 +129,7 @@ static zbx_uint64_t	select_discovered_host(const zbx_db_event *event, zbx_op_hos
 			break;
 		case EVENT_OBJECT_ZABBIX_ACTIVE:
 			sql = zbx_dsprintf(sql,
-					"select h.hostid,h.name,h.status"
+					"select h.hostid,h.name"
 					" from hosts h,autoreg_host a"
 					" where h.host=a.host"
 						" and a.autoreg_hostid=" ZBX_FS_UI64
@@ -153,15 +147,16 @@ static zbx_uint64_t	select_discovered_host(const zbx_db_event *event, zbx_op_hos
 
 	if (NULL != (row = zbx_db_fetch(result)))
 	{
-		ZBX_STR2UINT64(h->hostid, row[0]);
-		h->status = atoi(row[2]);
-		h->name = zbx_strdup(h->name, row[1]);
+		size_t	out_alloc = 0, out_offset = 0;
+
+		ZBX_STR2UINT64(hostid, row[0]);
+		zbx_strcpy_alloc(hostname, &out_alloc, &out_offset, row[1]);
 	}
 	zbx_db_free_result(result);
 exit:
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():" ZBX_FS_UI64, __func__, h->hostid);
+	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():" ZBX_FS_UI64, __func__, hostid);
 
-	return h->hostid;
+	return hostid;
 }
 
 /******************************************************************************
@@ -257,35 +252,23 @@ static unsigned char	get_host_monitored_by(zbx_uint64_t src_proxyid, zbx_uint64_
  * Purpose: adds discovered host if it was not added already                  *
  *                                                                            *
  * Parameters: event          - [IN] source event                             *
+ *             status         - [OUT] found or created host status            *
  *             cfg            - [IN] global configuration data                *
- *             h              - [IN/OUT] host where event occurred            *
  *                                                                            *
  * Return value: hostid - new/existing hostid                                 *
  *                                                                            *
  ******************************************************************************/
-static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_config_t *cfg, zbx_op_host_t *h)
+static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, int *status, zbx_config_t *cfg)
 {
 	zbx_db_result_t		result, result2;
 	zbx_db_row_t		row, row2;
-	zbx_uint64_t		proxyid, new_proxy_groupid;
-	char			*host_visible;
+	zbx_uint64_t		hostid = 0, proxyid, new_proxy_groupid;
+	char			*host_visible, *hostname = NULL;
 	unsigned short		port;
 	zbx_vector_uint64_t	groupids;
-	zbx_db_insert_t		db_insert, db_insert_host_rtdata, db_insert_host_template_cache;
+	zbx_db_insert_t		db_insert, db_insert_host_rtdata;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() eventid:" ZBX_FS_UI64, __func__, event->eventid);
-
-	if (HOST_STATUS_FAILED == h->status)
-	{
-		zabbix_log(LOG_LEVEL_TRACE, "in %s() skipped, previous attempt failed", __func__);
-		goto skip;
-	}
-
-	if (0 != h->hostid)
-	{
-		zabbix_log(LOG_LEVEL_TRACE, "in %s() skipped hostid=" ZBX_FS_UI64, __func__,  h->hostid);
-		goto skip;
-	}
 
 	zbx_vector_uint64_create(&groupids);
 
@@ -395,7 +378,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 				ZBX_STR2UCHAR(d_if->snmpv3_privprotocol, row[15]);
 			}
 
-			if (0 == h->hostid)
+			if (0 == hostid)
 			{
 				char	*sql = NULL;
 				size_t	sql_alloc = 0, sql_offset = 0;
@@ -406,7 +389,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 						" where h.hostid=i.hostid"
 							" and i.ip=ds.ip"
 							" and h.status in (%d,%d)"
-							" and h.flags&%d=0"
+							" and h.flags<>%d"
 							" and h.monitored_by=%u"
 							" and ds.dhostid=" ZBX_FS_UI64,
 							HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED,
@@ -428,15 +411,15 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 
 				if (NULL != (row2 = zbx_db_fetch(result2)))
 				{
-					ZBX_STR2UINT64(h->hostid, row2[0]);
-					h->name = zbx_strdup(NULL, row2[1]);
-					h->status = atoi(row2[2]);
+					ZBX_STR2UINT64(hostid, row2[0]);
+					hostname = zbx_strdup(NULL, row2[1]);
+					*status = atoi(row2[2]);
 				}
 
 				zbx_db_free_result(result2);
 			}
 
-			if (0 == h->hostid)
+			if (0 == hostid)
 			{
 				zbx_db_result_t		result3;
 				zbx_db_row_t		row3;
@@ -459,7 +442,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 
 				if (NULL != (row3 = zbx_db_fetch(result3)))
 				{
-					if (SUCCEED == zbx_db_is_null(row3[0]) || '\0' == *row3[0])
+					if (SUCCEED == zbx_db_is_null_basic(row3[0]) || '\0' == *row3[0])
 					{
 						zabbix_log(LOG_LEVEL_WARNING, "cannot retrieve service value for"
 								" host name on \"%s\"", d_if->ip);
@@ -514,7 +497,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 
 				if (NULL != (row3 = zbx_db_fetch(result3)))
 				{
-					if (SUCCEED == zbx_db_is_null(row3[0]) || '\0' == *row3[0])
+					if (SUCCEED == zbx_db_is_null_basic(row3[0]) || '\0' == *row3[0])
 					{
 						zabbix_log(LOG_LEVEL_WARNING, "cannot retrieve service value for"
 								" host visible name on \"%s\"", d_if->ip);
@@ -547,51 +530,44 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 				zbx_free(sql);
 
 				zbx_make_hostname(host_visible);	/* replace not-allowed symbols */
-				zbx_free(h->name);
-				h->name = zbx_db_get_unique_hostname_by_sample(host_visible, "name");
+				zbx_free(hostname);
+				hostname = zbx_db_get_unique_hostname_by_sample(host_visible, "name");
 				zbx_free(host_visible);
 
-				h->status = HOST_STATUS_MONITORED;
+				*status = HOST_STATUS_MONITORED;
 
-				h->hostid = zbx_db_get_maxid("hosts");
+				hostid = zbx_db_get_maxid("hosts");
 
 				zbx_db_insert_prepare(&db_insert, "hosts", "hostid", "proxyid", "proxy_groupid", "host",
 						"name", "monitored_by", (char *)NULL);
-				zbx_db_insert_add_values(&db_insert, h->hostid, new_proxyid, new_proxy_groupid,
-						host_unique, h->name, monitored_by);
+				zbx_db_insert_add_values(&db_insert, hostid, new_proxyid, new_proxy_groupid,
+						host_unique, hostname, monitored_by);
 				zbx_db_insert_execute(&db_insert);
 				zbx_db_insert_clean(&db_insert);
 
 				zbx_db_insert_prepare(&db_insert_host_rtdata, "host_rtdata", "hostid",
 						"active_available", (char *)NULL);
 
-				zbx_db_insert_add_values(&db_insert_host_rtdata, h->hostid,
+				zbx_db_insert_add_values(&db_insert_host_rtdata, hostid,
 						ZBX_INTERFACE_AVAILABLE_UNKNOWN);
 				zbx_db_insert_execute(&db_insert_host_rtdata);
 				zbx_db_insert_clean(&db_insert_host_rtdata);
 
-				zbx_db_insert_prepare(&db_insert_host_template_cache, "host_template_cache", "hostid",
-						"link_hostid", (char *)NULL);
-				zbx_db_insert_add_values(&db_insert_host_template_cache, h->hostid, h->hostid);
-
-				zbx_db_insert_execute(&db_insert_host_template_cache);
-				zbx_db_insert_clean(&db_insert_host_template_cache);
-
 				zbx_audit_host_create_entry(zbx_map_db_event_to_audit_context(event),
-						ZBX_AUDIT_ACTION_ADD, h->hostid, h->name);
+						ZBX_AUDIT_ACTION_ADD, hostid, hostname);
 
 				if (HOST_INVENTORY_DISABLED != cfg->default_inventory_mode)
 				{
-					zbx_db_add_host_inventory(h->hostid, cfg->default_inventory_mode,
+					zbx_db_add_host_inventory(hostid, cfg->default_inventory_mode,
 							zbx_map_db_event_to_audit_context(event));
 				}
 
 				zbx_audit_host_update_json_add_monitoring_and_hostname_and_inventory_mode(
-						zbx_map_db_event_to_audit_context(event), h->hostid, monitored_by,
+						zbx_map_db_event_to_audit_context(event), hostid, monitored_by,
 						new_proxyid, new_proxy_groupid, host_unique,
 						cfg->default_inventory_mode);
 
-				interfaceid = zbx_db_add_interface(h->hostid, d_if->type, 1, d_if->ip, d_if->dns,
+				interfaceid = zbx_db_add_interface(hostid, d_if->type, 1, d_if->ip, d_if->dns,
 						d_if->port, ZBX_CONN_DEFAULT, zbx_map_db_event_to_audit_context(event));
 
 				if (INTERFACE_TYPE_SNMP == d_if->type)
@@ -601,13 +577,13 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 							d_if->snmpv3_securitylevel, d_if->snmpv3_authpassphrase,
 							d_if->snmpv3_privpassphrase, d_if->snmpv3_authprotocol,
 							d_if->snmpv3_privprotocol, d_if->snmpv3_contextname,
-							h->hostid, zbx_map_db_event_to_audit_context(event));
+							hostid, zbx_map_db_event_to_audit_context(event));
 				}
 
 				zbx_free(d_if);
 				zbx_free(host_unique);
 
-				add_discovered_host_groups(h->hostid, &groupids, event);
+				add_discovered_host_groups(hostid, &groupids, event);
 			}
 			else if(DOBJECT_STATUS_UP == atoi(row[17]))
 			{
@@ -636,11 +612,11 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 				zbx_free(d_if);
 		}
 
-		if (0 != h->hostid)
+		if (0 != hostid)
 		{
 			/* other functions that use add_discovered_host() rely on audit entry being created here */
 			zbx_audit_host_create_entry(zbx_map_db_event_to_audit_context(event),
-					ZBX_AUDIT_ACTION_UPDATE, h->hostid, h->name);
+					ZBX_AUDIT_ACTION_UPDATE, hostid, hostname);
 		}
 
 		char	if_ip[ZBX_INTERFACE_IP_LEN_MAX];
@@ -650,8 +626,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 		{
 			if_idx = FAIL;
 
-			if ( FAIL != zbx_db_get_main_interface_ip(h->hostid, INTERFACE_TYPE_AGENT,
-					if_ip, sizeof(if_ip)))
+			if ( FAIL != zbx_db_get_main_interface_ip(hostid, INTERFACE_TYPE_AGENT, if_ip, sizeof(if_ip)))
 			{
 				for (int i = 0; i < d_ifs_agent.values_num; i++)
 				{
@@ -667,7 +642,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 			{
 				d_if = d_ifs_agent.values[0];
 
-				zbx_db_add_interface(h->hostid, d_if->type, 1, d_if->ip, d_if->dns, d_if->port,
+				zbx_db_add_interface(hostid, d_if->type, 1, d_if->ip, d_if->dns, d_if->port,
 						ZBX_CONN_DEFAULT, zbx_map_db_event_to_audit_context(event));
 			}
 
@@ -678,7 +653,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 		{
 			if_idx = FAIL;
 
-			if ( FAIL != zbx_db_get_main_interface_ip(h->hostid, INTERFACE_TYPE_SNMP, if_ip, sizeof(if_ip)))
+			if ( FAIL != zbx_db_get_main_interface_ip(hostid, INTERFACE_TYPE_SNMP, if_ip, sizeof(if_ip)))
 			{
 				for (int i = 0; i < d_ifs_snmp.values_num; i++)
 				{
@@ -694,7 +669,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 			{
 				d_if = d_ifs_snmp.values[0];
 
-				interfaceid = zbx_db_add_interface(h->hostid, d_if->type, 1, d_if->ip, d_if->dns,
+				interfaceid = zbx_db_add_interface(hostid, d_if->type, 1, d_if->ip, d_if->dns,
 						d_if->port, ZBX_CONN_DEFAULT, zbx_map_db_event_to_audit_context(event));
 
 				zbx_db_add_interface_snmp(interfaceid, d_if->snmp_version, SNMP_BULK_ENABLED,
@@ -702,7 +677,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 						d_if->snmpv3_securitylevel, d_if->snmpv3_authpassphrase,
 						d_if->snmpv3_privpassphrase, d_if->snmpv3_authprotocol,
 						d_if->snmpv3_privprotocol, d_if->snmpv3_contextname,
-						h->hostid, zbx_map_db_event_to_audit_context(event));
+						hostid, zbx_map_db_event_to_audit_context(event));
 			}
 
 			zbx_vector_op_dinterface_ptr_clear_ext(&d_ifs_snmp, dinterface_free);
@@ -796,7 +771,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 					"select hostid,proxyid,name,status,proxy_groupid,monitored_by,tls_accept"
 					" from hosts"
 					" where host='%s'"
-						" and flags&%d=0"
+						" and flags<>%d"
 						" and status in (%d,%d)"
 					" order by hostid",
 					host_esc, ZBX_FLAG_DISCOVERY_PROTOTYPE,
@@ -808,24 +783,24 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 
 			if (NULL == (row2 = zbx_db_fetch(result2)))
 			{
-				h->hostid = zbx_db_get_maxid("hosts");
-				h->name = zbx_strdup(h->name, row[1]);
-				h->status = HOST_STATUS_MONITORED;
+				hostid = zbx_db_get_maxid("hosts");
+				hostname = zbx_strdup(hostname, row[1]);
+				*status = HOST_STATUS_MONITORED;
 
 				if (ZBX_TCP_SEC_TLS_PSK == tls_accepted)
 				{
 					zbx_db_insert_prepare(&db_insert, "hosts", "hostid", "proxyid", "proxy_groupid",
 							"host", "name", "tls_connect", "tls_accept",
 							"tls_psk_identity", "tls_psk", "monitored_by", (char *)NULL);
-					zbx_db_insert_add_values(&db_insert, h->hostid, new_proxyid, new_proxy_groupid,
-							h->name, h->name, tls_accepted, tls_accepted, psk_identity,
+					zbx_db_insert_add_values(&db_insert, hostid, new_proxyid, new_proxy_groupid,
+							hostname, hostname, tls_accepted, tls_accepted, psk_identity,
 							psk, new_monitored_by);
 
 					zbx_audit_host_create_entry(zbx_map_db_event_to_audit_context(event),
-							ZBX_AUDIT_ACTION_ADD, h->hostid, h->name);
+							ZBX_AUDIT_ACTION_ADD, hostid, hostname);
 					zbx_audit_host_update_json_add_tls_and_psk(
-							zbx_map_db_event_to_audit_context(event), h->hostid,
-							tls_accepted, tls_accepted);
+							zbx_map_db_event_to_audit_context(event), hostid, tls_accepted,
+							tls_accepted, psk_identity, psk);
 				}
 				else
 				{
@@ -833,9 +808,9 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 							"host", "name", "monitored_by", (char *)NULL);
 
 					zbx_audit_host_create_entry(zbx_map_db_event_to_audit_context(event),
-							ZBX_AUDIT_ACTION_ADD, h->hostid, h->name);
-					zbx_db_insert_add_values(&db_insert, h->hostid, new_proxyid, new_proxy_groupid,
-							h->name, h->name, new_monitored_by);
+							ZBX_AUDIT_ACTION_ADD, hostid, hostname);
+					zbx_db_insert_add_values(&db_insert, hostid, new_proxyid, new_proxy_groupid,
+							hostname, hostname, new_monitored_by);
 				}
 
 				zbx_db_insert_execute(&db_insert);
@@ -844,31 +819,25 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 				zbx_db_insert_prepare(&db_insert_host_rtdata, "host_rtdata", "hostid",
 						"active_available", (char *)NULL);
 
-				zbx_db_insert_add_values(&db_insert_host_rtdata, h->hostid,
+				zbx_db_insert_add_values(&db_insert_host_rtdata, hostid,
 						ZBX_INTERFACE_AVAILABLE_UNKNOWN);
 				zbx_db_insert_execute(&db_insert_host_rtdata);
 				zbx_db_insert_clean(&db_insert_host_rtdata);
 
-				zbx_db_insert_prepare(&db_insert_host_template_cache, "host_template_cache", "hostid",
-						"link_hostid", (char *)NULL);
-				zbx_db_insert_add_values(&db_insert_host_template_cache, h->hostid, h->hostid);
-				zbx_db_insert_execute(&db_insert_host_template_cache);
-				zbx_db_insert_clean(&db_insert_host_template_cache);
-
 				if (HOST_INVENTORY_DISABLED != cfg->default_inventory_mode)
 				{
-					zbx_db_add_host_inventory(h->hostid, cfg->default_inventory_mode,
+					zbx_db_add_host_inventory(hostid, cfg->default_inventory_mode,
 							zbx_map_db_event_to_audit_context(event));
 				}
 
 				zbx_audit_host_update_json_add_monitoring_and_hostname_and_inventory_mode(
-						zbx_map_db_event_to_audit_context(event), h->hostid, new_monitored_by,
-						new_proxyid, new_proxy_groupid, h->name, cfg->default_inventory_mode);
+						zbx_map_db_event_to_audit_context(event), hostid, new_monitored_by,
+						new_proxyid, new_proxy_groupid, hostname, cfg->default_inventory_mode);
 
-				zbx_db_add_interface(h->hostid, INTERFACE_TYPE_AGENT, useip, row[2], row[3], port,
-						flags, zbx_map_db_event_to_audit_context(event));
+				zbx_db_add_interface(hostid, INTERFACE_TYPE_AGENT, useip, row[2], row[3], port, flags,
+						zbx_map_db_event_to_audit_context(event));
 
-				add_discovered_host_groups(h->hostid, &groupids, event);
+				add_discovered_host_groups(hostid, &groupids, event);
 			}
 			else
 			{
@@ -876,16 +845,16 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 				unsigned char	monitored_by;
 				int		host_tls_accept;
 
-				ZBX_STR2UINT64(h->hostid, row2[0]);
+				ZBX_STR2UINT64(hostid, row2[0]);
 				ZBX_DBROW2UINT64(host_proxyid, row2[1]);
-				h->name = zbx_strdup(h->name, row2[2]);
-				h->status = atoi(row2[3]);
+				hostname = zbx_strdup(hostname, row2[2]);
+				*status = atoi(row2[3]);
 				ZBX_DBROW2UINT64(proxy_groupid, row2[4]);
 				ZBX_STR2UCHAR(monitored_by, row2[5]);
 				host_tls_accept = atoi(row2[6]);
 
 				zbx_audit_host_create_entry(zbx_map_db_event_to_audit_context(event),
-						ZBX_AUDIT_ACTION_UPDATE, h->hostid, h->name);
+						ZBX_AUDIT_ACTION_UPDATE, hostid, hostname);
 
 				if (HOST_MONITORED_BY_PROXY_GROUP == new_monitored_by)
 				{
@@ -916,7 +885,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 						delim = ',';
 
 						zbx_audit_host_update_json_update_proxyid(
-								zbx_map_db_event_to_audit_context(event), h->hostid,
+								zbx_map_db_event_to_audit_context(event), hostid,
 								host_proxyid, new_proxyid);
 					}
 
@@ -928,7 +897,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 						delim = ',';
 
 						zbx_audit_host_update_json_update_proxy_groupid(
-								zbx_map_db_event_to_audit_context(event), h->hostid,
+								zbx_map_db_event_to_audit_context(event), hostid,
 								proxy_groupid, new_proxy_groupid);
 					}
 
@@ -938,7 +907,7 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 								"%cmonitored_by=%d", delim, (int)new_monitored_by);
 
 						zbx_audit_host_update_json_update_monitored_by(
-								zbx_map_db_event_to_audit_context(event), h->hostid,
+								zbx_map_db_event_to_audit_context(event), hostid,
 								(int)monitored_by, (int)new_monitored_by);
 					}
 
@@ -953,28 +922,28 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 						}
 
 						zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%ctls_connect=%d,"
-								"tls_accept=%d,tls_psk_identity='%s',tls_psk='%s'",
-								delim, tls_accepted, tls_accepted,
-								ZBX_NULL2EMPTY_STR(esc_psk_identity),
-								ZBX_NULL2EMPTY_STR(esc_psk));
+							"tls_accept=%d,tls_psk_identity='%s',tls_psk='%s'",
+							delim, tls_accepted, tls_accepted,
+							ZBX_NULL2EMPTY_STR(esc_psk_identity),
+							ZBX_NULL2EMPTY_STR(esc_psk));
+
+						zbx_audit_host_update_json_add_tls_and_psk(
+								zbx_map_db_event_to_audit_context(event), hostid,
+								tls_accepted, tls_accepted, esc_psk_identity, esc_psk);
 
 						zbx_free(esc_psk_identity);
 						zbx_free(esc_psk);
-
-						zbx_audit_host_update_json_add_tls_and_psk(
-								zbx_map_db_event_to_audit_context(event), h->hostid,
-								tls_accepted, tls_accepted);
 					}
 
 					zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-							" where hostid=" ZBX_FS_UI64, h->hostid);
+							" where hostid=" ZBX_FS_UI64, hostid);
 
 					(void)zbx_db_execute("%s", sql);
 					zbx_free(sql);
 				}
 
-				zbx_db_add_interface(h->hostid, INTERFACE_TYPE_AGENT, useip, row[2], row[3], port,
-						flags, zbx_map_db_event_to_audit_context(event));
+				zbx_db_add_interface(hostid, INTERFACE_TYPE_AGENT, useip, row[2], row[3], port, flags,
+						zbx_map_db_event_to_audit_context(event));
 			}
 			zbx_db_free_result(result2);
 out:
@@ -983,14 +952,13 @@ out:
 		zbx_db_free_result(result);
 	}
 clean:
+	zbx_config_clean(cfg);
 	zbx_vector_uint64_destroy(&groupids);
+	zbx_free(hostname);
 
-	if (0 == h->hostid)
-		h->status = HOST_STATUS_FAILED;
-skip:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 
-	return h->hostid;
+	return hostid;
 }
 
 /******************************************************************************
@@ -1187,19 +1155,20 @@ static void	discovered_host_tags_save(zbx_uint64_t hostid, zbx_vector_db_tag_ptr
  *                                                                            *
  * Purpose: adds discovered host                                              *
  *                                                                            *
- * Parameters: event           - [IN] source event data                       *
- *             cfg             - [IN] global configuration data               *
- *             h               - [IN/OUT] host where event occurred           *
+ * Parameters: event - [IN] source event data                                 *
+ *             cfg   - [IN] global configuration data                         *
  *                                                                            *
  ******************************************************************************/
-void	op_host_add(const zbx_db_event *event, const zbx_config_t *cfg, zbx_op_host_t *h)
+void	op_host_add(const zbx_db_event *event, zbx_config_t *cfg)
 {
+	int	status;
+
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	add_discovered_host(event, cfg, h);
+	add_discovered_host(event, &status, cfg);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1209,41 +1178,39 @@ out:
  * Purpose: deletes host                                                      *
  *                                                                            *
  * Parameters: event - [IN] source event data                                 *
- *             h     - [IN/OUT] host where event occurred                     *
  *                                                                            *
  ******************************************************************************/
-void	op_host_del(const zbx_db_event *event, zbx_op_host_t *h)
+void	op_host_del(const zbx_db_event *event)
 {
 	zbx_vector_uint64_t	hostids;
 	zbx_vector_str_t	hostnames;
-	char			*hostname_esc = NULL;
+	zbx_uint64_t		hostid;
+	char			*hostname = NULL, *hostname_esc = NULL;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == select_discovered_host(event, h))
+	if (0 == (hostid = select_discovered_host(event, &hostname)))
 		goto out;
 
 	zbx_vector_uint64_create(&hostids);
-	zbx_vector_uint64_append(&hostids, h->hostid);
+	zbx_vector_uint64_append(&hostids, hostid);
 	zbx_vector_str_create(&hostnames);
-	zbx_vector_str_append(&hostnames, zbx_strdup(NULL, h->name));
+	zbx_vector_str_append(&hostnames, zbx_strdup(NULL, hostname));
 
-	zbx_db_delete_hosts(&hostids, &hostnames, zbx_map_db_event_to_audit_context(event));
-	hostname_esc = zbx_db_dyn_escape_string(h->name);
+	zbx_db_delete_hosts_with_prototypes(&hostids, &hostnames, zbx_map_db_event_to_audit_context(event));
+	hostname_esc = zbx_db_dyn_escape_string(hostname);
 	zbx_db_execute("delete from autoreg_host where host='%s'", hostname_esc);
 
 	zbx_vector_str_clear_ext(&hostnames, zbx_str_free);
 	zbx_vector_str_destroy(&hostnames);
 	zbx_vector_uint64_destroy(&hostids);
 
-	zbx_audit_host_del(zbx_map_db_event_to_audit_context(event), h->hostid, h->name);
+	zbx_audit_host_del(zbx_map_db_event_to_audit_context(event), hostid, hostname);
 out:
-	h->hostid = 0;
-	h->status= HOST_STATUS_UNKNOWN;
-	zbx_free(h->name);
+	zbx_free(hostname);
 	zbx_free(hostname_esc);
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1252,30 +1219,32 @@ out:
  *                                                                            *
  * Purpose: enables discovered hosts                                          *
  *                                                                            *
- * Parameters: event           - [IN] source event data                       *
- *             cfg             - [IN] global configuration data               *
- *             h               - [IN/OUT] host where event occurred           *
+ * Parameters: event - [IN] source event                                      *
+ *             cfg   - [IN] global configuration data                         *
  *                                                                            *
  ******************************************************************************/
-void	op_host_enable(const zbx_db_event *event, zbx_config_t *cfg, zbx_op_host_t *h)
+void	op_host_enable(const zbx_db_event *event, zbx_config_t *cfg)
 {
+	zbx_uint64_t	hostid;
+	int		status;
+
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	if (FAIL == is_discovery_or_autoregistration(event) || HOST_STATUS_FAILED == h->status)
+	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == add_discovered_host(event, cfg, h))
+	if (0 == (hostid = add_discovered_host(event, &status, cfg)))
 		goto out;
 
-	if (HOST_STATUS_MONITORED != h->status)
+	if (HOST_STATUS_MONITORED != status)
 	{
 		zbx_db_execute("update hosts"
 				" set status=%d"
 				" where hostid=" ZBX_FS_UI64,
-				HOST_STATUS_MONITORED, h->status);
+				HOST_STATUS_MONITORED, hostid);
 
-		zbx_audit_host_update_json_update_host_status(zbx_map_db_event_to_audit_context(event), h->hostid,
-				h->status, HOST_STATUS_MONITORED);
+		zbx_audit_host_update_json_update_host_status(zbx_map_db_event_to_audit_context(event), hostid, status,
+				HOST_STATUS_MONITORED);
 	}
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -1285,22 +1254,24 @@ out:
  *                                                                            *
  * Purpose: disables host                                                     *
  *                                                                            *
- * Parameters: event           - [IN] source event data                       *
- *             cfg             - [IN] global configuration data               *
- *             h               - [IN/OUT] host where event occurred           *
+ * Parameters: event - [IN] source event                                      *
+ *             cfg   - [IN] global configuration data                         *
  *                                                                            *
  ******************************************************************************/
-void	op_host_disable(const zbx_db_event *event, zbx_config_t *cfg, zbx_op_host_t *h)
+void	op_host_disable(const zbx_db_event *event, zbx_config_t *cfg)
 {
+	zbx_uint64_t	hostid;
+	int		status;
+
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == add_discovered_host(event, cfg, h))
+	if (0 == (hostid = add_discovered_host(event, &status, cfg)))
 		goto out;
 
-	if (HOST_STATUS_NOT_MONITORED != h->status)
+	if (HOST_STATUS_NOT_MONITORED != status)
 	{
 		char		*sql;
 		zbx_db_result_t	result;
@@ -1309,15 +1280,15 @@ void	op_host_disable(const zbx_db_event *event, zbx_config_t *cfg, zbx_op_host_t
 				"update hosts"
 				" set status=%d"
 				" where hostid=" ZBX_FS_UI64,
-				HOST_STATUS_NOT_MONITORED, h->hostid);
-		zbx_audit_host_update_json_update_host_status(zbx_map_db_event_to_audit_context(event), h->hostid,
-				h->status, HOST_STATUS_NOT_MONITORED);
+				HOST_STATUS_NOT_MONITORED, hostid);
+		zbx_audit_host_update_json_update_host_status(zbx_map_db_event_to_audit_context(event), hostid, status,
+				HOST_STATUS_NOT_MONITORED);
 
 		sql = zbx_dsprintf(NULL, "select null"
 				" from host_discovery"
 				" where disable_source=%d"
 					" and hostid=" ZBX_FS_UI64,
-				ZBX_DISABLE_SOURCE_LLD_LOST, h->hostid);
+				ZBX_DISABLE_SOURCE_LLD_LOST, hostid);
 
 		result = zbx_db_select_n(sql, 1);
 		zbx_free(sql);
@@ -1327,7 +1298,7 @@ void	op_host_disable(const zbx_db_event *event, zbx_config_t *cfg, zbx_op_host_t
 			zbx_db_execute("update host_discovery"
 					" set disable_source=%d"
 					" where hostid=" ZBX_FS_UI64,
-					ZBX_DISABLE_SOURCE_DEFAULT, h->hostid);
+					ZBX_DISABLE_SOURCE_DEFAULT, hostid);
 		}
 		zbx_db_free_result(result);
 	}
@@ -1339,27 +1310,29 @@ out:
  *                                                                            *
  * Purpose: sets host inventory mode                                          *
  *                                                                            *
- * Parameters: event           - [IN] source event data                       *
- *             cfg             - [IN] global configuration data               *
- *             inventory_mode  - [IN] new inventory mode, see                 *
+ * Parameters: event          - [IN] source event                             *
+ *             cfg            - [IN] global configuration data                *
+ *             inventory_mode - [IN] new inventory mode, see                  *
  *                                   HOST_INVENTORY_ defines                  *
- *             h               - [IN/OUT] host where event occurred           *
  *                                                                            *
  * Comments: This function does not allow disabling host inventory - only     *
  *           setting manual or automatic host inventory mode is supported.    *
  *                                                                            *
  ******************************************************************************/
-void	op_host_inventory_mode(const zbx_db_event *event, zbx_config_t *cfg, int inventory_mode, zbx_op_host_t *h)
+void	op_host_inventory_mode(const zbx_db_event *event, zbx_config_t *cfg, int inventory_mode)
 {
+	zbx_uint64_t	hostid;
+	int		status;
+
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == add_discovered_host(event, cfg, h))
+	if (0 == (hostid = add_discovered_host(event, &status, cfg)))
 		goto out;
 
-	zbx_db_set_host_inventory(h->hostid, inventory_mode, zbx_map_db_event_to_audit_context(event));
+	zbx_db_set_host_inventory(hostid, inventory_mode, zbx_map_db_event_to_audit_context(event));
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1368,23 +1341,25 @@ out:
  *                                                                            *
  * Purpose: adds groups to discovered host                                    *
  *                                                                            *
- * Parameters: event           - [IN] source event data                       *
- *             cfg             - [IN] global configuration data               *
- *             groupids        - [IN] IDs of groups to add                    *
- *             h               - [IN/OUT] host where event occurred           *
+ * Parameters: event    - [IN] source event data                              *
+ *             cfg      - [IN] global configuration data                      *
+ *             groupids - [IN] IDs of groups to add                           *
  *                                                                            *
  ******************************************************************************/
-void	op_groups_add(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_uint64_t *groupids, zbx_op_host_t *h)
+void	op_groups_add(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_uint64_t *groupids)
 {
+	zbx_uint64_t	hostid;
+	int		status;
+
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == add_discovered_host(event, cfg, h))
+	if (0 == (hostid = add_discovered_host(event, &status, cfg)))
 		goto out;
 
-	add_discovered_host_groups(h->hostid, groupids, event);
+	add_discovered_host_groups(hostid, groupids, event);
 out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1395,13 +1370,13 @@ out:
  *                                                                            *
  * Parameters: event    - [IN] source event data                              *
  *             groupids - [IN] IDs of groups to delete                        *
- *             h        - [IN/OUT] host where event occurred                  *
  *                                                                            *
  ******************************************************************************/
-void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx_op_host_t *h)
+void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids)
 {
 	zbx_db_result_t	result;
-	char		*sql = NULL;
+	zbx_uint64_t	hostid;
+	char		*sql = NULL, *hostname = NULL;
 	size_t		sql_alloc = 256, sql_offset = 0;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
@@ -1409,7 +1384,7 @@ void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == select_discovered_host(event, h))
+	if (0 == (hostid = select_discovered_host(event, &hostname)))
 		goto out;
 
 	sql = (char *)zbx_malloc(sql, sql_alloc);
@@ -1420,7 +1395,7 @@ void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx
 			" from hosts_groups"
 			" where hostid=" ZBX_FS_UI64
 				" and not",
-			h->hostid);
+			hostid);
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "groupid", groupids->values, groupids->values_num);
 
 	result = zbx_db_select_n(sql, 1);
@@ -1430,7 +1405,7 @@ void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx
 		zbx_db_free_result(result);
 
 		zabbix_log(LOG_LEVEL_WARNING, "cannot remove host \"%s\" from all host groups:"
-				" it must belong to at least one", zbx_host_string(h->hostid));
+				" it must belong to at least one", zbx_host_string(hostid));
 	}
 	else
 	{
@@ -1449,7 +1424,7 @@ void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx
 				" from hosts_groups"
 				" where hostid=" ZBX_FS_UI64
 					" and",
-				h->hostid);
+				hostid);
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "groupid", groupids->values,
 				groupids->values_num);
 
@@ -1470,8 +1445,8 @@ void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx
 
 		if (0 != hostgroupids.values_num)
 		{
-			zbx_host_groups_remove(h->hostid, &hostgroupids);
-			zbx_audit_host_hostgroup_delete(zbx_map_db_event_to_audit_context(event), h->hostid, h->name,
+			zbx_host_groups_remove(hostid, &hostgroupids);
+			zbx_audit_host_hostgroup_delete(zbx_map_db_event_to_audit_context(event), hostid, hostname,
 					&hostgroupids, &found_groupids);
 		}
 
@@ -1481,6 +1456,7 @@ void	op_groups_del(const zbx_db_event *event, zbx_vector_uint64_t *groupids, zbx
 
 	zbx_free(sql);
 out:
+	zbx_free(hostname);
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
@@ -1491,23 +1467,23 @@ out:
  * Parameters: event           - [IN] source event data                       *
  *             cfg             - [IN] global configuration data               *
  *             lnk_templateids - [IN] array of template IDs                   *
-*              h               - [IN/OUT] host where event occurred           *
  *                                                                            *
  ******************************************************************************/
-void	op_template_add(const zbx_db_event *event, const zbx_config_t *cfg, zbx_vector_uint64_t *lnk_templateids,
-		zbx_op_host_t *h)
+void	op_template_add(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_uint64_t *lnk_templateids)
 {
+	zbx_uint64_t	hostid;
 	char		*error = NULL;
+	int		status;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == add_discovered_host(event, cfg, h))
+	if (0 == (hostid = add_discovered_host(event, &status, cfg)))
 		goto out;
 
-	if (SUCCEED != zbx_db_copy_template_elements(h->hostid, lnk_templateids, ZBX_TEMPLATE_LINK_MANUAL,
+	if (SUCCEED != zbx_db_copy_template_elements(hostid, lnk_templateids, ZBX_TEMPLATE_LINK_MANUAL,
 			zbx_map_db_event_to_audit_context(event), &error))
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "cannot link template(s) %s", error);
@@ -1523,28 +1499,29 @@ out:
  *                                                                            *
  * Parameters: event           - [IN] source event data                       *
  *             del_templateids - [IN] array of template IDs                   *
- *             h               - [IN/OUT] host where event occurred           *
  *                                                                            *
  ******************************************************************************/
-void	op_template_del(const zbx_db_event *event, zbx_vector_uint64_t *del_templateids, zbx_op_host_t *h)
+void	op_template_del(const zbx_db_event *event, zbx_vector_uint64_t *del_templateids)
 {
-	char		*error;
+	zbx_uint64_t	hostid;
+	char		*error, *hostname = NULL;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	if (FAIL == is_discovery_or_autoregistration(event))
 		goto out;
 
-	if (0 == select_discovered_host(event, h))
+	if (0 == (hostid = select_discovered_host(event, &hostname)))
 		goto out;
 
-	if (SUCCEED != zbx_db_delete_template_elements(h->hostid, h->name, del_templateids,
+	if (SUCCEED != zbx_db_delete_template_elements(hostid, hostname, del_templateids,
 			zbx_map_db_event_to_audit_context(event), &error))
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "cannot unlink template: %s", error);
 		zbx_free(error);
 	}
 out:
+	zbx_free(hostname);
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
@@ -1555,14 +1532,16 @@ out:
  *                                                                            *
  * Parameters: event           - [IN] source event data                       *
  *             cfg             - [IN] global configuration data               *
- *             new_optagids    - [IN] IDs of tags to add                      *
- *             del_optagids    - [IN] IDs of tags to delete                   *
- *             h               - [IN/OUT] host where event occurred           *
+ *             new_optagids    - [IN]                                         *
+ *             del_optagids    - [IN]                                         *
  *                                                                            *
  ******************************************************************************/
 void	op_add_del_tags(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_uint64_t *new_optagids,
-		zbx_vector_uint64_t *del_optagids, zbx_op_host_t *h)
+		zbx_vector_uint64_t *del_optagids)
 {
+	zbx_uint64_t		hostid = 0;
+	int			status;
+	char			*hostname = NULL;
 	zbx_vector_db_tag_ptr_t	host_tags;
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
@@ -1573,13 +1552,11 @@ void	op_add_del_tags(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_ui
 		goto out;
 
 	if (0 != new_optagids->values_num)
-	{
-		add_discovered_host(event, cfg, h);
-	}
+		hostid = add_discovered_host(event, &status, cfg);
 	else
-		select_discovered_host(event, h);
+		hostid = select_discovered_host(event, &hostname);
 
-	if (0 == h->hostid)
+	if (0 == hostid)
 		goto out;
 
 	zbx_vector_db_tag_ptr_create(&host_tags);
@@ -1588,7 +1565,7 @@ void	op_add_del_tags(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_ui
 			"select hosttagid,tag,value,automatic"
 			" from host_tag"
 			" where hostid=" ZBX_FS_UI64,
-			h->hostid);
+			hostid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -1611,17 +1588,18 @@ void	op_add_del_tags(const zbx_db_event *event, zbx_config_t *cfg, zbx_vector_ui
 		if (0 == new_optagids->values_num)
 		{
 			zbx_audit_host_create_entry(zbx_map_db_event_to_audit_context(event), ZBX_AUDIT_ACTION_UPDATE,
-					h->hostid, h->name);
+					hostid, hostname);
 		}
 
 		discovered_host_tags_add_del(ZBX_OP_HOST_TAGS_DEL, del_optagids, &host_tags);
 	}
 
-	discovered_host_tags_save(h->hostid, &host_tags, event);
+	discovered_host_tags_save(hostid, &host_tags, event);
 
 	zbx_vector_db_tag_ptr_clear_ext(&host_tags, zbx_db_tag_free);
 	zbx_vector_db_tag_ptr_destroy(&host_tags);
 out:
+	zbx_free(hostname);
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 

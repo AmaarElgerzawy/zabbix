@@ -19,7 +19,6 @@ import (
 	"net/http"
 
 	"golang.zabbix.com/sdk/errs"
-	"golang.zabbix.com/sdk/plugin"
 	"golang.zabbix.com/sdk/zbxerr"
 )
 
@@ -38,10 +37,10 @@ type image struct {
 	SharedSize  int64    `json:"SharedSize"`
 }
 
-func keyImagesHandler(ctx plugin.ContextProvider, client *http.Client, query string, _ ...string) (string, error) {
+func keyImagesHandler(client *http.Client, query string, _ ...string) (string, error) {
 	var data []image
 
-	body, err := queryDockerAPI(ctx, client, query)
+	body, err := queryDockerAPI(client, query)
 	if err != nil {
 		return "", err
 	}

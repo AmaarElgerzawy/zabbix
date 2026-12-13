@@ -19,7 +19,7 @@ require_once __DIR__.'/behaviors/CMessageBehavior.php';
 /**
  * @backup users
  *
- * @backup settings
+ * @backup config
  */
 class testLanguage extends CWebTest {
 
@@ -160,7 +160,7 @@ class testLanguage extends CWebTest {
 	public function testLanguage_User($data) {
 		$this->page->userLogin('user-zabbix', 'zabbix');
 		$this->page->open('zabbix.php?action=userprofile.edit');
-		$form = $this->query('id:userprofile-form')->one()->asForm();
+		$form = $this->query('name:user_form')->one()->asForm();
 
 		// Yellow info icon check.
 		$this->query('xpath://button['.CXPathHelper::fromClass('zi-i-warning').']')->waitUntilVisible()->one()->click();
@@ -260,7 +260,7 @@ class testLanguage extends CWebTest {
 		$this->assertEquals($data['html_lang'], $this->query('xpath://html')->one()->getAttribute('lang'));
 		$this->assertEquals($data['userdb_lang'], CDBHelper::getValue('SELECT lang FROM users WHERE username='.
 				zbx_dbstr($data['fields']['Username'])));
-		$this->assertEquals($data['defaultdb_lang'], CDBHelper::getValue('SELECT value_str FROM settings WHERE name=\'default_lang\''));
+		$this->assertEquals($data['defaultdb_lang'], CDBHelper::getValue('SELECT default_lang FROM config'));
 		$this->page->logout();
 	}
 
@@ -268,6 +268,6 @@ class testLanguage extends CWebTest {
 		$this->assertMessage(TEST_GOOD, $message);
 		$this->page->assertTitle($page_title);
 		$this->assertEquals($html_lang, $this->query('xpath://html')->one()->getAttribute('lang'));
-		$this->assertEquals($defaultdb_lang, CDBHelper::getValue('SELECT value_str FROM settings WHERE name=\'default_lang\''));
+		$this->assertEquals($defaultdb_lang, CDBHelper::getValue('SELECT default_lang FROM config'));
 	}
 }

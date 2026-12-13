@@ -21,6 +21,9 @@
 $this->addJsFile('gtlc.js');
 $this->addJsFile('flickerfreescreen.js');
 $this->addJsFile('layout.mode.js');
+$this->addJsFile('class.tagfilteritem.js');
+$this->addJsFile('items.js');
+$this->addJsFile('multilineinput.js');
 
 $this->includeJsFile('monitoring.web.view.js.php');
 
@@ -54,7 +57,7 @@ $web_layout_mode = $this->getLayoutMode();
 							'parameters' => [
 								'srctbl' => 'host_groups',
 								'srcfld1' => 'groupid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_groupids_',
 								'with_httptests' => true,
 								'enrich_parent_groups' => true
@@ -72,7 +75,7 @@ $web_layout_mode = $this->getLayoutMode();
 							'parameters' => [
 								'srctbl' => 'hosts',
 								'srcfld1' => 'hostid',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'dstfld1' => 'filter_hostids_',
 								'with_monitored_items' => true,
 								'with_httptests' => true

@@ -69,9 +69,10 @@ $form_grid = (new CFormGrid())
 	->addItem([
 		(new CLabel([_('Tile URL'), $hintbox_tile_url], 'geomaps_tile_url'))->setAsteriskMark(),
 		new CFormField(
-			(new CTextAreaFlexible('geomaps_tile_url', $data['geomaps_tile_url']))
+			(new CTextBox('geomaps_tile_url', $data['geomaps_tile_url'], false,
+				DB::getFieldLength('config', 'geomaps_tile_url'))
+			)
 				->setWidth(ZBX_TEXTAREA_BIG_WIDTH)
-				->setMaxlength(CSettingsSchema::getFieldLength('geomaps_tile_url'))
 				->setReadonly($data['geomaps_tile_provider'] !== '')
 				->setAriaRequired()
 		)
@@ -83,13 +84,13 @@ $form_grid = (new CFormGrid())
 			(new CTextArea('geomaps_attribution', $data['geomaps_attribution']))
 				->addClass(ZBX_STYLE_MONOSPACE_FONT)
 				->setWidth(ZBX_TEXTAREA_BIG_WIDTH)
-				->setMaxLength(CSettingsSchema::getFieldLength('geomaps_attribution'))
+				->setMaxLength(DB::getFieldLength('config', 'geomaps_attribution'))
 		))->addClass($data['geomaps_tile_provider'] !== '' ? ZBX_STYLE_DISPLAY_NONE : null)
 	])
 	->addItem([
 		(new CLabel([_('Max zoom level'), $hintbox_max_zoom], 'geomaps_max_zoom'))->setAsteriskMark(),
 		new CFormField(
-			(new CNumericBox('geomaps_max_zoom', $data['geomaps_max_zoom'], 2, false, false, false))
+			(new CNumericBox('geomaps_max_zoom', $data['geomaps_max_zoom'], 2, false, false))
 				->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 				->setReadonly($data['geomaps_tile_provider'] !== '')
 				->setAriaRequired()
@@ -100,12 +101,17 @@ $form = (new CForm())
 	->addItem((new CVar(CSRF_TOKEN_NAME, CCsrfTokenHelper::get('geomaps')))->removeId())
 	->setId('geomaps-form')
 	->setName('geomaps-form')
+	->setAction(
+		(new CUrl('zabbix.php'))
+			->setArgument('action', 'geomaps.update')
+			->getUrl()
+	)
 	->setAttribute('aria-labelledby', CHtmlPage::PAGE_TITLE_ID)
 	->addItem(
 		(new CTabView())
 			->addTab('geomaps_tab', _('Geographical maps'), $form_grid)
 			->setFooter(makeFormFooter(
-				(new CSubmit('', _('Update')))->addClass('js-submit')
+				new CSubmit('update', _('Update'))
 			))
 	);
 
@@ -118,7 +124,6 @@ $form = (new CForm())
 
 (new CScriptTag(
 	'view.init('.json_encode([
-		'rules' => $data['js_validation_rules'],
 		'tile_providers' => $data['tile_providers']
 	]).');'
 ))

@@ -15,7 +15,8 @@
 
 
 class CLineGraphDraw extends CGraphDraw {
-
+	const GRAPH_WIDTH_MIN = 20;
+	const GRAPH_HEIGHT_MIN = 20;
 	const LEGEND_OFFSET_Y = 90;
 
 	private $cell_height_min;
@@ -129,7 +130,7 @@ class CLineGraphDraw extends CGraphDraw {
 	 */
 	public function addItem(array $graph_item) {
 		if ($this->type == GRAPH_TYPE_STACKED) {
-			$graph_item['drawtype'] = DRAWTYPE_FILLED_REGION;
+			$graph_item['drawtype'] = GRAPH_ITEM_DRAWTYPE_FILLED_REGION;
 		}
 		$update_interval_parser = new CUpdateIntervalParser(['usermacros' => true]);
 
@@ -141,7 +142,7 @@ class CLineGraphDraw extends CGraphDraw {
 		// Set graph item safe default values.
 		$graph_item += [
 			'color' => 'Dark Green',
-			'drawtype' => DRAWTYPE_LINE,
+			'drawtype' => GRAPH_ITEM_DRAWTYPE_LINE,
 			'yaxisside' => GRAPH_YAXIS_SIDE_DEFAULT,
 			'calc_fnc' => CALC_FNC_AVG,
 			'calc_type' => GRAPH_ITEM_SIMPLE
@@ -219,7 +220,6 @@ class CLineGraphDraw extends CGraphDraw {
 		$this->itemsHost = null;
 
 		$items = [];
-		$this->items = CMacrosResolverHelper::resolveTimeUnitMacros($this->items, ['history', 'trends']);
 
 		for ($i = 0; $i < $this->num; $i++) {
 			$item = $this->items[$i];
@@ -233,37 +233,56 @@ class CLineGraphDraw extends CGraphDraw {
 				$this->itemsHost = false;
 			}
 
-			[
-				'keep_history' => $item['history'],
-				'history_has_errors' => $history_has_errors,
-				'keep_trends' => $item['trends'],
-				'trends_has_errors' => $trends_has_errors
-			] = CItemHelper::getStoragePeriods((int) $item['value_type'], $item['history'], $item['trends']);
+			$to_resolve = [];
 
-			if ($history_has_errors) {
-				show_error_message(_s('Incorrect value for field "%1$s": %2$s.', 'history',
-					_('invalid history storage period')
-				));
-				exit;
+			// Override item history setting with housekeeping settings, if they are enabled in config.
+			if (CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL)) {
+				if ($item['history'] != 0) {
+					$item['history'] = timeUnitToSeconds(CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY));
+				}
+			}
+			else {
+				$to_resolve[] = 'history';
 			}
 
-			if ($trends_has_errors) {
-				show_error_message(_s('Incorrect value for field "%1$s": %2$s.', 'trends',
-					_('invalid trend storage period')
-				));
-				exit;
+			if (CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS_GLOBAL)) {
+				if ($item['trends'] != 0) {
+					$item['trends'] = timeUnitToSeconds(CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS));
+				}
+			}
+			else {
+				$to_resolve[] = 'trends';
 			}
 
-			if ($item['history'] === null) {
-				$item['history'] = 25 * SEC_PER_YEAR;
+			// Otherwise, resolve user macro and parse the string. If successful, convert to seconds.
+			if ($to_resolve) {
+				$item = CMacrosResolverHelper::resolveTimeUnitMacros([$item], $to_resolve)[0];
+
+				$simple_interval_parser = new CSimpleIntervalParser();
+
+				if (!CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL)) {
+					if ($simple_interval_parser->parse($item['history']) != CParser::PARSE_SUCCESS) {
+						show_error_message(_s('Incorrect value for field "%1$s": %2$s.', 'history',
+							_('invalid history storage period')
+						));
+						exit;
+					}
+					$item['history'] = timeUnitToSeconds($item['history']);
+				}
+
+				if (!CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS_GLOBAL)) {
+					if ($simple_interval_parser->parse($item['trends']) != CParser::PARSE_SUCCESS) {
+						show_error_message(_s('Incorrect value for field "%1$s": %2$s.', 'trends',
+							_('invalid trend storage period')
+						));
+						exit;
+					}
+					$item['trends'] = timeUnitToSeconds($item['trends']);
+				}
 			}
 
-			if ($item['trends'] === null) {
-				$item['trends'] = 25 * SEC_PER_YEAR;
-			}
-
-			$item['source'] = $item['trends'] == 0 || ($time_now - $item['history'] < $this->from_time
-					&& $this->period / $this->sizeX <= ZBX_MAX_TREND_DIFF / ZBX_GRAPH_MAX_SKIP_CELL)
+			$item['source'] = ($item['trends'] == 0 || (($time_now - $item['history']) < $this->from_time
+					&& ($this->period / $this->sizeX) <= (ZBX_MAX_TREND_DIFF / ZBX_GRAPH_MAX_SKIP_CELL)))
 				? 'history'
 				: 'trends';
 
@@ -505,10 +524,9 @@ class CLineGraphDraw extends CGraphDraw {
 
 		foreach ($this->items as $item) {
 			$db_triggers = DBselect(
-				'SELECT DISTINCT h.host,tr.description,tr.triggerid,tr.expression,tr.priority,trd.value'.
-				' FROM triggers tr, trigger_rtdata trd,functions f,items i,hosts h'.
+				'SELECT DISTINCT h.host,tr.description,tr.triggerid,tr.expression,tr.priority,tr.value'.
+				' FROM triggers tr,functions f,items i,hosts h'.
 				' WHERE tr.triggerid=f.triggerid'.
-					' AND trd.triggerid=f.triggerid'.
 					" AND f.name IN ('last','min','avg','max')".
 					' AND tr.status='.TRIGGER_STATUS_ENABLED.
 					' AND i.itemid=f.itemid'.
@@ -822,8 +840,12 @@ class CLineGraphDraw extends CGraphDraw {
 				$this->shiftXleft + 3, $this->shiftY - 5,
 				$this->shiftXleft, $this->shiftY - 10
 			];
-
-			imagefilledpolygon($this->im, $points, $this->getColor('White'));
+			if (PHP_VERSION_ID >= 80100) {
+				imagefilledpolygon($this->im, $points, $this->getColor('White'));
+			}
+			else {
+				imagefilledpolygon($this->im, $points, 3, $this->getColor('White'));
+			}
 
 			/* draw left axis triangle */
 			zbx_imageline($this->im, $this->shiftXleft - 3, $this->shiftY - 5, $this->shiftXleft + 3, $this->shiftY - 5,
@@ -859,8 +881,12 @@ class CLineGraphDraw extends CGraphDraw {
 				$this->sizeX + $this->shiftXleft + 3, $this->shiftY - 5,
 				$this->sizeX + $this->shiftXleft, $this->shiftY - 10
 			];
-
-			imagefilledpolygon($this->im, $points, $this->getColor('White'));
+			if (PHP_VERSION_ID >= 80100) {
+				imagefilledpolygon($this->im, $points, $this->getColor('White'));
+			}
+			else {
+				imagefilledpolygon($this->im, $points, 3, $this->getColor('White'));
+			}
 
 			/* draw right axis triangle */
 			zbx_imageline($this->im, $this->sizeX + $this->shiftXleft - 3, $this->shiftY - 5,
@@ -895,8 +921,12 @@ class CLineGraphDraw extends CGraphDraw {
 			$this->sizeX + $this->shiftXleft + 5, $this->sizeY + $this->shiftY + 4,
 			$this->sizeX + $this->shiftXleft + 10, $this->sizeY + $this->shiftY + 1
 		];
-
-		imagefilledpolygon($this->im, $points, $this->getColor('White'));
+		if (PHP_VERSION_ID >= 80100) {
+			imagefilledpolygon($this->im, $points, $this->getColor('White'));
+		}
+		else {
+			imagefilledpolygon($this->im, $points, 3, $this->getColor('White'));
+		}
 
 		/* draw X axis triangle */
 		zbx_imageline($this->im, $this->sizeX + $this->shiftXleft + 5, $this->sizeY + $this->shiftY - 2,
@@ -1253,7 +1283,8 @@ class CLineGraphDraw extends CGraphDraw {
 			}
 
 			$scale_values = calculateGraphScaleValues($this->m_minY[$side], $this->m_maxY[$side],
-				$this->intervals[$side], $units, $this->power[$side], 10, false
+				$this->ymin_type == GRAPH_YAXIS_TYPE_CALCULATED, $this->ymax_type == GRAPH_YAXIS_TYPE_CALCULATED,
+				$this->intervals[$side], $units, $this->power[$side], 10
 			);
 
 			$line_color = $this->getColor($this->graphtheme['gridcolor'], 0);
@@ -1599,9 +1630,7 @@ class CLineGraphDraw extends CGraphDraw {
 						: '-';
 					$side_str = ($side == GRAPH_YAXIS_SIDE_LEFT) ? _('left') : _('right');
 					$legend->addCell($rowNum, [
-						'text' => _s('Percentile %1$s: %2$s', $percentile['percent'],
-							$convertedUnit.' ('.$side_str.')'
-						),
+						'text' => $percentile['percent'].'th percentile: '.$convertedUnit.' ('.$side_str.')',
 						ITEM_CONVERT_NO_UNITS
 					]);
 					$color = ($side == GRAPH_YAXIS_SIDE_LEFT)
@@ -1613,16 +1642,24 @@ class CLineGraphDraw extends CGraphDraw {
 						$leftXShift - 5, $this->sizeY + $this->shiftY + 14 * $rowNum + self::LEGEND_OFFSET_Y,
 						$leftXShift, $this->sizeY + $this->shiftY + 14 * $rowNum + self::LEGEND_OFFSET_Y - 10
 					];
-
-					imagefilledpolygon($this->im, $points, $this->getColor($color));
+					if (PHP_VERSION_ID >= 80100) {
+						imagefilledpolygon($this->im, $points, $this->getColor($color));
+					}
+					else {
+						imagefilledpolygon($this->im, $points, 3, $this->getColor($color));
+					}
 
 					$points = [
 						$leftXShift + 5, $this->sizeY + $this->shiftY + 14 * $rowNum + self::LEGEND_OFFSET_Y,
 						$leftXShift - 5, $this->sizeY + $this->shiftY + 14 * $rowNum + self::LEGEND_OFFSET_Y,
 						$leftXShift, $this->sizeY + $this->shiftY + 14 * $rowNum + self::LEGEND_OFFSET_Y - 10
 					];
-
-					imagepolygon($this->im, $points, $this->getColor('Black No Alpha'));
+					if (PHP_VERSION_ID >= 80100) {
+						imagepolygon($this->im, $points, $this->getColor('Black No Alpha'));
+					}
+					else {
+						imagepolygon($this->im, $points, 3, $this->getColor('Black No Alpha'));
+					}
 
 					$rowNum++;
 				}
@@ -1673,7 +1710,7 @@ class CLineGraphDraw extends CGraphDraw {
 	protected function limitToBounds(&$value1, &$value2, $min, $max, $drawtype) {
 		// fixes graph out of bounds problem
 		if ((($value1 > ($max + $min)) && ($value2 > ($max + $min))) || ($value1 < $min && $value2 < $min)) {
-			if (!in_array($drawtype, [DRAWTYPE_FILLED_REGION, DRAWTYPE_GRADIENT_LINE])) {
+			if (!in_array($drawtype, [GRAPH_ITEM_DRAWTYPE_FILLED_REGION, GRAPH_ITEM_DRAWTYPE_GRADIENT_LINE])) {
 				return false;
 			}
 		}
@@ -1820,12 +1857,17 @@ class CLineGraphDraw extends CGraphDraw {
 
 		// draw main line
 		switch ($drawtype) {
-			case DRAWTYPE_LINE:
-			case DRAWTYPE_BOLD_LINE:
-				$style = $drawtype == DRAWTYPE_BOLD_LINE ? LINE_TYPE_BOLD : LINE_TYPE_NORMAL;
+			case GRAPH_ITEM_DRAWTYPE_LINE:
+			case GRAPH_ITEM_DRAWTYPE_BOLD_LINE:
+				$style = $drawtype == GRAPH_ITEM_DRAWTYPE_BOLD_LINE ? LINE_TYPE_BOLD : LINE_TYPE_NORMAL;
 
 				if ($calc_fnc == CALC_FNC_ALL) {
-					imagefilledpolygon($this->im, $a, $minmax_color);
+					if (PHP_VERSION_ID >= 80100) {
+						imagefilledpolygon($this->im, $a, $minmax_color);
+					}
+					else {
+						imagefilledpolygon($this->im, $a, 4, $minmax_color);
+					}
 
 					if (!$y1x || !$y2x) {
 						zbx_imagealine($this->im, $x1, $y1max, $x2, $y2max, $max_color, $style);
@@ -1838,28 +1880,28 @@ class CLineGraphDraw extends CGraphDraw {
 				zbx_imagealine($this->im, $x1, $y1, $x2, $y2, $avg_color, $style);
 				break;
 
-			case DRAWTYPE_DOT:
+			case GRAPH_ITEM_DRAWTYPE_DOT:
 				imagefilledrectangle($this->im, $x1 - 1, $y1 - 1, $x1, $y1, $avg_color);
 				break;
 
-			case DRAWTYPE_BOLD_DOT:
+			case GRAPH_ITEM_DRAWTYPE_BOLD_DOT:
 				imagefilledrectangle($this->im, $x2 - 1, $y2 - 1, $x2 + 1, $y2 + 1, $avg_color);
 				break;
 
-			case DRAWTYPE_DASHED_LINE:
+			case GRAPH_ITEM_DRAWTYPE_DASHED_LINE:
 				imagesetstyle($this->im, [$avg_color, $avg_color, IMG_COLOR_TRANSPARENT, IMG_COLOR_TRANSPARENT]);
 				zbx_imageline($this->im, $x1, $y1, $x2, $y2, IMG_COLOR_STYLED);
 				break;
 
-			case DRAWTYPE_GRADIENT_LINE:
-			case DRAWTYPE_FILLED_REGION:
+			case GRAPH_ITEM_DRAWTYPE_GRADIENT_LINE:
+			case GRAPH_ITEM_DRAWTYPE_FILLED_REGION:
 				/*
 				 * Graphs should be at least 50px in height in order to visually see the gradient. Though 51px would not
 				 * make any difference either. If graph height is too small to see gradient, use standard solid color
 				 * filling function instead.
 				 */
-				if ($drawtype == DRAWTYPE_FILLED_REGION
-						|| ($drawtype == DRAWTYPE_GRADIENT_LINE && $this->sizeY <= 50)) {
+				if ($drawtype == GRAPH_ITEM_DRAWTYPE_FILLED_REGION
+						|| ($drawtype == GRAPH_ITEM_DRAWTYPE_GRADIENT_LINE && $this->sizeY <= 50)) {
 					$a[0] = $x1;
 					$a[1] = $y1;
 					$a[2] = $x1;
@@ -1869,7 +1911,12 @@ class CLineGraphDraw extends CGraphDraw {
 					$a[6] = $x2;
 					$a[7] = $y2;
 
-					imagefilledpolygon($this->im, $a, $avg_color);
+					if (PHP_VERSION_ID >= 80100) {
+						imagefilledpolygon($this->im, $a, $avg_color);
+					}
+					else {
+						imagefilledpolygon($this->im, $a, 4, $avg_color);
+					}
 				}
 				else {
 					imageLine($this->im, $x1, $y1, $x2, $y2, $avg_color); // draw the initial line
@@ -2164,7 +2211,7 @@ class CLineGraphDraw extends CGraphDraw {
 
 				if (!$draw && !$prevDraw) {
 					$draw = true;
-					$valueDrawType = DRAWTYPE_BOLD_DOT;
+					$valueDrawType = GRAPH_ITEM_DRAWTYPE_BOLD_DOT;
 				}
 				else {
 					$valueDrawType = $drawtype;

@@ -19,7 +19,11 @@
  * @var array $data
  */
 
-$form = (new CForm())
+$form_action = (new CUrl('zabbix.php'))
+	->setArgument('action', 'mfa.check')
+	->getUrl();
+
+$form = (new CForm('post', $form_action))
 	->addItem(getMessages());
 
 if (array_key_exists('mfaid', $data)) {
@@ -58,9 +62,8 @@ $form
 				makeHelpIcon(_('Shown as the label to all MFA users in authenticator apps.'))
 			], 'name'))->setAsteriskMark(),
 			new CFormField(
-				(new CTextAreaFlexible('name', $data['name']))
+				(new CTextBox('name', $data['name'], false, DB::getFieldLength('mfa', 'name')))
 					->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-					->setMaxlength(DB::getFieldLength('mfa', 'name'))
 					->setAriaRequired()
 					->setAttribute('autofocus', 'autofocus')
 			)
@@ -114,21 +117,27 @@ $form
 				->setAsteriskMark(),
 			(new CFormField($data['add_mfa_method'] == 0 && $data['type'] == MFA_TYPE_DUO
 				? [
+					array_key_exists('client_secret', $data)
+						? (new CVar('client_secret', $data['client_secret']))->removeId()
+						: null,
 					(new CSimpleButton(_('Change client secret')))
 						->addClass(ZBX_STYLE_BTN_GREY)
 						->setId('client-secret-btn'),
-					(new CPassBox('client_secret',
-						array_key_exists('client_secret', $data) ? $data['client_secret'] : '',
-						DB::getFieldLength('mfa', 'client_secret')
-					))
+					(new CPassBox('client_secret', '', DB::getFieldLength('mfa', 'client_secret')))
 						->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
 						->addStyle('display: none;')
-						->setEnabled(array_key_exists('client_secret', $data))
+						->setEnabled(false)
 				]
 				: (new CPassBox('client_secret', '', DB::getFieldLength('mfa', 'client_secret')))
 					->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
 			))->addClass('js-client-secret')
 		])
+		->addItem((new CScriptTag('mfa_edit.init('.json_encode([
+				'mfaid' => array_key_exists('mfaid', $data) ? $data['mfaid'] : null,
+				'change_sensitive_data' => array_intersect_key(
+					$data, array_flip(['type', 'hash_function', 'code_length'])
+				)
+			]).');'))->setOnDocumentReady())
 	);
 
 if ($data['add_mfa_method']) {
@@ -136,9 +145,10 @@ if ($data['add_mfa_method']) {
 	$buttons = [
 		[
 			'title' => _('Add'),
-			'class' => 'js-submit',
+			'class' => 'js-add',
 			'keepOpen' => true,
-			'isSubmit' => true
+			'isSubmit' => true,
+			'action' => 'mfa_edit.submit();'
 		]
 	];
 }
@@ -147,9 +157,10 @@ else {
 	$buttons = [
 		[
 			'title' => _('Update'),
-			'class' => 'js-submit',
+			'class' => 'js-update',
 			'keepOpen' => true,
-			'isSubmit' => true
+			'isSubmit' => true,
+			'action' => 'mfa_edit.submit();'
 		]
 	];
 }
@@ -159,15 +170,7 @@ $output = [
 	'body' => $form->toString(),
 	'buttons' => $buttons,
 	'script_inline' => getPagePostJs().
-		$this->readJsFile('mfa.edit.js.php').
-		'mfa_edit.init('.json_encode([
-			'rules' => $data['js_validation_rules'],
-			'mfaid' => array_key_exists('mfaid', $data) ? $data['mfaid'] : null,
-			'change_sensitive_data' => array_intersect_key(
-				$data, array_flip(['type', 'hash_function', 'code_length'])
-			),
-			'existing_names' => $data['existing_names']
-		]).');'
+		$this->readJsFile('mfa.edit.js.php')
 ];
 
 if ($data['user']['debug_mode'] == GROUP_DEBUG_MODE_ENABLED) {

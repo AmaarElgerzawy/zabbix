@@ -20,7 +20,7 @@ require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 require_once __DIR__.'/../common/testFormAuthentication.php';
 
 /**
- * @backup settings, userdirectory, usrgrp
+ * @backup config, userdirectory, usrgrp
  *
  * @dataSource LoginUsers
  */
@@ -64,7 +64,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 		$server_table = [
 			'Servers' => [
 				'id' => 'ldap-servers',
-				'headers' => ['Name', 'Host', 'User groups', 'Default', 'Action']
+				'headers' => ['Name', 'Host', 'User groups', 'Default', '']
 			]
 		];
 
@@ -98,20 +98,14 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			'Group name attribute' => ['visible' => false, 'maxlength' => 255, 'value' => ''],
 			'Group member attribute' => ['visible' => false, 'maxlength' => 255, 'value' => ''],
 			'Reference attribute' => ['visible' => false, 'maxlength' => 255, 'value' => ''],
-			'Group filter' => [
-				'visible' => false, 'maxlength' => 255, 'value' => '', 'placeholder' => '(%{groupattr}=%{user})'
-			],
-			'User group membership attribute' => [
-				'visible' => false, 'maxlength' => 255, 'value' => '', 'placeholder' => 'memberOf'
-			],
+			'Group filter' => ['visible' => false, 'maxlength' => 255, 'value' => '', 'placeholder' => '(%{groupattr}=%{user})'],
+			'User group membership attribute' => ['visible' => false, 'maxlength' => 255, 'value' => '', 'placeholder' => 'memberOf'],
 			'User name attribute' => ['visible' => false, 'maxlength' => 255, 'value' => ''],
 			'User last name attribute' => ['visible' => false, 'maxlength' => 255, 'value' => ''],
 			'User group mapping' => ['visible' => false],
 			'Media type mapping' => ['visible' => false ],
 			'StartTLS' => ['visible'  => false, 'value' => false],
-			'Search filter' => [
-				'visible' => false, 'maxlength' => 255, 'value' => '', 'placeholder' => '(%{attr}=%{user})'
-			]
+			'Search filter' => ['visible' => false, 'maxlength' => 255, 'value' => '', 'placeholder' => '(%{attr}=%{user})']
 		];
 
 		foreach ($server_fields as $label => $attributes) {
@@ -222,11 +216,11 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			[
 				[
 					'servers_settings' => [],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Host' => 'This field cannot be empty.',
-						'Base DN' => 'This field cannot be empty.',
-						'Search attribute' => 'This field cannot be empty.'
+					'test_error' => 'Invalid LDAP configuration',
+					'test_error_details' => [
+						'Incorrect value for field "host": cannot be empty.',
+						'Incorrect value for field "base_dn": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
 					]
 				]
 			],
@@ -236,10 +230,10 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 					'servers_settings' => [
 						'Host' => 'ldap.forumsys.com'
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Base DN' => 'This field cannot be empty.',
-						'Search attribute' => 'This field cannot be empty.'
+					'test_error' => 'Invalid LDAP configuration',
+					'test_error_details' => [
+						'Incorrect value for field "base_dn": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
 					]
 				]
 			],
@@ -250,9 +244,9 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Host' => 'ldap.forumsys.com',
 						'Base DN' => 'dc=example,dc=com'
 					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Search attribute' => 'This field cannot be empty.'
+					'test_error' => 'Invalid LDAP configuration',
+					'test_error_details' => [
+						'Incorrect value for field "search_attribute": cannot be empty.'
 					]
 				]
 			],
@@ -268,9 +262,10 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Login' => '',
 						'User password' => ''
 					],
-					'inline_errors' => [
-						'Login' => 'This field cannot be empty.',
-						'User password' => 'This field cannot be empty.'
+					'test_error' => 'Invalid LDAP configuration',
+					'test_error_details' => [
+						'Incorrect value for field "test_username": cannot be empty.',
+						'Incorrect value for field "test_password": cannot be empty.'
 					]
 				]
 			],
@@ -286,8 +281,9 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Login' => 'galieleo',
 						'User password' => ''
 					],
-					'inline_errors' => [
-						'User password' => 'This field cannot be empty.'
+					'test_error' => 'Invalid LDAP configuration',
+					'test_error_details' => [
+						'Incorrect value for field "test_password": cannot be empty.'
 					]
 				]
 			],
@@ -303,8 +299,9 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Login' => '',
 						'User password' => 'password'
 					],
-					'inline_errors' => [
-						'Login' => 'This field cannot be empty.'
+					'test_error' => 'Invalid LDAP configuration',
+					'test_error_details' => [
+						'Incorrect value for field "test_username": cannot be empty.'
 					]
 				]
 			],
@@ -495,46 +492,43 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 		$server_form->fill($data['servers_settings']);
 
 		if (CTestArrayHelper::get($data['servers_settings'], 'Configure JIT provisioning')) {
-			foreach (['User group', 'Media type'] as $mapping_type) {
-				if (array_key_exists($mapping_type.' mapping', $data)) {
-					$this->setMapping($data[$mapping_type.' mapping'], $server_form, $mapping_type.' mapping');
-				}
+			if (array_key_exists('User group mapping', $data)) {
+				$this->setMapping($data['User group mapping'], $server_form, 'User group mapping');
+			}
+
+			if (array_key_exists('Media type mapping', $data)) {
+				$this->setMapping($data['Media type mapping'], $server_form, 'Media type mapping');
 			}
 		}
 
 		$this->query('button:Test')->waitUntilClickable()->one()->click();
+		$test_form_dialog = COverlayDialogElement::find()->waitUntilReady()->all()->last();
 
 		// Fill login and user password in Test authentication form.
 		if (array_key_exists('test_settings', $data)) {
-			$this->query('class:overlay-dialogue-body')->waitUntilCount(2);
-			$last_dialog = COverlayDialogElement::find(1)->waitUntilReady()->one();
-			$last_dialog->asForm()->fill($data['test_settings'])->submit();
-			$last_dialog->waitUntilReady();
-		}
-		else {
-			$last_dialog = $server_form_dialog;
+			$test_form_dialog->asForm()->fill($data['test_settings'])->submit();
+			$test_form_dialog->waitUntilReady();
 		}
 
 		// Check error messages testing LDAP settings.
 		if (CTestArrayHelper::get($data, 'expected', TEST_BAD) === TEST_GOOD) {
 			$this->assertMessage(TEST_GOOD, 'Login successful');
 		}
-		else
-			if (array_key_exists('inline_errors', $data)) {
-				$this->assertInlineError($last_dialog->asForm(), $data['inline_errors']);
-			}
-			else {
-				$this->assertMessage(TEST_BAD, $data['test_error'], $data['test_error_details']);
-			}
+		else {
+			$this->assertMessage(TEST_BAD, $data['test_error'], $data['test_error_details']);
+		}
+
 		if (array_key_exists('check_provisioning', $data)) {
 			foreach ($data['check_provisioning'] as $id => $text) {
-				$this->assertEquals($text, $last_dialog->query('id:provisioning_'.$id)->waitUntilVisible()
+				$this->assertEquals($text, $test_form_dialog->query('id:provisioning_'.$id)->waitUntilVisible()
 						->one()->getText()
 				);
 			}
 		}
 
-		COverlayDialogElement::closeAll();
+		$test_form_dialog->query('button:Cancel')->waitUntilClickable()->one()->click();
+		$test_form_dialog->waitUntilNotVisible();
+		$server_form_dialog->close();
 	}
 
 	/**
@@ -553,7 +547,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 		}
 
 		// Check headers.
-		$this->assertEquals(['Name', 'Host', 'User groups', 'Default', 'Action'], $table->getHeadersText());
+		$this->assertEquals(['Name', 'Host', 'User groups', 'Default', ''], $table->getHeadersText());
 
 		// Check that LDAP server added in DB.
 		$this->assertEquals(1, CDBHelper::getCount('SELECT * FROM userdirectory_ldap'));
@@ -561,7 +555,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 		// Check that the last server can't be removed while LDAP authentication is still on.
 		$table->query('button:Remove')->one()->click();
 		$form->submit();
-		$this->assertInlineError($form, ['xpath:.//table[@id="ldap-servers"]/..' => 'This field cannot be empty.']);
+		$this->assertMessage(TEST_BAD, 'Cannot update authentication', 'At least one LDAP server must exist');
 		$this->assertEquals(1, CDBHelper::getCount('SELECT * FROM userdirectory_ldap'));
 
 		// Uncheck LDAP authentication and try saving again. Make sure the server is not deleted from DB before saving.
@@ -596,7 +590,6 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			$form->selectTab('LDAP settings');
 		}
 
-		$userdirectory_sql = 'SELECT value_userdirectoryid FROM settings WHERE name=\'ldap_userdirectoryid\'';
 		foreach ($table->getRows() as $row) {
 			$radio = $row->getColumn('Default');
 			$user_directoryid = CDBHelper::getValue('SELECT userdirectoryid FROM userdirectory_ldap WHERE host='
@@ -605,30 +598,31 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 
 			// Check if LDAP server is set as Default.
 			if ($radio->query('name:ldap_default_row_index')->one()->isAttributePresent('checked') === true) {
-				$this->assertEquals($user_directoryid, CDBHelper::getValue($userdirectory_sql));
+				$this->assertEquals($user_directoryid, CDBHelper::getValue('SELECT ldap_userdirectoryid FROM config'));
 			}
 			else {
 				// Set another LDAP server as default.
-				$this->assertNotEquals($user_directoryid, CDBHelper::getValue($userdirectory_sql));
+				$this->assertNotEquals($user_directoryid, CDBHelper::getValue('SELECT ldap_userdirectoryid FROM config'));
 				$radio->query('name:ldap_default_row_index')->one()->click();
 				$form->submit();
 				$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
-				$this->assertEquals($user_directoryid, CDBHelper::getValue($userdirectory_sql));
+				$this->assertEquals($user_directoryid, CDBHelper::getValue('SELECT ldap_userdirectoryid FROM config'));
 			}
 		}
 
 		// Default LDAP server host name.
-		$hostname = CDBHelper::getValue('SELECT host FROM userdirectory_ldap WHERE userdirectoryid IN ('.$userdirectory_sql.')');
+		$hostname = CDBHelper::getValue('SELECT host FROM userdirectory_ldap WHERE userdirectoryid IN '.
+				'(SELECT ldap_userdirectoryid FROM config)'
+		);
 
 		$form->selectTab('LDAP settings');
 
 		// Find default LDAP server, delete it and check that another LDAP server set as default.
-		$table->findRow('Host', $hostname)->getColumn('Action')->query('button:Remove')->one()->click();
+		$table->findRow('Host', $hostname)->getColumn('')->query('button:Remove')->one()->click();
 		$form->submit();
 		$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
-		$new_hostname = CDBHelper::getValue('SELECT host FROM userdirectory_ldap WHERE userdirectoryid=('.
-				'SELECT value_userdirectoryid FROM settings WHERE name=\'ldap_userdirectoryid\')'
-		);
+		$new_hostname = CDBHelper::getValue('SELECT host FROM userdirectory_ldap udl INNER JOIN config co ON '.
+				'udl.userdirectoryid = co.ldap_userdirectoryid');
 
 		// Check that old LDAP server (by host name) is not default now.
 		$this->assertNotEquals($hostname, $new_hostname);
@@ -650,14 +644,12 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Host' => 'This field cannot be empty.',
-							'Base DN' => 'This field cannot be empty.',
-							'Search attribute' => 'This field cannot be empty.'
-						]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "host": cannot be empty.',
+						'Incorrect value for field "base_dn": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
 					]
 				]
 			],
@@ -674,13 +666,11 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Base DN' => 'This field cannot be empty.',
-							'Search attribute' => 'This field cannot be empty.'
-						]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "base_dn": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
 					]
 				]
 			],
@@ -697,12 +687,10 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Search attribute' => 'This field cannot be empty.'
-						]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
 					]
 				]
 			],
@@ -719,11 +707,9 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.'
-						]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.'
 					]
 				]
 			],
@@ -962,7 +948,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => 'Test Discord mapping',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => 'test discord',
 								'period' => '1-7,00:00-24:00',
 								'severity' => 63,
@@ -970,7 +956,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test iLert mapping (disabled)',
-								'mediatypeid' => 76,
+								'mediatypeid' => 44,
 								'attribute' => 'test iLert',
 								'period' => '1-7,00:00-24:00',
 								'severity' => 63,
@@ -978,7 +964,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis - macro',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'test macro',
 								'severity' => 63,
 								'period' => '{$TEST.MACRO}',
@@ -986,7 +972,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis - time period',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'test time period',
 								'severity' => 63,
 								'period' => '1-5,12:00-13:00',
@@ -994,7 +980,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with severity: Not classified',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity not classified',
 								'severity' => 1,
 								'period' => '1-7,00:00-24:00',
@@ -1002,7 +988,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with severity: Information',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity information',
 								'severity' => 2,
 								'period' => '1-7,00:00-24:00',
@@ -1010,7 +996,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with severity: Warning',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity warning',
 								'severity' => 4,
 								'period' => '1-7,00:00-24:00',
@@ -1018,7 +1004,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with severity: Average',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity average',
 								'severity' => 8,
 								'period' => '1-7,00:00-24:00',
@@ -1026,7 +1012,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with severity: High',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity high',
 								'severity' => 16,
 								'period' => '1-7,00:00-24:00',
@@ -1034,7 +1020,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with severity: Disaster',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity disaster',
 								'severity' => 32,
 								'period' => '1-7,00:00-24:00',
@@ -1042,7 +1028,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Brevis with no severity',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity none',
 								'severity' => 0,
 								'period' => '1-7,00:00-24:00',
@@ -1352,7 +1338,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => 'Test iLert mapping',
-								'mediatypeid' => 76,
+								'mediatypeid' => 44,
 								'attribute' => 'test iLert',
 								'period' => '1-7,00:00-24:00',
 								'severity' => 63,
@@ -1360,7 +1346,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Test Discord mapping (disable)',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => 'test discord',
 								'period' => '1-7,00:00-24:00',
 								'severity' => 63,
@@ -1413,7 +1399,6 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Search attribute' => 'test_update'
 					]
 			));
-			$server_settings['expected'] = TEST_GOOD;
 
 			if (array_key_exists('start_group_mapping', $data)) {
 				$server_settings['servers_settings'][0]['User group mapping'] =	$data['start_group_mapping'];
@@ -1424,7 +1409,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			}
 
 			$this->checkLdap($server_settings, 'button:Add');
-			$this->submitLdapForm(true);
+			$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
 		}
 
 		if (!array_key_exists('expected', $data)) {
@@ -1432,17 +1417,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 		}
 
 		$this->checkLdap($data, 'xpath://table[@id="ldap-servers"]//a[contains(text(), "test_")]');
-
-		// Get the auth_type that was set before this case to determine whether alert is expected or not when saving form.
-		$auth_type = CDataHelper::call('authentication.get', ['output' => ['authentication_type']])['authentication_type'];
-		$alert = ($auth_type == ZBX_AUTH_LDAP) ? false : true;
-
-		if (array_key_exists('inline_errors', $data)) {
-			$this->page->removeFocus();
-			$this->assertLdapInlineErrors($data['inline_errors']);
-		}
-
-		$this->submitLdapForm($alert);
+		$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
 
 		if (!array_key_exists('expected', $data)) {
 			$this->assertEquals($hash_before, CDBHelper::getHash('SELECT * FROM userdirectory_ldap'));
@@ -1478,12 +1453,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			// #0 Only default authentication added.
 			[
 				[
-					'inline_errors' => [
-						'form' => 'auth_form',
-						'errors' => [
-							'Default authentication' => 'LDAP is not configured.'
-						]
-					]
+					'error' => 'Incorrect value for field "authentication_type": LDAP is not configured.'
 				]
 			],
 			// #1 LDAP server without any parameters.
@@ -1494,15 +1464,14 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							'fields' => []
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Host' => 'This field cannot be empty.',
-							'Base DN' => 'This field cannot be empty.',
-							'Search attribute' => 'This field cannot be empty.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "host": cannot be empty.',
+						'Incorrect value for field "base_dn": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #2 LDAP server without name, Base DN and Search attribute.
@@ -1519,14 +1488,13 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Base DN' => 'This field cannot be empty.',
-							'Search attribute' => 'This field cannot be empty.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "base_dn": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #3 LDAP server without name and search attribute.
@@ -1540,13 +1508,12 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Search attribute' => 'This field cannot be empty.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "search_attribute": cannot be empty.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #4 LDAP server without name.
@@ -1561,12 +1528,11 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'This field cannot be empty.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "name": cannot be empty.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #5 LDAP server with too big integer in Port.
@@ -1583,12 +1549,11 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Port' => 'Value must be less than or equal to 65535.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Incorrect value for field "port": value must be no greater than "65535".'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #6 Two LDAP servers with same names.
@@ -1612,12 +1577,8 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'Name' => 'Name already exists.'
-						]
-					]
+					'dialog_submit' => true,
+					'error' => 'Invalid parameter "/2": value (name)=(TEST) already exists.'
 				]
 			],
 			// #7 LDAP server with JIT, but without Group mapping.
@@ -1626,21 +1587,20 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 					'servers_settings' => [
 						[
 							'fields' => [
-								'Configure JIT provisioning' => true,
 								'Name' => 'LDAP',
 								'Host' => 'test',
 								'Port' => '001',
 								'Base DN' => 'test',
-								'Search attribute' => 'test'
+								'Search attribute' => 'test',
+								'Configure JIT provisioning' => true
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'xpath:.//div[@data-field-name="provision_groups"]' => 'This field cannot be empty.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #8 Group mapping dialog form validation.
@@ -1655,23 +1615,20 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 								'Search attribute' => 'test',
 								'Configure JIT provisioning' => true
 							],
-							'User group mapping' => [
-								[
-									'LDAP group pattern' => '',
-									'User groups' => '',
-									'User role' => ''
-								]
-							]
+							'User group mapping' => [[]]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'jit',
-						'errors' => [
-							'LDAP group pattern' => 'This field cannot be empty.',
-							'User groups' => 'This field cannot be empty.',
-							'User role' => 'This field cannot be empty.'
-						]
-					]
+					'mapping_error' => 'Invalid user group mapping configuration.',
+					'mapping_error_details' => [
+						'Field "roleid" is mandatory.',
+						'Incorrect value for field "name": cannot be empty.',
+						'Field "user_groups" is mandatory.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #9 Media mapping dialog form validation with default values.
@@ -1689,13 +1646,16 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							'Media type mapping' => [[]]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Attribute' => 'This field cannot be empty.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "attribute": cannot be empty.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #10 Media mapping dialog form validation with missing data in name, attribute, time period fields.
@@ -1717,14 +1677,17 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Attribute' => 'This field cannot be empty.',
-							'id:period' => 'This field cannot be empty.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "attribute": cannot be empty.',
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #11 Media mapping dialog form validation with spaces in name, attribute, time period fields.
@@ -1748,14 +1711,17 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'Name' => 'This field cannot be empty.',
-							'Attribute' => 'This field cannot be empty.',
-							'id:period' => 'This field cannot be empty.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "attribute": cannot be empty.',
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #12 Media mapping dialog form validation with missing time period only.
@@ -1779,12 +1745,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'This field cannot be empty.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #13 Media mapping dialog form validation with invalid characters in time period field.
@@ -1808,12 +1777,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'Invalid period.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #14 Media mapping dialog form validation with invalid time used in time period field #1.
@@ -1837,12 +1809,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'Invalid period.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #15 Media mapping dialog form validation with invalid time used in time period field #2.
@@ -1866,12 +1841,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'Invalid period.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #16 Media mapping dialog form validation with invalid time used in time period field #3.
@@ -1895,12 +1873,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'Invalid period.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #17 Media mapping dialog form validation with invalid time used in time period field #4.
@@ -1924,12 +1905,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'Invalid period.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #18 Media mapping dialog form validation with invalid time used in time period field #5.
@@ -1953,12 +1937,15 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'mapping',
-						'errors' => [
-							'id:period' => 'Invalid period.'
-						]
-					]
+					'mapping_error' => 'Invalid media type mapping configuration.',
+					'mapping_error_details' => [
+						'Incorrect value for field "period": a time period is expected.'
+					],
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #19 Media mapping validation with two mappings, that contain same type and attribute.
@@ -1985,12 +1972,11 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							]
 						]
 					],
-					'inline_errors' => [
-						'form' => 'server',
-						'errors' => [
-							'name:provision_media[1][mediatypeid]' => 'Media type and attribute is not unique.'
-						]
-					]
+					'ldap_error' => 'Invalid LDAP configuration',
+					'ldap_error_details' => [
+						'Invalid user group mapping configuration.'
+					],
+					'error' => 'At least one LDAP server must exist.'
 				]
 			],
 			// #20 Time (in seconds) value below the boundary in Provisioning period.
@@ -2001,12 +1987,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Enable JIT provisioning' => true,
 						'Provisioning period' => '3599'
 					],
-					'inline_errors' => [
-						'form' => 'auth_form',
-						'errors' => [
-							'id:jit_provision_interval' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-						]
-					]
+					'error' => 'Incorrect value for field "jit_provision_interval": value must be one of 3600-788400000.'
 				]
 			],
 			// #21 Time (in seconds) value above the boundary in Provisioning period.
@@ -2017,12 +1998,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Enable JIT provisioning' => true,
 						'Provisioning period' => '788400001'
 					],
-					'inline_errors' => [
-						'form' => 'auth_form',
-						'errors' => [
-							'id:jit_provision_interval' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-						]
-					]
+					'error' => 'Incorrect value for field "jit_provision_interval": value must be one of 3600-788400000.'
 				]
 			],
 			// #22 Time (in minutes) value below the boundary in Provisioning period.
@@ -2033,12 +2009,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Enable JIT provisioning' => true,
 						'Provisioning period' => '59m'
 					],
-					'inline_errors' => [
-						'form' => 'auth_form',
-						'errors' => [
-							'id:jit_provision_interval' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
-						]
-					]
+					'error' => 'Incorrect value for field "jit_provision_interval": value must be one of 3600-788400000.'
 				]
 			],
 			// #23 Invalid time unit used in Provisioning period.
@@ -2049,12 +2020,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'Enable JIT provisioning' => true,
 						'Provisioning period' => '1q'
 					],
-					'inline_errors' => [
-						'form' => 'auth_form',
-						'errors' => [
-							'id:jit_provision_interval' => 'A time unit is expected.'
-						]
-					]
+					'error' => 'Incorrect value for field "jit_provision_interval": a time unit is expected.'
 				]
 			]
 		];
@@ -2144,12 +2110,12 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => 'кириллица1',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => 'кириллица'
 							],
 							[
 								'name' => 'кириллица2',
-								'mediatypeid' => 76,
+								'mediatypeid' => 44,
 								'attribute' => 'кириллица'
 							]
 						]
@@ -2294,12 +2260,12 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => '~`!@#$%^7*()_+=/1',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => '!@#$%^&*()_+-=[]{};:"|,./<>?Ž©µÆ'
 							],
 							[
 								'name' => '~`!@#$%^7*()_+=/2',
-								'mediatypeid' => 76,
+								'mediatypeid' => 44,
 								'attribute' => '!@#$%^&*()_+-=[]{};:"|,./<>?Ž©µÆ'
 							]
 						]
@@ -2441,7 +2407,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => 'leading.trailing',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => 'leading.trailing'
 							]
 						]
@@ -2515,7 +2481,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 								'Host' => STRING_255,
 								'Port' => 65535,
 								'Base DN' => STRING_255,
-								'Search attribute' => STRING_128,
+								'Search attribute' => STRING_255,
 								'Bind password' => STRING_128,
 								'Bind DN' => STRING_255,
 								'Description' => STRING_6000,
@@ -2594,12 +2560,12 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => '1ong_value_long_value_long_value_long_value_long_value_long_valu',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => STRING_255
 							],
 							[
 								'name' => '2ong_value_long_value_long_value_long_value_long_value_long_valu',
-								'mediatypeid' => 76,
+								'mediatypeid' => 44,
 								'attribute' => STRING_255
 							]
 						]
@@ -2792,7 +2758,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 						'userdirectory_media' => [
 							[
 								'name' => 'Create Test Discord mapping with default values',
-								'mediatypeid' => 71,
+								'mediatypeid' => 39,
 								'attribute' => 'test discord',
 								'period' => '1-7,00:00-24:00',
 								'severity' => 63,
@@ -2800,7 +2766,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test iLert mapping with disabled status',
-								'mediatypeid' => 76,
+								'mediatypeid' => 44,
 								'attribute' => 'test iLert',
 								'period' => '1-7,00:00-24:00',
 								'severity' => 63,
@@ -2808,7 +2774,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis mapping with user macro in time period',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'test macro',
 								'severity' => 63,
 								'period' => '{$TEST.MACRO}',
@@ -2816,7 +2782,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis mapping with non-default time period',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'test time period',
 								'severity' => 63,
 								'period' => '1-5,12:00-13:00',
@@ -2824,7 +2790,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with severity: Not classified',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity not classified',
 								'severity' => 1,
 								'period' => '1-7,00:00-24:00',
@@ -2832,7 +2798,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with severity: Information',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity information',
 								'severity' => 2,
 								'period' => '1-7,00:00-24:00',
@@ -2840,7 +2806,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with severity: Warning',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity warning',
 								'severity' => 4,
 								'period' => '1-7,00:00-24:00',
@@ -2848,7 +2814,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with severity: Average',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity average',
 								'severity' => 8,
 								'period' => '1-7,00:00-24:00',
@@ -2856,7 +2822,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with severity: High',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity high',
 								'severity' => 16,
 								'period' => '1-7,00:00-24:00',
@@ -2864,7 +2830,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with severity: Disaster',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity disaster',
 								'severity' => 32,
 								'period' => '1-7,00:00-24:00',
@@ -2872,7 +2838,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							],
 							[
 								'name' => 'Create Test Brevis with no severity',
-								'mediatypeid' => 70,
+								'mediatypeid' => 38,
 								'attribute' => 'severity none',
 								'severity' => 0,
 								'period' => '1-7,00:00-24:00',
@@ -2950,7 +2916,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 	}
 
 	/**
-	 * @backup settings
+	 * @backup config
 	 *
 	 * @dataProvider getCreateData
 	 */
@@ -2963,7 +2929,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 
 		// Check error messages.
 		if (CTestArrayHelper::get($data, 'expected', TEST_BAD) === TEST_GOOD) {
-			$this->submitLdapForm(true);
+			$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
 
 			// Check LDAP configuration in DB.
 			foreach ($data['db_check'] as $table => $rows) {
@@ -2978,31 +2944,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			}
 		}
 		else {
-			$this->page->removeFocus();
-			$this->assertLdapInlineErrors($data['inline_errors']);
-		}
-	}
-
-	/**
-	 * Check the inline error in the form that is defined in the data provider key "inline_errors.form".
-	 *
-	 * @param array $inline_errors  array containing information about error text, error field and error form.
-	 */
-	protected function assertLdapInlineErrors($inline_errors) {
-		if ($inline_errors['form'] === 'auth_form') {
-			$form = $this->query('id:authentication-form')->asForm()->one();
-		}
-		else {
-			$dialog_count = ($inline_errors['form'] === 'server') ? 1 : 2;
-			$this->query('class:overlay-dialogue-body')->waitUntilCount($dialog_count);
-			$form = COverlayDialogElement::find()->all()->waitUntilReady()->last()->asForm();
-		}
-
-		$this->page->removeFocus();
-		$this->assertInlineError($form, $inline_errors['errors']);
-
-		if ($inline_errors['form'] !== 'auth_form') {
-			COverlayDialogElement::closeAll();
+			$this->assertMessage(TEST_BAD, 'Cannot update authentication', $data['error']);
 		}
 	}
 
@@ -3080,7 +3022,7 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 			if ($field === 'Host') {
 				$ldap_form->checkValue(['Bind password' => '']);
 				$bind_password_field->query('xpath:./button[@data-hintbox]')->one()->click();
-				$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->waitUntilPresent()->one();
+				$hint = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilPresent()->one();
 				$this->assertEquals('The previous password was cleared due to a host change. Please enter the new password.',
 						$hint->getText()
 				);
@@ -3105,14 +3047,12 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 	 */
 	private function openLdapForm($auth = 'Internal', $data = []) {
 		$this->page->login()->open('zabbix.php?action=authentication.edit')->waitUntilReady();
-		$form = $this->query('id:authentication-form')->waitUntilVisible()->asForm()->one();
+		$form = $this->query('id:authentication-form')->asForm()->one();
 		$form->fill(['Default authentication' => $auth]);
 		if (array_key_exists('authentication', $data)) {
 			$form->fill($data['authentication']);
 		}
 		$form->selectTab('LDAP settings');
-		// Wait for the LDAP tab contents to be visible.
-		$form->query('id:ldap')->waitUntilVisible();
 
 		return $form;
 	}
@@ -3160,18 +3100,18 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 							->one()->click();
 				}
 
-				$ldap_form->query('name:bind_password')->one()->waitUntilVisible()->fill($ldap['Bind password']);
+				$ldap_form->query('id:bind_password')->one()->waitUntilVisible()->fill($ldap['Bind password']);
 			}
 
 			if (CTestArrayHelper::get($ldap['fields'], 'Configure JIT provisioning')) {
-				$success = (in_array(CTestArrayHelper::get($data, 'inline_errors.form'), ['jit', 'mapping']))
-					? false
-					: true;
+				$success = (array_key_exists('mapping_error', $data)) ? false : true;
 
-				foreach (['User group', 'Media type'] as $mapping_type) {
-					if (array_key_exists($mapping_type.' mapping', $ldap)) {
-						$this->setMapping($ldap[$mapping_type.' mapping'], $ldap_form, $mapping_type.' mapping', $success);
-					}
+				if (array_key_exists('User group mapping', $ldap)) {
+					$this->setMapping($ldap['User group mapping'], $ldap_form, 'User group mapping', $success);
+				}
+
+				if (array_key_exists('Media type mapping', $ldap)) {
+					$this->setMapping($ldap['Media type mapping'], $ldap_form, 'Media type mapping', $success);
 				}
 			}
 
@@ -3201,30 +3141,23 @@ class testUsersAuthenticationLdap extends testFormAuthentication {
 		// Configuration of LDAP servers.
 		if (array_key_exists('servers_settings', $data)) {
 			$this->setLdap($data, $query);
+
+			// Check error message in ldap creation form.
+			if (array_key_exists('ldap_error', $data)) {
+				$this->assertMessage(TEST_BAD, $data['ldap_error'], $data['ldap_error_details']);
+				COverlayDialogElement::find()->all()->last()->close();
+			}
 		}
 
 		// Configuration of LDAP form.
 		if (array_key_exists('ldap_fields', $data)) {
 			$form->fill($data['ldap_fields']);
 		}
-	}
 
-	/**
-	 * Save authentication settings form.
-	 *
-	 * @param boolean $alert     flag that determines whether an alert should be submitted while saving the form.
-	 */
-	protected function submitLdapForm($alert) {
-		$form = $this->query('id:authentication-form')->asForm()->one();
-		$form->query('xpath:.//button[@type="submit"]')->waitUntilClickable()->one();
 		$form->submit();
 
-		// isAlertPresent method can't be used as is completes before the alert actually appears (due to inline validation).
-		if ($alert) {
-			$this->page->waitUntilAlertIsPresent();
+		if ($this->page->isAlertPresent()) {
 			$this->page->acceptAlert();
 		}
-
-		$this->assertMessage(TEST_GOOD, 'Authentication settings updated');
 	}
 }

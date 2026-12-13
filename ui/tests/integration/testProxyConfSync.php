@@ -20,12 +20,12 @@ require_once dirname(__FILE__) . '/../include/CIntegrationTest.php';
  *
  * @required-components server, proxy
  * @configurationDataProvider configurationProvider
- * @backup hosts, regexps, settings, config_autoreg_tls, globalmacro, auditlog, changelog, ha_node, ids
+ * @backup hosts, regexps, config_autoreg_tls, globalmacro, auditlog, changelog, ha_node, ids
  */
 class testProxyConfSync extends CIntegrationTest
 {
 	private $expected_initial = [
-		'settings' =>
+		'config' =>
 		[
 			'insert' => '1',
 			'update' => '0',
@@ -238,7 +238,7 @@ class testProxyConfSync extends CIntegrationTest
 	];
 
 	private $expected_update = [
-		"settings" =>
+		"config" =>
 		[
 			"insert" =>
 			"1",
@@ -547,7 +547,7 @@ class testProxyConfSync extends CIntegrationTest
 	];
 
 	private $expected_delete = [
-		"settings" =>
+		"config" =>
 		[
 			"insert" =>
 			"1",
@@ -908,7 +908,7 @@ class testProxyConfSync extends CIntegrationTest
 
 		$sync_lines1 = preg_replace(
 			[
-				"/^\s*[0-9]+:[0-9]+:[0-9]+\.[0-9]+ \[configuration syncer #1\] zbx_dc_sync_configuration\(\) /",
+				"/^\s*[0-9]+:[0-9]+:[0-9]+\.[0-9]+ zbx_dc_sync_configuration\(\) /",
 				"/\s+/",
 				"/-?[0-9]+bytes/",
 				"/:sql:[0-9]+\.[0-9]+sync:[0-9]+\.[0-9]+sec/",
@@ -957,9 +957,7 @@ class testProxyConfSync extends CIntegrationTest
 		$diff_keys = array_diff_key($expected_objects, $got);
 
 		$this->assertEmpty($diff_keys,
-			'following objects are missing from sync log:\n'.var_export(array_keys($diff_keys), true)."\n\n".
-			'Sync log: '.var_export($got, true)
-		);
+			'following objects are missing from sync log:\n'.var_export(array_keys($diff_keys), true));
 
 		$diff_objects = [];
 
@@ -1264,7 +1262,7 @@ class testProxyConfSync extends CIntegrationTest
 			'expressions' => [
 				[
 					'expression' => '.*',
-					'expression_type' => REGEX_TYPE_NOT_MATCHES_REGEX,
+					'expression_type' => EXPRESSION_TYPE_FALSE,
 					'case_sensitive' => 1
 				]
 			]
@@ -1281,7 +1279,7 @@ class testProxyConfSync extends CIntegrationTest
 			'expressions' => [
 				[
 					'expression' => '.*a',
-					'expression_type' => REGEX_TYPE_MATCHES_REGEX,
+					'expression_type' => EXPRESSION_TYPE_TRUE,
 					'case_sensitive' => 1
 				]
 			]

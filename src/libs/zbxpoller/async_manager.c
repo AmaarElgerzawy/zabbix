@@ -16,11 +16,9 @@
 #include "async_worker.h"
 #include "async_queue.h"
 
-#include "zbxcacheconfig.h"
 #include "zbxstr.h"
 #include "zbxalgo.h"
 #include "zbxpoller.h"
-#include "zbxnix.h"
 
 ZBX_PTR_VECTOR_IMPL(interface_status, zbx_interface_status_t *)
 ZBX_PTR_VECTOR_IMPL(poller_item, zbx_poller_item_t *)
@@ -31,7 +29,7 @@ struct zbx_async_manager
 	zbx_async_queue_t		queue;
 };
 
-zbx_async_manager_t	*zbx_async_manager_create(int workers_num, zbx_async_notify_cb_t async_notify_cb,
+zbx_async_manager_t	*zbx_async_manager_create(int workers_num, zbx_async_notify_cb_t finished_cb,
 		void *finished_data, zbx_thread_poller_args *poller_args_in, char **error)
 {
 	int			ret = FAIL, started_num = 0;
@@ -50,10 +48,6 @@ zbx_async_manager_t	*zbx_async_manager_create(int workers_num, zbx_async_notify_
 	manager->workers_num = workers_num;
 	manager->workers = (zbx_async_worker_t *)zbx_calloc(NULL, (size_t)workers_num, sizeof(zbx_async_worker_t));
 
-	sigset_t	orig_mask;
-
-	zbx_block_thread_signals(&orig_mask);
-
 	for (int i = 0; i < workers_num; i++)
 	{
 		if (SUCCEED != async_worker_init(&manager->workers[i], &manager->queue, poller_args_in->progname,
@@ -62,7 +56,7 @@ zbx_async_manager_t	*zbx_async_manager_create(int workers_num, zbx_async_notify_
 			goto out;
 		}
 
-		async_worker_set_async_notify_cb(&manager->workers[i], async_notify_cb, finished_data);
+		async_worker_set_finished_cb(&manager->workers[i], finished_cb, finished_data);
 	}
 
 	/* wait for threads to start */
@@ -99,8 +93,6 @@ out:
 
 		manager = NULL;
 	}
-
-	zbx_unblock_signals(&orig_mask);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s() ret:%s error:%s", __func__, zbx_result_string(ret),
 			ZBX_NULL2EMPTY_STR(*error));
@@ -142,27 +134,13 @@ void	zbx_async_manager_queue_get(zbx_async_manager_t *manager, zbx_vector_poller
 	async_task_queue_unlock(&manager->queue);
 }
 
-void	zbx_async_manager_requeue(zbx_async_manager_t *manager, zbx_uint64_t itemid, int errcode, int lastclock,
-		const zbx_dc_cached_data_t *cached_data)
+void	zbx_async_manager_requeue(zbx_async_manager_t *manager, zbx_uint64_t itemid, int errcode, int lastclock)
 {
 	async_task_queue_lock(&manager->queue);
 
 	zbx_vector_uint64_append(&manager->queue.itemids, itemid);
 	zbx_vector_int32_append(&manager->queue.errcodes, errcode);
 	zbx_vector_int32_append(&manager->queue.lastclocks, lastclock);
-
-	if (SUCCEED == zbx_dc_config_poller_type_has_cached_data(manager->queue.poller_type))
-	{
-		if (NULL != cached_data)
-			zbx_vector_dc_cached_data_append(&manager->queue.cached_datas, *cached_data);
-		else
-		{
-			zbx_dc_cached_data_t	default_cached_data;
-
-			zbx_dc_config_cached_data_init(&default_cached_data);
-			zbx_vector_dc_cached_data_append(&manager->queue.cached_datas, default_cached_data);
-		}
-	}
 
 	async_task_queue_unlock(&manager->queue);
 }
@@ -231,32 +209,10 @@ void	zbx_interface_status_free(zbx_interface_status_t *interface_status)
 
 void	zbx_poller_item_free(zbx_poller_item_t *poller_item)
 {
-	switch (poller_item->poller_type)
-	{
-		case ZBX_POLLER_TYPE_AGENT:
-			zbx_clean_agent_items(poller_item->items.agent_items, poller_item->num, poller_item->results);
-			break;
-		case ZBX_POLLER_TYPE_SNMP:
-			zbx_clean_snmp_items(poller_item->items.snmp_items, poller_item->num, poller_item->results);
-			break;
-		case ZBX_POLLER_TYPE_HTTPAGENT:
-			zbx_clean_httpagent_items(poller_item->items.httpagent_items, poller_item->num,
-					poller_item->results);
-			break;
-		case ZBX_POLLER_TYPE_TELEMETRY_QUERY:
-			zbx_clean_telemetry_query_items(poller_item->items.telemetry_query_items, poller_item->num,
-					poller_item->results);
-			break;
-	}
+	zbx_clean_items(poller_item->items, poller_item->num, poller_item->results);
+	zbx_dc_config_clean_items(poller_item->items, NULL, (size_t)poller_item->num);
 	zbx_free(poller_item->results);
 	zbx_free(poller_item->errcodes);
-	zbx_free(poller_item->items.any);
-
-	if (NULL != poller_item->apm_db_config)
-	{
-		zbx_apm_db_config_clear(poller_item->apm_db_config);
-		zbx_free(poller_item->apm_db_config);
-	}
-
+	zbx_free(poller_item->items);
 	zbx_free(poller_item);
 }

@@ -83,8 +83,13 @@ static void	zbx_db_mock_field_init(zbx_db_mock_field_t *field, int field_type, i
 	switch (field_type)
 	{
 		case ZBX_TYPE_CHAR:
+#if defined(HAVE_ORACLE)
+			field->chars_num = field_len;
+			field->bytes_num = 4000;
+#else
 			field->chars_num = field_len;
 			field->bytes_num = -1;
+#endif
 			return;
 	}
 
@@ -165,8 +170,7 @@ static char	*pp_error_format_value(const zbx_variant_t *value)
 	}
 	else
 	{
-		len = strlen(value_desc);
-		value_str = zbx_malloc(NULL, len + 1);
+		value_str = zbx_malloc(NULL, (len = strlen(value_desc)) + 1);
 		memcpy(value_str, value_desc, len + 1);
 	}
 

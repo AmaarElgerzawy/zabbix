@@ -78,8 +78,7 @@ class testFormAdministrationProxies extends CWebTest {
 				'timeout_ssh_agent' => '300s',
 				'timeout_telnet_agent' => '300s',
 				'timeout_script' => '300s',
-				'timeout_browser' => '300s',
-				'timeout_telemetry_query' => '300s'
+				'timeout_browser' => '300s'
 			],
 			[
 				'name' => self::CHANGE_PASSIVE_PROXY,
@@ -101,8 +100,7 @@ class testFormAdministrationProxies extends CWebTest {
 				'timeout_ssh_agent' => '300s',
 				'timeout_telnet_agent' => '300s',
 				'timeout_script' => '300s',
-				'timeout_browser' => '300s',
-				'timeout_telemetry_query' => '300s'
+				'timeout_browser' => '300s'
 			]
 		]);
 	}
@@ -549,7 +547,7 @@ class testFormAdministrationProxies extends CWebTest {
 
 				// Available timeouts list.
 				$timeouts = ['Zabbix agent', 'Simple check', 'SNMP agent', 'External check', 'Database monitor',
-						'HTTP agent', 'SSH agent', 'TELNET agent', 'Script', 'Browser', 'Telemetry query'
+						'HTTP agent', 'SSH agent', 'TELNET agent', 'Script', 'Browser'
 				];
 
 				// Every timeout has mandatory status.
@@ -569,7 +567,7 @@ class testFormAdministrationProxies extends CWebTest {
 				}
 
 				// Check form tabs.
-				$this->assertEquals(['Proxy', 'Encryption', 'APM', 'Timeouts'], $form->getTabs());
+				$this->assertEquals(['Proxy', 'Encryption', 'Timeouts'], $form->getTabs());
 				$form->checkValue(['Proxy mode' => 'Active']);
 			}
 			else {
@@ -690,7 +688,7 @@ class testFormAdministrationProxies extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'proxy_fields' => [],
-					'error' => ['Proxy name' => 'This field cannot be empty.']
+					'error' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
 			[
@@ -711,7 +709,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => 'Active proxy 1'
 					],
-					'error' => ['Proxy name' => 'This object already exists.']
+					'error' => 'Proxy "Active proxy 1" already exists.'
 				]
 			],
 			[
@@ -720,7 +718,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => ''
 					],
-					'error' => ['Proxy name' => 'This field cannot be empty.']
+					'error' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
 			[
@@ -729,7 +727,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => '@#$%^&*()_+'
 					],
-					'error' => ['Proxy name' => 'Incorrect characters used for proxy name.']
+					'error' => 'Invalid parameter "/1/name": invalid host name.'
 				]
 			],
 			[
@@ -738,7 +736,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => '😀'
 					],
-					'error' => ['Proxy name' => 'Incorrect characters used for proxy name.']
+					'error' => 'Invalid parameter "/1/name": invalid host name.'
 				]
 			],
 			[
@@ -747,7 +745,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => '{$USERMACRO}'
 					],
-					'error' => ['Proxy name' => 'Incorrect characters used for proxy name.']
+					'error' => 'Invalid parameter "/1/name": invalid host name.'
 				]
 			],
 			[
@@ -756,7 +754,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => '{#LLDMACRO}'
 					],
-					'error' => ['Proxy name' => 'Incorrect characters used for proxy name.']
+					'error' => 'Invalid parameter "/1/name": invalid host name.'
 				]
 			],
 			[
@@ -765,7 +763,7 @@ class testFormAdministrationProxies extends CWebTest {
 					'proxy_fields' => [
 						'Proxy name' => 'кириллица'
 					],
-					'error' => ['Proxy name' => 'Incorrect characters used for proxy name.']
+					'error' => 'Invalid parameter "/1/name": invalid host name.'
 				]
 			],
 			[
@@ -775,7 +773,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy name' => 'Empty local address',
 						'Proxy group' => 'Online proxy group'
 					],
-					'error' => ['id:local_address' => 'Address: This field cannot be empty.']
+					'error' => 'Incorrect value for field "Address for active agents: Address": cannot be empty.'
 				]
 			],
 			[
@@ -786,7 +784,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy group' => 'Online proxy group',
 						'id:local_address' => '!@#$%^&*()_+'
 					],
-					'error' => ['id:local_address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/local_address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -797,7 +795,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy group' => 'Online proxy group',
 						'id:local_address' => '127.0 .0.1'
 					],
-					'error' => ['id:local_address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/local_address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -808,7 +806,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy group' => 'Online proxy group',
 						'id:local_address' => 'zab bix'
 					],
-					'error' => ['id:local_address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/local_address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -819,7 +817,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy group' => 'Online proxy group',
 						'id:local_address' => '{$MACRO}'
 					],
-					'error' => ['id:local_address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/local_address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -830,7 +828,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy group' => 'Online proxy group',
 						'id:local_address' => '{TIME}'
 					],
-					'error' => ['id:local_address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/local_address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -841,7 +839,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy group' => 'Online proxy group',
 						'id:local_address' => '{#MACRO}'
 					],
-					'error' => ['id:local_address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/local_address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -853,7 +851,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'id:local_address' => '127.0.0.1',
 						'id:local_port' => ''
 					],
-					'error' => ['id:local_port' => 'Port: This field cannot be empty.']
+					'error' => 'Incorrect value for field "Address for active agents: Port": cannot be empty.'
 				]
 			],
 			[
@@ -865,7 +863,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'id:local_address' => '127.0.0.1',
 						'id:local_port' => '3k'
 					],
-					'error' => ['id:local_port' => 'Port: Incorrect port.']
+					'error' => 'Invalid parameter "/1/local_port": an integer is expected.'
 				]
 			],
 			[
@@ -877,7 +875,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'id:local_address' => '127.0.0.1',
 						'id:local_port' => '65536'
 					],
-					'error' => ['id:local_port' => 'Port: Incorrect port.']
+					'error' => 'Invalid parameter "/1/local_port": value must be one of 0-65535.'
 				]
 			],
 			[
@@ -889,7 +887,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'id:local_address' => '127.0.0.1',
 						'id:local_port' => '-1'
 					],
-					'error' => ['id:local_port' => 'Port: Incorrect port.']
+					'error' => 'Invalid parameter "/1/local_port": value must be one of 0-65535.'
 				]
 			],
 			[
@@ -901,7 +899,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'id:local_address' => '127.0.0.1',
 						'id:local_port' => '{TIME}'
 					],
-					'error' => ['id:local_port' => 'Port: Incorrect port.']
+					'error' => 'Invalid parameter "/1/local_port": an integer is expected.'
 				]
 			],
 			[
@@ -913,7 +911,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'id:local_address' => '127.0.0.1',
 						'id:local_port' => '{#PORT}'
 					],
-					'error' => ['id:local_port' => 'Port: Incorrect port.']
+					'error' => 'Invalid parameter "/1/local_port": an integer is expected.'
 				]
 			],
 			[
@@ -924,7 +922,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Passive',
 						'id:address' => ''
 					],
-					'error' => ['id:address' => 'Address: This field cannot be empty.']
+					'error' => 'Incorrect value for field "Interface: Address": cannot be empty.'
 				]
 			],
 			[
@@ -935,7 +933,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Passive',
 						'id:port' => ''
 					],
-					'error' => ['id:port' => 'Port: This field cannot be empty.']
+					'error' => 'Incorrect value for field "Interface: Port": cannot be empty.'
 				]
 			],
 			[
@@ -946,7 +944,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Passive',
 						'id:address' => '🙂🙂🙂😀😀😀'
 					],
-					'error' => ['id:address' => 'Address: Invalid address.']
+					'error' => 'Invalid parameter "/1/address": an IP or DNS is expected.'
 				]
 			],
 			[
@@ -957,19 +955,22 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Passive',
 						'id:port' => 65536
 					],
-					'error' => ['id:port' => 'Port: Incorrect port.']
+					'error' => 'Invalid parameter "/1/port": value must be one of 0-65535.'
 				]
 			],
 			[
 				[
-					'expected' => TEST_GOOD,
+					'expected' => TEST_BAD,
 					'proxy_fields' => [
 						'Proxy name' => 'Active empty Encryption',
 						'Proxy mode' => 'Active'
 					],
 					'encryption_fields' => [
-						'Connections from proxy' => []
-					]
+						'id:tls_accept_none' => false,
+						'id:tls_accept_psk' => false,
+						'id:tls_accept_certificate' => false
+					],
+					'error' => 'Incorrect value for field "Connections from proxy": cannot be empty.'
 				]
 			],
 			[
@@ -980,10 +981,10 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Active'
 					],
 					'encryption_fields' => [
-						'Connections from proxy' => ['No encryption', 'PSK'],
+						'id:tls_accept_psk' => true,
 						'PSK identity' => 'test'
 					],
-					'error' => ['PSK' => 'This field cannot be empty.']
+					'error' => 'Incorrect value for field "PSK": cannot be empty.'
 				]
 			],
 			[
@@ -994,10 +995,10 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Active'
 					],
 					'encryption_fields' => [
-						'Connections from proxy' => ['No encryption', 'PSK'],
+						'id:tls_accept_psk' => true,
 						'PSK' => '41b4d07b27a8efdcc15d4742e03857eba377fe010853a1499b0522df171282cb'
 					],
-					'error' => ['PSK identity' => 'This field cannot be empty.']
+					'error' => 'Incorrect value for field "PSK identity": cannot be empty.'
 				]
 			],
 			[
@@ -1008,11 +1009,11 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Active'
 					],
 					'encryption_fields' => [
-						'Connections from proxy' => ['No encryption', 'PSK'],
+						'id:tls_accept_psk' => true,
 						'PSK identity' => 'test',
 						'PSK' => '41b4d07b27a8efdcc15d474'
 					],
-					'error' => ['PSK' => 'PSK must be at least 32 characters long.']
+					'error' => 'Invalid parameter "/1/tls_psk": minimum length is 32 characters.'
 				]
 			],
 			[
@@ -1023,11 +1024,11 @@ class testFormAdministrationProxies extends CWebTest {
 						'Proxy mode' => 'Active'
 					],
 					'encryption_fields' => [
-						'Connections from proxy' => ['No encryption', 'PSK'],
+						'id:tls_accept_psk' => true,
 						'PSK identity' => 'test',
 						'PSK' => '3713AD479CE5B2FA06EB308D7AE96408A70ADE7F630191B6035E13B6DD779B68303FA08E38E38E38E38E38E38E38E38E38E37'
 					],
-					'error' => ['PSK' => 'PSK must be an even number of characters.']
+					'error' => 'Invalid parameter "/1/tls_psk": an even number of hexadecimal characters is expected.'
 				]
 			],
 			[
@@ -1050,16 +1051,16 @@ class testFormAdministrationProxies extends CWebTest {
 						'Browser' => ''
 					],
 					'error' => [
-						'Zabbix agent' => 'This field cannot be empty.',
-						'Simple check' => 'This field cannot be empty.',
-						'SNMP agent' => 'This field cannot be empty.',
-						'External check' => 'This field cannot be empty.',
-						'Database monitor' => 'This field cannot be empty.',
-						'HTTP agent' => 'This field cannot be empty.',
-						'SSH agent' => 'This field cannot be empty.',
-						'TELNET agent' => 'This field cannot be empty.',
-						'Script' => 'This field cannot be empty.',
-						'Browser' => 'This field cannot be empty.'
+						'Incorrect value for field "timeout_zabbix_agent": cannot be empty.',
+						'Incorrect value for field "timeout_simple_check": cannot be empty.',
+						'Incorrect value for field "timeout_snmp_agent": cannot be empty.',
+						'Incorrect value for field "timeout_external_check": cannot be empty.',
+						'Incorrect value for field "timeout_db_monitor": cannot be empty.',
+						'Incorrect value for field "timeout_http_agent": cannot be empty.',
+						'Incorrect value for field "timeout_ssh_agent": cannot be empty.',
+						'Incorrect value for field "timeout_telnet_agent": cannot be empty.',
+						'Incorrect value for field "timeout_script": cannot be empty.',
+						'Incorrect value for field "timeout_browser": cannot be empty.'
 					]
 				]
 			],
@@ -1074,7 +1075,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Zabbix agent' => '0'
 					],
 					'error' => [
-						'Zabbix agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_zabbix_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1089,7 +1090,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Zabbix agent' => '0'
 					],
 					'error' => [
-						'Zabbix agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_zabbix_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1104,7 +1105,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Zabbix agent' => '1234567890123456'
 					],
 					'error' => [
-						'Zabbix agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_zabbix_agent": a number is too large.'
 					]
 				]
 			],
@@ -1119,7 +1120,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Zabbix agent' => 'test'
 					],
 					'error' => [
-						'Zabbix agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_zabbix_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1134,7 +1135,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Simple check' => '0'
 					],
 					'error' => [
-						'Simple check' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_simple_check": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1149,7 +1150,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Simple check' => '601'
 					],
 					'error' => [
-						'Simple check' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_simple_check": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1164,7 +1165,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Simple check' => '1234567890123456'
 					],
 					'error' => [
-						'Simple check' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_simple_check": a number is too large.'
 					]
 				]
 			],
@@ -1179,7 +1180,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Simple check' => 'test'
 					],
 					'error' => [
-						'Simple check' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_simple_check": a time unit is expected.'
 					]
 				]
 			],
@@ -1194,7 +1195,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SNMP agent' => '0'
 					],
 					'error' => [
-						'SNMP agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_snmp_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1209,7 +1210,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SNMP agent' => '601'
 					],
 					'error' => [
-						'SNMP agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_snmp_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1224,7 +1225,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SNMP agent' => '1234567890123456'
 					],
 					'error' => [
-						'SNMP agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_snmp_agent": a number is too large'
 					]
 				]
 			],
@@ -1239,7 +1240,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SNMP agent' => 'test'
 					],
 					'error' => [
-						'SNMP agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_snmp_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1254,7 +1255,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'External check' => '0'
 					],
 					'error' => [
-						'External check' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_external_check": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1269,7 +1270,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'External check' => '601'
 					],
 					'error' => [
-						'External check' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_external_check": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1284,7 +1285,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'External check' => '1234567890123456'
 					],
 					'error' => [
-						'External check' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_external_check": a number is too large.'
 					]
 				]
 			],
@@ -1299,7 +1300,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'External check' => 'test'
 					],
 					'error' => [
-						'External check' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_external_check": a time unit is expected.'
 					]
 				]
 			],
@@ -1314,7 +1315,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Database monitor' => '0'
 					],
 					'error' => [
-						'Database monitor' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_db_monitor": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1329,7 +1330,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Database monitor' => '601'
 					],
 					'error' => [
-						'Database monitor' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_db_monitor": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1344,7 +1345,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Database monitor' => '1234567890123456'
 					],
 					'error' => [
-						'Database monitor' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_db_monitor": a number is too large.'
 					]
 				]
 			],
@@ -1359,7 +1360,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Database monitor' => 'test'
 					],
 					'error' => [
-						'Database monitor' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_db_monitor": a time unit is expected.'
 					]
 				]
 			],
@@ -1374,7 +1375,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'HTTP agent' => '0'
 					],
 					'error' => [
-						'HTTP agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_http_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1389,7 +1390,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'HTTP agent' => '601'
 					],
 					'error' => [
-						'HTTP agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_http_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1404,7 +1405,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'HTTP agent' => '1234567890123456'
 					],
 					'error' => [
-						'HTTP agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_http_agent": a number is too large.'
 					]
 				]
 			],
@@ -1419,7 +1420,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'HTTP agent' => 'test'
 					],
 					'error' => [
-						'HTTP agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_http_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1434,7 +1435,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SSH agent' => '0'
 					],
 					'error' => [
-						'SSH agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_ssh_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1449,7 +1450,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SSH agent' => '601'
 					],
 					'error' => [
-						'SSH agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_ssh_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1464,7 +1465,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SSH agent' => '1234567890123456'
 					],
 					'error' => [
-						'SSH agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_ssh_agent": a number is too large.'
 					]
 				]
 			],
@@ -1479,7 +1480,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SSH agent' => 'test'
 					],
 					'error' => [
-						'SSH agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_ssh_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1494,7 +1495,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'TELNET agent' => '0'
 					],
 					'error' => [
-						'TELNET agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_telnet_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1509,7 +1510,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'TELNET agent' => '601'
 					],
 					'error' => [
-						'TELNET agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_telnet_agent": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1524,7 +1525,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'TELNET agent' => '1234567890123456'
 					],
 					'error' => [
-						'TELNET agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_telnet_agent": a number is too large.'
 					]
 				]
 			],
@@ -1539,7 +1540,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'TELNET agent' => 'test'
 					],
 					'error' => [
-						'TELNET agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_telnet_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1554,7 +1555,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Script' => '0'
 					],
 					'error' => [
-						'Script' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_script": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1569,7 +1570,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Script' => '601'
 					],
 					'error' => [
-						'Script' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_script": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1584,7 +1585,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Script' => '1234567890123456'
 					],
 					'error' => [
-						'Script' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_script": a number is too large.'
 					]
 				]
 			],
@@ -1599,7 +1600,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Script' => 'test'
 					],
 					'error' => [
-						'Script' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_script": a time unit is expected.'
 					]
 				]
 			],
@@ -1614,7 +1615,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Browser' => '0'
 					],
 					'error' => [
-						'Browser' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_browser": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1629,7 +1630,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Browser' => '601'
 					],
 					'error' => [
-						'Browser' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_browser": value must be one of 1-600.'
 					]
 				]
 			],
@@ -1644,7 +1645,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Browser' => '1234567890123456'
 					],
 					'error' => [
-						'Browser' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_browser": a number is too large.'
 					]
 				]
 			],
@@ -1659,7 +1660,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Browser' => 'test'
 					],
 					'error' => [
-						'Browser' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_browser": a time unit is expected.'
 					]
 				]
 			],
@@ -1674,7 +1675,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'TELNET agent' => '{PROXY.NAME}'
 					],
 					'error' => [
-						'TELNET agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_telnet_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1689,7 +1690,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'Zabbix agent' => '{#MACROS}'
 					],
 					'error' => [
-						'Zabbix agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_zabbix_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1704,7 +1705,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SSH agent' => '<script>alert("hi!");</script>'
 					],
 					'error' => [
-						'SSH agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_ssh_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1719,7 +1720,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'SNMP agent' => '☺♥²©™"\''
 					],
 					'error' => [
-						'SNMP agent' => 'A time unit is expected.'
+						'Invalid parameter "/1/timeout_snmp_agent": a time unit is expected.'
 					]
 				]
 			],
@@ -1735,8 +1736,7 @@ class testFormAdministrationProxies extends CWebTest {
 						'TELNET agent' => '800'
 					],
 					'error' => [
-						'External check' => 'A time unit is expected.',
-						'TELNET agent' => 'Value must be between 1s and 600s (10m).'
+						'Invalid parameter "/1/timeout_external_check": a time unit is expected.'
 					]
 				]
 			],
@@ -2044,7 +2044,7 @@ class testFormAdministrationProxies extends CWebTest {
 		$this->page->waitUntilReady();
 
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			$this->assertInlineError($form, $data['error']);
+			$this->assertMessage(TEST_BAD, ($update ? 'Cannot update proxy' : 'Cannot add proxy'), $data['error']);
 
 			// Check that DB hash is not changed.
 			$this->assertEquals($old_hash, CDBHelper::getHash($this->sql));
@@ -2084,11 +2084,6 @@ class testFormAdministrationProxies extends CWebTest {
 				foreach (['PSK identity', 'PSK'] as $field) {
 					$this->assertEquals('', $form->getField($field)->waitUntilVisible()->getText());
 				}
-			}
-
-			// Check that 'No encryption' is set after form was submitted with all encryption checkboxes unchecked.
-			if (CTestArrayHelper::get($data, 'encryption_fields.Connections from proxy') === []) {
-				$data['encryption_fields']['Connections from proxy'] = ['No encryption'];
 			}
 
 			$form->checkValue(array_merge($data['proxy_fields'], CTestArrayHelper::get($data, 'encryption_fields', [])));

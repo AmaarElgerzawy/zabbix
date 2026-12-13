@@ -28,11 +28,15 @@ $html_page = (new CHtmlPage())
 $csrf_token = CCsrfTokenHelper::get('usergroup');
 
 $form = (new CForm())
+	->addItem((new CVar('form_refresh', $data['form_refresh'] + 1))->removeId())
 	->addItem((new CVar(CSRF_TOKEN_NAME, $csrf_token))->removeId())
 	->setId('user-group-form')
 	->setName('user_group_form')
-	->setAttribute('aria-labelledby', CHtmlPage::PAGE_TITLE_ID)
-	->addVar('usrgrpid', $data['usrgrpid']);
+	->setAttribute('aria-labelledby', CHtmlPage::PAGE_TITLE_ID);
+
+if ($data['usrgrpid'] != 0) {
+	$form->addVar('usrgrpid', $data['usrgrpid']);
+}
 
 $form_grid = (new CFormGrid())
 	->addItem([
@@ -67,6 +71,19 @@ $form_grid = (new CFormGrid())
 		)
 	]);
 
+// If MFA is enabled, default option for new user groups should be 0 - 'Default' , otherwise -1 - 'Disabled' .
+if ($data['usrgrpid']) {
+	if ($data['group_mfa_status'] == GROUP_MFA_ENABLED) {
+		$mfa_index = $data['mfaid'] ?: 0;
+	}
+	else {
+		$mfa_index = -1;
+	}
+}
+else {
+	$mfa_index = $data['mfa_config_status'] == MFA_ENABLED ? 0 : -1;
+}
+
 if ($data['can_update_group']) {
 	$select_gui_access = (new CSelect('gui_access'))
 		->setValue($data['gui_access'])
@@ -82,31 +99,27 @@ if ($data['can_update_group']) {
 		->setValue($data['userdirectoryid'])
 		->setFocusableElementId('userdirectoryid')
 		->addOption((new CSelectOption(0, _('Default')))->addClass(ZBX_STYLE_DEFAULT_OPTION))
+		->addOptions(CSelect::createOptionsFromArray($data['userdirectories']))
 		->setAdaptiveWidth(ZBX_TEXTAREA_STANDARD_WIDTH);
 
-	foreach ($data['userdirectories'] as $db_userdirectory) {
-		$userdirectory->addOption((new CSelectOption($db_userdirectory['userdirectoryid'], $db_userdirectory['name'])));
-	}
+	$ldap_warning = (makeWarningIcon(_('LDAP authentication is disabled system-wide.')))->setId('ldap-warning');
 
-	$ldap_warning = (makeWarningIcon(_('LDAP authentication is disabled system-wide.')))
-		->addStyle('display: none')
-		->setId('ldap-warning');
-
-	$mfa_warning = (makeWarningIcon(_('Multi-factor authentication is disabled system-wide.')))
-		->addStyle('display: none')
-		->setId('mfa-warning');
-
-	$mfa_select = (new CSelect('mfaid'))
-		->setValue($data['mfaid'])
-		->setDisabled($data['mfa_status'] == GROUP_MFA_DISABLED)
-		->addOption((new CSelectOption(0, _('Default')))
-			->addClass(ZBX_STYLE_DEFAULT_OPTION)
-		)
+	$mfa_warning = (makeWarningIcon(_('Multi-factor authentication is disabled system-wide.')))->setId('mfa-warning');
+	$mfa = (new CSelect('mfaid'))
+		->setValue($mfa_index)
 		->setFocusableElementId('mfaid')
-		->setWidthAuto();
+		->addOptions(CSelect::createOptionsFromArray($data['mfas']))
+		->setAdaptiveWidth(ZBX_TEXTAREA_STANDARD_WIDTH);
 
-	foreach ($data['mfas'] as $db_mfa) {
-		$mfa_select->addOption((new CSelectOption($db_mfa['mfaid'], $db_mfa['name'])));
+	if ($data['mfa_config_status'] == MFA_ENABLED && !$data['usrgrpid']) {
+		$mfa
+			->addOption((new CSelectOption(-1, _('Disabled'))))
+			->addOption((new CSelectOption(0, _('Default')))->addClass(ZBX_STYLE_DEFAULT_OPTION));
+	}
+	else {
+		$mfa
+			->addOption((new CSelectOption(-1, _('Disabled')))->addClass(ZBX_STYLE_DEFAULT_OPTION))
+			->addOption((new CSelectOption(0, _('Default'))));
 	}
 
 	$form_grid
@@ -119,17 +132,8 @@ if ($data['can_update_group']) {
 			new CFormField($userdirectory)
 		])
 		->addItem([
-			(new CLabel([_('Multi-factor authentication'), $mfa_warning], 'mfa_status')),
-			new CFormField(
-				(new CDiv([
-					(new CCheckBox('mfa_status'))
-						->setChecked($data['mfa_status'] == GROUP_MFA_ENABLED)
-						->setUncheckedValue(GROUP_MFA_DISABLED),
-					$mfa_select
-				]))
-					->addClass(CFormField::ZBX_STYLE_FORM_FIELD_INLINE)
-					->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-			)
+			(new CLabel([_('Multi-factor authentication'), $mfa_warning], $mfa->getFocusableElementId())),
+			new CFormField($mfa)
 		])
 		->addItem([
 			new CLabel(_('Enabled'), 'users_status'),
@@ -142,29 +146,17 @@ if ($data['can_update_group']) {
 }
 else {
 	if (array_key_exists($data['mfaid'], $data['mfas'])) {
-		$mfa_name = $data['mfas'][$data['mfaid']]['name'];
+		$mfa_name = $data['mfas'][$data['mfaid']];
 	}
 	else {
-		$mfa_name = $data['mfa_status'] == GROUP_MFA_DISABLED ? _('Disabled') : _('Default');
+		$mfa_name = $mfa_index == -1 ? 'Disabled' : 'Default';
 	}
-
-	$userdirectory_name = array_key_exists($data['userdirectoryid'], $data['userdirectories'])
-		? $data['userdirectories'][$data['userdirectoryid']]['name']
-		: _('Default');
 
 	$form_grid
 		->addItem([
 			new CLabel(_('Frontend access')),
 			new CFormField(
 				(new CSpan(user_auth_type2str($data['gui_access'])))
-					->addClass('text-field')
-					->addClass(ZBX_STYLE_GREEN)
-			)
-		])
-		->addItem([
-			new CLabel(_('LDAP Server')),
-			new CFormField(
-				(new CSpan($userdirectory_name))
 					->addClass('text-field')
 					->addClass(ZBX_STYLE_GREEN)
 			)
@@ -205,7 +197,7 @@ $template_permissions_form_grid = (new CFormGrid())
 				(new CTable())
 					->setId('templategroup-right-table')
 					->setAttribute('style', 'width: 100%;')
-					->setHeader([_('Template groups'), _('Permissions'), ''])
+					->setHeader([_('Template groups'), _('Permissions'), _('Action')])
 					->addRow((new CRow())->addClass('js-templategroup-right-row-placeholder'))
 					->addItem(
 						(new CTag('tfoot', true))
@@ -214,8 +206,6 @@ $template_permissions_form_grid = (new CFormGrid())
 								)
 							)
 					)
-					->setAttribute('data-field-type', 'set')
-					->setAttribute('data-field-name', 'templategroup_rights')
 			))
 				->addClass(ZBX_STYLE_TABLE_FORMS_SEPARATOR)
 				->setAttribute('style', 'min-width: '.ZBX_TEXTAREA_BIG_WIDTH.'px;')
@@ -225,20 +215,20 @@ $template_permissions_form_grid = (new CFormGrid())
 $templategroup_right_row_template = (new CTemplateTag('templategroup-right-row-template'))->addItem(
 	(new CRow([
 		(new CMultiSelect([
-			'name' => 'templategroup_rights[#{rowid}][groupids][]',
+			'name' => 'ms_templategroup_right[groupids][#{rowid}][]',
 			'object_name' => 'templateGroup',
 			'popup' => [
 				'parameters' => [
 					'srctbl' => 'template_groups',
 					'srcfld1' => 'groupid',
 					'dstfrm' => $form->getName(),
-					'dstfld1' => 'templategroup_rights_#{rowid}_groupids_'
+					'dstfld1' => 'ms_templategroup_right_groupids_#{rowid}_'
 				]
 			],
 			'add_post_js' => false
 		]))->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH),
 		(new CCol(
-			(new CRadioButtonList('templategroup_rights[#{rowid}][permission]', PERM_DENY))
+			(new CRadioButtonList('templategroup_right[permission][#{rowid}]', PERM_DENY))
 				->addValue(_('Read-write'), PERM_READ_WRITE)
 				->addValue(_('Read'), PERM_READ)
 				->addValue(_('Deny'), PERM_DENY)
@@ -261,14 +251,12 @@ $host_permissions_form_grid = (new CFormGrid())
 				(new CTable())
 					->setId('hostgroup-right-table')
 					->setAttribute('style', 'width: 100%;')
-					->setHeader([_('Host groups'), _('Permissions'), ''])
+					->setHeader([_('Host groups'), _('Permissions'), _('Action')])
 					->addRow((new CRow())->addClass('js-hostgroup-right-row-placeholder'))
 					->addItem(
 						(new CTag('tfoot', true))
 							->addItem(new CCol((new CButtonLink(_('Add')))->addClass('js-add-hostgroup-right-row')))
 					)
-					->setAttribute('data-field-type', 'set')
-					->setAttribute('data-field-name', 'hostgroup_rights')
 			))
 				->addClass(ZBX_STYLE_TABLE_FORMS_SEPARATOR)
 				->setAttribute('style', 'min-width: '.ZBX_TEXTAREA_BIG_WIDTH.'px;')
@@ -278,20 +266,20 @@ $host_permissions_form_grid = (new CFormGrid())
 $host_permissions_row_template = (new CTemplateTag('hostgroup-right-row-template'))->addItem(
 	(new CRow([
 		(new CMultiSelect([
-			'name' => 'hostgroup_rights[#{rowid}][groupids][]',
+			'name' => 'ms_hostgroup_right[groupids][#{rowid}][]',
 			'object_name' => 'hostGroup',
 			'popup' => [
 				'parameters' => [
 					'srctbl' => 'host_groups',
 					'srcfld1' => 'groupid',
 					'dstfrm' => $form->getName(),
-					'dstfld1' => 'hostgroup_rights_#{rowid}_groupids_'
+					'dstfld1' => 'ms_hostgroup_right_groupids_#{rowid}_'
 				]
 			],
 			'add_post_js' => false
 		]))->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH),
 		(new CCol(
-			(new CRadioButtonList('hostgroup_rights[#{rowid}][permission]', PERM_DENY))
+			(new CRadioButtonList('hostgroup_right[permission][#{rowid}]', PERM_DENY))
 				->addValue(_('Read-write'), PERM_READ_WRITE)
 				->addValue(_('Read'), PERM_READ)
 				->addValue(_('Deny'), PERM_DENY)
@@ -305,65 +293,6 @@ $host_permissions_row_template = (new CTemplateTag('hostgroup-right-row-template
 );
 
 $host_permissions_form_grid->addItem($host_permissions_row_template);
-
-$proxy_access_list_form_grid = (new CFormGrid())
-	->addItem([
-		new CLabel(_('Proxies')),
-		new CFormField(
-			(new CRadioButtonList('proxy_mode', (int) $data['proxy_mode']))
-				->addValue(_('Allow list'), PROXY_MODE_ALLOW)
-				->addValue(_('Deny list'), PROXY_MODE_DENY)
-				->setModern()
-		)
-	])
-	->addItem(
-		new CFormField(
-			(new CMultiSelect([
-				'name' => 'proxyids[]',
-				'object_name' => 'proxies',
-				'data' => $data['ms_proxy'],
-				'popup' => [
-					'parameters' => [
-						'srctbl' => 'proxies',
-						'srcfld1' => 'proxyid',
-						'srcfld2' => 'name',
-						'dstfrm' => $form->getName(),
-						'dstfld1' => 'proxyids_',
-						'without_proxy_group' => '1',
-						'disable_selected' => true
-					]
-				]
-			]))->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-		)
-	)
-	->addItem([
-		new CLabel(_('Proxy groups')),
-		new CFormField(
-			(new CRadioButtonList('proxy_group_mode', (int) $data['proxy_group_mode']))
-				->addValue(_('Allow list'), PROXY_GROUP_MODE_ALLOW)
-				->addValue(_('Deny list'), PROXY_GROUP_MODE_DENY)
-				->setModern()
-		)
-	])
-	->addItem(
-		new CFormField(
-			(new CMultiSelect([
-				'name' => 'proxy_groupids[]',
-				'object_name' => 'proxy_groups',
-				'data' => $data['ms_proxy_group'],
-				'popup' => [
-					'parameters' => [
-						'srctbl' => 'proxy_groups',
-						'srcfld1' => 'proxy_groupid',
-						'srcfld2' => 'name',
-						'dstfrm' => $form->getName(),
-						'dstfld1' => 'proxy_groupids_',
-						'disable_selected' => true
-					]
-				]
-			]))->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-		)
-	);
 
 $tag_filter_form_grid = (new CFormGrid())
 	->addItem([
@@ -381,28 +310,6 @@ $tag_filter_form_grid = (new CFormGrid())
 		)
 	]);
 
-$apm_filter = (new CFormGrid())->addItem([
-		(new CLabel([_('Resource attributes')], 'apm_filters'))->addClass('js-apm-attributes'),
-		(new CFormField(
-			(new CDiv(new CPartial('apm.attributes', [
-				'attributes' => $data['apm_filters'],
-				'field_name' => 'apm_filters',
-				'tabs_id' => 'tabs',
-				'attr_tab_id' => 'apm_filter_tab',
-				'has_inline_validation' => true,
-				'signal_types' => [
-					SIGNAL_TYPE_ALL => _('All'),
-					SIGNAL_TYPE_TRACES => _('Traces'),
-					SIGNAL_TYPE_METRICS => _('Metrics'),
-					SIGNAL_TYPE_LOGS => _('Logs')
-				],
-				'default_signal_type' => SIGNAL_TYPE_ALL
-			])))
-				->addStyle('min-width: 540px;')
-				->addClass(ZBX_STYLE_TABLE_FORMS_SEPARATOR)
-		))->addClass('js-apm-attributes')
-	]);
-
 $tabs = (new CTabView())
 	->addTab('user_group_tab', _('User group'), $form_grid)
 	->addTab('template_permissions_tab', _('Template permissions'), $template_permissions_form_grid,
@@ -411,52 +318,54 @@ $tabs = (new CTabView())
 	->addTab('host_permissions_tab', _('Host permissions'), $host_permissions_form_grid,
 		TAB_INDICATOR_HOST_PERMISSIONS
 	)
-	->addTab('proxy_access_list_tab', _('Proxy access list'), $proxy_access_list_form_grid,
-		TAB_INDICATOR_PROXY_ACCESS_LIST
-	)
-	->addTab('tag_filter_tab', _('Problem tag filter'), $tag_filter_form_grid, TAB_INDICATOR_TAG_FILTER)
-	->addTab('apm_filter_tab', _('APM filter'), $apm_filter, TAB_INDICATOR_APM_FILTER)
-	->setSelected(0);
+	->addTab('tag_filter_tab', _('Problem tag filter'), $tag_filter_form_grid, TAB_INDICATOR_TAG_FILTER);
+
+if ($data['form_refresh'] == 0) {
+	$tabs->setSelected(0);
+}
 
 $cancel_button = (new CRedirectButton(_('Cancel'), (new CUrl('zabbix.php'))
 	->setArgument('action', 'usergroup.list')
 	->setArgument('page', CPagerHelper::loadPage('usergroup.list', null))
-))->addClass('js-cancel');
+))->setId('cancel');
 
 if ($data['usrgrpid'] != 0) {
 	$tabs->setFooter(makeFormFooter(
-		(new CSubmit('', _('Update')))->addClass('js-submit'),
+		(new CSubmitButton(_('Update'), 'action', 'usergroup.update'))->setId('update'),
 		[
-			(new CSimpleButton(_('Delete')))->addClass('js-delete'),
+			(new CRedirectButton(_('Delete'),
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'usergroup.delete')
+					->setArgument('usrgrpids', [$data['usrgrpid']])
+					->setArgument(CSRF_TOKEN_NAME, $csrf_token),
+				_('Delete selected group?')
+			))->setId('delete'),
 			$cancel_button
 		]
 	));
 }
 else {
 	$tabs->setFooter(makeFormFooter(
-		(new CSubmit('', _('Add')))->addClass('js-submit'),
+		(new CSubmitButton(_('Add'), 'action', 'usergroup.create'))->setId('add'),
 		[
 			$cancel_button
 		]
 	));
 }
 
-$form->addItem($tabs);
+$form
+	->addItem($tabs)
+	->addItem(
+		(new CScriptTag('view.init('.json_encode([
+			'templategroup_rights' => $data['templategroup_rights'],
+			'hostgroup_rights' => $data['hostgroup_rights'],
+			'tag_filters' => $data['tag_filters'],
+			'can_update_group' => $data['can_update_group'],
+			'ldap_status' => array_key_exists('ldap_status', $data) ? $data['ldap_status'] : 0,
+			'mfa_status' => $data['mfa_config_status']
+		]).');'))->setOnDocumentReady()
+	);
 
 $html_page
 	->addItem($form)
-	->show();
-
-(new CScriptTag(
-	'view.init('.json_encode([
-		'rules' => $data['js_validation_rules'],
-		'templategroup_rights' => $data['templategroup_rights'],
-		'hostgroup_rights' => $data['hostgroup_rights'],
-		'tag_filters' => $data['tag_filters'],
-		'can_update_group' => $data['can_update_group'],
-		'ldap_status' => array_key_exists('ldap_status', $data) ? $data['ldap_status'] : 0,
-		'mfa_status' => $data['mfa_config_status']
-	]).');'
-))
-	->setOnDocumentReady()
 	->show();

@@ -1478,10 +1478,10 @@ class testDashboardProblemsBySeverityWidget extends testWidgets {
 			$form = $widget->edit();
 		}
 		else {
-			$widget = $dashboard->getWidgets()->last();
 			$overlay = $dashboard->addWidget();
 			$form = $overlay->asForm();
 			$form->getField('Type')->fill('Problems by severity');
+			$widget = $dashboard->getWidgets()->last();
 		}
 		$form->getField('Name')->fill('Widget to be cancelled');
 
@@ -1721,7 +1721,7 @@ class testDashboardProblemsBySeverityWidget extends testWidgets {
 		else {
 			$widget->query('xpath:.//div[@class="average-bg"]//a[@data-hintbox-static="1"]')->one()->click();
 		}
-		$popup = $this->query('xpath://div[contains(@class, "hintbox-static")]//table')->asTable()->one();
+		$popup = $this->query('css:div.overlay-dialogue.wordbreak table')->asTable()->one();
 		$this->assertEquals($rows_count, $popup->getRows()->count());
 
 		$row = $popup->findRow('Problem', $expected_popup['fields']['Problem'])->asTableRow();

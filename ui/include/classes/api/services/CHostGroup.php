@@ -25,6 +25,7 @@ class CHostGroup extends CApiService {
 		'update' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
 		'delete' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
 		'massadd' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
+		'massupdate' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
 		'massremove' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
 		'propagate' => ['min_user_type' => USER_TYPE_SUPER_ADMIN]
 	];
@@ -35,7 +36,7 @@ class CHostGroup extends CApiService {
 
 	public const OUTPUT_FIELDS = ['groupid', 'name', 'flags', 'uuid'];
 
-	public const DISCOVERY_DATA_OUTPUT_FIELDS = ['parent_group_prototypeid', 'name', 'ts_delete', 'status'];
+	private const GROUP_DISCOVERY_FIELDS = ['parent_group_prototypeid', 'name', 'lastcheck', 'ts_delete', 'status'];
 
 	/**
 	 * Get host groups.
@@ -52,6 +53,13 @@ class CHostGroup extends CApiService {
 			'tls_psk_identity', 'tls_psk', 'tls_issuer', 'tls_subject', 'maintenanceid', 'maintenance_type',
 			'maintenance_from', 'maintenance_status', 'flags'
 		];
+		$discovery_rule_fields = ['itemid', 'hostid', 'name', 'type', 'key_', 'url', 'query_fields', 'request_method',
+			'timeout', 'post_type', 'posts', 'headers', 'status_codes', 'follow_redirects', 'retrieve_mode',
+			'http_proxy', 'authtype', 'verify_peer', 'verify_host', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password',
+			'ipmi_sensor', 'jmx_endpoint', 'interfaceid', 'username', 'publickey', 'privatekey', 'password', 'snmp_oid',
+			'parameters', 'params', 'delay', 'master_itemid', 'lifetime', 'trapper_hosts', 'allow_traps', 'description',
+			'status', 'state', 'error', 'templateid'
+		];
 		$host_prototype_fields = ['hostid', 'host', 'name', 'status', 'templateid', 'inventory_mode', 'discover',
 			'custom_interfaces', 'uuid'
 		];
@@ -63,7 +71,9 @@ class CHostGroup extends CApiService {
 			'graphids' =>							['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'triggerids' =>							['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'maintenanceids' =>						['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'monitored_hosts' =>					['type' => API_BOOLEAN, 'flags' => API_DEPRECATED, 'replacement' => 'with_monitored_hosts'],
 			'with_monitored_hosts' =>				['type' => API_BOOLEAN, 'default' => false],
+			'real_hosts' =>							['type' => API_BOOLEAN, 'flags' => API_DEPRECATED, 'replacement' => 'with_hosts'],
 			'with_hosts' =>							['type' => API_BOOLEAN, 'default' => false],
 			'with_items' =>							['type' => API_BOOLEAN, 'default' => false],
 			'with_item_prototypes' =>				['type' => API_BOOLEAN, 'default' => false],
@@ -85,9 +95,8 @@ class CHostGroup extends CApiService {
 			// output
 			'output' =>								['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'selectHosts' =>						['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_ALLOW_COUNT, 'in' => implode(',', $host_fields), 'default' => null],
-			'selectGroupDiscoveries' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE | API_DEPRECATED, 'in' => implode(',', self::DISCOVERY_DATA_OUTPUT_FIELDS), 'default' => null],
-			'selectDiscoveryData' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', self::DISCOVERY_DATA_OUTPUT_FIELDS), 'default' => null],
-			'selectDiscoveryRules' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', CDiscoveryRule::getOutputFieldsOnHost()), 'default' => null],
+			'selectGroupDiscoveries' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', self::GROUP_DISCOVERY_FIELDS), 'default' => null],
+			'selectDiscoveryRules' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', $discovery_rule_fields), 'default' => null],
 			'selectHostPrototypes' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', $host_prototype_fields), 'default' => null],
 			'countOutput' =>						['type' => API_BOOLEAN, 'default' => false],
 			// sort and limit
@@ -107,9 +116,8 @@ class CHostGroup extends CApiService {
 
 		$sqlParts = [
 			'select' => ['hstgrp' => 'g.groupid'],
-			'from' => 'hstgrp g',
+			'from' => ['hstgrp' => 'hstgrp g'],
 			'where' => ['g.type='.HOST_GROUP_TYPE_HOST_GROUP],
-			'group' => [],
 			'order' => []
 		];
 
@@ -140,30 +148,38 @@ class CHostGroup extends CApiService {
 
 		// hostids
 		if ($options['hostids'] !== null) {
-			$sqlParts['join']['hg'] = ['table' => 'hosts_groups', 'using' => 'groupid'];
+			$sqlParts['from']['hosts_groups'] = 'hosts_groups hg';
 			$sqlParts['where'][] = dbConditionInt('hg.hostid', $options['hostids']);
+			$sqlParts['where']['hgg'] = 'hg.groupid=g.groupid';
 		}
 
 		// triggerids
 		if ($options['triggerids'] !== null) {
-			$sqlParts['join']['hg'] = ['table' => 'hosts_groups', 'using' => 'groupid'];
-			$sqlParts['join']['i'] = ['left_table' => 'hg', 'table' => 'items', 'using' => 'hostid'];
-			$sqlParts['join']['f'] = ['left_table' => 'i', 'table' => 'functions', 'using' => 'itemid'];
+			$sqlParts['from']['hosts_groups'] = 'hosts_groups hg';
+			$sqlParts['from']['functions'] = 'functions f';
+			$sqlParts['from']['items'] = 'items i';
 			$sqlParts['where'][] = dbConditionInt('f.triggerid', $options['triggerids']);
+			$sqlParts['where']['fi'] = 'f.itemid=i.itemid';
+			$sqlParts['where']['hgi'] = 'hg.hostid=i.hostid';
+			$sqlParts['where']['hgg'] = 'hg.groupid=g.groupid';
 		}
 
 		// graphids
 		if ($options['graphids'] !== null) {
-			$sqlParts['join']['hg'] = ['table' => 'hosts_groups', 'using' => 'groupid'];
-			$sqlParts['join']['i'] = ['left_table' => 'hg', 'table' => 'items', 'using' => 'hostid'];
-			$sqlParts['join']['gi'] = ['left_table' => 'i', 'table' => 'graphs_items', 'using' => 'itemid'];
+			$sqlParts['from']['gi'] = 'graphs_items gi';
+			$sqlParts['from']['i'] = 'items i';
+			$sqlParts['from']['hg'] = 'hosts_groups hg';
 			$sqlParts['where'][] = dbConditionInt('gi.graphid', $options['graphids']);
+			$sqlParts['where']['hgg'] = 'hg.groupid=g.groupid';
+			$sqlParts['where']['igi'] = 'i.itemid=gi.itemid';
+			$sqlParts['where']['hgi'] = 'hg.hostid=i.hostid';
 		}
 
 		// maintenanceids
 		if ($options['maintenanceids'] !== null) {
-			$sqlParts['join']['mg'] = ['table' => 'maintenances_groups', 'using' => 'groupid'];
+			$sqlParts['from']['maintenances_groups'] = 'maintenances_groups mg';
 			$sqlParts['where'][] = dbConditionInt('mg.maintenanceid', $options['maintenanceids']);
+			$sqlParts['where']['hmh'] = 'g.groupid=mg.groupid';
 		}
 
 		$sub_sql_common = [];
@@ -419,7 +435,7 @@ class CHostGroup extends CApiService {
 	public function delete(array $groupids): array {
 		$this->validateDelete($groupids, $db_groups);
 
-		self::deleteForce($db_groups);
+		$this->deleteForce($db_groups);
 
 		return ['groupids' => $groupids];
 	}
@@ -427,19 +443,33 @@ class CHostGroup extends CApiService {
 	/**
 	 * @param array $db_groups
 	 */
-	public static function deleteForce(array $db_groups): void {
+	public function deleteForce(array $db_groups): void {
 		self::validateDeleteForce($db_groups);
 
 		$groupids = array_keys($db_groups);
 
+		// delete sysmap element
 		DB::delete('sysmaps_elements', ['elementtype' => SYSMAP_ELEMENT_TYPE_HOST_GROUP, 'elementid' => $groupids]);
 
-		API::Host()->unlinkGroups($groupids);
+		$this->unlinkHosts($db_groups);
 		self::deleteUnusedHgSetGroups($groupids);
 
 		DB::delete('hstgrp', ['groupid' => $groupids]);
 
 		self::addAuditLog(CAudit::ACTION_DELETE, CAudit::RESOURCE_HOST_GROUP, $db_groups);
+	}
+
+	private function unlinkHosts(array $db_groups): void {
+		$data = [
+			'groups' => [],
+			'hosts' => []
+		];
+
+		foreach ($db_groups as $db_group) {
+			$data['groups'][] = ['groupid' => $db_group['groupid']];
+		}
+
+		$this->massUpdate($data);
 	}
 
 	/**
@@ -752,8 +782,8 @@ class CHostGroup extends CApiService {
 	}
 
 	/**
-	 * Check that no maintenance object will be left without host groups, hosts and triggers as the result of the
-	 * given host groups deletion.
+	 * Check that no maintenance object will be left without hosts and host groups as the result of the given host
+	 * groups deletion.
 	 *
 	 * @param array $groupids
 	 *
@@ -775,11 +805,6 @@ class CHostGroup extends CApiService {
 					'SELECT NULL'.
 					' FROM maintenances_hosts mh'.
 					' WHERE mg.maintenanceid=mh.maintenanceid'.
-				')'.
-				' AND NOT EXISTS ('.
-					'SELECT NULL'.
-					' FROM maintenance_trigger mt'.
-					' WHERE mg.maintenanceid=mt.maintenanceid'.
 				')'
 		, 1));
 
@@ -790,11 +815,10 @@ class CHostGroup extends CApiService {
 				' WHERE mg.groupid=g.groupid'.
 					' AND '.dbConditionId('mg.maintenanceid', [$maintenance['maintenanceid']])
 			), 'name');
-			natsort($maintenance_groups);
 
 			self::exception(ZBX_API_ERROR_PARAMETERS, _n(
-				'Cannot delete host group %1$s because maintenance "%2$s" must contain at least one host group, host or trigger.',
-				'Cannot delete host groups %1$s because maintenance "%2$s" must contain at least one host group, host or trigger.',
+				'Cannot delete host group %1$s because maintenance "%2$s" must contain at least one host or host group.',
+				'Cannot delete host groups %1$s because maintenance "%2$s" must contain at least one host or host group.',
 				'"'.implode('", "', $maintenance_groups).'"', $maintenance['name'], count($maintenance_groups)
 			));
 		}
@@ -985,6 +1009,121 @@ class CHostGroup extends CApiService {
 	}
 
 	/**
+	 * Replace hosts on the given host groups.
+	 *
+	 * @param array $data
+	 *
+	 * @return array
+	 */
+	public function massUpdate(array $data): array {
+		$this->validateMassUpdate($data, $hosts, $db_hosts);
+
+		API::Host()->updateForce($hosts, $db_hosts);
+
+		return ['groupids' => array_column($data['groups'], 'groupid')];
+	}
+
+	private function validateMassUpdate(array &$data, ?array &$hosts, ?array &$db_hosts): void {
+		$api_input_rules = ['type' => API_OBJECT, 'fields' => [
+			'groups' =>		['type' => API_OBJECTS, 'flags' => API_REQUIRED | API_NOT_EMPTY | API_NORMALIZE, 'uniq' => [['groupid']], 'fields' => [
+				'groupid' =>	['type' => API_ID, 'flags' => API_REQUIRED]
+			]],
+			'hosts' =>		['type' => API_OBJECTS, 'flags' => API_REQUIRED | API_NORMALIZE, 'uniq' => [['hostid']], 'fields' => [
+				'hostid'=>		['type' => API_ID, 'flags' => API_REQUIRED]
+			]]
+		]];
+
+		if (!CApiInputValidator::validate($api_input_rules, $data, '/', $error)) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
+		}
+
+		$db_groups = $this->get([
+			'output' => [],
+			'groupids' => array_column($data['groups'], 'groupid'),
+			'editable' => true,
+			'preservekeys' => true
+		]);
+
+		foreach ($data['groups'] as $i => $group) {
+			if (!array_key_exists($group['groupid'], $db_groups)) {
+				self::exception(ZBX_API_ERROR_PERMISSIONS, _s('Invalid parameter "%1$s": %2$s.',
+					'/groups/'.($i + 1), _('object does not exist, or you have no permissions to it')
+				));
+			}
+		}
+
+		$db_hosts = API::Host()->get([
+			'output' => ['hostid', 'host', 'flags'],
+			'groupids' => array_column($data['groups'], 'groupid'),
+			'editable' => true,
+			'preservekeys' => true
+		]);
+
+		if ($data['hosts']) {
+			$db_hosts += API::Host()->get([
+				'output' => ['hostid', 'host', 'flags'],
+				'hostids' => array_column($data['hosts'], 'hostid'),
+				'editable' => true,
+				'preservekeys' => true
+			]);
+		}
+
+		foreach ($data['hosts'] as $i => $host) {
+			if (!array_key_exists($host['hostid'], $db_hosts)) {
+				self::exception(ZBX_API_ERROR_PERMISSIONS, _s('Invalid parameter "%1$s": %2$s.',
+					'/hosts/'.($i + 1), _('object does not exist, or you have no permissions to it')
+				));
+			}
+			elseif ($db_hosts[$host['hostid']]['flags'] == ZBX_FLAG_DISCOVERY_CREATED) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
+					'/hosts/'.($i + 1),
+					_s('cannot update readonly parameter "%1$s" of discovered object', 'groups')
+				));
+			}
+		}
+
+		$hosts = [];
+		$del_hosts = [];
+
+		if (!$db_hosts) {
+			return;
+		}
+
+		$hostids = array_column($data['hosts'], 'hostid');
+
+		foreach ($db_hosts as $db_host) {
+			if (in_array($db_host['hostid'], $hostids)) {
+				$hosts[$db_host['hostid']] = [
+					'hostid' => $db_host['hostid'],
+					'groups' => $data['groups']
+				];
+			}
+			else {
+				$del_hosts[$db_host['hostid']] = [
+					'hostid' => $db_host['hostid'],
+					'groups' => []
+				];
+			}
+		}
+
+		API::Host()->addAffectedGroups($hosts + $del_hosts, $db_hosts);
+
+		if ($hosts) {
+			API::Host()->addUnchangedGroups($hosts, $db_hosts);
+		}
+
+		if ($del_hosts) {
+			API::Host()->addUnchangedGroups($del_hosts, $db_hosts,
+				['groupids' => array_column($data['groups'], 'groupid')]
+			);
+		}
+
+		$hosts += $del_hosts;
+
+		API::Host()->checkHostsWithoutGroups($hosts, $db_hosts);
+	}
+
+	/**
 	 * Remove given hosts from given host groups.
 	 *
 	 * @param array $data
@@ -1051,6 +1190,27 @@ class CHostGroup extends CApiService {
 			}
 		}
 
+		// adding discovery rule
+		if ($options['selectDiscoveryRules'] !== null) {
+			// discovered items
+			$discovery_rules = DBFetchArray(DBselect(
+				'SELECT gd.groupid,hd.parent_itemid'.
+					' FROM group_discovery gd,group_prototype gp,host_discovery hd'.
+					' WHERE '.dbConditionInt('gd.groupid', $groupids).
+					' AND gd.parent_group_prototypeid=gp.group_prototypeid'.
+					' AND gp.hostid=hd.hostid'
+			));
+			$relation_map = $this->createRelationMap($discovery_rules, 'groupid', 'parent_itemid');
+
+			$discovery_rules = API::DiscoveryRule()->get([
+				'output' => $options['selectDiscoveryRules'],
+				'itemids' => $relation_map->getRelatedIds(),
+				'preservekeys' => true
+			]);
+
+			$result = $relation_map->mapMany($result, $discovery_rules, 'discoveryRules');
+		}
+
 		// adding host prototype
 		if ($options['selectHostPrototypes'] !== null) {
 			$db_links = DBFetchArray(DBselect(
@@ -1078,93 +1238,25 @@ class CHostGroup extends CApiService {
 			}
 		}
 
-		self::addRelatedDiscoveryRules($options, $result);
-		self::addRelatedGroupDiscoveries($options, $result);
-		self::addRelatedDiscoveryData($options, $result);
+		// adding group discovery
+		if ($options['selectGroupDiscoveries'] !== null) {
+			$output = $options['selectGroupDiscoveries'] === API_OUTPUT_EXTEND
+				? self::GROUP_DISCOVERY_FIELDS
+				: $options['selectGroupDiscoveries'];
+
+			$group_discoveries = API::getApiService()->select('group_discovery', [
+				'output' => $this->outputExtend($output, ['groupid', 'groupdiscoveryid']),
+				'filter' => ['groupid' => $groupids],
+				'preservekeys' => true
+			]);
+			$relation_map = $this->createRelationMap($group_discoveries, 'groupid', 'groupdiscoveryid');
+
+			$group_discoveries = $this->unsetExtraFields($group_discoveries, ['groupid', 'groupdiscoveryid'], $output);
+
+			$result = $relation_map->mapMany($result, $group_discoveries, 'groupDiscoveries');
+		}
 
 		return $result;
-	}
-
-	private static function addRelatedDiscoveryRules(array $options, array &$result): void {
-		if ($options['selectDiscoveryRules'] === null) {
-			return;
-		}
-
-		foreach ($result as &$group) {
-			$group['discoveryRules'] = [];
-		}
-		unset($group);
-
-		$resource = DBselect(
-			'SELECT gd.groupid,hd.lldruleid'.
-			' FROM group_discovery gd'.
-			' JOIN group_prototype gp ON gd.parent_group_prototypeid=gp.group_prototypeid'.
-			' JOIN host_discovery hd ON gp.hostid=hd.hostid'.
-			' WHERE '.dbConditionId('gd.groupid', array_keys($result))
-		);
-
-		$groupids = [];
-
-		while ($row = DBfetch($resource)) {
-			$groupids[$row['lldruleid']][] = $row['groupid'];
-		}
-
-		$parent_lld_rules = API::DiscoveryRule()->get([
-			'output' => $options['selectDiscoveryRules'],
-			'itemids' => array_keys($groupids),
-			'nopermissions' => true,
-			'preservekeys' => true
-		]);
-
-		foreach ($parent_lld_rules as $lldruleid => $parent_lld_rule) {
-			foreach ($groupids[$lldruleid] as $groupid) {
-				$result[$groupid]['discoveryRules'][] = $parent_lld_rule;
-			}
-		}
-	}
-
-	private static function addRelatedGroupDiscoveries(array $options, array &$result): void {
-		if ($options['selectGroupDiscoveries'] === null) {
-			return;
-		}
-
-		foreach ($result as &$group) {
-			$group['groupDiscoveries'] = [];
-		}
-		unset($group);
-
-		$_options = [
-			'output' => array_merge(['groupid'], $options['selectGroupDiscoveries']),
-			'filter' => ['groupid' => array_keys($result)]
-		];
-		$resource = DBselect(DB::makeSql('group_discovery', $_options));
-
-		while ($group_discovery = DBfetch($resource)) {
-			$result[$group_discovery['groupid']]['discoveryData'][] =
-				array_diff_key($group_discovery, array_flip(['groupid']));
-		}
-	}
-
-	private static function addRelatedDiscoveryData(array $options, array &$result): void {
-		if ($options['selectDiscoveryData'] === null) {
-			return;
-		}
-
-		foreach ($result as &$group) {
-			$group['discoveryData'] = [];
-		}
-		unset($group);
-
-		$_options = [
-			'output' => array_merge(['groupid'], $options['selectDiscoveryData']),
-			'filter' => ['groupid' => array_keys($result)]
-		];
-		$resource = DBselect(DB::makeSql('group_discovery', $_options));
-
-		while ($discovery_data = DBfetch($resource)) {
-			$result[$discovery_data['groupid']]['discoveryData'][] =
-				array_diff_key($discovery_data, array_flip(['groupid']));
-		}
 	}
 
 	/**

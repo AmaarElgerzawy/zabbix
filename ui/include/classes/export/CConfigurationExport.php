@@ -63,9 +63,7 @@ class CConfigurationExport {
 			'host_groups' => [],
 			'images' => [],
 			'maps' => [],
-			'mediaTypes' => [],
-			'dashboards' => [],
-			'global_regexes' => []
+			'mediaTypes' => []
 		], $options);
 
 		$this->unlink_templates_data = $unlink_templates_data;
@@ -89,7 +87,7 @@ class CConfigurationExport {
 			$unlink_templates_entities = API::Template()->get([
 				'output' => [],
 				'selectItems' => ['itemid'],
-				'selectDiscoveryRules' => ['itemid'],
+				'selectDiscoveries' => ['itemid'],
 				'selectHttpTests' => ['httptestid'],
 				'selectGraphs' => ['graphid'],
 				'selectTriggers' => ['triggerid'],
@@ -104,7 +102,7 @@ class CConfigurationExport {
 							array_column($template_entity['items'], 'itemid')
 						);
 						$template_data['unlink_discoveries'] = array_merge($template_data['unlink_discoveries'],
-							array_column($template_entity['discoveryRules'], 'itemid')
+							array_column($template_entity['discoveries'], 'itemid')
 						);
 						$template_data['unlink_httptests'] = array_merge($template_data['unlink_httptests'],
 							array_column($template_entity['httpTests'], 'httptestid')
@@ -132,9 +130,7 @@ class CConfigurationExport {
 			'graphPrototypes' => [],
 			'images' => [],
 			'maps' => [],
-			'mediaTypes' => [],
-			'dashboards' => [],
-			'global_regexes' => []
+			'mediaTypes' => []
 		];
 
 		$this->dataFields = [
@@ -144,7 +140,7 @@ class CConfigurationExport {
 				'logtimefmt', 'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'parameters', 'posts',
 				'status_codes', 'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode',
 				'request_method', 'output_format', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', 'verify_peer',
-				'verify_host', 'allow_traps', 'uuid', 'time_shift', 'lookback_limit', 'granularity', 'query'
+				'verify_host', 'allow_traps', 'uuid'
 			],
 			'drule' => ['itemid', 'hostid', 'type', 'snmp_oid', 'name', 'key_', 'delay', 'history', 'trends', 'status',
 				'value_type', 'trapper_hosts', 'units', 'formula', 'valuemapid', 'params', 'ipmi_sensor', 'authtype',
@@ -153,15 +149,15 @@ class CConfigurationExport {
 				'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'posts', 'status_codes',
 				'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode', 'request_method',
 				'output_format', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', 'verify_peer', 'verify_host',
-				'allow_traps', 'parameters', 'uuid', 'time_shift', 'lookback_limit', 'granularity', 'query'
+				'allow_traps', 'parameters', 'uuid'
 			],
-			'item_prototype' => ['itemid', 'hostid', 'type', 'snmp_oid', 'name', 'key_', 'delay', 'history', 'trends',
-				'status', 'value_type', 'trapper_hosts', 'units', 'valuemapid', 'params', 'ipmi_sensor', 'authtype',
-				'username', 'password', 'publickey', 'privatekey', 'interfaceid', 'description', 'inventory_link',
-				'flags', 'logtimefmt', 'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'parameters',
-				'posts', 'status_codes', 'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode',
+			'item_prototype' => ['hostid', 'type', 'snmp_oid', 'name', 'key_', 'delay', 'history', 'trends', 'status',
+				'value_type', 'trapper_hosts', 'units', 'valuemapid', 'params', 'ipmi_sensor', 'authtype', 'username',
+				'password', 'publickey', 'privatekey', 'interfaceid', 'description', 'inventory_link', 'flags',
+				'logtimefmt', 'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'parameters', 'posts',
+				'status_codes', 'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode',
 				'request_method', 'output_format', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', 'verify_peer',
-				'verify_host', 'allow_traps', 'discover', 'uuid', 'time_shift', 'lookback_limit', 'granularity', 'query'
+				'verify_host', 'allow_traps', 'discover', 'uuid'
 			],
 			'trigger_prototype' => ['expression', 'description', 'url', 'url_name', 'status', 'priority', 'comments',
 				'type', 'flags', 'recovery_mode', 'recovery_expression', 'correlation_mode', 'correlation_tag',
@@ -206,6 +202,7 @@ class CConfigurationExport {
 	public function export() {
 		try {
 			$this->gatherData();
+
 			// Parameter in CImportValidatorFactory is irrelevant here, since export does not validate data.
 			$schema = (new CImportValidatorFactory(CExportWriterFactory::YAML))
 				->getObject(ZABBIX_EXPORT_VERSION)
@@ -264,14 +261,6 @@ class CConfigurationExport {
 				$this->builder->buildMediaTypes($schema['rules']['media_types'], $this->data['mediaTypes']);
 			}
 
-			if ($this->data['dashboards']) {
-				$this->builder->buildDashboards($schema['rules']['dashboards'], $this->data['dashboards']);
-			}
-
-			if ($this->data['global_regexes']) {
-				$this->builder->buildGlobalRegexes($schema['rules']['global_regexes'], $this->data['global_regexes']);
-			}
-
 			return $this->writer->write($this->builder->getExport());
 		}
 		catch (CConfigurationExportException $e) {
@@ -317,14 +306,6 @@ class CConfigurationExport {
 
 		if ($options['mediaTypes'] && CApiService::$userData['type'] == USER_TYPE_SUPER_ADMIN) {
 			$this->gatherMediaTypes($options['mediaTypes']);
-		}
-
-		if ($options['dashboards']) {
-			$this->gatherDashboards($options['dashboards']);
-		}
-
-		if ($options['global_regexes']) {
-			$this->gatherGlobalRegexes($options['global_regexes']);
 		}
 	}
 
@@ -408,9 +389,7 @@ class CConfigurationExport {
 	 */
 	protected function gatherTemplates(array $templateids) {
 		$templates = API::Template()->get([
-			'output' => ['host', 'name', 'description', 'uuid', 'vendor_name', 'vendor_version', 'wizard_ready',
-				'readme'
-			],
+			'output' => ['host', 'name', 'description', 'uuid', 'vendor_name', 'vendor_version'],
 			'selectTemplateGroups' => ['groupid', 'name', 'uuid'],
 			'selectParentTemplates' => API_OUTPUT_EXTEND,
 			'selectMacros' => API_OUTPUT_EXTEND,
@@ -512,27 +491,6 @@ class CConfigurationExport {
 	}
 
 	/**
-	 * Get global dashboards for export from database.
-	 *
-	 * @param array $dashboardids
-	 */
-	protected function gatherDashboards(array $dashboardids): void {
-		$dashboards = API::Dashboard()->get([
-			'output' => ['name', 'display_period', 'auto_start'],
-			'selectPages' => ['dashboard_pageid', 'name', 'display_period', 'widgets'],
-			'dashboardids' => $dashboardids,
-			'preservekeys' => true
-		]);
-
-		foreach ($dashboards as &$dashboard) {
-			$dashboard['pages'] = $this->prepareDashboardPages($dashboard['pages']);
-		}
-		unset($dashboard);
-
-		$this->data['dashboards'] = $dashboards;
-	}
-
-	/**
 	 * Get dashboard pages' related objects from database.
 	 *
 	 * @param array $dashboard_pages
@@ -540,7 +498,6 @@ class CConfigurationExport {
 	 * @return array
 	 */
 	protected function prepareDashboardPages(array $dashboard_pages): array {
-		$hostgroupids = [];
 		$hostids = [];
 		$itemids = [];
 		$graphids = [];
@@ -556,10 +513,6 @@ class CConfigurationExport {
 			foreach ($dashboard_page['widgets'] as $widget) {
 				foreach ($widget['fields'] as $field) {
 					switch ($field['type']) {
-						case ZBX_WIDGET_FIELD_TYPE_GROUP:
-							$hostgroupids[$field['value']] = true;
-							break;
-
 						case ZBX_WIDGET_FIELD_TYPE_HOST:
 							$hostids[$field['value']] = true;
 							break;
@@ -602,7 +555,6 @@ class CConfigurationExport {
 			}
 		}
 
-		$host_groups = $this->getGroupsReferences(array_keys($hostgroupids));
 		$hosts = $this->getHostsReferences(array_keys($hostids));
 		$items = $this->getItemsReferences(array_keys($itemids));
 		$graphs = $this->getGraphsReferences(array_keys($graphids));
@@ -618,10 +570,6 @@ class CConfigurationExport {
 			foreach ($dashboard_page['widgets'] as &$widget) {
 				foreach ($widget['fields'] as &$field) {
 					switch ($field['type']) {
-						case ZBX_WIDGET_FIELD_TYPE_GROUP:
-							$field['value'] = $host_groups[$field['value']];
-							break;
-
 						case ZBX_WIDGET_FIELD_TYPE_HOST:
 							$field['value'] = $hosts[$field['value']];
 							break;
@@ -686,23 +634,19 @@ class CConfigurationExport {
 			}
 		}
 
-		$accessible_proxies = API::Proxy()->get([
-			'output' => ['name'],
-			'proxyids' => array_keys($proxyids),
-			'preservekeys' => true
-		]);
+		$db_proxies = $proxyids
+			? DBfetchArray(DBselect(
+				'SELECT p.proxyid,p.name'.
+				' FROM proxy p'.
+				' WHERE '.dbConditionId('p.proxyid', array_keys($proxyids))
+			))
+			: [];
+		$db_proxies = array_column($db_proxies, null, 'proxyid');
 
 		foreach ($hosts as &$host) {
-			if ($host['proxyid'] != 0 && array_key_exists($host['proxyid'], $accessible_proxies)) {
-				$host['proxy'] = ['name' => $accessible_proxies[$host['proxyid']]['name']];
-			}
-			elseif ($host['monitored_by'] == ZBX_MONITORED_BY_PROXY) {
-				$host['proxy'] = [];
-				$host['monitored_by'] = ZBX_MONITORED_BY_SERVER;
-			}
-			else {
-				$host['proxy'] = [];
-			}
+			$host['proxy'] = ($host['proxyid'] != 0 && array_key_exists($host['proxyid'], $db_proxies))
+				? ['name' => $db_proxies[$host['proxyid']]['name']]
+				: [];
 		}
 		unset($host);
 
@@ -725,23 +669,20 @@ class CConfigurationExport {
 			}
 		}
 
-		$accessible_proxy_groups = API::ProxyGroup()->get([
-			'output' => ['name'],
-			'proxy_groupids' => array_keys($proxy_groupids),
-			'preservekeys' => true
-		]);
+		$db_proxy_groups = $proxy_groupids
+			? DBfetchArray(DBselect(
+				'SELECT pg.proxy_groupid,pg.name'.
+				' FROM proxy_group pg'.
+				' WHERE '.dbConditionId('pg.proxy_groupid', array_keys($proxy_groupids))
+			))
+			: [];
+		$db_proxy_groups = array_column($db_proxy_groups, null, 'proxy_groupid');
 
 		foreach ($hosts as &$host) {
-			if ($host['proxy_groupid'] != 0 && array_key_exists($host['proxy_groupid'], $accessible_proxy_groups)) {
-				$host['proxy_group'] = ['name' => $accessible_proxy_groups[$host['proxy_groupid']]['name']];
-			}
-			elseif ($host['monitored_by'] == ZBX_MONITORED_BY_PROXY_GROUP) {
-				$host['proxy_group'] = [];
-				$host['monitored_by'] = ZBX_MONITORED_BY_SERVER;
-			}
-			else {
-				$host['proxy_group'] = [];
-			}
+			$host['proxy_group'] = $host['proxy_groupid'] != 0
+					&& array_key_exists($host['proxy_groupid'], $db_proxy_groups)
+				? ['name' => $db_proxy_groups[$host['proxy_groupid']]['name']]
+				: [];
 		}
 		unset($host);
 
@@ -910,7 +851,6 @@ class CConfigurationExport {
 		$options += [
 			'output' => $this->dataFields['drule'],
 			'hostids' => array_keys($hosts),
-			'filter' => ['flags' => ZBX_FLAG_DISCOVERY_RULE],
 			'inherited' => false
 		];
 
@@ -925,7 +865,10 @@ class CConfigurationExport {
 			}
 		}
 
-		foreach ($discovery_rules as &$discovery_rule) {
+		$discovery_rules = $this->prepareDiscoveryRules($discovery_rules);
+
+		// Discovery rules may use web items as master items.
+		foreach ($discovery_rules as $discovery_rule) {
 			if ($discovery_rule['type'] == ITEM_TYPE_DEPENDENT) {
 				$master_itemid = $discovery_rule['master_itemid'];
 
@@ -933,12 +876,11 @@ class CConfigurationExport {
 					$discovery_rule['master_item'] = ['key_' => $itemids[$master_itemid]];
 				}
 			}
-		}
-		unset($discovery_rule);
 
-		$this->prepareDiscoveryRules($discovery_rules);
+			foreach ($discovery_rule['itemPrototypes'] as $itemid => $item_prototype) {
+				$discovery_rule['itemPrototypes'][$itemid]['host'] = $hosts[$discovery_rule['hostid']]['host'];
+			}
 
-		foreach ($discovery_rules as $discovery_rule) {
 			$hosts[$discovery_rule['hostid']]['discoveryRules'][] = $discovery_rule;
 		}
 
@@ -952,7 +894,7 @@ class CConfigurationExport {
 	 *
 	 * @return array
 	 */
-	protected function prepareDiscoveryRules(array &$items, bool $is_lld_rule_prototype = false): void {
+	protected function prepareDiscoveryRules(array $items) {
 		$templateids = [];
 
 		foreach ($items as &$item) {
@@ -1050,14 +992,13 @@ class CConfigurationExport {
 		$options = [
 			'output' => $this->dataFields['item_prototype'],
 			'selectDiscoveryRule' => ['itemid'],
-			'selectDiscoveryRulePrototype' => ['itemid'],
 			'selectPreprocessing' => ['type', 'params', 'error_handler', 'error_handler_params'],
 			'selectTags' => ['tag', 'value'],
 			'discoveryids' => array_column($items, 'itemid'),
 			'preservekeys' => true
 		];
 
-		$options += $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
+		$options +=  $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
 
 		$item_prototypes = API::ItemPrototype()->get($options);
 
@@ -1118,38 +1059,32 @@ class CConfigurationExport {
 				$item_prototype['valuemap']['name'] = $db_valuemaps[$item_prototype['valuemapid']]['name'];
 			}
 
-			$parent_lld = $item_prototype['discoveryRule'] ?: $item_prototype['discoveryRulePrototype'];
-
-			$items[$parent_lld['itemid']]['itemPrototypes'][] = $item_prototype;
+			$items[$item_prototype['discoveryRule']['itemid']]['itemPrototypes'][] = $item_prototype;
 		}
 
 		// gather graph prototypes
 		$options = [
 			'output' => API_OUTPUT_EXTEND,
 			'discoveryids' => array_column($items, 'itemid'),
-			'selectDiscoveryRule' => ['itemid'],
-			'selectDiscoveryRulePrototype' => ['itemid'],
+			'selectDiscoveryRule' => API_OUTPUT_EXTEND,
 			'selectGraphItems' => API_OUTPUT_EXTEND,
 			'preservekeys' => true
 		];
 
-		$options += $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
+		$options +=  $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
 
 		$graphs = API::GraphPrototype()->get($options);
 
 		$graphs = $this->prepareGraphs($graphs);
 
 		foreach ($graphs as $graph) {
-			$parent_lld = $graph['discoveryRule'] ?: $graph['discoveryRulePrototype'];
-
-			$items[$parent_lld['itemid']]['graphPrototypes'][] = $graph;
+			$items[$graph['discoveryRule']['itemid']]['graphPrototypes'][] = $graph;
 		}
 
 		// gather trigger prototypes
 		$options = [
 			'output' => $this->dataFields['trigger_prototype'],
-			'selectDiscoveryRule' => ['itemid'],
-			'selectDiscoveryRulePrototype' => ['itemid'],
+			'selectDiscoveryRule' => API_OUTPUT_EXTEND,
 			'selectDependencies' => ['expression', 'description', 'recovery_expression'],
 			'selectHosts' => ['status'],
 			'selectItems' => ['itemid', 'flags', 'type'],
@@ -1158,16 +1093,14 @@ class CConfigurationExport {
 			'preservekeys' => true
 		];
 
-		$options += $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
+		$options +=  $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
 
 		$triggers = API::TriggerPrototype()->get($options);
 
 		$triggers = $this->prepareTriggers($triggers);
 
 		foreach ($triggers as $trigger) {
-			$parent_lld = $trigger['discoveryRule'] ?: $trigger['discoveryRulePrototype'];
-
-			$items[$parent_lld['itemid']]['triggerPrototypes'][] = $trigger;
+			$items[$trigger['discoveryRule']['itemid']]['triggerPrototypes'][] = $trigger;
 		}
 
 		// gather host prototypes
@@ -1176,8 +1109,7 @@ class CConfigurationExport {
 			'output' => API_OUTPUT_EXTEND,
 			'selectGroupLinks' => ['groupid'],
 			'selectGroupPrototypes' => ['name'],
-			'selectDiscoveryRule' => ['itemid'],
-			'selectDiscoveryRulePrototype' => ['itemid'],
+			'selectDiscoveryRule' => API_OUTPUT_EXTEND,
 			'selectTemplates' => API_OUTPUT_EXTEND,
 			'selectMacros' => API_OUTPUT_EXTEND,
 			'selectTags' => ['tag', 'value'],
@@ -1209,83 +1141,10 @@ class CConfigurationExport {
 			}
 			unset($group_link);
 
-			$parent_lld = $host_prototype['discoveryRule'] ?: $host_prototype['discoveryRulePrototype'];
-
-			$items[$parent_lld['itemid']]['hostPrototypes'][] = $host_prototype;
+			$items[$host_prototype['discoveryRule']['itemid']]['hostPrototypes'][] = $host_prototype;
 		}
 
-		$this->gatherDiscoveryRulePrototypes($items, $is_lld_rule_prototype);
-	}
-
-	private function gatherDiscoveryRulePrototypes(array &$lld_rules, bool $is_lld_rule_prototype = false): void {
-		$options = [
-			'output' => CDiscoveryRulePrototype::OUTPUT_FIELDS,
-			'selectFilter' => ['evaltype', 'formula', 'conditions'],
-			'selectLLDMacroPaths' => ['lld_macro', 'path'],
-			'selectPreprocessing' => ['type', 'params', 'error_handler', 'error_handler_params'],
-			'selectOverrides' => ['name', 'step', 'stop', 'filter', 'operations'],
-			'discoveryids' => array_keys($lld_rules),
-			'preservekeys' => true
-		];
-
-		$options += $this->unlink_templates_data ? ['templated' => true] : ['inherited' => false];
-		$options += $is_lld_rule_prototype
-			? ['selectDiscoveryRulePrototype' => ['itemid', 'key_']]
-			: ['selectDiscoveryRule' => ['itemid', 'key_']];
-
-		$lld_rule_prototypes = API::DiscoveryRulePrototype()->get($options);
-
-		$item_prototypeids = [];
-
-		foreach ($lld_rules as $lld_rule) {
-			foreach ($lld_rule['itemPrototypes'] as $item_prototype) {
-				$item_prototypeids[$item_prototype['itemid']] = $item_prototype['key_'];
-			}
-		}
-
-		$unresolved_master_itemids = [];
-
-		foreach ($lld_rule_prototypes as $lld_rule_prototype) {
-			if ($lld_rule_prototype['type'] == ITEM_TYPE_DEPENDENT
-					&& !array_key_exists($lld_rule_prototype['master_itemid'], $item_prototypeids)) {
-				$unresolved_master_itemids[$lld_rule_prototype['master_itemid']] = true;
-			}
-		}
-
-		if ($unresolved_master_itemids) {
-			$master_items = API::Item()->get([
-				'output' => ['itemid', 'key_'],
-				'itemids' => array_keys($unresolved_master_itemids),
-				'filter' => ['flags' => ZBX_FLAG_DISCOVERY_NORMAL],
-				'webitems' => true,
-				'preservekeys' => true
-			]);
-		}
-
-		foreach ($lld_rule_prototypes as &$lld_rule_prototype) {
-			$lld_rule_prototype = [
-				'parent_discovery_rule' => $is_lld_rule_prototype
-					? ['key' => $lld_rule_prototype['discoveryRulePrototype']['key_']]
-					: ['key' => $lld_rule_prototype['discoveryRule']['key_']]
-			] + $lld_rule_prototype;
-
-			if ($lld_rule_prototype['type'] == ITEM_TYPE_DEPENDENT) {
-				$master_itemid = $lld_rule_prototype['master_itemid'];
-
-				if (array_key_exists($master_itemid, $item_prototypeids)) {
-					$lld_rule_prototype['master_item'] = ['key_' => $item_prototypeids[$master_itemid]];
-				}
-				else {
-					$lld_rule_prototype['master_item'] = ['key_' => $master_items[$master_itemid]['key_']];
-				}
-			}
-		}
-		unset($lld_rule_prototype);
-
-		if ($lld_rule_prototypes) {
-			$this->prepareDiscoveryRules($lld_rule_prototypes, true);
-			$lld_rules += $lld_rule_prototypes;
-		}
+		return $items;
 	}
 
 	/**
@@ -1569,7 +1428,7 @@ class CConfigurationExport {
 			unset($trigger['hosts']);
 
 			foreach ($trigger['items'] as $item) {
-				if ($item['flags'] & ZBX_FLAG_DISCOVERY_CREATED) {
+				if ($item['flags'] == ZBX_FLAG_DISCOVERY_CREATED) {
 					unset($triggers[$idx]);
 					continue 2;
 				}
@@ -1631,26 +1490,10 @@ class CConfigurationExport {
 				'smtp_verify_peer', 'smtp_verify_host', 'smtp_authentication', 'username', 'passwd', 'message_format',
 				'exec_path', 'gsm_modem', 'status', 'maxsessions', 'maxattempts', 'attempt_interval', 'script',
 				'timeout', 'process_tags', 'show_event_menu', 'event_menu_url', 'event_menu_name', 'description',
-				'parameters', 'provider', 'redirection_url', 'client_id', 'client_secret', 'authorization_url',
-				'token_url'
+				'parameters', 'provider'
 			],
 			'selectMessageTemplates' => ['eventsource', 'recovery', 'subject', 'message'],
 			'mediatypeids' => $mediatypeids,
-			'filter' => ['type' => CMediatypeHelper::getSupportedMediaTypes()],
-			'preservekeys' => true
-		]);
-	}
-
-	/**
-	 * Get global regexes for export builder from database.
-	 *
-	 * @param array $regexids
-	 */
-	protected function gatherGlobalRegexes(array $regexids): void {
-		$this->data['global_regexes'] = API::Regexp()->get([
-			'output' => ['regexpid', 'name', 'description'],
-			'selectExpressions' => ['expression', 'expression_type', 'exp_delimiter', 'case_sensitive'],
-			'regexpids' => $regexids,
 			'preservekeys' => true
 		]);
 	}
@@ -1665,7 +1508,6 @@ class CConfigurationExport {
 	 */
 	protected function prepareMapExport(array &$exportMaps): array {
 		$sysmapIds = $groupIds = $hostIds = $triggerIds = $imageIds = [];
-		$itemids = [];
 
 		// gather element IDs that must be substituted
 		foreach ($exportMaps as $sysmap) {
@@ -1709,13 +1551,8 @@ class CConfigurationExport {
 			}
 
 			foreach ($sysmap['links'] as $link) {
-				if ($link['indicator_type'] == MAP_INDICATOR_TYPE_TRIGGER) {
-					foreach ($link['linktriggers'] as $linktrigger) {
-						$triggerIds[$linktrigger['triggerid']] = $linktrigger['triggerid'];
-					}
-				}
-				elseif ($link['indicator_type'] == MAP_INDICATOR_TYPE_ITEM_VALUE) {
-					$itemids[$link['itemid']] = $link['itemid'];
+				foreach ($link['linktriggers'] as $linktrigger) {
+					$triggerIds[$linktrigger['triggerid']] = $linktrigger['triggerid'];
 				}
 			}
 		}
@@ -1723,7 +1560,6 @@ class CConfigurationExport {
 		$sysmaps = $this->getMapsReferences($sysmapIds);
 		$groups = $this->getGroupsReferences($groupIds);
 		$hosts = $this->getHostsReferences($hostIds);
-		$items = $this->getItemsReferences($itemids);
 		$triggers = $this->getTriggersReferences($triggerIds);
 		$images = $this->getImagesReferences($imageIds);
 
@@ -1772,15 +1608,10 @@ class CConfigurationExport {
 			unset($selement);
 
 			foreach ($sysmap['links'] as &$link) {
-				if ($link['indicator_type'] == MAP_INDICATOR_TYPE_TRIGGER) {
-					foreach ($link['linktriggers'] as &$linktrigger) {
-						$linktrigger['triggerid'] = $triggers[$linktrigger['triggerid']];
-					}
-					unset($linktrigger);
+				foreach ($link['linktriggers'] as &$linktrigger) {
+					$linktrigger['triggerid'] = $triggers[$linktrigger['triggerid']];
 				}
-				elseif ($link['indicator_type'] == MAP_INDICATOR_TYPE_ITEM_VALUE) {
-					$link['item'] = $items[$link['itemid']];
-				}
+				unset($linktrigger);
 			}
 			unset($link);
 		}

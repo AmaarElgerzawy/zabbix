@@ -13,12 +13,10 @@
 **/
 
 #include "async_telnet.h"
-
-#include "zbxasyncpoller.h"
-#include "zbxpoller.h"
-#include "zbxtimekeeper.h"
+#include "zbxcommon.h"
 #include "zbxcomms.h"
 #include "zbxself.h"
+#include "../../libs/zbxpoller/async_poller.h"
 #include "zbxip.h"
 
 ZBX_VECTOR_IMPL(telnet_recv, unsigned char)
@@ -162,7 +160,7 @@ static zbx_telnet_protocol_step_t	async_telnet_recv(zbx_telnet_context_t *telnet
 #undef OPT_SGA
 }
 
-static int	async_task_process_task_telnet_cb(short event, void *data, int *fd, zbx_vector_address_t *addresses,
+static int	telnet_task_process(short event, void *data, int *fd, zbx_vector_address_t *addresses,
 		const char *reverse_dns, char *dnserr, struct event *timeout_event)
 {
 #	define	SET_RESULT_SUCCEED								\
@@ -227,8 +225,7 @@ static int	async_task_process_task_telnet_cb(short event, void *data, int *fd, z
 
 			if (SUCCEED != zbx_socket_connect(&telnet_context->s, SOCK_STREAM,
 					telnet_context->config_source_ip, addresses->values[0].ip,
-					telnet_context->item.interface.port, telnet_context->config_timeout,
-					ZBX_DNS_FAILOVER_DISABLED, &event_new))
+					telnet_context->item.interface.port, telnet_context->config_timeout))
 			{
 				telnet_context->item.ret = NETWORK_ERROR;
 				SET_MSG_RESULT(&telnet_context->item.result, zbx_dsprintf(NULL, "net.tcp.service check"
@@ -337,8 +334,7 @@ void	zbx_async_check_telnet_free(zbx_telnet_context_t *telnet_context)
 	zbx_free(telnet_context);
 }
 
-void	zbx_async_check_telnet(zbx_dc_item_t *item,
-		zbx_async_task_process_result_cb_t async_task_process_result_telnet_cb, void *arg,
+void	zbx_async_check_telnet(zbx_dc_item_t *item, zbx_async_task_clear_cb_t clear_cb, void *arg,
 		void *arg_action, struct event_base *base, struct evdns_base *dnsbase, const char *config_source_ip,
 		zbx_async_resolve_reverse_dns_t resolve_reverse_dns)
 {
@@ -382,7 +378,7 @@ void	zbx_async_check_telnet(zbx_dc_item_t *item,
 	telnet_context->step = ZABBIX_TELNET_STEP_CONNECT_INIT;
 
 	zbx_async_poller_add_task(base, NULL, dnsbase, telnet_context->item.interface.addr, telnet_context,
-			item->timeout + 1, async_task_process_task_telnet_cb, async_task_process_result_telnet_cb);
+			item->timeout + 1, telnet_task_process, clear_cb);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }

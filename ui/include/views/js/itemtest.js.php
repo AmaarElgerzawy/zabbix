@@ -43,36 +43,26 @@
 			};
 
 			if (type == <?= ZBX_PREPROC_SNMP_WALK_TO_JSON ?>) {
-				const inputs = $preprocessing[0]
-					.querySelectorAll(`input[name^="preprocessing[${num}][params_set_snmp]"]`);
+				const inputs = document.querySelectorAll(`.group-json-mapping[data-index="${num}"] input`);
 
 				[...inputs].map((input) => params.push(input.value));
-			}
-			else if (type == <?= ZBX_PREPROC_VALIDATE_NOT_SUPPORTED ?>) {
-				['params_0_not_supported', 'params_1_not_supported'].forEach(function(name) {
-					const node = $preprocessing[0]
-						.querySelector(`input[name^="preprocessing[${num}][${name}]"],
-							z-textarea-flexible[name^="preprocessing[${num}][${name}]"]`);
-					node && params.push(node.value);
-				});
-			}
-			else {
-				['params_0', 'params_1', 'params_2'].forEach(function(name) {
-
-					const node = $preprocessing[0]
-						.querySelector(`input[name^="preprocessing[${num}][${name}]"],
-							z-textarea-flexible[name^="preprocessing[${num}][${name}]"]`);
-
-					if (node && !node.disabled) {
-						let value = node.value;
-
-						if (node.type === 'checkbox' && !node.checked) {
-							value = node.getAttribute('unchecked-value');
+			} else {
+				if (jQuery('[name="preprocessing[' + num + '][params][0]"]', $preprocessing).length) {
+					params.push(jQuery('[name="preprocessing[' + num + '][params][0]"]', $preprocessing).val());
+				}
+				if (jQuery('[name="preprocessing[' + num + '][params][1]"]', $preprocessing).length) {
+					params.push(jQuery('[name="preprocessing[' + num + '][params][1]"]', $preprocessing).val());
+				}
+				if (jQuery('[name="preprocessing[' + num + '][params][2]"]:not(:disabled)', $preprocessing).length) {
+					if (type == <?= ZBX_PREPROC_CSV_TO_JSON ?>) {
+						if (jQuery('[name="preprocessing[' + num + '][params][2]"]', $preprocessing).is(':checked')) {
+							params.push(jQuery('[name="preprocessing[' + num + '][params][2]"]', $preprocessing).val());
 						}
-
-						params.push(value)
 					}
-				});
+					else {
+						params.push(jQuery('[name="preprocessing[' + num + '][params][2]"]', $preprocessing).val());
+					}
+				}
 			}
 
 			steps.push(jQuery.extend({
@@ -102,7 +92,7 @@
 			jQuery(':disabled', $form).removeAttr('disabled');
 		}
 
-		form_data = getFormFields($form[0]);
+		form_data = $form.serializeJSON();
 		delete $form;
 
 		const timeout = 'custom_timeout' in form_data
@@ -258,23 +248,6 @@
 					timeout
 				};
 				break;
-
-			case <?= ITEM_TYPE_TELEMETRY_QUERY ?>:
-				properties = {
-					key: form_data['key'].trim(),
-					timeout,
-					signal_type: form_data['signal_type'],
-					metric_point_type: form_data['metric_point_type'],
-					columns: form_data['columns'] || [],
-					aggregated_columns: form_data['aggregated_columns'] || [],
-					conditions: form_data['conditions'] || [],
-					evaltype: form_data['evaltype'],
-					formula: form_data['formula'],
-					time_shift: form_data['time_shift'],
-					lookback_limit: form_data['lookback_limit'],
-					granularity: form_data['granularity']
-				};
-				break;
 		}
 
 		// Common properties.
@@ -302,7 +275,7 @@
 	 */
 	function openItemTestDialog(step_nums, show_final_result, get_value, trigger_element, step_obj_nr) {
 		var $row = jQuery(trigger_element)
-					.closest(`.preprocessing-list-item, .preprocessing-list-foot, .${ZBX_STYLE_OVERLAY_DIALOGUE_FOOTER}`),
+					.closest('.preprocessing-list-item, .preprocessing-list-foot, .overlay-dialogue-footer'),
 			item_properties = getItemTestProperties('form[name="itemForm"]'),
 			cached_values = $row.data('test-data') || [];
 
@@ -313,7 +286,7 @@
 			delete cached_values.interface_details;
 		}
 
-		const overlay = PopUp('popup.itemtest.edit', jQuery.extend(item_properties, {
+		let overlay = PopUp('popup.itemtest.edit', jQuery.extend(item_properties, {
 			steps: getPreprocessingSteps(step_nums),
 			hostid: <?= $data['hostid'] ?>,
 			test_type: <?= $data['preprocessing_test_type'] ?>,
@@ -324,10 +297,6 @@
 		}), {dialogueid: 'item-test', dialogue_class: 'modal-popup-generic', trigger_element});
 
 		// Display the close button after the screen reader announces the dialog title.
-		overlay.$dialogue.$head.$close_button.show();
-
-		overlay.$dialogue[0].addEventListener('itemtest.close', (e) => {
-			$row.data('test-data', e.detail);
-		});
+		overlay.$dialogue.$close_btn.show();
 	}
 </script>

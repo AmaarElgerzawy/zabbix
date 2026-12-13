@@ -47,7 +47,7 @@ class testFormFilterProblems extends testFormFilter {
 	protected static $time;
 
 	public $url = 'zabbix.php?action=problem.view&show_timeline=0';
-	public $table_selector = 'id:datatable-problems';
+	public $table_selector = 'class:list-table';
 
 	public function prepareProblemsData() {
 		// Create hostgroup for hosts with items triggers.
@@ -111,17 +111,6 @@ class testFormFilterProblems extends testFormFilter {
 		foreach ($trigger_data as $params) {
 			CDBHelper::setTriggerProblem($params['name'], TRIGGER_VALUE_TRUE, ['clock' => $params['time']]);
 		}
-
-		// Change width of Info column so that it would be possible to filter by Tags header without horizontal scrolling.
-		$layout = '{"columns":[{"id":"time","resized":true,"width":"9.6%"},{"id":"severity","resized":true,"width":"8.38%"},'.
-				'{"id":"recovery","resized":true,"width":"10.2%"},{"id":"status","resized":true,"width":"7.9%"},'.
-				'{"id":"info","resized":true,"width":"7.9%"},{"id":"host","resized":true,"width":"7.9%"},'.
-				'{"id":"problem","resized":true,"width":"10.2%"},{"id":"duration","resized":true,"width":"8.3%"},'.
-				'{"id":"update","resized":true,"width":"4.8%"},{"id":"actions","resized":true,"width":"8%"},'.
-				'{"id":"opdata"},{"id":"tags","resized":true,"width":"9%"},{"id":"tagvalue"}],'.
-				'"options":{"compact_view":"0","highlight_row":"0"}}';
-
-		$this->updateDatatableLayout($layout, 'web.monitoring.problem.datatable');
 	}
 
 	public static function getCheckCreatedFilterData() {
@@ -160,13 +149,8 @@ class testFormFilterProblems extends testFormFilter {
 				[
 					'expected' => TEST_GOOD,
 					'filter_form' => [
-						'Hosts' => ['Host for tag permissions']
-
-					],
-					'header_settings' => [
-						'Time' => [
-							'Show timeline' => true
-						]
+						'Hosts' => ['Host for tag permissions'],
+						'Show timeline' => true
 					],
 					'filter' => [
 						'Show number of records' => true
@@ -202,11 +186,6 @@ class testFormFilterProblems extends testFormFilter {
 					'expected' => TEST_GOOD,
 					'filter_form' => [
 						'Severity' => 'High'
-					],
-					'header_settings' => [
-						'Time' => [
-							'Show timeline' => false
-						]
 					],
 					'filter' => [
 						'Name' => '*;%№:?(',
@@ -254,11 +233,7 @@ class testFormFilterProblems extends testFormFilter {
 	 * @dataProvider getCheckCreatedFilterData
 	 */
 	public function testFormFilterProblems_CheckCreatedFilter($data) {
-		$this->createFilter($data, 'filter-create', 'zabbix', $this->table_selector);
-
-		if (array_key_exists('header_settings', $data)) {
-			$this->changeLayoutFromHeader($data['header_settings']);
-		}
+		$this->createFilter($data, 'filter-create', 'zabbix');
 		$this->checkFilters($data, $this->table_selector);
 	}
 
@@ -266,31 +241,20 @@ class testFormFilterProblems extends testFormFilter {
 		return [
 			[
 				[
-					'filter' => [
-						'Hosts' => ['Host for triggers filtering'],
-						'Average' => true
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Number of tags' => '1'
-						]
-					]
+					'Hosts' => ['Host for triggers filtering'],
+					'Average' => true,
+					'Show tags' => '1'
 				]
 			],
 			[
 				[
-					'filter' => [
-						'Host groups' => ['Zabbix servers'],
-						'Hosts' => ['ЗАББИКС Сервер'],
-						'Not classified' => true,
-						'Warning' => true,
-						'Average' => true
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Number of tags' => '3'
-						]
-					]
+					'Host groups' => ['Zabbix servers'],
+					'Hosts' => ['ЗАББИКС Сервер'],
+					'Not classified' => true,
+					'Warning' => true,
+					'Average' => true,
+					'Show tags' => '3',
+					'Compact view' => true
 				]
 			]
 		];
@@ -302,7 +266,7 @@ class testFormFilterProblems extends testFormFilter {
 	 * @dataProvider getCheckRememberedFilterData
 	 */
 	public function testFormFilterProblems_CheckRememberedFilter($data) {
-		$this->checkRememberedFilters($data, $this->table_selector);
+		$this->checkRememberedFilters($data);
 	}
 
 	/**
@@ -358,13 +322,13 @@ class testFormFilterProblems extends testFormFilter {
 	 * @dataProvider getCustomTimePeriodData
 	 */
 	public function testFormFilterProblems_TimePeriod($data) {
-		$this->createFilter($data, 'Admin', 'zabbix', $this->table_selector);
+		$this->createFilter($data, 'Admin', 'zabbix');
 		$filter = CFilterElement::find()->one()->setContext(CFilterElement::CONTEXT_LEFT);
 		$form = $filter->getForm();
-		$table = $this->query($this->table_selector)->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('class:list-table')->asTable()->one();
 
 		// Checking result amount before changing time period.
-		$this->assertEquals($table->getRows()->count(), 2);
+		$this->assertEquals(2, $table->getRows()->filter(CElementFilter::CLASSES_NOT_PRESENT, ['hover-nobg'])->count());
 
 		if ($data['filter']['Name'] === 'Timeselect_1') {
 			// Enable Set custom time period option.
@@ -374,7 +338,7 @@ class testFormFilterProblems extends testFormFilter {
 			$dialog->submit();
 			COverlayDialogElement::ensureNotPresent();
 			$this->page->waitUntilReady();
-			$table->waitUntilReady();
+			$table->waitUntilReloaded();
 		}
 		else {
 			// Changing time period from timeselector tab.
@@ -386,7 +350,7 @@ class testFormFilterProblems extends testFormFilter {
 			$filter->setContext(CFilterElement::CONTEXT_LEFT)->selectTab($data['filter']['Name']);
 			$this->query('button:Update')->waitUntilClickable()->one()->click();
 			$this->page->waitUntilReady();
-			$table->waitUntilReady();
+			$table->waitUntilReloaded();
 		}
 
 		// Checking that Show field tabs are disabled or enabled.
@@ -398,6 +362,6 @@ class testFormFilterProblems extends testFormFilter {
 		$this->assertTrue($this->query('xpath://li[@data-target="tabfilter_timeselector"]')->one()->isEnabled($value));
 
 		// Checking that table result changed.
-		$this->assertEquals(2, $table->getRows()->count());
+		$this->assertEquals(2, $table->getRows()->filter(CElementFilter::CLASSES_NOT_PRESENT, ['hover-nobg'])->count());
 	}
 }

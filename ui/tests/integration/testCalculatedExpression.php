@@ -28,13 +28,12 @@ require_once dirname(__FILE__).'/../include/CIntegrationTest.php';
 class testCalculatedExpression extends CIntegrationTest {
 
 	private static $hostid;
+	private static $itemIds = [];
+	private static $iterator;
 
 	const HOST_NAME = 'test_calc';
 	const TRAPPER_ITEM_KEY = 'test.calc.trapper';
 	const CALCULATED_ITEM_KEY = 'test.calc.calculated';
-
-	const TAG_NAME = 'env';
-	const TAG_VALUE = 'prod';
 
 	const DBL_MAX = '1.7976931348623157e308';
 	const MINUS_DBL_MAX = '-1.7976931348623157e308';
@@ -75,16 +74,6 @@ class testCalculatedExpression extends CIntegrationTest {
 				[
 					'groupid' => 4 // Zabbix servers
 				]
-			],
-			'macros' => [
-				[
-					'macro' => '{$TAG_NAME}',
-					'value' => self::TAG_NAME
-				],
-				[
-					'macro' => '{$TAG_VALUE}',
-					'value' => self::TAG_VALUE
-				]
 			]
 		]);
 
@@ -93,64 +82,50 @@ class testCalculatedExpression extends CIntegrationTest {
 		self::$hostid = $response['result']['hostids'][0];
 	}
 
-	private function createItem(array $params): string {
-		$response = $this->call('item.create', $params);
-		$this->assertArrayHasKey('itemids', $response['result']);
-		$this->assertEquals(1, count($response['result']['itemids']));
-		$itemid = $response['result']['itemids'][0];
+	private function createTrap()
+	{
+		self::$iterator++;
 
-		/*
-		 * The trigger is needed to ensure that the value cache receives data immediately when history is added.
-		 * This prevents issues caused by Elasticsearch not returning newly added history data immediately.
-		 */
-		$response = $this->call('trigger.create', [
-			'description' => 'trigger '.$params['key_'],
-			'expression' => 'last(/'.self::HOST_NAME.'/'.$params['key_'].')'
-		]);
-		$this->assertArrayHasKey('triggerids', $response['result']);
-		$this->assertEquals(1, count($response['result']['triggerids']));
-
-		return $itemid;
-	}
-
-	private function createTrap(string $keySuffix): string {
-		$itemid = $this->createItem([
+		$response = $this->call('item.create', [
 			'hostid'		=> self::$hostid,
-			'name'			=> self::TRAPPER_ITEM_KEY.'.'.$keySuffix,
-			'key_'			=> self::TRAPPER_ITEM_KEY.'.'.$keySuffix,
+			'name'			=> self::TRAPPER_ITEM_KEY . self::$iterator,
+			'key_'			=> self::TRAPPER_ITEM_KEY . self::$iterator,
 			'type'			=> ITEM_TYPE_TRAPPER,
-			'value_type'	=> ITEM_VALUE_TYPE_FLOAT,
-			'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}',
-			'tags'			=> [
-				['tag' => self::TAG_NAME, 'value' => self::TAG_VALUE]
+			'value_type'		=> ITEM_VALUE_TYPE_FLOAT,
+			'tags'		=> [
+				['tag' => 'env', 'value' => 'prod']
 			],
 			'preprocessing' => [
 				[
-					'type'					=> ZBX_PREPROC_TRIM,
-					'params'				=> ' ',
-					'error_handler'			=> ZBX_PREPROC_FAIL_DEFAULT,
+					'type'			=> ZBX_PREPROC_TRIM,
+					'params'		=> ' ',
+					'error_handler'		=> ZBX_PREPROC_FAIL_DEFAULT,
 					'error_handler_params'	=> ''
 				]
 			]
 		]);
+		$this->assertArrayHasKey('itemids', $response['result']);
+		$this->assertEquals(1, count($response['result']['itemids']));
+		self::$itemIds = array_merge(self::$itemIds, $response['result']['itemids']);
 
-		return $itemid;
+		return $response['result']['itemids'];
 	}
 
 	// create calculated item with given formula and return its itemid
-	private function createCalculatedItemWithFormula(string $formula, string $keySuffix, string $delay = '1s',
-			int $value_type = ITEM_VALUE_TYPE_FLOAT): string {
-		$itemid = $this->createItem([
-			'name'			=> self::CALCULATED_ITEM_KEY.'.'.$keySuffix,
-			'key_'			=> self::CALCULATED_ITEM_KEY.'.'.$keySuffix,
-			'type'			=> ITEM_TYPE_CALCULATED,
-			'params'		=> $formula,
-			'hostid'		=> self::$hostid,
-			'delay'			=> $delay,
-			'value_type'	=> $value_type
+	private function createCalculatedItemWithFormula($formula, $keySuffix, $delay = '1s')
+	{
+		$response = $this->call('item.create', [
+			'name'		=> self::CALCULATED_ITEM_KEY . '.' . $keySuffix,
+			'key_'		=> self::CALCULATED_ITEM_KEY . '.' . $keySuffix,
+			'type'		=> ITEM_TYPE_CALCULATED,
+			'params'	=> $formula,
+			'hostid'	=> self::$hostid,
+			'delay'		=> $delay,
+			'value_type' => ITEM_VALUE_TYPE_FLOAT
 		]);
-
-		return $itemid;
+		$this->assertArrayHasKey('itemids', $response['result']);
+		$this->assertEquals(1, count($response['result']['itemids']));
+		return $response['result']['itemids'][0];
 	}
 
 	private function sendIncrementingSequence($n, $itemkey)
@@ -192,20 +167,6 @@ class testCalculatedExpression extends CIntegrationTest {
 		return $response['result'][$itemid]['lastvalue'];
 	}
 
-	/**
-	 * Wait until the item has a last value (equal to the expected one, if given). A value reaches the history storage
-	 * some time after it is calculated (history syncer, Elasticsearch index refresh), so a result seen in the server
-	 * log may not be available through the API yet.
-	 */
-	private function waitForItemLastValue(string $itemid, ?string $expected_value = null): void {
-		$this->callUntilDataIsPresent('item.get', [
-			'output' => ['lastclock', 'lastvalue'],
-			'itemids' => $itemid
-		], 60, 1, static fn(array $response) => $response['result'][0]['lastclock'] !== '0'
-			&& ($expected_value === null || $response['result'][0]['lastvalue'] === $expected_value)
-		);
-	}
-
 	private function historyGet($itemid)
 	{
 		$params = [
@@ -238,13 +199,14 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_AvgOfLast5()
 	{
-		$trapId = $this->createTrap('avg5');
+		$trapId = $this->createTrap();
 
-		$formula = 'avg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.avg5,#5)';
+		$formula = 'avg(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#5)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'avg5');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
-		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY.'.avg5'); // 1..5 -> avg = 3
+		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY . self::$iterator); // 1..5 -> avg = 3
 		$history = $this->historyGet($trapId);
 
 		$values = $this->extractHistoryValues($history);
@@ -259,14 +221,15 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_AvgOfLast5MaxMinValue()
 	{
-		$trapId = $this->createTrap('avg5MaxValue');
+		$trapId = $this->createTrap();
 
-		$formula = 'avg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.avg5MaxValue,#5)';
+		$formula = 'avg(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#5)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'avg5MaxValue');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
 
-		$this->sendSupportedExtremeValues(5, 0, self::TRAPPER_ITEM_KEY.'.avg5MaxValue');
+		$this->sendSupportedExtremeValues(5, 0, self::TRAPPER_ITEM_KEY . self::$iterator);
 		$this->checkItemState($itemid, ITEM_STATE_NORMAL);
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -287,13 +250,14 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_MaxOfLast4()
 	{
-		$trapId = $this->createTrap('max4');
+		$trapId = $this->createTrap();
 
-		$formula = 'max(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.max4,#4)';
+		$formula = 'max(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#4)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'max4');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
-		$this->sendIncrementingSequence(4, self::TRAPPER_ITEM_KEY.'.max4'); // last 4 are 1,2,3,4 -> max = 4
+		$this->sendIncrementingSequence(4, self::TRAPPER_ITEM_KEY . self::$iterator); // last 4 are 1,2,3,4 -> max = 4
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -308,15 +272,16 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_MaxOfLast4MaxMinValue()
 	{
-		$trapId = $this->createTrap('max4MaxValue');
+		$trapId = $this->createTrap();
 
-		$formula = 'max(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.max4MaxValue,#4)';
+		$formula = 'max(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#4)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'max4MaxValue');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
 
 		// supported - 2 max and 2 min
-		$this->sendSupportedExtremeValues(2, 2, self::TRAPPER_ITEM_KEY.'.max4MaxValue');
+		$this->sendSupportedExtremeValues(2, 2, self::TRAPPER_ITEM_KEY . self::$iterator);
 		$this->checkItemState($itemid, ITEM_STATE_NORMAL);
 
 		$history = $this->historyGet($trapId);
@@ -337,13 +302,14 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_MinOfLast3()
 	{
-		$trapId = $this->createTrap('min3');
+		$trapId = $this->createTrap();
 
-		$formula = 'min(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.min3,#3)';
+		$formula = 'min(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#3)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'min3');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
-		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY.'.min3'); // last 3 are 3,4,5 -> min = 3
+		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY . self::$iterator); // last 3 are 3,4,5 -> min = 3
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -358,14 +324,15 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_MinOfLast5MaxMinValue()
 	{
-		$trapId = $this->createTrap('min3MaxValue');
+		$trapId = $this->createTrap();
 
-		$formula = 'min(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.min3MaxValue,#5)';
+		$formula = 'min(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#5)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'min3MaxValue');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
 
-		$this->sendSupportedExtremeValues(3, 2, self::TRAPPER_ITEM_KEY.'.min3MaxValue'); // last 3 are max values
+		$this->sendSupportedExtremeValues(3, 2, self::TRAPPER_ITEM_KEY . self::$iterator); // last 3 are max values
 		$this->checkItemState($itemid, ITEM_STATE_NORMAL);
 
 		$history = $this->historyGet($trapId);
@@ -387,13 +354,14 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_LastValue()
 	{
-		$trapId = $this->createTrap('last1');
+		$trapId = $this->createTrap();
 
-		$formula = 'last(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.last1,#1)';
+		$formula = 'last(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#1)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'last1');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
-		$this->sendIncrementingSequence(3, self::TRAPPER_ITEM_KEY.'.last1'); // last = 3
+		$this->sendIncrementingSequence(3, self::TRAPPER_ITEM_KEY . self::$iterator); // last = 3
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -408,14 +376,15 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_LastValueMaxValue()
 	{
-		$trapId = $this->createTrap('last1MaxValue');
+		$trapId = $this->createTrap();
 
-		$formula = 'last(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.last1MaxValue,#1)';
+		$formula = 'last(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#1)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'last1MaxValue');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
 
-		$this->sendSupportedExtremeValues(3, 0, self::TRAPPER_ITEM_KEY.'.last1MaxValue');
+		$this->sendSupportedExtremeValues(3, 0, self::TRAPPER_ITEM_KEY . self::$iterator);
 		$this->checkItemState($itemid, ITEM_STATE_NORMAL);
 
 		$history = $this->historyGet($trapId);
@@ -437,10 +406,12 @@ class testCalculatedExpression extends CIntegrationTest {
 	{
 		/* test timeleft */
 
-		$trapId = $this->createTrap('timeleft_overflow');
+		$trapId = $this->createTrap();
 
-		$formula = 'timeleft(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.timeleft_overflow,#3, -1)';
-		$timeleft_itemid = $this->createCalculatedItemWithFormula($formula, 'timeleft_overflow');
+		$formula = 'timeleft(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#3, -1)';
+		$timeleft_itemid = $this->createCalculatedItemWithFormula($formula, 'timeleft_overflow', '1s');
+
+		self::$itemIds = array_merge(self::$itemIds, [$timeleft_itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER);
 
@@ -448,9 +419,9 @@ class testCalculatedExpression extends CIntegrationTest {
 		$his2 = 2.0;
 		$his3 = 3.0;
 
-		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY.'.timeleft_overflow', $his1);
-		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY.'.timeleft_overflow', $his2);
-		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY.'.timeleft_overflow', $his3);
+		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . self::$iterator, $his1);
+		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . self::$iterator, $his2);
+		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . self::$iterator, $his3);
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -472,10 +443,10 @@ class testCalculatedExpression extends CIntegrationTest {
 		$his4 = 1.79e+10;
 		$his5 = 1.79e+300;
 
-		$trapId = $this->createTrap('forecast_overflow');
+		$trapId = $this->createTrap();
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER);
-		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY.'.forecast_overflow', $his4);
-		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY.'.forecast_overflow', $his5);
+		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . self::$iterator, $his4);
+		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . self::$iterator, $his5);
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -487,8 +458,10 @@ class testCalculatedExpression extends CIntegrationTest {
 			],
 			array_map('floatval', $values)
 		);
-		$formula = 'forecast(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.forecast_overflow,#2,3000w,"exponential")';
+		$formula = 'forecast(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator .
+				',#2,3000w,"exponential")';
 		$forecast_itemid = $this->createCalculatedItemWithFormula($formula, 'forecast_overflow', '10s');
+		self::$itemIds = array_merge(self::$itemIds, [$forecast_itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER);
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of evaluate_FORECAST():SUCCEED");
@@ -512,13 +485,15 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_ArithmeticAndScaling()
 	{
-		$trapId = $this->createTrap('avg5_mul2');
+		$trapId = $this->createTrap();
 
-		$formula = '(avg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.avg5_mul2,#5)*2)+1';
+		$formula = '(avg(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator .
+			',#5) * 2) + 1';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'avg5_mul2');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
-		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY.'.avg5_mul2'); // last5:1,2,3,4,5 avg=3
+		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY . self::$iterator); // last5:1,2,3,4,5 avg=3
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -533,16 +508,17 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_CombinedFunctions()
 	{
-		$trapId = $this->createTrap('sum_minus_avg5');
+		$trapId = $this->createTrap();
 
 		// formula: sum(last5) - avg(last5)
-		$formula = 'sum(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.sum_minus_avg5,#5)-'.
-			'avg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.sum_minus_avg5,#5)';
+		$formula = 'sum(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#5) - avg(/'
+			. self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',#5)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'sum_minus_avg5');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
 		// sum(1,2,3,4,5)-avg(1,2,3,4,5) = 15-3=12
-		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY.'.sum_minus_avg5');
+		$this->sendIncrementingSequence(5, self::TRAPPER_ITEM_KEY . self::$iterator);
 
 		$history = $this->historyGet($trapId);
 		$values = $this->extractHistoryValues($history);
@@ -557,17 +533,18 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_MultiItemAverage()
 	{
-		$trapIdFirst = $this->createTrap('multi_avg');
-		$trapIdSecond = $this->createTrap('multi_avg2');
+		$trapIdFirst = $this->createTrap();
+		$trapIdSecond = $this->createTrap();
 
 		// formula averaging two items' last values
-		$formula = 'avg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.multi_avg,#1)+'.
-			'avg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.multi_avg2,#1)';
+		$formula = 'avg(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator-1 . ',#1) + avg(/'
+			. self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY. self::$iterator . ',#1)';
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'multi_avg');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
-		$this->sendIncrementingSequence(3, self::TRAPPER_ITEM_KEY.'.multi_avg');
-		$this->sendScaledSequenceToSecondItem(self::TRAPPER_ITEM_KEY.'.multi_avg2', 3);
+		$this->sendIncrementingSequence(3, self::TRAPPER_ITEM_KEY . self::$iterator-1);
+		$this->sendScaledSequenceToSecondItem(self::TRAPPER_ITEM_KEY . self::$iterator, 3);
 
 		$history = $this->historyGet($trapIdFirst);
 		$values = $this->extractHistoryValues($history);
@@ -602,24 +579,56 @@ class testCalculatedExpression extends CIntegrationTest {
 	 * @depends testCalculatedExpression_CombinedFunctions
 	 * @depends testCalculatedExpression_MultiItemAverage
 	 */
-	public function testCalculatedExpression_ItemCount_TagFilter() {
-		$formula = 'item_count(/'.self::HOST_NAME.'/*?[tag="{$TAG_NAME}:{$TAG_VALUE}"])';
+	public function testCalculatedExpression_ItemCount_TagFilter(){
 
-		$calcItemId = $this->createCalculatedItemWithFormula($formula, 'itemcount_tag', '1s', ITEM_VALUE_TYPE_UINT64);
+		$formula = 'item_count(/test_calc/*?[tag="env:prod"])';
+
+		$response = $this->call('item.create', [
+			'name'		=> self::CALCULATED_ITEM_KEY . '.itemcount_tag',
+			'key_'		=> self::CALCULATED_ITEM_KEY . '.itemcount_tag',
+			'type'		=> ITEM_TYPE_CALCULATED,
+			'params'	=> $formula,
+			'hostid'	=> self::$hostid,
+			'delay'		=> '1s',
+			'value_type'	=> ITEM_VALUE_TYPE_UINT64
+		]);
+		$this->assertArrayHasKey('itemids', $response['result']);
+		$calcItemId = $response['result']['itemids'][0];
+		self::$itemIds = array_merge(self::$itemIds, [$calcItemId]);
 
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of expression_eval_many():SUCCEED" .
 			" value:14 flags:uint64", true, 120);
-		$this->waitForItemLastValue($calcItemId);
+		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of expression_eval_many():SUCCEED" .
+			" value:14 flags:uint64", true, 120);
 		$this->assertEquals('14', $this->getItemLastValue($calcItemId));
 	}
 
 	public function testCalculatedExpression_HistogramQuantile()
 	{
 		$itemids = [];
+		$trapperItemId;
 		// create a histogram bucket item (simulate with a trapper item for test)
 		foreach ([0.1, 0.5, 1, 2, 'Inf'] as $le) {
-			$trapperItemId = $this->createTrap('bucket['.$le.']');
-			$itemids = array_merge($itemids, [$trapperItemId]);
+			$response = $this->call('item.create', [
+				'hostid'	=> self::$hostid,
+				'name'		=> "bucket[$le]",
+				'key_'		=> self::TRAPPER_ITEM_KEY . ".bucket[$le]",
+				'type'		=> ITEM_TYPE_TRAPPER,
+				'value_type'	=> ITEM_VALUE_TYPE_FLOAT,
+				'preprocessing' => [
+					[
+						'type'			=> ZBX_PREPROC_TRIM,
+						'params'		=> ' ',
+						'error_handler'		=> ZBX_PREPROC_FAIL_DEFAULT,
+						'error_handler_params'	=> ''
+					]
+				]
+			]);
+			$itemid = $response['result']['itemids'][0];
+			$this->assertEquals(1, count($response['result']['itemids']));
+			self::$itemIds = array_merge(self::$itemIds, [$itemid]);
+			$itemids = array_merge($itemids, [$itemid]);
+			$trapperItemId = $itemid;
 		}
 
 		$formula = 'histogram_quantile(0.25,' .
@@ -631,10 +640,21 @@ class testCalculatedExpression extends CIntegrationTest {
 		')';
 
 		// create a calculated item using bucket_percentile
-		$calcItemId = $this->createCalculatedItemWithFormula($formula, 'histogram_quantile');
+		$response = $this->call('item.create', [
+			'name'		=> self::CALCULATED_ITEM_KEY . '.histogram_quantile',
+			'key_'		=> self::CALCULATED_ITEM_KEY . '.histogram_quantile',
+			'type'		=> ITEM_TYPE_CALCULATED,
+			'params'	=> $formula,
+			'hostid'	=> self::$hostid,
+			'delay'		=> '1s',
+			'value_type'	=> ITEM_VALUE_TYPE_FLOAT
+		]);
+		$calcItemId = $response['result']['itemids'][0];
+		$this->assertEquals(1, count($response['result']['itemids']));
+		self::$itemIds = array_merge(self::$itemIds, [$calcItemId]);
 
-		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "In zbx_substitute_item_key_params():" .
-			" data:test.calc.calculated.histogram_quantile", true, 120);
+		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "In substitute_key_macros_impl()" .
+			" data:'test.calc.calculated.histogram_quantile'", true, 120);
 
 		$this->reloadConfigurationCacheAndWaitForLogLine();
 
@@ -644,11 +664,15 @@ class testCalculatedExpression extends CIntegrationTest {
 		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . '.bucket[1]', 30, null, 1);
 		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . '.bucket[2]', 32, null, 1);
 		$this->sendSenderValue(self::HOST_NAME, self::TRAPPER_ITEM_KEY . '.bucket[Inf]', 35, null, 1);
+		for ($i = 0; $i < 30; $i++) {
+			$history = $this->historyGet([$trapperItemId]);
+			if (count($history) === 5) {
+				break;
+			}
+			usleep(100000);
+		}
 
-		$history = $this->callUntilDataIsPresent('history.get', [
-			'itemids' => $itemids,
-			'history' => ITEM_VALUE_TYPE_FLOAT
-		], 60, 1, static fn(array $response) => count($response['result']) === count($itemids));
+		$history = $this->historyGet($itemids);
 		$values = $this->extractHistoryValues($history);
 
 		$this->assertSame(
@@ -673,7 +697,6 @@ class testCalculatedExpression extends CIntegrationTest {
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "zbx_expression_eval_execute() expression:" .
 			"'histogram_quantile(0.25,0.1,last(0),0.5,last(1),1.0,last(2),2.0,last(3),\"+Inf\",last(4))'",
 			true, 120);
-		$this->waitForItemLastValue($calcItemId);
 
 		/* Histogram_quantile(0.25, ...) calculates the 25th percentile (quantile φ=0.25) from the histogram buckets. */
 		/* Bucket boundaries and cumulative counts: */
@@ -691,18 +714,45 @@ class testCalculatedExpression extends CIntegrationTest {
 	{
 		$itemids = [];
 		// create several trapper items simulating disk usage for different filesystems
-		foreach( ['fs1', 'fs2', 'fs3', 'fs4'] as $fs) {
-			$itemid = $this->createTrap('disk.pused['.$fs.']');
+		foreach( ['fs1', 'fs2', 'fs3', 'fs4'] as $i => $fs) {
+			$response = $this->call('item.create', [
+				'hostid'	=> self::$hostid,
+				'name'		=> "disk.pused[$fs]",
+				'key_'		=> self::TRAPPER_ITEM_KEY . ".disk.pused[$fs]",
+				'type'		=> ITEM_TYPE_TRAPPER,
+				'value_type'	=> ITEM_VALUE_TYPE_FLOAT,
+				'preprocessing' => [
+					[
+						'type'			=> ZBX_PREPROC_TRIM,
+						'params'		=> ' ',
+						'error_handler'		=> ZBX_PREPROC_FAIL_DEFAULT,
+						'error_handler_params'	=> ''
+					]
+				]
+			]);
+			$itemid = $response['result']['itemids'][0];
+			$this->assertEquals(1, count($response['result']['itemids']));
+			self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 			$itemids = array_merge($itemids, [$itemid]);
 		}
 
 		$formula = 'count(last_foreach(/*/test.calc.trapper.disk.pused[*]),"gt",95)';
 
-		$calcItemId = $this->createCalculatedItemWithFormula($formula, 'count_disk_pused_gt_95', '1s',
-			ITEM_VALUE_TYPE_UINT64);
+		$response = $this->call('item.create', [
+			'name'		=> self::CALCULATED_ITEM_KEY . '.count_disk_pused_gt_95',
+			'key_'		=> self::CALCULATED_ITEM_KEY . '.count_disk_pused_gt_95',
+			'type'		=> ITEM_TYPE_CALCULATED,
+			'params'	=> $formula,
+			'hostid'	=> self::$hostid,
+			'delay'		=> '1s',
+			'value_type'	=> ITEM_VALUE_TYPE_UINT64
+		]);
+		$calcItemId = $response['result']['itemids'][0];
+		$this->assertEquals(1, count($response['result']['itemids']));
+		self::$itemIds = array_merge(self::$itemIds, [$calcItemId]);
 
-		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "In zbx_substitute_item_key_params():" .
-			" data:test.calc.calculated.count_disk_pused_gt_95", true, 120);
+		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "In substitute_key_macros_impl()" .
+			" data:'test.calc.calculated.count_disk_pused_gt_95'", true, 120);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER, 1);
 
@@ -719,19 +769,13 @@ class testCalculatedExpression extends CIntegrationTest {
 		$this->waitForLogLineToBePresent(self::COMPONENT_SERVER, "End of expression_eval_many():SUCCEED" .
 			" value:var vector[0:4] flags:vector", true, 120);
 
-		$history = $this->callUntilDataIsPresent('history.get', [
-			'itemids' => $itemids,
-			'history' => ITEM_VALUE_TYPE_FLOAT
-		], 60, 1, static fn(array $response) => count($response['result']) === count($itemids));
+		$history = $this->historyGet($itemids);
 		$values = $this->extractHistoryValues($history);
 
 		$this->assertSame(
 			['80', '90', '96', '97'],
 			$values
 		);
-
-		/* Values calculated before all trapper values arrived are in history too (an empty vector gives 0). */
-		$this->waitForItemLastValue($calcItemId, '2');
 
 		/* We have 4 items: [90, 96, 97, 80]. The formula counts how many have last value greater than 95. */
 		/* So expected result is 2. */
@@ -740,13 +784,6 @@ class testCalculatedExpression extends CIntegrationTest {
 
 	public function testCalculatedExpression_TrendAvg()
 	{
-		global $HISTORY_PROVIDERS;
-
-		// Skip this test if ClickHouse or Elasticsearch is used as a history provider.
-		if (isset($HISTORY_PROVIDERS) && $HISTORY_PROVIDERS) {
-			$this->markTestSkipped('Zabbix configured with external history provider.');
-		}
-
 		/* Trying to store Inf values into DB can result in failed transactions.   */
 		/* (Jenkins checks for failed transactions and turns yellow in that case). */
 		/* Note, that although history trends and new trends are DBL_MAX the       */
@@ -754,22 +791,31 @@ class testCalculatedExpression extends CIntegrationTest {
 		/* errors appearing as a result of scaling introduced to safeguard against */
 		/* overflow of double into 'inf'.                                          */
 
-		$trapId = $this->createTrap('trendAvg5MaxValue');
+		$trapId = $this->createTrap();
 
-		$formula = 'trendavg(/'.self::HOST_NAME.'/'.self::TRAPPER_ITEM_KEY.'.trendAvg5MaxValue,3h:now/h)';
+		$formula = 'trendavg(/' . self::HOST_NAME . '/' . self::TRAPPER_ITEM_KEY . self::$iterator . ',3h:now/h)';
+
 		$itemid = $this->createCalculatedItemWithFormula($formula, 'trendAvg5MaxValue');
+		self::$itemIds = array_merge(self::$itemIds, [$itemid]);
 
 		$this->reloadConfigurationCache(self::COMPONENT_SERVER);
 
 		/* There seems to be no way to calculate historical trends. */
 		$this->assertTrue(DBexecute(
-			'INSERT INTO trends (itemid,clock,num,value_min,value_avg,value_max)
-				VALUES ('.$trapId.','.(time() - (3600 * 2)).',1,'.self::DBL_MAX.','.self::DBL_MAX.','.self::DBL_MAX.')'
+			'INSERT INTO trends (itemid, clock, num, value_min, value_avg, value_max)
+				VALUES (' .
+				(int)$trapId[0] . ',' .
+				(time() - (3600 * 2)) . ',' .
+				'1,' .
+				(float)self::DBL_MAX . ',' .
+				(float)self::DBL_MAX . ',' .
+				(float)self::DBL_MAX .
+				')'
 		));
 
 		for ($i = 0; $i <= 3; $i++) {
 			$response = $this->call('history.push', [
-				'itemid' => $trapId,
+				'itemid' => $trapId[0],
 				'value' => (float)self::DBL_MAX,
 				'clock' => time() - 3600 - 70 - $i,
 				'ns' => 255
@@ -798,20 +844,37 @@ class testCalculatedExpression extends CIntegrationTest {
 		$this->assertEqualsWithDelta((float)self::DBL_MAX, (float)$this->getItemLastValue($itemid), 1e294);
 
 		self::stopComponent(self::COMPONENT_SERVER);
-		/* All values calculated before the restart have clock not later than the current second. */
-		$time_from = time() + 1;
 		self::startComponent(self::COMPONENT_SERVER);
 
-		$this->callUntilDataIsPresent('history.get', [
-			'itemids' => $itemid,
-			'history' => ITEM_VALUE_TYPE_FLOAT,
-			'time_from' => $time_from
+		for ($i = 0; $i < 100; $i++) {
+			$history = $this->historyGet([$itemid]);
+			if (count($history) === 2) {
+				break;
+			}
+			usleep(100000);
+		}
+
+		$response = $this->callUntilDataIsPresent('history.get', [
+			'sortfield' => 'clock',
+			'sortorder' => 'DESC',
+			'limit' => 2,
+			'itemids' => [$itemid],
+			'history' => 0
 		], 60, 1);
+
+		$history = $this->historyGet([$itemid]);
+		$values = $this->extractHistoryValues($history);
 
 		$this->assertEqualsWithDelta((float)self::DBL_MAX, (float)$this->getItemLastValue($itemid), 1e294);
 	}
 
 	public static function clearData(): void {
+
+		if (!empty(self::$itemIds)) {
+			CDataHelper::call('item.delete', self::$itemIds);
+			self::$itemIds = [];
+		}
+
 		CDataHelper::call('host.delete', [self::$hostid]);
 	}
 

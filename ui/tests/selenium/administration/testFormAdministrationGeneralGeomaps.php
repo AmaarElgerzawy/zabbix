@@ -17,11 +17,11 @@ require_once __DIR__.'/../../include/CWebTest.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 
 /**
- * @backup settings
+ * @backup config
  */
 class testFormAdministrationGeneralGeomaps extends CWebTest {
 
-	private $sql = 'SELECT * FROM settings';
+	private $sql = 'SELECT * FROM config';
 
 	/**
 	 * Attach MessageBehavior to the test.
@@ -72,7 +72,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 					'Tile provider' => 'Other',
 					'Tile URL' => '',
 					'Attribution text' => '',
-					'Max zoom level' => ''
+					'Max zoom level' => 0
 				]
 			]
 		];
@@ -115,7 +115,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 
 			foreach ($hintboxes as $field => $text) {
 				$form->getLabel($field)->query('xpath:./button[@data-hintbox]')->one()->click();
-				$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->waitUntilPresent()->one();
+				$hint = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilPresent()->one();
 				$this->assertEquals($text, $hint->getText());
 				$hint->asOverlayDialog()->close();
 			}
@@ -173,9 +173,9 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 					'fields' => [
 						'Tile provider' => 'Other'
 					],
-					'errors' => [
-						'Tile URL' => 'This field cannot be empty.',
-						'Max zoom level' => 'This value is not a valid integer.'
+					'error' => [
+						'Incorrect value for field "geomaps_tile_url": cannot be empty.',
+						'Incorrect value for field "geomaps_max_zoom": value must be no less than "1".'
 					]
 				]
 			],
@@ -188,9 +188,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 						'Tile URL' => '123',
 						'Max zoom level' => ''
 					],
-					'errors' => [
-						'Max zoom level' => 'This value is not a valid integer.'
-					]
+					'error' => 'Incorrect value for field "geomaps_max_zoom": value must be no less than "1".'
 				]
 			],
 			// #4.
@@ -202,9 +200,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 						'Tile URL' => 'bbb',
 						'Max zoom level' => 0
 					],
-					'errors' => [
-						'Max zoom level' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Incorrect value for field "geomaps_max_zoom": value must be no less than "1".'
 				]
 			],
 			// #5.
@@ -216,9 +212,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 						'Tile URL' => 'bbb',
 						'Max zoom level' => 31
 					],
-					'errors' => [
-						'Max zoom level' => 'Value must be less than or equal to 30.'
-					]
+					'error' => 'Incorrect value for field "geomaps_max_zoom": value must be no greater than "30".'
 				]
 			],
 			// #6.
@@ -230,9 +224,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 						'Tile URL' => 'bbb',
 						'Max zoom level' => 'aa'
 					],
-					'errors' => [
-						'Max zoom level' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Incorrect value for field "geomaps_max_zoom": value must be no less than "1".'
 				]
 			],
 			// #7.
@@ -244,9 +236,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 						'Tile URL' => 'bbb',
 						'Max zoom level' => '!%:'
 					],
-					'errors' => [
-						'Max zoom level' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Incorrect value for field "geomaps_max_zoom": value must be no less than "1".'
 				]
 			],
 			// #8.
@@ -258,9 +248,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 						'Tile URL' => 'bbb',
 						'Max zoom level' => -1
 					],
-					'errors' => [
-						'Max zoom level' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Incorrect value for field "geomaps_max_zoom": value must be no less than "1".'
 				]
 			],
 			// #9.
@@ -362,7 +350,7 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 		$this->page->waitUntilReady();
 
 		if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_BAD) {
-			$this->assertInlineError($form, $data['errors']);
+			$this->assertMessage(TEST_BAD, 'Cannot update configuration', $data['error']);
 
 			// Check that DB hash is not changed.
 			$this->assertEquals($old_hash, CDBHelper::getHash($this->sql));
@@ -388,25 +376,24 @@ class testFormAdministrationGeneralGeomaps extends CWebTest {
 			// Check db values.
 			if ($data['fields']['Tile provider'] === 'Other') {
 				$expected_db = [
-					'geomaps_attribution' => CTestArrayHelper::get($data['fields'], 'Attribution text', ''),
 					'geomaps_tile_provider' => '',
 					'geomaps_tile_url' => $data['fields']['Tile URL'],
+					'geomaps_attribution' => CTestArrayHelper::get($data['fields'], 'Attribution text', ''),
 					'geomaps_max_zoom' => $data['fields']['Max zoom level']
 				];
-
 			}
 			else {
 				$expected_db = [
-					'geomaps_attribution' => '',
 					'geomaps_tile_provider' => $data['db'],
 					'geomaps_tile_url' => '',
+					'geomaps_attribution' => '',
 					'geomaps_max_zoom' => 0
 				];
 			}
 
-			$this->assertEquals($expected_db, CTestDBSettingsHelper::getParameters([
-				'geomaps_tile_provider', 'geomaps_tile_url', 'geomaps_attribution', 'geomaps_max_zoom'
-			]));
+			$this->assertEquals($expected_db, CDBHelper::getRow('SELECT geomaps_tile_provider, geomaps_tile_url, '.
+				'geomaps_attribution, geomaps_max_zoom FROM config'
+			));
 		}
 	}
 }

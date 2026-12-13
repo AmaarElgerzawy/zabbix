@@ -55,14 +55,7 @@ try {
 	API::setWrapper();
 
 	$jsonRpc = new CJsonRpc($apiClient, $data);
-
-	$http_response = $jsonRpc->execute($http_request);
-
-	foreach ($http_response->headers as $header) {
-		header($header);
-	}
-
-	echo $http_response->body;
+	echo $jsonRpc->execute($http_request);
 }
 catch (Throwable $e) {
 	$json_data = json_decode($data, true);

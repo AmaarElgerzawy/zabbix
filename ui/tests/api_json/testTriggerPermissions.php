@@ -15,7 +15,6 @@
 
 
 require_once dirname(__FILE__).'/../include/CAPITest.php';
-require_once dirname(__FILE__).'/../include/helpers/CTestDataHelper.php';
 
 /**
  * @onBefore prepareTestData
@@ -124,7 +123,7 @@ class testTriggerPermissions extends CAPITest {
 				]
 			],
 			'roles' => [
-				['name' => 'r1', 'type' => USER_TYPE_ZABBIX_ADMIN, 'rules' => ['api.access' => ZBX_ROLE_RULE_ENABLED]]
+				['name' => 'r1', 'type' => USER_TYPE_ZABBIX_ADMIN]
 			],
 			'user_groups' => [
 				[

@@ -15,11 +15,10 @@
 #include "zbxdiag.h"
 #include "diag_proxy.h"
 
-#include "zbxshmem.h"
+#include "zbxcommon.h"
 #include "zbxtime.h"
 #include "zbxproxybuffer.h"
 #include "zbxpreproc.h"
-#include "zbxjson.h"
 
 #define ZBX_DIAG_PROXYBUFFER_MEMORY	0x00000001
 
@@ -79,16 +78,16 @@ static int	diag_add_proxybuffer_info(const struct zbx_json_parse *jp, struct zbx
  *                                                                            *
  * Purpose: add requested section diagnostic information                      *
  *                                                                            *
- * Parameters: section - [IN] section name                                    *
- *             jp      - [IN] request                                         *
- *             json    - [IN/OUT] JSON to update                              *
- *             error   - [OUT] error message                                  *
+ * Parameters: section - [IN] the section name                                *
+ *             jp      - [IN] the request                                     *
+ *             json    - [IN/OUT] the json to update                          *
+ *             error   - [OUT] the error message                              *
  *                                                                            *
- * Return value: SUCCEED - information was retrieved successfully             *
+ * Return value: SUCCEED - the information was retrieved successfully         *
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-int	diag_add_section_info_proxy(const char *section, const struct zbx_json_parse *jp, struct zbx_json *json,
+int	diag_add_section_info(const char *section, const struct zbx_json_parse *jp, struct zbx_json *json,
 		char **error)
 {
 	int	ret = FAIL;

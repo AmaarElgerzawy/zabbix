@@ -18,10 +18,10 @@ use Widgets\Clock\Widget;
 
 ?>
 
-window.widget_form = new class extends CWidgetForm {
+window.widget_clock_form = new class {
 
 	init() {
-		this._form = this.getForm();
+		this._form = document.getElementById('widget-dialogue-form');
 		this._time_type = document.getElementById('time_type');
 		this._clock_type = document.getElementById('clock_type');
 		this._init_time_type_value = this._time_type.value;
@@ -29,6 +29,14 @@ window.widget_form = new class extends CWidgetForm {
 		this._show_date = document.getElementById('show_1');
 		this._show_time = document.getElementById('show_2');
 		this._show_tzone = document.getElementById('show_3');
+
+		for (const colorpicker of this._form.querySelectorAll('.<?= ZBX_STYLE_COLOR_PICKER ?> input')) {
+			$(colorpicker).colorpicker({
+				appendTo: '.overlay-dialogue-body',
+				use_default: true,
+				onUpdate: window.setIndicatorColor
+			});
+		}
 
 		this._time_type.addEventListener('change', () => this.updateForm());
 
@@ -41,14 +49,9 @@ window.widget_form = new class extends CWidgetForm {
 		}
 
 		this.updateForm();
-		this.ready();
 	}
 
 	updateForm() {
-		for (const element of this._form.querySelectorAll('.field-tzone-timezone, .field-tzone-format')) {
-			element.style.display = this._time_type.value != <?= TIME_TYPE_HOST ?> ? '' : 'none';
-		}
-
 		document.querySelectorAll('.js-row-itemid').forEach(element => {
 			element.style.display = this._time_type.value == <?= TIME_TYPE_HOST ?> ? '' : 'none'
 		});
@@ -75,6 +78,10 @@ window.widget_form = new class extends CWidgetForm {
 			for (const element of this._form.querySelectorAll('.fields-group-tzone')) {
 				element.style.display = this._show_tzone.checked ? '' : 'none';
 			}
+
+			for (const element of this._form.querySelectorAll('.field-tzone-timezone, .field-tzone-format')) {
+				element.style.display = this._time_type.value != <?= TIME_TYPE_HOST ?> ? '' : 'none';
+			}
 		}
 
 		if (this._time_type.value != this._init_time_type_value) {
@@ -87,5 +94,6 @@ window.widget_form = new class extends CWidgetForm {
 
 			this._init_time_type_value = this._time_type.value;
 		}
+
 	}
 };

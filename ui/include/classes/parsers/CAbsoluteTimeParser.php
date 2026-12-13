@@ -15,18 +15,21 @@
 
 
 /**
- * A parser for absolute time or date based on passed configuration to parser.
+ * A parser for absolute time in "YYYY[-MM[-DD]][ hh[:mm[:ss]]]" format.
  */
 class CAbsoluteTimeParser extends CParser {
 
 	/**
-	 * Time in format, which depends on $date_only value:
-	 * - FALSE: "YYYY-MM-DD hh:mm:ss"
-	 * - TRUE: "YYYY-MM-DD"
+	 * Full date in "YYYY-MM-DD hh:mm:ss" format.
+	 *
+	 * @var string $date
 	 */
-	private string $date;
-	private array $tokens;
-	private bool $date_only = false;
+	private $date;
+
+	/**
+	 * @var array $tokens
+	 */
+	private $tokens;
 
 	/**
 	 * Parse the given period.
@@ -34,19 +37,11 @@ class CAbsoluteTimeParser extends CParser {
 	 * @param string $source  Source string that needs to be parsed.
 	 * @param int    $pos     Position offset.
 	 */
-
-	/**
-	 * @param array $options
-	 * @param bool  $options['date_only']
-	 */
-	public function __construct(array $options = []) {
-		if (array_key_exists('date_only', $options)) {
-			$this->date_only = $options['date_only'];
-		}
-	}
-
-	public function parse($source, $pos = 0):int {
-		$this->resetState();
+	public function parse($source, $pos = 0) {
+		$this->tokens = [];
+		$this->length = 0;
+		$this->match = '';
+		$this->date = '';
 
 		$p = $pos;
 
@@ -60,52 +55,48 @@ class CAbsoluteTimeParser extends CParser {
 		return isset($source[$p]) ? self::PARSE_SUCCESS_CONT : self::PARSE_SUCCESS;
 	}
 
-	private function resetState() {
-		$this->tokens = [];
-		$this->length = 0;
-		$this->match = '';
-		$this->date = '';
-	}
-
 	/**
 	 * Parse absolute time.
 	 *
-	 * @param string $source
-	 * @param int $pos
+	 * @param string	$source
+	 * @param int		$pos
 	 *
 	 * @return bool
 	 */
-	private function parseAbsoluteTime(string $source, int &$pos): bool {
-		$pattern = [
-			'Y' => '(?P<Y>[12][0-9]{3})',
-			'm' => '(?P<m>[0-9]{1,2})',
-			'd' => '(?P<d>[0-9]{1,2})',
-			'H' => '(?P<H>[0-9]{1,2})',
-			'i' => '(?P<i>[0-9]{1,2})',
-			's' => '(?P<s>[0-9]{1,2})'
-		];
+	private function parseAbsoluteTime($source, &$pos) {
+		$pattern_Y = '(?P<Y>[12][0-9]{3})';
+		$pattern_m = '(?P<m>[0-9]{1,2})';
+		$pattern_d = '(?P<d>[0-9]{1,2})';
+		$pattern_H = '(?P<H>[0-9]{1,2})';
+		$pattern_i = '(?P<i>[0-9]{1,2})';
+		$pattern_s = '(?P<s>[0-9]{1,2})';
+		$pattern = $pattern_Y.'(-'.$pattern_m.'(-'.$pattern_d.'( +'.$pattern_H.'(:'.$pattern_i.'(:'.$pattern_s.')?)?)?)?)?';
 
-		$date_pattern = $this->date_only
-			? '^'.$pattern['Y'].'(-'.$pattern['m'].'(-'.$pattern['d'].')?)?$'
-			: $pattern['Y'].'(-'.$pattern['m'].'(-'.$pattern['d'].
-				'( +'.$pattern['H'].'(:'.$pattern['i'].'(:'.$pattern['s'].')?)?)?)?)?';
-
-		if (!preg_match('/^'.$date_pattern .'/', substr($source, $pos), $matches)) {
+		if (!preg_match('/^'.$pattern.'/', substr($source, $pos), $matches)) {
 			return false;
 		}
 
-		$this->tokens = array_intersect_key($matches, array_flip(['Y', 'm', 'd', 'H', 'i', 's']));
+		foreach (['Y', 'm', 'd', 'H', 'i', 's'] as $key) {
+			if (array_key_exists($key, $matches)) {
+				$this->tokens[$key] = $matches[$key];
+			}
+		}
 
-		$date = $this->buildDateString($matches);
+		$matches += ['m' => 1, 'd' => 1, 'H' => 0, 'i' => 0, 's' => 0];
+
+		$date = sprintf('%04d-%02d-%02d %02d:%02d:%02d', $matches['Y'], $matches['m'], $matches['d'], $matches['H'],
+			$matches['i'], $matches['s']
+		);
+
 		$datetime = date_create($date);
 
 		if ($datetime === false) {
 			return false;
 		}
 
-		$errors = $datetime->getLastErrors();
+		$datetime_errors = $datetime->getLastErrors();
 
-		if ($errors && ($errors['errors'] || $errors['warnings'])) {
+		if ($datetime_errors !== false && $datetime_errors['warning_count'] != 0) {
 			return false;
 		}
 
@@ -130,7 +121,7 @@ class CAbsoluteTimeParser extends CParser {
 
 		$date = new DateTime($this->date, $timezone);
 
-		if ($is_start || $this->date_only) {
+		if ($is_start) {
 			return $date;
 		}
 
@@ -155,17 +146,5 @@ class CAbsoluteTimeParser extends CParser {
 		}
 
 		return $date;
-	}
-
-	private function buildDateString(array $matches): string {
-		if($this->date_only) {
-			$matches += ['m' => 1, 'd' => 1];
-			return sprintf('%04d-%02d-%02d', $matches['Y'], $matches['m'], $matches['d']);
-		}
-
-		$matches += ['m' => 1, 'd' => 1, 'H' => 0, 'i' => 0, 's' => 0];
-		return sprintf('%04d-%02d-%02d %02d:%02d:%02d', $matches['Y'], $matches['m'], $matches['d'], $matches['H'],
-			$matches['i'], $matches['s']
-		);
 	}
 }

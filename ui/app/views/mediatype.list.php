@@ -20,17 +20,14 @@
  */
 
 $this->includeJsFile('mediatype.list.js.php');
+$this->addJsFile('multilineinput.js');
 
 $html_page = (new CHtmlPage())
 	->setTitle(_('Media types'))
 	->setDocUrl(CDocHelper::getUrl(CDocHelper::ALERTS_MEDIATYPE_LIST))
 	->setControls((new CTag('nav', true,
 		(new CList())
-			->addItem(
-				(new CSimpleButton(_('Create media type')))
-					->setId('js-create')
-					->setEnabled((bool) CMediatypeHelper::getSupportedMediaTypes())
-			)
+			->addItem((new CSimpleButton(_('Create media type')))->setId('js-create'))
 			->addItem(
 				(new CSimpleButton(_('Import')))
 					->onClick(
@@ -42,7 +39,6 @@ $html_page = (new CHtmlPage())
 							dialogue_class: "modal-popup-generic"
 						});'
 					)
-					->setEnabled((bool) CMediatypeHelper::getSupportedMediaTypes())
 			)
 		))->setAttribute('aria-label', _('Content controls'))
 	)
@@ -58,6 +54,7 @@ $html_page = (new CHtmlPage())
 					new CFormField(
 						(new CTextBox('filter_name', $data['filter']['name']))
 							->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+							->setAttribute('autofocus', 'autofocus')
 					)
 				]),
 			(new CFormGrid())
@@ -160,15 +157,11 @@ foreach ($data['mediatypes'] as $media_type) {
 		$action_count_total = (new CSpan($media_type['action_count_total']))->addClass(ZBX_STYLE_ENTITY_COUNT);
 
 		foreach ($media_type['actions'] as $action) {
-			$action_url = (new CUrl('zabbix.php'))
-				->setArgument('action', 'popup')
-				->setArgument('popup', 'action.edit')
-				->setArgument('actionid', $action['actionid'])
-				->setArgument('eventsource', $action['eventsource'])
-				->getUrl();
-
 			$actions[] = $action['is_editable']
-				? (new CLink($action['name'], $action_url))
+				? (new CLink($action['name']))
+					->addClass('js-action-edit')
+					->setAttribute('data-actionid', $action['actionid'])
+					->setAttribute('data-eventsource', $action['eventsource'])
 					->addClass(ZBX_STYLE_LINK_ALT)
 					->addClass(ZBX_STYLE_GREY)
 				: (new CSpan($action['name']))->addClass(ZBX_STYLE_GREY);
@@ -182,28 +175,17 @@ foreach ($data['mediatypes'] as $media_type) {
 		}
 	}
 
-	if (in_array($media_type['typeid'], CMediatypeHelper::getSupportedMediaTypes())) {
-		$status = (MEDIA_TYPE_STATUS_ACTIVE == $media_type['status'])
-			? (new CLink(_('Enabled')))
-				->addClass(ZBX_STYLE_GREEN)
-				->setAttribute('data-mediatypeid', (int) $media_type['mediatypeid'])
-				->addClass(ZBX_STYLE_LINK_ACTION)
-				->addClass('js-disable')
-			: (new CLink(_('Disabled')))
-				->addClass(ZBX_STYLE_RED)
-				->setAttribute('data-mediatypeid', (int) $media_type['mediatypeid'])
-				->addClass(ZBX_STYLE_LINK_ACTION)
-				->addClass('js-enable');
-	}
-	else {
-		$status = (MEDIA_TYPE_STATUS_ACTIVE == $media_type['status'])
-			? (new CSpan(_('Enabled')))
-				->addClass(ZBX_STYLE_GREEN)
-				->setAttribute('data-mediatypeid', (int) $media_type['mediatypeid'])
-			: (new CSpan(_('Disabled')))
-				->addClass(ZBX_STYLE_RED)
-				->setAttribute('data-mediatypeid', (int) $media_type['mediatypeid']);
-	}
+	$status = (MEDIA_TYPE_STATUS_ACTIVE == $media_type['status'])
+		? (new CLink(_('Enabled')))
+			->addClass(ZBX_STYLE_LINK_ACTION)
+			->addClass(ZBX_STYLE_GREEN)
+			->addClass('js-disable')
+			->setAttribute('data-mediatypeid', (int) $media_type['mediatypeid'])
+		: (new CLink(_('Disabled')))
+			->addClass(ZBX_STYLE_LINK_ACTION)
+			->addClass(ZBX_STYLE_RED)
+			->addClass('js-enable')
+			->setAttribute('data-mediatypeid', (int) $media_type['mediatypeid']);
 
 	$test_link = (new CButton('mediatypetest_edit', _('Test')))
 		->addClass(ZBX_STYLE_BTN_LINK)
@@ -212,25 +194,13 @@ foreach ($data['mediatypes'] as $media_type) {
 		->setAttribute('data-mediatypeid', $media_type['mediatypeid'])
 		->addClass('js-test-edit');
 
-	$media_type_url = (new CUrl('zabbix.php'))
-		->setArgument('action', 'popup')
-		->setArgument('popup', 'mediatype.edit')
-		->setArgument('mediatypeid', $media_type['mediatypeid'])
-		->getUrl();
-
-	$checkbox = new CCheckBox('mediatypeids['.$media_type['mediatypeid'].']', $media_type['mediatypeid']);
-
-	if (in_array($media_type['typeid'], CMediatypeHelper::getSupportedMediaTypes())) {
-		$name = new CLink($media_type['name'], $media_type_url);
-	}
-	else {
-		$name = (new CSpan($media_type['name']))->addClass(ZBX_STYLE_GREY);
-		$checkbox->setEnabled(false);
-	}
+	$name = (new CLink($media_type['name']))
+		->addClass('js-edit')
+		->setAttribute('data-mediatypeid', $media_type['mediatypeid']);
 
 	// append row
 	$media_type_table->addRow([
-		$checkbox,
+		new CCheckBox('mediatypeids['.$media_type['mediatypeid'].']', $media_type['mediatypeid']),
 		(new CCol($name))->addClass(ZBX_STYLE_NOWRAP),
 		CMediatypeHelper::getMediaTypes($media_type['typeid']),
 		$status,

@@ -22,7 +22,7 @@ class CControllerMenuPopup extends CController {
 
 	protected function checkInput() {
 		$fields = [
-			'type' => 'required|in host,item,item_prototype,map_element,trigger,trigger_macro,drule',
+			'type' => 'required|in history,host,item,item_prototype,map_element,trigger,trigger_macro,drule',
 			'data' => 'array'
 		];
 
@@ -49,6 +49,12 @@ class CControllerMenuPopup extends CController {
 				$rules = [
 					'hostid' => 'required|db hosts.hostid',
 					'has_goto' => 'in 0'
+				];
+				break;
+
+			case 'history':
+				$rules = [
+					'itemid' => 'required|db items.itemid'
 				];
 				break;
 
@@ -99,7 +105,7 @@ class CControllerMenuPopup extends CController {
 		array_map('error', $validator->getAllErrors());
 
 		if (array_key_exists('backurl', $this->input['data'])
-				&& !(new CFrontendActionValidator())->validate($this->input['data']['backurl'])) {
+				&& !CHtmlUrlValidator::validateSameSite($this->input['data']['backurl'])) {
 			throw new CAccessDeniedException();
 		}
 
@@ -108,6 +114,37 @@ class CControllerMenuPopup extends CController {
 
 	protected function checkPermissions() {
 		return true;
+	}
+
+	/**
+	 * Prepare data for history context menu popup.
+	 *
+	 * @param array  $data
+	 * @param string $data['itemid']
+	 *
+	 * @return mixed
+	 */
+	private static function getMenuDataHistory(array $data) {
+		$db_items = API::Item()->get([
+			'output' => ['value_type'],
+			'itemids' => $data['itemid'],
+			'webitems' => true
+		]);
+
+		if ($db_items) {
+			$db_item = $db_items[0];
+
+			return [
+				'type' => 'history',
+				'itemid' => $data['itemid'],
+				'hasLatestGraphs' => in_array($db_item['value_type'], [ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_FLOAT]),
+				'allowed_ui_latest_data' => CWebUser::checkAccess(CRoleHelper::UI_MONITORING_LATEST_DATA)
+			];
+		}
+
+		error(_('No permissions to referred object or it does not exist!'));
+
+		return null;
 	}
 
 	/**
@@ -131,7 +168,7 @@ class CControllerMenuPopup extends CController {
 
 		$db_hosts = $has_goto
 			? API::Host()->get([
-				'output' => ['hostid', 'status', 'flags'],
+				'output' => ['hostid', 'status'],
 				'selectGraphs' => API_OUTPUT_COUNT,
 				'selectHttpTests' => API_OUTPUT_COUNT,
 				'selectDashboards' => API_OUTPUT_COUNT,
@@ -216,7 +253,6 @@ class CControllerMenuPopup extends CController {
 				$menu_data['showDashboards'] = (bool) $db_host['dashboards'];
 				$menu_data['showWeb'] = (bool) $db_host['httpTests'];
 				$menu_data['isWriteable'] = $rw_hosts;
-				$menu_data['isDiscovered'] = $db_host['flags'] == ZBX_FLAG_DISCOVERY_CREATED;
 				$menu_data['showTriggers'] = ($db_host['status'] == HOST_STATUS_MONITORED);
 				if (array_key_exists('severity_min', $data)) {
 					$menu_data['severities'] = array_column(
@@ -249,11 +285,9 @@ class CControllerMenuPopup extends CController {
 	 * Prepare data for item latest data context menu popup.
 	 *
 	 * @param array  $data
-	 *        string $data['itemid']
-	 *        string $data['backurl']
-	 *        bool   $data['combined']  (optional) is item aggregated using combined function or not
+	 * @param string $data['itemid']
 	 *
-	 * @return array|null
+	 * @return mixed
 	 */
 	private static function getMenuDataItem(array $data) {
 		$db_items = API::Item()->get([
@@ -270,43 +304,39 @@ class CControllerMenuPopup extends CController {
 			$is_executable = false;
 
 			if ($db_item['type'] != ITEM_TYPE_HTTPTEST) {
-				$is_writable = CWebUser::getType() == USER_TYPE_SUPER_ADMIN || (bool) API::Host()->get([
-					'output' => ['hostid'],
-					'hostids' => $db_item['hostid'],
-					'editable' => true
-				]);
+				$is_writable = CWebUser::getType() == USER_TYPE_SUPER_ADMIN
+					? true
+					: (bool) API::Host()->get([
+						'output' => ['hostid'],
+						'hostids' => $db_item['hostid'],
+						'editable' => true
+					]);
 			}
 
 			if (in_array($db_item['type'], checkNowAllowedTypes())) {
-				$is_executable = $is_writable || CWebUser::checkAccess(CRoleHelper::ACTIONS_INVOKE_EXECUTE_NOW);
+				$is_executable = $is_writable ? true : CWebUser::checkAccess(CRoleHelper::ACTIONS_INVOKE_EXECUTE_NOW);
 			}
-
-			[
-				'keep_history' => $keep_history,
-				'keep_trends' => $keep_trends
-			] = CItemHelper::getStoragePeriods((int) $db_item['value_type'], $db_item['history'], $db_item['trends']);
 
 			return [
 				'type' => 'item',
 				'backurl' => $data['backurl'],
-				'combined' => $data['combined'] ?? false,
 				'itemid' => $data['itemid'],
 				'name' => $db_item['name_resolved'],
 				'key' => $db_item['key_'],
 				'hostid' => $db_item['hostid'],
 				'host' => $db_item['hosts'][0]['host'],
 				'triggers' => $db_item['triggers'],
-				// A strict comparison with zero is required here because the $keep_* variables may have a null value.
-				'showGraph' => in_array($db_item['value_type'], [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_UINT64])
-						&& ($keep_history !== 0 || $keep_trends !== 0),
-				'history' => $keep_history !== 0,
+				'showGraph' => ($db_item['value_type'] == ITEM_VALUE_TYPE_FLOAT
+					|| $db_item['value_type'] == ITEM_VALUE_TYPE_UINT64
+				),
+				'history' => $db_item['history'] != 0,
+				'trends' => $db_item['trends'] != 0,
 				'isDiscovery' => $db_item['flags'] == ZBX_FLAG_DISCOVERY_CREATED,
 				'isExecutable' => $is_executable,
 				'isWriteable' => $is_writable,
 				'allowed_ui_latest_data' => CWebUser::checkAccess(CRoleHelper::UI_MONITORING_LATEST_DATA),
 				'allowed_ui_conf_hosts' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS),
-				'is_trigger_supported' => $db_item['value_type'] != ITEM_VALUE_TYPE_BINARY
-					&& $db_item['value_type'] != ITEM_VALUE_TYPE_JSON
+				'binary_value_type' => $db_item['value_type'] == ITEM_VALUE_TYPE_BINARY
 			];
 		}
 
@@ -326,9 +356,8 @@ class CControllerMenuPopup extends CController {
 	 */
 	private static function getMenuDataItemPrototype(array $data) {
 		$db_item_prototypes = API::ItemPrototype()->get([
-			'output' => ['name', 'key_', 'value_type', 'flags'],
+			'output' => ['name', 'key_', 'value_type'],
 			'selectDiscoveryRule' => ['itemid'],
-			'selectDiscoveryRulePrototype' => ['itemid'],
 			'selectHosts' => ['host'],
 			'selectTriggers' => ['triggerid', 'description'],
 			'itemids' => $data['itemid']
@@ -336,7 +365,6 @@ class CControllerMenuPopup extends CController {
 
 		if ($db_item_prototypes) {
 			$db_item_prototype = $db_item_prototypes[0];
-			$parent_lld = $db_item_prototype['discoveryRule'] ?: $db_item_prototype['discoveryRulePrototype'];
 
 			$menu_data = [
 				'type' => 'item_prototype',
@@ -344,12 +372,10 @@ class CControllerMenuPopup extends CController {
 				'itemid' => $data['itemid'],
 				'name' => $db_item_prototype['name'],
 				'key' => $db_item_prototype['key_'],
-				'is_trigger_supported' => $db_item_prototype['value_type'] != ITEM_VALUE_TYPE_BINARY
-					&& $db_item_prototype['value_type'] != ITEM_VALUE_TYPE_JSON,
-				'is_discovered_prototype' => $db_item_prototype['flags'] & ZBX_FLAG_DISCOVERY_CREATED,
+				'is_binary_value_type' => $db_item_prototype['value_type'] == ITEM_VALUE_TYPE_BINARY,
 				'hostid' => $db_item_prototype['hosts'][0]['hostid'],
 				'host' => $db_item_prototype['hosts'][0]['host'],
-				'parent_discoveryid' => $parent_lld['itemid'],
+				'parent_discoveryid' => $db_item_prototype['discoveryRule']['itemid'],
 				'trigger_prototypes' => $db_item_prototype['triggers']
 			];
 
@@ -370,12 +396,9 @@ class CControllerMenuPopup extends CController {
 	 * @return array
 	 */
 	private static function sanitizeMapElementUrls(array $urls): array {
-		$url_validator = new CUrlValidator(['schemes' => CSettingsHelper::getAllowedUriSchemes()]);
-
 		foreach ($urls as &$url) {
-			if (!$url_validator->validate($url['url'])) {
-				$url['error'] = _s('Provided URL "%1$s" is invalid.', $url['url']);
-				$url['url'] = null;
+			if (CHtmlUrlValidator::validate($url['url'], ['allow_user_macro' => false]) === false) {
+				$url['url'] = 'javascript: alert('.json_encode(_s('Provided URL "%1$s" is invalid.', $url['url'])).');';
 			}
 		}
 		unset($url);
@@ -711,24 +734,15 @@ class CControllerMenuPopup extends CController {
 				];
 			}
 
-			$is_writable = 	(bool) API::Trigger()->get([
-				'output' => [],
-				'triggerids' => $data['triggerid'],
-				'editable' => true
-			]);
-
 			$menu_data = [
 				'type' => 'trigger',
 				'triggerid' => $data['triggerid'],
 				'backurl' => $data['backurl'],
 				'items' => $items,
 				'show_events' => $show_events,
-				'isWritable' => $is_writable,
 				'allowed_ui_problems' => CWebUser::checkAccess(CRoleHelper::UI_MONITORING_PROBLEMS),
 				'allowed_ui_conf_hosts' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS),
 				'allowed_ui_latest_data' => CWebUser::checkAccess(CRoleHelper::UI_MONITORING_LATEST_DATA),
-				'allowed_ui_conf_maintenance' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_MAINTENANCE),
-				'allowed_edit_maintenance' => CWebUser::checkAccess(CRoleHelper::ACTIONS_EDIT_MAINTENANCE),
 				'allowed_actions_change_problem_ranking' =>
 					CWebUser::checkAccess(CRoleHelper::ACTIONS_CHANGE_PROBLEM_RANKING)
 			];
@@ -931,8 +945,6 @@ class CControllerMenuPopup extends CController {
 	}
 
 	private static function addUrls(array $menu_data, array $urls): array {
-		$url_validator = new CUrlValidator(['schemes' => CSettingsHelper::getAllowedUriSchemes()]);
-
 		$fields = ['scriptid', 'manualinput', 'manualinput_prompt', 'manualinput_validator_type',
 			'manualinput_validator', 'manualinput_default_value'
 		];
@@ -948,7 +960,7 @@ class CControllerMenuPopup extends CController {
 				? '_blank'
 				: '';
 
-			if ($url_validator->validate($url['url'])) {
+			if (CHtmlUrlValidator::validate($url['url'], ['allow_user_macro' => false])) {
 				$menu_data_parameters += [
 					'url' => $url['url'],
 					'target' => $target
@@ -956,8 +968,7 @@ class CControllerMenuPopup extends CController {
 			}
 			else {
 				$menu_data_parameters += [
-					'url' => null,
-					'error' => _s('Provided URL "%1$s" is invalid.', $url['url'])
+					'url' => 'javascript: alert('.json_encode(_s('Provided URL "%1$s" is invalid.', $url['url'])).');'
 				];
 			}
 
@@ -997,6 +1008,10 @@ class CControllerMenuPopup extends CController {
 		$data = $this->hasInput('data') ? $this->getInput('data') : [];
 
 		switch ($this->getInput('type')) {
+			case 'history':
+				$menu_data = self::getMenuDataHistory($data);
+				break;
+
 			case 'host':
 				$menu_data = self::getMenuDataHost($data);
 				break;

@@ -21,6 +21,7 @@
 
 $dir = '/../../include/views/js/';
 $scripts = [
+	$this->readJsFile('item.preprocessing.js.php', $data, $dir),
 	$this->readJsFile('itemtest.js.php', $data + ['hostid' => $data['host']['hostid']], $dir)
 ];
 $item = $data['item'];
@@ -30,8 +31,7 @@ $value_types = [
 	ITEM_VALUE_TYPE_STR => _('Character'),
 	ITEM_VALUE_TYPE_LOG => _('Log'),
 	ITEM_VALUE_TYPE_TEXT => _('Text'),
-	ITEM_VALUE_TYPE_BINARY => _('Binary'),
-	ITEM_VALUE_TYPE_JSON => _('JSON')
+	ITEM_VALUE_TYPE_BINARY => _('Binary')
 ];
 $type_with_key_select = [
 	ITEM_TYPE_ZABBIX, ITEM_TYPE_ZABBIX_ACTIVE, ITEM_TYPE_SIMPLE, ITEM_TYPE_INTERNAL, ITEM_TYPE_DB_MONITOR,
@@ -78,7 +78,6 @@ if ($item['itemid']) {
 			'title' => _('Update'),
 			'keepOpen' => true,
 			'isSubmit' => true,
-			'enabled' => !$item['discovered'],
 			'action' => 'item_edit_form.update()'
 		],
 		[
@@ -86,7 +85,6 @@ if ($item['itemid']) {
 			'class' => ZBX_STYLE_BTN_ALT,
 			'keepOpen' => true,
 			'isSubmit' => false,
-			'enabled' => !$item['discovered'],
 			'action' => 'item_edit_form.clone()'
 		],
 		[
@@ -144,35 +142,29 @@ $tabs = (new CTabView(['id' => $tabsid]))
 	)
 	->addTab('tags-tab', _('Tags'),
 		new CPartial('configuration.tags.tab', [
-			'source' => 'item_prototype',
-			'tags' => $item['tags'],
-			'show_inherited_tags' => $item['show_inherited_tags'],
 			'readonly' => $item['discovered'],
+			'show_inherited_tags' => $item['show_inherited_tags'],
+			'source' => 'item',
 			'tabs_id' => $tabsid,
-			'tags_tab_id' => 'tags-tab',
-			'has_inline_validation' => true
+			'tags' => $item['tags'],
+			'tags_tab_id' => 'tags-tab'
 		]),
 		TAB_INDICATOR_TAGS
 	)
 	->addTab('processing-tab', _('Preprocessing'),
 		new CPartial('item.edit.preprocessing.tab', [
+			'item' => $item,
+			'preprocessing' => $item['preprocessing'],
 			'preprocessing_types' => $data['preprocessing_types'],
-			'value_type' => $item['value_type'],
+			'readonly' => $item['templated'] || $item['discovered'],
 			'value_types' => $value_types
 		]),
 		TAB_INDICATOR_PREPROCESSING
 	);
 
-$return_url = (new CUrl('zabbix.php'))
-	->setArgument('action', 'item.prototype.list')
-	->setArgument('parent_discoveryid', $item['parent_discoveryid'])
-	->setArgument('context', $item['context'])
-	->getUrl();
-
 $form
 	->addItem($tabs)
 	->addItem((new CScriptTag('item_edit_form.init('.json_encode([
-			'rules' => $data['js_validation_rules'],
 			'actions' => [
 				'form' => 'item.prototype.edit',
 				'update' => 'item.prototype.update',
@@ -180,10 +172,6 @@ $form
 				'delete' => 'item.prototype.delete'
 			],
 			'field_switches' => CItemData::fieldSwitchingConfiguration(['is_discovery_rule' => false]),
-			'telemetry_columns_config' => CTelemetryHelper::getColumnConfig(),
-			'telemetry_function_labels' => CTelemetryHelper::getFunctionLabels(),
-			'telemetry_operator_labels' => CTelemetryHelper::getOperatorLabels(),
-			'telemetry_signal_type_metrics' => CItemTypeTelemetryQuery::SIGNAL_TYPE_METRICS,
 			'form_data' => $item,
 			'host' => $data['host'],
 			'inherited_timeouts' => $data['inherited_timeouts'],
@@ -192,9 +180,7 @@ $form
 			'source' => 'itemprototype',
 			'testable_item_types' => $data['testable_item_types'],
 			'type_with_key_select' => $type_with_key_select,
-			'value_type_keys' => $data['value_type_keys'],
-			'return_url' => $return_url,
-			'test_rules' =>$data['js_test_validation_rules']
+			'value_type_keys' => $data['value_type_keys']
 		]).');'))->setOnDocumentReady()
 	);
 $output = [
@@ -202,11 +188,7 @@ $output = [
 	'doc_url' => CDocHelper::getUrl(CDocHelper::DATA_COLLECTION_ITEM_PROTOTYPE_EDIT),
 	'body' => $form->toString().implode('', $scripts),
 	'buttons' => $buttons,
-	'script_inline' => getPagePostJs().
-		$this->readJsFile('item.edit.js.php').
-		$this->readJsFile('item.edit.preprocessing.tab.js.php', null, '/../partials/js').
-		$this->readJsFile('host.interface.selector.js.php', null, '/../partials/js'),
-	'dialogue_class' => 'modal-popup-large'
+	'script_inline' => getPagePostJs().$this->readJsFile('item.edit.js.php')
 ];
 
 if ($data['user']['debug_mode'] == GROUP_DEBUG_MODE_ENABLED) {

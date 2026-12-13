@@ -148,16 +148,12 @@ class testDashboardItemValueWidget extends testWidgets {
 			'id:show_2' => true, // Value.
 			'id:show_3' => true, // Time.
 			'id:show_4' => true, // Change indicator.
-			'id:show_5' => false, // Sparkline.
 			'Advanced configuration' => false,
 			'id:override_hostid_ms' => ''
 		];
 		foreach ($default_values as $field => $value) {
 			$this->assertEquals($value, $form->getField($field)->getValue());
 		}
-
-		// Show Sparkline fields.
-		$form->fill(['id:show_5' => true]);
 
 		// Check checkboxes dependency on Advanced configuration checkbox.
 		$description = [
@@ -166,7 +162,7 @@ class testDashboardItemValueWidget extends testWidgets {
 			'id:desc_v_pos',
 			'id:desc_size',
 			'id:desc_bold',
-			self::PATH_TO_COLOR_PICKER.'"desc_color"]'
+			'xpath://input[@id="desc_color"]/..'
 		];
 
 		$values = [
@@ -176,7 +172,7 @@ class testDashboardItemValueWidget extends testWidgets {
 			'id:value_size',
 			'id:value_v_pos',
 			'id:value_bold',
-			self::PATH_TO_COLOR_PICKER.'"value_color"]'
+			'xpath://input[@id="value_color"]/..'
 		];
 
 		$units = [
@@ -184,7 +180,7 @@ class testDashboardItemValueWidget extends testWidgets {
 			'id:units_pos',
 			'id:units_size',
 			'id:units_bold',
-			self::PATH_TO_COLOR_PICKER.'"units_color"]'
+			'xpath://input[@id="units_color"]/..'
 		];
 
 		$time = [
@@ -192,27 +188,17 @@ class testDashboardItemValueWidget extends testWidgets {
 			'id:time_v_pos',
 			'id:time_size',
 			'id:time_bold',
-			self::PATH_TO_COLOR_PICKER.'"time_color"]'
+			'xpath://input[@id="time_color"]/..'
 		];
 
 		$indicator_colors = [
-			self::PATH_TO_COLOR_PICKER.'"up_color"]',
-			self::PATH_TO_COLOR_PICKER.'"down_color"]',
-			self::PATH_TO_COLOR_PICKER.'"updown_color"]'
-		];
-
-		$sparkline = [
-			'id:sparkline_width',
-			'id:sparkline_fill',
-			self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]',
-			'id:sparkline_time_period_data_source',
-			'id:sparkline_time_period_from',
-			'id:sparkline_time_period_to',
-			'id:sparkline_history'
+			'xpath://input[@id="up_color"]/..',
+			'xpath://input[@id="down_color"]/..',
+			'xpath://input[@id="updown_color"]/..'
 		];
 
 		// Merge all Advanced fields into one array.
-		$fields = array_merge($description, $values, $units, $time, $indicator_colors, $sparkline, ['Background colour']);
+		$fields = array_merge($description, $values, $units, $time, $indicator_colors, ['Background colour']);
 
 		foreach ([false, true] as $advanced_config) {
 			$form->fill(['Advanced configuration' => $advanced_config]);
@@ -226,9 +212,6 @@ class testDashboardItemValueWidget extends testWidgets {
 			foreach ($fields as $field) {
 				$this->assertTrue($form->getField($field)->isVisible($advanced_config));
 			}
-
-			// Check that reference widget multiselect is not visible by default.
-			$this->assertFalse($form->query('xpath:.//div[@id="sparkline_time_period_reference"]')->one()->isDisplayed());
 
 			// Check advanced fields when Advanced configuration is true.
 			if ($advanced_config) {
@@ -264,21 +247,9 @@ class testDashboardItemValueWidget extends testWidgets {
 					'Position' => 'After value',
 					'id:units_size' => 35,
 					'id:units_bold' => true,
-					'id:time_h_pos' => 'Center',
-					'id:time_v_pos' => 'Top',
-					'id:time_size' => 15,
-					'id:time_bold' => false,
-					'id:sparkline_width' => 1,
-					'id:sparkline_fill' => 3,
-					self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => '42A5F5',
-					'id:sparkline_time_period_data_source' => 'Custom',
-					'id:sparkline_time_period_reference' => '',
-					'id:sparkline_time_period_from' => 'now-1h',
-					'id:sparkline_time_period_to' => 'now',
-					'id:sparkline_history' => 'Auto',
 					'Aggregation function' => 'not used',
 					'Time period' => 'Dashboard',
-					'id:time_period_reference' => '',
+					'Widget' => '',
 					'id:time_period_from' => 'now-1h',
 					'id:time_period_to' => 'now',
 					'History data' => 'Auto'
@@ -287,24 +258,9 @@ class testDashboardItemValueWidget extends testWidgets {
 					$this->assertEquals($value, $form->getField($field)->getValue());
 				}
 
-				foreach (['id:sparkline_width', 'id:sparkline_fill'] as $id) {
-					$this->assertRangeSliderParameters($form, $id, ['min' => '0', 'max' => '10', 'step' => '1']);
-				}
-
-				// Aggregation fields are defined by label name and are visible only when aggregation function is selected.
-				$radio_buttons = [
-					'id:sparkline_time_period_data_source' => ['Dashboard', 'Widget', 'Custom'],
-					'id:sparkline_history' => ['Auto', 'History', 'Trends'],
-					'Time period' => ['Dashboard', 'Widget', 'Custom'],
-					'History data' => ['Auto', 'History', 'Trends']
-				];
-				foreach ($radio_buttons as $locator => $labels) {
-					$this->assertEquals($labels, $form->getField($locator)->getLabels()->asText());
-				}
-
 				// Check Thresholds table.
 				$thresholds_container = $form->getFieldContainer('Thresholds');
-				$this->assertEquals(['', 'Threshold', ''], $thresholds_container->asTable()->getHeadersText());
+				$this->assertEquals(['', 'Threshold', 'Action'], $thresholds_container->asTable()->getHeadersText());
 				$thresholds_icon = $form->getLabel('Thresholds')->query('xpath:.//button[@data-hintbox]')->one();
 				$this->assertTrue($thresholds_icon->isVisible());
 				$thresholds_container->query('button:Add')->one()->waitUntilClickable()->click();
@@ -315,19 +271,14 @@ class testDashboardItemValueWidget extends testWidgets {
 
 				// Check Thresholds warning icon text.
 				$thresholds_icon->click();
-				$hint_dialog = $this->query('xpath://div[contains(@class, "hintbox-static")]')->one()->waitUntilVisible();
+				$hint_dialog = $this->query('css:div.overlay-dialogue.wordbreak')->one()->waitUntilVisible();
 				$this->assertEquals('This setting applies only to numeric data.', $hint_dialog->getText());
 				$hint_dialog->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
 				$hint_dialog->waitUntilNotPresent();
 
 				// Check required fields with selected widget time period.
-				$form->fill(['Aggregation function' => 'min', 'id:sparkline_time_period_data_source' => 'Widget', 'Time period' => 'Widget']);
+				$form->fill(['Aggregation function' => 'min', 'Time period' => 'Widget']);
 				$this->assertEquals(['Item', 'Show', 'Description', 'Widget'], $form->getRequiredLabels());
-
-				// Check sparkline required field with selected widget time period.
-				$this->assertTrue($form->query('xpath:.//label[@for="sparkline_time_period_reference_ms"]')
-						->one()->hasClass('form-label-asterisk')
-				);
 
 				// Check warning and hintbox message.
 				$warning_visibility = [
@@ -336,10 +287,10 @@ class testDashboardItemValueWidget extends testWidgets {
 						'min' => true,
 						'max' => true,
 						'avg' => true,
-						'count' => true,
+						'count' => false,
 						'sum' => true,
-						'first' => true,
-						'last' => true
+						'first' => false,
+						'last' => false
 					],
 					'History data' => [
 						'Auto' => false,
@@ -349,46 +300,29 @@ class testDashboardItemValueWidget extends testWidgets {
 				];
 
 				foreach ($warning_visibility as $warning_label => $options) {
-					if ($warning_label === 'History data') {
-						$hint_text = 'This setting applies only to numeric data. Non-numeric data will always be taken from history.';
-						$warning_button = $form->getLabel($warning_label)->query('xpath:.//button[@data-hintbox]')->one();
-					}
+					$hint_text = ($warning_label === 'History data')
+						? 'This setting applies only to numeric data. Non-numeric data will always be taken from history.'
+						: 'With this setting only numeric items will be displayed.';
+					$warning_button = $form->getLabel($warning_label)->query('xpath:.//button[@data-hintbox]')->one();
 
 					foreach ($options as $option => $visible) {
 						$form->fill([$warning_label => $option]);
-
-						if ($warning_label === 'Aggregation function') {
-							$hint_text = in_array($option, ['count', 'first', 'last'])
-								? 'Aggregation function does not affect the sparkline.'
-								: "With this setting only numeric items will be displayed.\n".
-									"Aggregation function does not affect the sparkline.";
-
-							// Check that only one warning button is visible among all three.
-							$warning_button = $form->getFieldContainer($warning_label)->query('xpath:.//button[@data-hintbox]')
-									->all()->filter(CElementFilter::VISIBLE);
-							$this->assertEquals($visible ? 1 : 0, $warning_button->count());
-
-							if ($option === 'not used') {
-								$this->assertFalse($form->getLabel('Time period')->isDisplayed());
-							}
-							else {
-								$this->assertTrue($form->getLabel('Time period')->isDisplayed());
-							}
-						}
-						else {
-							$this->assertTrue($warning_button->isVisible($visible));
-						}
+						$this->assertTrue($warning_button->isVisible($visible));
 
 						if ($visible) {
 							$warning_button->click();
 
 							// Check hintbox text.
-							$hint_dialog = $this->query('xpath://div[contains(@class, "hintbox-static")]')->one()->waitUntilVisible();
+							$hint_dialog = $this->query('css:div.overlay-dialogue.wordbreak')->one()->waitUntilVisible();
 							$this->assertEquals($hint_text, $hint_dialog->getText());
 
 							// Close the hintbox.
 							$hint_dialog->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
 							$hint_dialog->waitUntilNotPresent();
+						}
+
+						if ($warning_label === 'Aggregation function' && $option !== 'not used') {
+							$this->assertTrue($form->getLabel('Time period')->isDisplayed());
 						}
 					}
 				}
@@ -403,7 +337,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'placeholder' => 'type here to search'
 					],
 					'id:description' => [
-						'maxlength' => 65535
+						'maxlength' => 2048
 					],
 					'id:desc_size' => [
 						'maxlength' => 3
@@ -426,29 +360,11 @@ class testDashboardItemValueWidget extends testWidgets {
 					'id:time_size' => [
 						'maxlength' => 3
 					],
-					'id:sparkline_width' => [
-						'maxlength' => 2
-					],
-					'id:sparkline_fill' => [
-						'maxlength' => 2
-					],
-					// Sparkline widget multiselect field relative xpath.
-					'xpath:.//div[@id="sparkline_time_period_reference"]/input' => [
-						'placeholder' => 'type here to search'
-					],
-					'id:sparkline_time_period_from' => [
-						'maxlength' => 255,
-						'placeholder' => 'YYYY-MM-DD hh:mm:ss'
-					],
-					'id:sparkline_time_period_to' => [
-						'maxlength' => 255,
-						'placeholder' => 'YYYY-MM-DD hh:mm:ss'
-					],
 					'id:thresholds_0_threshold' => [
 						'maxlength' => 255
 					],
-					self::PATH_TO_COLOR_PICKER.'"thresholds[0][color]"]' => [
-						'color' => 'E65660'
+					'id:thresholds_0_color' => [
+						'value' => 'FF465C'
 					],
 					'id:time_period_from' => [
 						'maxlength' => 255,
@@ -473,12 +389,8 @@ class testDashboardItemValueWidget extends testWidgets {
 				}
 
 				// Check required fields with selected Custom time period.
-				$form->fill(['Aggregation function' => 'min', 'id:sparkline_time_period_data_source' => 'Custom', 'Time period' => 'Custom']);
+				$form->fill(['Aggregation function' => 'min', 'Time period' => 'Custom']);
 				$this->assertEquals(['Item', 'Show', 'Description', 'From', 'To'], $form->getRequiredLabels());
-
-				foreach (['sparkline_time_period_from', 'sparkline_time_period_to'] as $element) {
-					$this->assertTrue($form->query('xpath:.//label[@for="'.$element.'"]')->one()->hasClass('form-label-asterisk'));
-				}
 
 				// Check fields editability depending on "Show" checkboxes.
 				$config_editability = [
@@ -486,8 +398,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					'id:show_2' => $values,
 					'id:units_show' => $units,
 					'id:show_3' => $time,
-					'id:show_4' => $indicator_colors,
-					'id:show_5' => $sparkline
+					'id:show_4' => $indicator_colors
 				];
 
 				foreach ($config_editability as $config => $elements) {
@@ -495,11 +406,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						$form->fill([$config => $state]);
 
 						foreach ($elements as $element) {
-							// TODO: remove if statement when DEV-4512 is fixed.
-							if (str_contains($element, self::PATH_TO_COLOR_PICKER)) {
-								$element .= '/input';
-							}
-
+							$element = str_replace('/..', '', $element);
 							$this->assertTrue($form->getField($element)->isEnabled($state));
 						}
 					}
@@ -524,7 +431,7 @@ class testDashboardItemValueWidget extends testWidgets {
 		$this->assertEquals(['Widget', 'Dashboard'], $menu->getItems()->asText());
 		$menu->select('Dashboard');
 		$form->checkValue(['Override host' => 'Dashboard']);
-		$this->assertTrue($override->query('xpath:.//span[@data-hintbox-html="Dashboard is used as data source."]')
+		$this->assertTrue($override->query('xpath:.//span[@data-hintbox-contents="Dashboard is used as data source."]')
 				->one()->isVisible()
 		);
 
@@ -559,8 +466,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:show_1' => false, // Description.
 						'id:show_2' => false, // Value.
 						'id:show_3' => false, // Time.
-						'id:show_4' => false, // Change indicator.
-						'id:show_5' => false // Sparkline.
+						'id:show_4' => false // Change indicator.
 					],
 					'item' => [
 						'ЗАББИКС Сервер' => 'Available memory in %'
@@ -853,12 +759,11 @@ class testDashboardItemValueWidget extends testWidgets {
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'thresholds' => [
-						['threshold' => 'a', 'color' => '']
+						['threshold' => '1', 'color' => '']
 					],
 					'error' => [
-						'Invalid parameter "Thresholds/1/threshold": a number is expected.'
-					],
-					'invalid_color' => true
+						'Invalid parameter "Thresholds/1/color": cannot be empty.'
+					]
 				]
 			],
 			// #16.
@@ -866,19 +771,17 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true, // Sparkline.
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_from' => 'now-58s',
-						'Aggregation function' => 'min',
-						'Time period' => 'Custom',
-						'id:time_period_from' => 'now-58s'
+						'Advanced configuration' => true
 					],
 					'item' => [
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
+					'thresholds' => [
+						['threshold' => '1', 'color' => 'AABBCC'],
+						['threshold' => '2', 'color' => '']
+					],
 					'error' => [
-						'Minimum time period to display is 1 minute.',
-						'Minimum time period to display is 1 minute.'
+						'Invalid parameter "Thresholds/2/color": cannot be empty.'
 					]
 				]
 			],
@@ -887,21 +790,17 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_from' => 'now-63158401',
-						'Aggregation function' => 'max',
-						'Time period' => 'Custom',
-						'id:time_period_from' => 'now-63158401' // 731 days and 1 second.
+						'Advanced configuration' => true
 					],
 					'item' => [
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
-					'error' => [
-						'Maximum time period to display is {days} days.',
-						'Maximum time period to display is {days} days.'
+					'thresholds' => [
+						['threshold' => 'a', 'color' => 'AABBCC']
 					],
-					'days_count' => true
+					'error' => [
+						'Invalid parameter "Thresholds/1/threshold": a number is expected.'
+					]
 				]
 			],
 			// #18.
@@ -909,19 +808,16 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_from' => '',
-						'Aggregation function' => 'avg',
+						'Aggregation function' => 'min',
 						'Time period' => 'Custom',
-						'id:time_period_from' => ''
+						'id:time_period_from' => 'now-58s'
 					],
 					'item' => [
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Invalid parameter "Sparkline: Time period/From": cannot be empty.',
-						'Invalid parameter "Time period/From": cannot be empty.'
+						'Minimum time period to display is 1 minute.'
 					]
 				]
 			],
@@ -930,20 +826,18 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_from' => '!',
-						'Aggregation function' => 'count',
+						'Aggregation function' => 'max',
 						'Time period' => 'Custom',
-						'id:time_period_from' => 'a'
+						'id:time_period_from' => 'now-63158401' // 731 days and 1 second.
 					],
 					'item' => [
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Invalid parameter "Sparkline: Time period/From": a time is expected.',
-						'Invalid parameter "Time period/From": a time is expected.'
-					]
+						'Maximum time period to display is {days} days.'
+					],
+					'days_count' => true
 				]
 			],
 			// #20.
@@ -951,19 +845,16 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_to' => 'now-59m-2s',
-						'Aggregation function' => 'sum',
+						'Aggregation function' => 'avg',
 						'Time period' => 'Custom',
-						'id:time_period_to' => 'now-59m-2s'
+						'id:time_period_from' => ''
 					],
 					'item' => [
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Minimum time period to display is 1 minute.',
-						'Minimum time period to display is 1 minute.'
+						'Invalid parameter "Time period/From": cannot be empty.'
 					]
 				]
 			],
@@ -972,10 +863,43 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_from' => 'now-7y',
-						'id:sparkline_time_period_to' => 'now-4y',
+						'Aggregation function' => 'count',
+						'Time period' => 'Custom',
+						'id:time_period_from' => 'a'
+					],
+					'item' => [
+						'ЗАББИКС Сервер' => 'Available memory in %'
+					],
+					'error' => [
+						'Invalid parameter "Time period/From": a time is expected.'
+					]
+				]
+			],
+			// #22.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Advanced configuration' => true,
+						'Aggregation function' => 'sum',
+						'Time period' => 'Custom',
+						'id:time_period_to' => 'now-59m-2s'
+					],
+					'item' => [
+						'ЗАББИКС Сервер' => 'Available memory in %'
+					],
+					'error' => [
+						'Minimum time period to display is 1 minute.'
+					]
+				]
+			],
+			// #23.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Advanced configuration' => true,
 						'Aggregation function' => 'first',
 						'Time period' => 'Custom',
 						'id:time_period_from' => 'now-4y',
@@ -985,20 +909,17 @@ class testDashboardItemValueWidget extends testWidgets {
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Maximum time period to display is {days} days.',
 						'Maximum time period to display is {days} days.'
 					],
 					'days_count' => true
 				]
 			],
-			// #22.
+			// #24.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_to' => '',
 						'Aggregation function' => 'last',
 						'Time period' => 'Custom',
 						'id:time_period_to' => ''
@@ -1007,19 +928,16 @@ class testDashboardItemValueWidget extends testWidgets {
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Invalid parameter "Sparkline: Time period/To": cannot be empty.',
 						'Invalid parameter "Time period/To": cannot be empty.'
 					]
 				]
 			],
-			// #23.
+			// #25.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_to' => '@',
 						'Aggregation function' => 'min',
 						'Time period' => 'Custom',
 						'id:time_period_to' => 'b'
@@ -1028,20 +946,16 @@ class testDashboardItemValueWidget extends testWidgets {
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Invalid parameter "Sparkline: Time period/To": a time is expected.',
 						'Invalid parameter "Time period/To": a time is expected.'
 					]
 				]
 			],
-			// #24.
+			// #26.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						'id:sparkline_time_period_from' => '🐙',
-						'id:sparkline_time_period_to' => '🐙',
 						'Aggregation function' => 'max',
 						'Time period' => 'Custom',
 						'id:time_period_from' => 'b',
@@ -1051,23 +965,17 @@ class testDashboardItemValueWidget extends testWidgets {
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Invalid parameter "Sparkline: Time period/From": a time is expected.',
-						'Invalid parameter "Sparkline: Time period/To": a time is expected.',
 						'Invalid parameter "Time period/From": a time is expected.',
 						'Invalid parameter "Time period/To": a time is expected.'
 					]
 				]
 			],
-			// #25.
+			// #27.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'id:show_5' => true,
 						'Advanced configuration' => true,
-						self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'FFFFFG',
-						'id:sparkline_time_period_from' => '',
-						'id:sparkline_time_period_to' => '',
 						'Aggregation function' => 'avg',
 						'Time period' => 'Custom',
 						'id:time_period_from' => '',
@@ -1077,37 +985,12 @@ class testDashboardItemValueWidget extends testWidgets {
 						'ЗАББИКС Сервер' => 'Available memory in %'
 					],
 					'error' => [
-						'Invalid parameter "Sparkline: Time period/From": cannot be empty.',
-						'Invalid parameter "Sparkline: Time period/To": cannot be empty.',
 						'Invalid parameter "Time period/From": cannot be empty.',
 						'Invalid parameter "Time period/To": cannot be empty.'
-					],
-					'invalid_color' => true
+					]
 				]
 			],
-			// #26.
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => '',
-						'id:sparkline_time_period_data_source' => 'Widget',
-						'Aggregation function' => 'min',
-						'Time period' => 'Widget'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					],
-					'error' => [
-						'Invalid parameter "Sparkline: Time period/Widget": cannot be empty.',
-						'Invalid parameter "Time period/Widget": cannot be empty.'
-					],
-					'invalid_color' => true
-				]
-			],
-			// #27.
+			// #28.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1118,7 +1001,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #28.
+			// #29.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1131,7 +1014,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #29.
+			// #30.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1146,8 +1029,6 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:show_3' => true,
 						// Change indicator checkbox.
 						'id:show_4' => false,
-						// Sparkline checkbox.
-						'id:show_5' => true,
 						'Advanced configuration' => true,
 						'id:description' => 'Несколько слов. Dāži vārdi.',
 						// Description horizontal position.
@@ -1168,7 +1049,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #30.
+			// #31.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1184,8 +1065,6 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:show_3' => false,
 						// Change indicator checkbox.
 						'id:show_4' => true,
-						// Sparkline checkbox.
-						'id:show_5' => false,
 						'Advanced configuration' => true,
 						// Value units type.
 						'id:units' => 'Some Units',
@@ -1200,7 +1079,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #31.
+			// #32.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1215,8 +1094,6 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:show_3' => true,
 						// Change indicator checkbox.
 						'id:show_4' => true,
-						// Sparkline checkbox.
-						'id:show_5' => false,
 						'Advanced configuration' => true,
 						'id:description' => 'Some description here.',
 						// Description horizontal position.
@@ -1258,7 +1135,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #32.
+			// #33.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1274,8 +1151,6 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:show_3' => true,
 						// Change indicator checkbox.
 						'id:show_4' => true,
-						// Sparkline checkbox.
-						'id:show_5' => true,
 						'Advanced configuration' => true,
 						'id:units' => 'B',
 						// Value units position.
@@ -1284,20 +1159,20 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:units_size' => '99',
 						'id:units_bold' => true,
 						'Background colour' => 'FFAAAA',
-						self::PATH_TO_COLOR_PICKER.'"desc_color"]' => 'AABBCC',
-						self::PATH_TO_COLOR_PICKER.'"value_color"]' => 'CC11CC',
-						self::PATH_TO_COLOR_PICKER.'"units_color"]' => 'BBCC55',
-						self::PATH_TO_COLOR_PICKER.'"time_color"]' => '11AA00',
-						self::PATH_TO_COLOR_PICKER.'"up_color"]' => '00FF00',
-						self::PATH_TO_COLOR_PICKER.'"down_color"]' => 'FF0000',
-						self::PATH_TO_COLOR_PICKER.'"sparkline[color]"]' => 'AB47BC'
+						'xpath://button[@id="lbl_desc_color"]/..' => 'AABBCC',
+						'xpath://button[@id="lbl_value_color"]/..' => 'CC11CC',
+						'xpath://button[@id="lbl_units_color"]/..' => 'BBCC55',
+						'xpath://button[@id="lbl_time_color"]/..' => '11AA00',
+						'xpath://button[@id="lbl_up_color"]/..' => '00FF00',
+						'xpath://button[@id="lbl_down_color"]/..' => 'FF0000',
+						'xpath://button[@id="lbl_updown_color"]/..' => '0000FF'
 					],
 					'item' => [
 						'Simple form test host' => 'Response code for step "step 1 of scenario 1" of scenario "Template_Web_scenario".'
 					]
 				]
 			],
-			// #33.
+			// #34.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1314,7 +1189,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #34.
+			// #35.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1331,7 +1206,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #35.
+			// #36.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1353,7 +1228,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					'trim' => true
 				]
 			],
-			// #36.
+			// #37.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1368,7 +1243,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #37.
+			// #38.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1385,7 +1260,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #38.
+			// #39.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1402,7 +1277,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #39.
+			// #40.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1420,7 +1295,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #40.
+			// #41.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1438,7 +1313,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #41.
+			// #42.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1456,7 +1331,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #42.
+			// #43.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1473,161 +1348,12 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #43.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Aggregation function with "Widget" time period',
-						'Advanced configuration' => true,
-						'Aggregation function' => 'min',
-						'Time period' => 'Widget',
-						'Widget' => 'Graph (classic) for time period'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
 			// #44.
 			[
 				[
 					'expected' => TEST_GOOD,
 					'fields' => [
-						'Name' => 'Aggregation function with "Dashboard" time period',
-						'Advanced configuration' => true,
-						'Aggregation function' => 'max',
-						'Time period' => 'Dashboard'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #45.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline custom width and fill',
-						'id:show_5' => true, // Sparkline.
-						'Advanced configuration' => true,
-						'id:sparkline_width' => '10',
-						'id:sparkline_fill' => '10'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #46.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline custom width and fill 2',
-						'id:show_5' => true, // Sparkline.
-						'Advanced configuration' => true,
-						'id:sparkline_width' => '0',
-						'id:sparkline_fill' => '0'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #47.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline setup',
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_data_source' => 'Custom', // Sparkline time period.
-						'id:sparkline_time_period_from' => 'now-2h',
-						'id:sparkline_time_period_to' => 'now-1h',
-						'id:sparkline_history' => 'History' // Sparkline history data.
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #48.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline setup 2',
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_data_source' => 'Custom',
-						'id:sparkline_time_period_from' => 'now-7200',
-						'id:sparkline_time_period_to' => 'now-2400',
-						'id:sparkline_history' => 'Trends'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #49.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline setup 3',
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_data_source' => 'Custom',
-						'id:sparkline_time_period_from' => 'now-3M',
-						'id:sparkline_time_period_to' => 'now-2M',
-						'id:sparkline_history' => 'Auto'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #50.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline with "Dashboard" time period',
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_data_source' => 'Dashboard'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #51.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
-						'Name' => 'Sparkline with "Widget" time period',
-						'id:show_5' => true,
-						'Advanced configuration' => true,
-						'id:sparkline_time_period_data_source' => 'Widget',
-						'xpath:.//div[@id="sparkline_time_period_reference"]/..' => 'Graph (classic) for time period'
-					],
-					'item' => [
-						'ЗАББИКС Сервер' => 'Available memory in %'
-					]
-				]
-			],
-			// #52.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'fields' => [
 						'Name' => ' Test trailing spaces ',
-						'id:show_5' => true,
 						'Advanced configuration' => true,
 						'id:description' => ' {ITEM.NAME} ',
 						'id:desc_size' => ' 1 ',
@@ -1637,11 +1363,6 @@ class testDashboardItemValueWidget extends testWidgets {
 						'id:units' => ' s ',
 						'id:units_size' => ' 1 ',
 						'id:time_size' => ' 1 ',
-						'id:sparkline_width' => ' 5',
-						'id:sparkline_fill' => ' 7',
-						'id:sparkline_time_period_data_source' => 'Custom',
-						'id:sparkline_time_period_from' => ' now-2y ',
-						'id:sparkline_time_period_to' => ' now-1y ',
 						'Aggregation function' => 'min',
 						'Time period' => 'Custom',
 						'id:time_period_from' => ' now-2w ',
@@ -1653,7 +1374,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					'trim' => true
 				]
 			],
-			// #53 Check that there is no errors, when show value option is unchecked (for each data type).
+			// #45 Check that there is no errors, when show value option is unchecked (for each data type).
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1668,7 +1389,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #54.
+			// #46.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1683,7 +1404,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #55.
+			// #47.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1698,7 +1419,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #56.
+			// #48.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1713,7 +1434,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #57.
+			// #49.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1742,7 +1463,7 @@ class testDashboardItemValueWidget extends testWidgets {
 
 	public static function getWidgetUpdateData() {
 		return [
-			// #62.
+			// #50.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1761,7 +1482,7 @@ class testDashboardItemValueWidget extends testWidgets {
 					]
 				]
 			],
-			// #63.
+			// #51.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1822,8 +1543,6 @@ class testDashboardItemValueWidget extends testWidgets {
 
 		if (array_key_exists('thresholds', $data)) {
 			$this->getThresholdTable()->fill($data['thresholds']);
-
-			$this->checkColorPickerState($data);
 		}
 
 		if ($expected === TEST_GOOD) {
@@ -1853,7 +1572,7 @@ class testDashboardItemValueWidget extends testWidgets {
 			// Prepare data to check widget "Item" field, should be in the format "Host name: Item name".
 			$data['fields']['Item'] = [];
 			foreach ($data['item'] as $host => $item) {
-				$data['fields']['Item'][] = $host.': '.$item;
+				$data['fields']['Item'][] = $host.': '. $item;
 			}
 
 			$header = CTestArrayHelper::get($data['fields'], 'Name')
@@ -1982,7 +1701,7 @@ class testDashboardItemValueWidget extends testWidgets {
 		$old_hash = CDBHelper::getHash(self::SQL);
 
 		$this->page->login()->open('zabbix.php?action=dashboard.view&dashboardid='.self::$dashboardids[self::DASHBOARD]);
-		$dashboard = CDashboardElement::find()->one()->waitUntilReady();
+		$dashboard = CDashboardElement::find()->one();
 		$old_widget_count = $dashboard->getWidgets()->count();
 
 		$form = $create
@@ -2073,7 +1792,7 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'numeric' => false,
 					'fields' => [
-						'Item' => 'Get network interfaces',
+						'Item' => 'Get filesystems',
 						'Name' => 'Item Widget with type of information - text',
 						'Advanced configuration' => true
 					],
@@ -2104,7 +1823,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'min'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function',
 					'warning_message' => 'With this setting only numeric items will be displayed.'
 				]
@@ -2113,12 +1832,12 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'numeric' => false,
 					'fields' => [
-						'Item' => 'Get network interfaces',
+						'Item' => 'Get filesystems',
 						'Name' => 'Type of information - text & aggregation function - max',
 						'Advanced configuration' => true,
 						'Aggregation function' => 'max'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function',
 					'warning_message' => 'With this setting only numeric items will be displayed.'
 				]
@@ -2132,7 +1851,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'avg'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function',
 					'warning_message' => 'With this setting only numeric items will be displayed.'
 				]
@@ -2146,7 +1865,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'sum'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function',
 					'warning_message' => 'With this setting only numeric items will be displayed.'
 				]
@@ -2169,7 +1888,7 @@ class testDashboardItemValueWidget extends testWidgets {
 				[
 					'numeric' => false,
 					'fields' => [
-						'Item' => 'Get network interfaces',
+						'Item' => 'Get filesystems',
 						'Name' => 'Item Widget with type of information - text',
 						'Advanced configuration' => true,
 						'History data' => 'Trends'
@@ -2203,7 +1922,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'not used'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2217,7 +1936,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'count'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2231,7 +1950,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'first'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2245,7 +1964,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'last'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2282,7 +2001,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'not used'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2295,7 +2014,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'min'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2308,7 +2027,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'max'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2321,7 +2040,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'avg'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2334,7 +2053,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'count'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2347,7 +2066,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'sum'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2360,7 +2079,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'first'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2373,7 +2092,7 @@ class testDashboardItemValueWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Aggregation function' => 'last'
 					],
-					'selector' => 'id:numeric-items-warning',
+					'selector' => 'id:item-aggregate-function-warning',
 					'label' => 'Aggregation function'
 				]
 			],
@@ -2419,30 +2138,23 @@ class testDashboardItemValueWidget extends testWidgets {
 		$form->fill(['Type' => CFormElement::RELOADABLE_FILL('Item value')]);
 		$form->fill($data['fields']);
 
-		if ($data['label'] === 'Aggregation function') {
-			$element = $form->getFieldContainer($data['label']);
-		}
-		else {
-			$element = $form->getLabel($data['label']);
-		}
-
 		if ($data['numeric'] === true || array_key_exists('any_type_of_information', $data)) {
 			// Check that warning item is not displayed.
 			$form->query($data['selector'])->one()->waitUntilNotVisible();
 
 			// Check that info icon is not displayed.
-			$this->assertFalse($element->query($info)->one()->isVisible());
+			$this->assertFalse($form->getLabel($data['label'])->query($info)->one()->isVisible());
 		}
 		else {
 			// Check that warning item is displayed.
 			$form->query($data['selector'])->one()->waitUntilVisible();
 
 			// Check that info icon is displayed.
-			$this->assertTrue($element->query($info)->one()->isVisible());
+			$this->assertTrue($form->getLabel($data['label'])->query($info)->one()->isVisible());
 
 			// Check hint-box.
 			$form->query($data['selector'])->one()->click();
-			$hint = $form->query('xpath://div[contains(@class, "hintbox-static")]')->one()->waitUntilVisible();
+			$hint = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilVisible()->one();
 			$this->assertEquals($data['warning_message'], $hint->getText());
 
 			// Close the hint-box.
@@ -3073,7 +2785,7 @@ class testDashboardItemValueWidget extends testWidgets {
 
 			$opacity = (array_key_exists('opacity', $data)) ? '0' : '1';
 			$this->assertEquals('rgba('.$rgb.', '.$opacity.')', $dashboard->getWidget($data['fields']['Name'])
-					->query('xpath:.//div[contains(@class, "dashboard-widget-item")]/div/a')->one()->getCSSValue('background-color')
+					->query('xpath:.//div[contains(@class, "dashboard-widget-item")]/div/div')->one()->getCSSValue('background-color')
 			);
 		}
 
@@ -3215,12 +2927,11 @@ class testDashboardItemValueWidget extends testWidgets {
 
 		if (array_key_exists('zoom_filter', $data)) {
 			// Check that zoom filter tab link is valid.
-			$filter = CFilterElement::find()->one();
-			$this->assertTrue($filter->isExpanded(false));
+			$this->assertTrue($this->query('xpath:.//a[@href="#tab_1"]')->one()->isValid());
 
 			// Check zoom filter layout.
 			if (array_key_exists('filter_layout', $data)) {
-				$filter->open();
+				$filter = CFilterElement::find()->one();
 				$this->assertEquals('Last 1 hour', $filter->getSelectedTabName());
 				$this->assertEquals('Last 1 hour', $filter->query('link:Last 1 hour')->one()->getText());
 
@@ -3248,7 +2959,7 @@ class testDashboardItemValueWidget extends testWidgets {
 			}
 		}
 		else {
-			$this->assertFalse($this->query('xpath:.//a[@href="#tab_1"]')->one(false)->isVisible());
+			$this->assertFalse($this->query('xpath:.//a[@href="#tab_1"]')->one(false)->isValid());
 		}
 
 		// Clear particular dashboard for next test case.
@@ -3285,7 +2996,7 @@ class testDashboardItemValueWidget extends testWidgets {
 
 		// Check hint-box.
 		$dashboard->query($time_icon)->one()->click();
-		$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->one()->waitUntilVisible();
+		$hint = $this->query('css:div.overlay-dialogue.wordbreak')->one()->waitUntilVisible();
 		$this->assertEquals('Last 1 hour', $hint->getText());
 
 		// Close the hint-box.

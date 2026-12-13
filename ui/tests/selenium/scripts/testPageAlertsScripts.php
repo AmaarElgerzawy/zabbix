@@ -307,7 +307,7 @@ class testPageAlertsScripts extends CWebTest {
 
 	public function getFilterData() {
 		return [
-			// Name with special symbols.
+			// #0. Name with special symbols.
 			[
 				[
 					'filter' => [
@@ -318,7 +318,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Exact match for field Name.
+			// #1. Exact match for field Name.
 			[
 				[
 					'filter' => [
@@ -329,7 +329,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Partial match for field Name.
+			// #2. Partial match for field Name.
 			[
 				[
 					'filter' => [
@@ -340,7 +340,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Space in search field Name.
+			// #3. Space in search field Name.
 			[
 				[
 					'filter' => [
@@ -357,7 +357,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Multiple spaces in search field Name.
+			// #4. Multiple spaces in search field Name.
 			[
 				[
 					'filter' => [
@@ -368,7 +368,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Only empty spaces in search field Name.
+			// #5. Empty spaces in search field Name.
 			[
 				[
 					'filter' => [
@@ -379,7 +379,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Partial name match with space between.
+			// #6. Partial name match with space between.
 			[
 				[
 					'filter' => [
@@ -391,7 +391,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Partial name match with spaces on the sides.
+			// #7. Partial name match with spaces on the sides.
 			[
 				[
 					'filter' => [
@@ -402,7 +402,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search should not be case sensitive.
+			// #8. Search should not be case sensitive.
 			[
 				[
 					'filter' => [
@@ -413,7 +413,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Wrong name in filter field "Name".
+			// #9. Wrong name in filter field "Name".
 			[
 				[
 					'filter' => [
@@ -421,7 +421,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search by Action operation.
+			// #10. Search by Action operation.
 			[
 				[
 					'filter' => [
@@ -436,7 +436,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search by Action operation and Name.
+			// #11. Search by Action operation and Name.
 			[
 				[
 					'filter' => [
@@ -448,7 +448,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search by Manual host action.
+			// #12. Search by Manual host action.
 			[
 				[
 					'filter' => [
@@ -461,7 +461,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search by Manual host action and Partial name match.
+			// #13. Search by Manual host action and Partial name match.
 			[
 				[
 					'filter' => [
@@ -474,7 +474,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search by Manual event action.
+			// #14. Search by Manual event action.
 			[
 				[
 					'filter' => [
@@ -486,7 +486,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search by Manual event action and Partial name match.
+			// #15. Search by Manual event action and Partial name match.
 			[
 				[
 					'filter' => [
@@ -498,7 +498,7 @@ class testPageAlertsScripts extends CWebTest {
 					]
 				]
 			],
-			// Search Any scripts.
+			// #16. Search Any scripts.
 			[
 				[
 					'filter' => [

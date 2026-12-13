@@ -40,16 +40,6 @@ else {
 
 	$rows = [];
 
-	if ($data['sparkline']) {
-		$rows[] = (new CSparkline())
-			->setColor('#'.$data['sparkline']['color'])
-			->setLineWidth($data['sparkline']['width'])
-			->setFill($data['sparkline']['fill'])
-			->setValue($data['sparkline']['value'])
-			->setTimePeriodFrom($data['sparkline']['from'])
-			->setTimePeriodTo($data['sparkline']['to']);
-	}
-
 	foreach ($classes_vertical as $row_key => $row_class) {
 		$cols = [];
 
@@ -99,10 +89,12 @@ else {
 		$rows[] = new CDiv($cols);
 	}
 
-	$body = new CLink($rows, $data['url']);
+	$body = new CDiv(
+		new CLink($rows, $data['url'])
+	);
 
 	if ($data['bg_color'] !== '') {
-		$body->addStyle('background-color: #'.$data['bg_color'].'; color: '.getTextColor($data['bg_color']).';');
+		$body->addStyle('background-color: #'.$data['bg_color'].';');
 	}
 }
 
@@ -216,16 +208,4 @@ function addTextFormatting(CDiv $div, array $text_data): CDiv {
 	$div->addItem($text_data['text']);
 
 	return $div;
-}
-
-/**
- * @param string $color  Takes background color as hex string.
- *
- * @return string
- */
-function getTextColor(string $color): string {
-	$rgb = hex2rgb($color);
-	$brightness = ($rgb[0] * 299 + $rgb[1] * 587 + $rgb[2] * 114) / 1000;
-
-	return $brightness > 128 ? 'var(--text-color-on-light)' : 'var(--text-color-on-dark)';
 }

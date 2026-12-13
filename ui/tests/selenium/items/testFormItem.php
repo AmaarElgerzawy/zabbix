@@ -14,14 +14,13 @@
 **/
 
 
-use Facebook\WebDriver\Exception\ElementClickInterceptedException;
-use Facebook\WebDriver\Exception\NoSuchElementException;
-
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
 require_once __DIR__.'/../../../include/items.inc.php';
 require_once __DIR__.'/../../../include/classes/api/services/CItemGeneral.php';
 require_once __DIR__.'/../../../include/classes/api/services/CItem.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
+
+use Facebook\WebDriver\WebDriverBy;
 
 /**
  * @backup items
@@ -39,8 +38,7 @@ class testFormItem extends CLegacyWebTest {
 	public function getBehaviors() {
 		return [
 			CMessageBehavior::class,
-			CTableBehavior::class,
-			CDatatableBehavior::class
+			CTableBehavior::class
 		];
 	}
 
@@ -433,8 +431,7 @@ class testFormItem extends CLegacyWebTest {
 				'Calculated',
 				'Dependent item',
 				'Script',
-				'Browser',
-				'Telemetry query'
+				'Browser'
 			]);
 			if (isset($data['type'])) {
 				$type_field->select($data['type']);
@@ -464,7 +461,7 @@ class testFormItem extends CLegacyWebTest {
 		}
 
 		if ($type == 'SSH agent' && !isset($itemid)) {
-			$this->zbxTestAssertElementValue('key', 'ssh.run[<unique short description>,<ip>,<port>,<encoding>,<ssh options>,<subsystem>]');
+			$this->zbxTestAssertElementValue('key', 'ssh.run[<unique short description>,<ip>,<port>,<encoding>,<ssh options>]');
 		}
 
 		if ($type == 'TELNET agent' && !isset($itemid)) {
@@ -532,13 +529,14 @@ class testFormItem extends CLegacyWebTest {
 				case INTERFACE_TYPE_SNMP :
 				case INTERFACE_TYPE_JMX :
 				case INTERFACE_TYPE_IPMI :
+				case INTERFACE_TYPE_ANY :
 				case INTERFACE_TYPE_OPT :
 					$this->assertTrue($form->query('id:js-item-interface-label')->one()->isDisplayed());
 					$dbInterfaces = DBfetchArray(DBselect(
 						'SELECT type,ip,port'.
 						' FROM interface'.
 						' WHERE hostid='.$hostid.
-							($interfaceType === INTERFACE_TYPE_OPT ? '' : ' AND type='.$interfaceType)
+							(($interfaceType == INTERFACE_TYPE_ANY || $interfaceType === INTERFACE_TYPE_OPT) ? '' : ' AND type='.$interfaceType)
 					));
 					if ($dbInterfaces != null) {
 						foreach ($dbInterfaces as $host_interface) {
@@ -632,7 +630,7 @@ class testFormItem extends CLegacyWebTest {
 		if (in_array($type, ['Script', 'Browser'])) {
 			// Check parameters table layout.
 			$parameters_table = $form->getField('Parameters')->asTable();
-			$this->assertSame(['Name', 'Value', ''], $parameters_table->getHeadersText());
+			$this->assertSame(['Name', 'Value', 'Action'], $parameters_table->getHeadersText());
 
 			$this->assertEquals(['Remove', 'Add'], $parameters_table->query('tag:button')->all()
 					->filter(CElementFilter::CLICKABLE)->asText()
@@ -699,12 +697,9 @@ class testFormItem extends CLegacyWebTest {
 				$this->assertFalse($form->getField('Update interval')->isDisplayed());
 		}
 
-		$value_types = ($type === 'Dependent item') ?
-				['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text', 'Binary', 'JSON']
-				: (($type === 'Calculated')
-					? ['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text']
-					: ['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text', 'JSON']
-				);
+		$value_types = ($type === 'Dependent item')
+			? ['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text', 'Binary']
+			: ['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text'];
 
 		if (isset($templateid)) {
 			$this->assertEquals('true', $form->getField('Type of information')->getAttribute('readonly'));
@@ -712,7 +707,7 @@ class testFormItem extends CLegacyWebTest {
 		else {
 			$this->assertEquals($value_types, $form->getField('Type of information')->asDropdown()->getOptions()->asText());
 
-			foreach ($value_types as $info_type) {
+			foreach (['Numeric (unsigned)', 'Numeric (float)', 'Character', 'Log', 'Text'] as $info_type) {
 				$this->zbxTestIsEnabled('//*[@id="value_type"]//li[text()='.CXPathHelper::escapeQuotes($info_type).']');
 			}
 		}
@@ -976,24 +971,18 @@ class testFormItem extends CLegacyWebTest {
 				$preprocessing_type = get_preprocessing_types($itemPreproc['type'], false,
 					CItem::SUPPORTED_PREPROCESSING_TYPES
 				);
-				$this->zbxTestAssertAttribute('//z-select[@id="preprocessing_'.($itemPreproc['step']-1).'_type"]', 'readonly');
-				$this->zbxTestDropdownAssertSelected('preprocessing_'.($itemPreproc['step']-1).'_type', $preprocessing_type);
+				$this->zbxTestAssertAttribute("//z-select[@id='preprocessing_".($itemPreproc['step']-1)."_type']", 'readonly');
+				$this->zbxTestDropdownAssertSelected("preprocessing_".($itemPreproc['step']-1)."_type", $preprocessing_type);
 				if ((1 <= $itemPreproc['type']) && ($itemPreproc['type'] <= 4)) {
-					$this->zbxTestAssertAttribute('//z-textarea-flexible[@id="preprocessing_'.($itemPreproc['step']-1).
-							'_params_0"]', 'readonly'
-					);
-					$this->zbxTestAssertElementValue('preprocessing_'.($itemPreproc['step']-1).'_params_0', $itemPreproc['params']);
+					$this->zbxTestAssertAttribute("//input[@id='preprocessing_".($itemPreproc['step']-1)."_params_0']", 'readonly');
+					$this->zbxTestAssertElementValue("preprocessing_".($itemPreproc['step']-1)."_params_0", $itemPreproc['params']);
 				}
 				elseif ($itemPreproc['type'] == 5) {
 					$reg_exp = preg_split("/\n/", $itemPreproc['params']);
-					$this->zbxTestAssertAttribute('//z-textarea-flexible[@id="preprocessing_'.($itemPreproc['step']-1).
-							'_params_0"]', 'readonly'
-					);
-					$this->zbxTestAssertAttribute('//z-textarea-flexible[@id="preprocessing_'.($itemPreproc['step']-1).
-							'_params_1"]', 'readonly'
-					);
-					$this->zbxTestAssertElementValue('preprocessing_'.($itemPreproc['step']-1).'_params_0', $reg_exp[0]);
-					$this->zbxTestAssertElementValue('preprocessing_'.($itemPreproc['step']-1).'_params_1', $reg_exp[1]);
+					$this->zbxTestAssertAttribute("//input[@id='preprocessing_".($itemPreproc['step']-1)."_params_0']", 'readonly');
+					$this->zbxTestAssertAttribute("//input[@id='preprocessing_".($itemPreproc['step']-1)."_params_1']", 'readonly');
+					$this->zbxTestAssertElementValue("preprocessing_".($itemPreproc['step']-1)."_params_0", $reg_exp[0]);
+					$this->zbxTestAssertElementValue("preprocessing_".($itemPreproc['step']-1)."_params_1", $reg_exp[1]);
 				}
 			}
 		}
@@ -1017,15 +1006,12 @@ class testFormItem extends CLegacyWebTest {
 		// Open hosts page.
 		$this->zbxTestLogin(self::HOST_LIST_PAGE);
 		// Find filter form and filter necessary host.
-		$table = $this->getDatatable();
-		// Clean Name field first, added for more stable local tests.
-		$this->query('name:zbx_filter')->asForm()->waitUntilReady()->one()->fill(['Name' => '']);
-		// Fill Name field with host name.
+		$table = $this->getTable();
 		$this->query('name:zbx_filter')->asForm()->waitUntilReady()->one()->fill(['Name' => $this->host]);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
 		$table->waitUntilReloaded();
 		// Find Items link in host row and click it.
-		$this->query('class:datatable')->asDatatable()->one()->findRow('Name', $this->host)
+		$this->query('xpath://table[@class="list-table"]')->asTable()->one()->findRow('Name', $this->host)
 				->getColumn('Items')->query('link:Items')->one()->click();
 		$this->zbxTestClickLinkTextWait($name);
 		COverlayDialogElement::find()->one()->waitUntilReady()->getFooter()->query('button:Update')->one()->click();
@@ -1040,7 +1026,6 @@ class testFormItem extends CLegacyWebTest {
 	// Returns create data
 	public static function create() {
 		return [
-			// #0.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1050,86 +1035,80 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #1 Duplicate item.
+			// Duplicate item
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Checksum of $1',
 					'key' => 'vfs.file.cksum[/sbin/shutdown]',
-					'inline_errors' => [
-						'Key' => 'This object already exists.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'An item with key "vfs.file.cksum[/sbin/shutdown]" already exists on'
 					]
 				]
 			],
-			// #2 Item name is missing.
+			// Item name is missing
 			[
 				[
 					'expected' => TEST_BAD,
 					'key' =>'item-name-missing',
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Incorrect value for field "name": cannot be empty.'
 					]
 				]
 			],
-			// #3 Item key is missing.
+			// Item key is missing
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item name',
-					'inline_errors' => [
-						'Key' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Incorrect value for field "key": cannot be empty.'
 					]
 				]
 			],
-			// #4 Empty delay.
-			[
-				[
-					'expected' => TEST_BAD,
-					'name' => 'Item delay',
-					'key' => 'item-delay-test',
-					'delay' => '',
-					'inline_errors' => [
-						'Update interval' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #5 Zero in delay.
+			// Empty timedelay
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item delay',
 					'key' => 'item-delay-test',
 					'delay' => 0,
-					'inline_errors' => [
-						'Update interval' => 'This field cannot be set to "0" without defining custom intervals.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/delay": cannot be equal to zero without custom intervals.'
 					]
 				]
 			],
-			// #6 Incorrect timedelay.
+			// Incorrect timedelay
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item delay',
 					'key' => 'item-delay-test',
 					'delay' => '-30',
-					'inline_errors' => [
-						'Update interval' => 'A time unit is expected.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Incorrect value for field "delay": a time unit is expected'
 					]
 				]
 			],
-			// #7 Incorrect timedelay.
+			// Incorrect timedelay
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item delay',
 					'key' => 'item-delay-test',
 					'delay' => 86401,
-					'inline_errors' => [
-						'Update interval' => 'Value must be between 0 and 86400s (1d).'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/delay": value must be one of 0-86400.'
 					]
 				]
 			],
-			// #8 Empty time flex period.
+			// Empty time flex period
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1138,12 +1117,13 @@ class testFormItem extends CLegacyWebTest {
 					'flexPeriod' => [
 						['flexDelay' => 50, 'flexTime' => '']
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_period' => 'Period: This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid interval "".'
 					]
 				]
 			],
-			// #9 Incorrect flex period.
+			// Incorrect flex period
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1152,12 +1132,13 @@ class testFormItem extends CLegacyWebTest {
 					'flexPeriod' => [
 						['flexDelay' => 50, 'flexTime' => '1-11,00:00-24:00']
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_period' => 'Period: Invalid period.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid interval "1-11,00:00-24:00".'
 					]
 				]
 			],
-			// #10 Incorrect flex period.
+			// Incorrect flex period
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1166,12 +1147,13 @@ class testFormItem extends CLegacyWebTest {
 					'flexPeriod' => [
 						['flexDelay' => 50, 'flexTime' => '1-7,00:00-25:00']
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_period' => 'Period: Invalid period.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid interval "1-7,00:00-25:00".'
 					]
 				]
 			],
-			// #11 Incorrect flex period.
+			// Incorrect flex period
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1180,12 +1162,13 @@ class testFormItem extends CLegacyWebTest {
 					'flexPeriod' => [
 						['flexDelay' => 50, 'flexTime' => '1-7,24:00-00:00']
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_period' => 'Period: Invalid period.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid interval "1-7,24:00-00:00".'
 					]
 				]
 			],
-			// #12 Incorrect flex period.
+			// Incorrect flex period
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1194,12 +1177,13 @@ class testFormItem extends CLegacyWebTest {
 					'flexPeriod' => [
 						['flexDelay' => 50, 'flexTime' => '1,00:00-24:00;2,00:00-24:00']
 					],
-					'inline_errors' => [
-						'id:delay_flex_0_period' => 'Period: Invalid period.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid interval "1,00:00-24:00;2,00:00-24:00".'
 					]
 				]
 			],
-			// #13 Multiple flex periods.
+			// Multiple flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1213,7 +1197,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #14 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1234,7 +1218,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #15 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1251,7 +1235,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #16 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1273,7 +1257,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #17 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1288,7 +1272,7 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #18 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1304,7 +1288,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #19 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1316,7 +1300,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #20 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1328,7 +1312,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #21 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1343,7 +1327,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #22 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1354,7 +1338,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #23 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1372,7 +1356,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #24 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1390,7 +1374,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #25 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1406,7 +1390,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #26 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1422,7 +1406,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #27 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1446,7 +1430,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #28 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1458,7 +1442,7 @@ class testFormItem extends CLegacyWebTest {
 					]
 				]
 			],
-			// #29 Delay combined with flex periods.
+			// Delay combined with flex periods
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1474,7 +1458,7 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #30 Seven flexfields - save OK.
+			// Seven flexfields - save OK
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1493,103 +1477,110 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #31 History.
+			// History
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item history',
 					'key' => 'item-history-empty',
 					'history' => ' ',
-					'inline_errors' => [
-						'id:history' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/history": cannot be empty'
 					]
 				]
 			],
-			// #32 History.
+			// History
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item history',
 					'key' => 'item-history-test',
 					'history' => 3599,
-					'inline_errors' => [
-						'id:history' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/history": value must be one of 0, 3600-788400000.'
 					]
 				]
 			],
-			// #33 History.
+			// History
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item history',
 					'key' => 'item-history-test',
 					'history' => 788400001,
-					'inline_errors' => [
-						'id:history' => 'Value must be between 3600s (1h) and 788400000s (9125d).'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/history": value must be one of 0, 3600-788400000.'
 					]
 				]
 			],
-			// #34 History.
+			// History
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item history',
 					'key' => 'item-history-test',
 					'history' => '-1',
-					'inline_errors' => [
-						'id:history' => 'A time unit is expected.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/history": value must be one of 0, 3600-788400000.'
 					]
 				]
 			],
-			// #35 Trends.
+			// Trends
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item trends',
 					'key' => 'item-trends-empty',
 					'trends' => ' ',
-					'inline_errors' => [
-						'id:trends' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/trends": cannot be empty.'
 					]
 				]
 			],
-			// #36 Trends.
+			// Trends
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item trends',
 					'key' => 'item-trends-test',
 					'trends' => '-1',
-					'inline_errors' => [
-						'id:trends' => 'A time unit is expected.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/trends": value must be one of 0, 86400-788400000.'
 					]
 				]
 			],
-			// #37 Trends.
+			// Trends
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item trends',
 					'key' => 'item-trends-test',
 					'trends' => 788400001,
-					'inline_errors' => [
-						'id:trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/trends": value must be one of 0, 86400-788400000.'
 					]
 				]
 			],
-			// #38 Trends.
+			// Trends
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Item trends',
 					'key' => 'item-trends-test',
 					'trends' => 86399,
-					'inline_errors' => [
-						'id:trends' => 'Value must be between 86400s (1d) and 788400000s (9125d).'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/trends": value must be one of 0, 86400-788400000.'
 					]
 				]
 			],
-			// #39.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1599,7 +1590,7 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #40 List of all item types.
+			// List of all item types
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1610,7 +1601,7 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #41 Update and custom intervals are hidden if item key is mqtt.get.
+			// Update and custom intervals are hidden if item key is mqtt.get
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1621,7 +1612,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #42.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1632,20 +1622,16 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #43.
 			[
 				[
 					'expected' => TEST_GOOD,
 					'type' => 'Simple check',
 					'name' => 'Simple check',
 					'key' => 'item-simple-check',
-					'username' => 'username-test',
-					'password' => 'password-test',
 					'dbCheck' => true,
 					'formCheck' => true
 				]
 			],
-			// #44.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1657,7 +1643,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #45.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1667,7 +1652,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #46.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1678,7 +1662,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #47.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1689,7 +1672,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #48.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1701,7 +1683,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #49.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1713,45 +1694,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #50.
-			[
-				[
-					'expected' => TEST_GOOD,
-					'type' => 'Zabbix trapper',
-					'name' => 'Zabbix trapper with IPv6 in allowed hosts field',
-					'key' => 'item-zabbix-trapper-ipv6',
-					'allowed_hosts' => '2001:db8:85a3::8a2e:370:7334',
-					'dbCheck' => true,
-					'formCheck' => true
-				]
-			],
-			// #51.
-			[
-				[
-					'expected' => TEST_BAD,
-					'type' => 'Zabbix trapper',
-					'name' => 'Zabbix trapper with invalid delimiter in allowed hosts field',
-					'key' => 'item-zabbix-trapper-incorrect-ip',
-					'allowed_hosts' => 'localhost;127.0.0.1',
-					'inline_errors' => [
-						'Allowed hosts' => 'Incorrect address starting from ";127.0.0.1".'
-					]
-				]
-			],
-			// #52.
-			[
-				[
-					'expected' => TEST_BAD,
-					'type' => 'Zabbix trapper',
-					'name' => 'Zabbix trapper with empty delimiter in allowed hosts field',
-					'key' => 'item-zabbix-trapper-multiple-spaces-ip',
-					'allowed_hosts' => 'localhost    dd',
-					'inline_errors' => [
-						'Allowed hosts' => 'Incorrect address starting from "dd".'
-					]
-				]
-			],
-			// #53.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1762,21 +1704,17 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #54.
 			[
 				[
 					'expected' => TEST_GOOD,
 					'type' => 'Database monitor',
 					'name' => 'Database monitor',
 					'key' => 'item-database-monitor',
-					'username' => 'username-test',
-					'password' => 'password-test',
 					'params_ap' => 'query',
 					'dbCheck' => true,
 					'formCheck' => true
 				]
 			],
-			// #55.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1788,7 +1726,7 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #56 IPMI sensor is optional if item key is ipmi.get.
+			// IPMI sensor is optional if item key is ipmi.get
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1799,7 +1737,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #57.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1812,7 +1749,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #58.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1825,7 +1761,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #59.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1837,7 +1772,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #60.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1848,20 +1782,18 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #61.
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'Script',
 					'name' => 'Empty script',
 					'key' => 'empty.script',
-					'script' => '',
-					'inline_errors' => [
-						'id:script' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/params": cannot be empty.'
 					]
 				]
 			],
-			// #62.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1869,12 +1801,12 @@ class testFormItem extends CLegacyWebTest {
 					'name' => 'Browser item - empty script',
 					'key' => 'empty.script.browser.item',
 					'script' => '',
-					'inline_errors' => [
-						'id:browser_script' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/params": cannot be empty.'
 					]
 				]
 			],
-			// #63.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1883,12 +1815,12 @@ class testFormItem extends CLegacyWebTest {
 					'key' => 'empty.parameter.script.item',
 					'script' => 'script',
 					'params_value' => 'value',
-					'inline_errors' => [
-						'name:parameters[0][name]' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/parameters/1/name": cannot be empty.'
 					]
 				]
 			],
-			// #64.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1896,24 +1828,24 @@ class testFormItem extends CLegacyWebTest {
 					'name' => 'Empty parameter name - browser item',
 					'key' => 'empty.param.name.browser.item',
 					'params_value' => 'value',
-					'inline_errors' => [
-						'name:parameters[0][name]' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/parameters/1/name": cannot be empty.'
 					]
 				]
 			],
-			// #65.
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'IPMI agent',
 					'name' => 'IPMI agent error',
 					'key' => 'item-ipmi-agent-error',
-					'inline_errors' => [
-						'IPMI sensor' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/ipmi_sensor": cannot be empty.'
 					]
 				]
 			],
-			// #66.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -1925,73 +1857,40 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #67.
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'SSH agent',
 					'name' => 'SSH agent error',
 					'key' => 'item-ssh-agent-error',
-					'inline_errors' => [
-						'User name' => 'This field cannot be empty.',
-						'Executed script' => 'This field cannot be empty.'
-
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/username": cannot be empty.'
 					]
 				]
 			],
-			// #68.
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'TELNET agent',
-					'name' => 'TELNET agent with empty executed script',
-					'key' => 'item-telnet-agent-empty-script',
-					'inline_errors' => [
-						'User name' => 'This field cannot be empty.',
-						'Executed script' => 'This field cannot be empty.'
+					'name' => 'TELNET agent error',
+					'key' => 'item-telnet-agent-error',
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/username": cannot be empty.'
 					]
 				]
 			],
-			// #69.
 			[
 				[
 					'expected' => TEST_GOOD,
 					'type' => 'JMX agent',
-					'name' => 'JMX agent with filled username and password',
-					'key' => 'item-jmx-agent-with-username-password',
-					'username' => 'test_username',
-					'password' => 'test_password',
+					'name' => 'JMX agent',
+					'key' => 'item-jmx-agent',
 					'dbCheck' => true,
 					'formCheck' => true
 				]
 			],
-			// #70.
-			[
-				[
-					'expected' => TEST_BAD,
-					'type' => 'JMX agent',
-					'name' => 'JMX agent with filled username and empty password',
-					'key' => 'item-jmx-agent-with-empty-password',
-					'username' => 'test',
-					'inline_errors' => [
-						'Password' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #71.
-			[
-				[
-					'expected' => TEST_BAD,
-					'type' => 'JMX agent',
-					'name' => 'JMX agent with filled password and empty username',
-					'key' => 'item-jmx-agent-with-empty-username',
-					'password' => 'test',
-					'inline_errors' => [
-						'Password' => 'Both username and password should be either present or empty.'
-					]
-				]
-			],
-			// #72.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -2003,7 +1902,6 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #73.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -2015,42 +1913,32 @@ class testFormItem extends CLegacyWebTest {
 					'formCheck' => true
 				]
 			],
-			// #75.
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'Calculated',
 					'name' => 'Calculated',
 					'key' => 'item-calculated',
-					'inline_errors' => [
-						'Formula' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Invalid parameter "/1/params": cannot be empty.'
 					]
 				]
 			],
-			// #76 Default.
-			[
-				[
-					'expected' => TEST_BAD,
-					'type' => 'Database monitor',
-					'name' => 'Empty SQL query',
-					'inline_errors' => [
-						'SQL query' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #77 Default.
+			// Default
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'Database monitor',
 					'name' => 'Database monitor',
 					'params_ap' => 'query',
-					'inline_errors' => [
-						'Key' => 'Check the key, please. Default example was passed.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Check the key, please. Default example was passed.'
 					]
 				]
 			],
-			// #78 Default.
+			// Default
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2058,12 +1946,13 @@ class testFormItem extends CLegacyWebTest {
 					'name' => 'SSH agent',
 					'username' => 'zabbix',
 					'params_es' => 'script to be executed',
-					'inline_errors' => [
-						'Key' => 'Check the key, please. Default example was passed.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Check the key, please. Default example was passed.'
 					]
 				]
 			],
-			// #79 Default.
+			// Default
 			[
 				[
 					'expected' => TEST_BAD,
@@ -2071,20 +1960,22 @@ class testFormItem extends CLegacyWebTest {
 					'name' => 'TELNET agent',
 					'username' => 'zabbix',
 					'params_es' => 'script to be executed',
-					'inline_errors' => [
-						'Key' => 'Check the key, please. Default example was passed.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Check the key, please. Default example was passed.'
 					]
 				]
 			],
-			// #80 Default.
+			// Default
 			[
 				[
 					'expected' => TEST_BAD,
 					'type' => 'JMX agent',
 					'name' => 'JMX agent',
 					'username' => 'zabbix',
-					'inline_errors' => [
-						'Key' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add item',
+					'errors' => [
+						'Incorrect value for field "key": cannot be empty.'
 					]
 				]
 			]
@@ -2114,26 +2005,22 @@ class testFormItem extends CLegacyWebTest {
 		}
 
 		if (isset($data['name'])) {
-			$form->getField('Name')->fill($data['name']);
+			$this->zbxTestInputType('name', $data['name']);
 		}
-		$name = $this->zbxTestGetValue("//z-textarea-flexible[@id='name']");
+		$name = $this->zbxTestGetValue("//input[@id='name']");
 
 		if (isset($data['key'])) {
-			$form->getField('Key')->fill($data['key']);
+			$this->zbxTestInputType('key', $data['key']);
 		}
-		$key = $this->zbxTestGetValue("//z-textarea-flexible[@id='key']");
+		$key = $this->zbxTestGetValue("//input[@id='key']");
 
 		if (isset($data['username'])) {
-			$form->getField('User name')->fill($data['username']);
-		}
-
-		if (isset($data['password'])) {
-			$form->getField('Password')->fill($data['password']);
+			$this->zbxTestInputType('username', $data['username']);
 		}
 
 		if (isset($data['ipmi_sensor'])) {
-			$form->getField('IPMI sensor')->fill($data['ipmi_sensor']);
-			$ipmi_sensor = $this->zbxTestGetValue("//z-textarea-flexible[@id='ipmi_sensor']");
+			$this->zbxTestInputType('ipmi_sensor', $data['ipmi_sensor']);
+			$ipmi_sensor = $this->zbxTestGetValue("//input[@id='ipmi_sensor']");
 		}
 
 		if (isset($data['script'])) {
@@ -2145,7 +2032,7 @@ class testFormItem extends CLegacyWebTest {
 		}
 
 		if (isset($data['allowed_hosts'])) {
-			$form->getField('Allowed hosts')->fill($data['allowed_hosts']);
+			$this->zbxTestInputType('trapper_hosts', $data['allowed_hosts']);
 		}
 
 		if (isset($data['params_f'])) {
@@ -2164,15 +2051,15 @@ class testFormItem extends CLegacyWebTest {
 			$this->zbxTestInputTypeOverwrite('delay', $data['delay']);
 		}
 
-		if (array_key_exists('master_item',$data)) {
+		if (array_key_exists('master_item',$data))	{
 			$this->zbxTestClickButtonMultiselect('master_itemid');
 			$master_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 			$this->assertEquals('Items', $master_overlay->getTitle());
 			$master_overlay->query('link:'.$data['master_item'])->one()->click();
 		}
 
-		if (array_key_exists('snmp_oid', $data)) {
-			$form->getField('SNMP OID')->fill($data['snmp_oid']);
+		if (array_key_exists('snmp_oid', $data))	{
+			$this->zbxTestInputTypeOverwrite('snmp_oid', $data['snmp_oid']);
 		}
 
 		// Check hidden update and custom interval for mqtt.get key.
@@ -2193,16 +2080,8 @@ class testFormItem extends CLegacyWebTest {
 					$this->zbxTestInputType('delay_flex_'.$itemCount.'_delay', $period['flexDelay']);
 				}
 				$itemCount ++;
-
-				$add = $form->getFieldContainer('Custom intervals')->query('button:Add')->one();
-				// TODO: sometimes inline validation error appears simultaneously and intercepts the "Add" button click.
-				try {
-					$add->click();
-					$this->query('id', 'delay_flex_'.$itemCount.'_delay')->one();
-				}
-				catch (NoSuchElementException | ElementClickInterceptedException $e) {
-					$add->click();
-				}
+				$form->query("xpath://div[@id='js-item-flex-intervals-field']//button[@class='btn-link element-table-add']")
+						->one()->click();
 
 				$this->zbxTestAssertVisibleId('delay_flex_'.$itemCount.'_delay');
 				$this->zbxTestAssertVisibleId('delay_flex_'.$itemCount.'_period');
@@ -2251,15 +2130,7 @@ class testFormItem extends CLegacyWebTest {
 
 				case TEST_BAD:
 					$this->zbxTestCheckTitle('Configuration of items');
-
-					if (array_key_exists('inline_errors', $data)) {
-						$dialog->waitUntilReady();
-						$this->assertInlineError($form, $data['inline_errors']);
-					}
-					else {
-						$this->assertMessage(TEST_BAD, $data['error_msg'], $data['errors']);
-					}
-
+					$this->assertMessage(TEST_BAD, $data['error_msg'], $data['errors']);
 					$this->zbxTestTextPresent(['Host', 'Name', 'Key']);
 
 					if (isset($data['formula'])) {
@@ -2346,20 +2217,8 @@ class testFormItem extends CLegacyWebTest {
 			}
 
 			if (isset($data['ipmi_sensor'])) {
-				$ipmiValue = $this->zbxTestGetValue("//z-textarea-flexible[@id='ipmi_sensor']");
+				$ipmiValue = $this->zbxTestGetValue("//input[@id='ipmi_sensor']");
 				$this->assertEquals($ipmi_sensor, $ipmiValue);
-			}
-
-			if (isset($data['allowed_hosts'])) {
-				$check_form->checkValue(['Allowed hosts' => $data['allowed_hosts']]);
-			}
-
-			if (isset($data['username'])) {
-				$check_form->checkValue(['User name' => $data['username']]);
-			}
-
-			if (isset($data['password'])) {
-				$check_form->checkValue(['Password' => $data['password']]);
 			}
 
 			$dialog_check->close();
@@ -2372,7 +2231,7 @@ class testFormItem extends CLegacyWebTest {
 		$this->zbxTestCheckboxSelect('hk_history_global', false);
 		$this->zbxTestCheckboxSelect('hk_trends_global', false);
 
-		$this->zbxTestClickButton('Update');
+		$this->zbxTestClickWait('update');
 		$this->assertMessage(TEST_GOOD, 'Configuration updated');
 
 		$this->zbxTestOpen(self::HOST_LIST_PAGE);
@@ -2389,7 +2248,7 @@ class testFormItem extends CLegacyWebTest {
 		$this->zbxTestCheckboxSelect('hk_trends_global');
 		$this->zbxTestInputType('hk_trends', '455d');
 
-		$this->zbxTestClickButton('Update');
+		$this->zbxTestClickWait('update');
 		$this->assertMessage(TEST_GOOD, 'Configuration updated');
 
 		$this->zbxTestOpen(self::HOST_LIST_PAGE);
@@ -2397,14 +2256,11 @@ class testFormItem extends CLegacyWebTest {
 		$this->zbxTestClickLinkTextWait($this->item);
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
 		$form = $dialog->asForm();
-		$form->getLabel('History')->query('xpath:span[@class="js-history-hint"]/button')->one()->click();
-		$this->zbxTestAssertElementText('//div[contains(@class, "hintbox-static")]',
-				'Overridden by global housekeeping settings (99d)'
-		);
-		$form->getLabel('Trends')->query('xpath:span[@class="js-trends-hint"]/button')->one()->click();
-		$this->zbxTestAssertElementText('//div[contains(@class, "hintbox-static")][2]',
-				'Overridden by global housekeeping settings (455d)'
-		);
+		$hintbox = '//div[contains(@class, "hintbox-static")]';
+		$form->getLabel('History')->query("xpath:span[@class='js-hint']/button")->one()->click();
+		$this->zbxTestAssertElementText($hintbox, 'Overridden by global housekeeping settings (99d)');
+		$form->getLabel('Trends')->query("xpath:span[@class='js-hint']/button")->one()->click();
+		$this->zbxTestAssertElementText('('.$hintbox.')[2]', 'Overridden by global housekeeping settings (455d)');
 		$dialog->close();
 
 		$this->zbxTestOpen('zabbix.php?action=housekeeping.edit');
@@ -2415,7 +2271,7 @@ class testFormItem extends CLegacyWebTest {
 		$this->zbxTestInputType('hk_trends', 365);
 		$this->zbxTestCheckboxSelect('hk_trends_global', false);
 
-		$this->zbxTestClickButton('Update');
+		$this->zbxTestClickWait('update');
 		$this->assertMessage(TEST_GOOD, 'Configuration updated');
 
 		$this->zbxTestOpen(self::HOST_LIST_PAGE);
@@ -2430,7 +2286,7 @@ class testFormItem extends CLegacyWebTest {
 	private function filterEntriesAndOpenItems() {
 		$form = $this->query('name:zbx_filter')->asForm()->waitUntilReady()->one();
 		$form->fill(['Name' => $this->host]);
-		$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('xpath://table[@class="list-table"]')->asTable()->one();
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
 		$table->waitUntilReloaded()->findRow('Name', $this->host)->getColumn('Items')->query('link:Items')->one()->click();
 	}

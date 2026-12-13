@@ -25,6 +25,11 @@ $form = (new CForm())
 	->addItem((new CVar(CSRF_TOKEN_NAME, CCsrfTokenHelper::get('timeouts')))->removeId())
 	->setId('timeouts-form')
 	->setName('timeouts_form')
+	->setAction(
+		(new CUrl('zabbix.php'))
+			->setArgument('action', 'timeouts.update')
+			->getUrl()
+	)
 	->setAttribute('aria-labelledby', CHtmlPage::PAGE_TITLE_ID);
 
 $form_grid = (new CFormGrid())
@@ -34,17 +39,18 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Zabbix agent'), 'timeout_zabbix_agent'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_zabbix_agent', $data['timeout_zabbix_agent'], false,
-						CSettingsSchema::getFieldLength('timeout_zabbix_agent')
+						DB::getFieldLength('config', 'timeout_zabbix_agent')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
+						->setAttribute('autofocus', 'autofocus')
 				)
 			])
 			->addItem([
 				(new CLabel(_('Simple check'), 'timeout_simple_check'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_simple_check', $data['timeout_simple_check'], false,
-						CSettingsSchema::getFieldLength('timeout_simple_check')
+						DB::getFieldLength('config', 'timeout_simple_check')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -54,7 +60,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('SNMP agent'), 'timeout_snmp_agent'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_snmp_agent', $data['timeout_snmp_agent'], false,
-						CSettingsSchema::getFieldLength('timeout_snmp_agent')
+						DB::getFieldLength('config', 'timeout_snmp_agent')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -64,7 +70,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('External check'), 'timeout_external_check'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_external_check', $data['timeout_external_check'], false,
-						CSettingsSchema::getFieldLength('timeout_external_check')
+						DB::getFieldLength('config', 'timeout_external_check')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -74,7 +80,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Database monitor'), 'timeout_db_monitor'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_db_monitor', $data['timeout_db_monitor'], false,
-						CSettingsSchema::getFieldLength('timeout_db_monitor')
+						DB::getFieldLength('config', 'timeout_db_monitor')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -84,7 +90,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('HTTP agent'), 'timeout_http_agent'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_http_agent', $data['timeout_http_agent'], false,
-						CSettingsSchema::getFieldLength('timeout_http_agent')
+						DB::getFieldLength('config', 'timeout_http_agent')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -94,7 +100,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('SSH agent'), 'timeout_ssh_agent'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_ssh_agent', $data['timeout_ssh_agent'], false,
-						CSettingsSchema::getFieldLength('timeout_ssh_agent')
+						DB::getFieldLength('config', 'timeout_ssh_agent')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -104,7 +110,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('TELNET agent'), 'timeout_telnet_agent'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_telnet_agent', $data['timeout_telnet_agent'], false,
-						CSettingsSchema::getFieldLength('timeout_telnet_agent')
+						DB::getFieldLength('config', 'timeout_telnet_agent')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -114,7 +120,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Script'), 'timeout_script'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_script', $data['timeout_script'], false,
-						CSettingsSchema::getFieldLength('timeout_script')
+						DB::getFieldLength('config', 'timeout_script')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -124,17 +130,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Browser'), 'timeout_browser'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('timeout_browser', $data['timeout_browser'], false,
-						CSettingsSchema::getFieldLength('timeout_browser')
-					))
-						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
-						->setAriaRequired()
-				)
-			])
-			->addItem([
-				(new CLabel(_('Telemetry query'), 'timeout_telemetry_query'))->setAsteriskMark(),
-				new CFormField(
-					(new CTextBox('timeout_telemetry_query', $data['timeout_telemetry_query'], false,
-						CSettingsSchema::getFieldLength('timeout_telemetry_query')
+						DB::getFieldLength('config', 'timeout_browser')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -147,7 +143,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Communication'), 'socket_timeout'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('socket_timeout', $data['socket_timeout'], false,
-						CSettingsSchema::getFieldLength('socket_timeout')
+						DB::getFieldLength('config', 'socket_timeout')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -157,7 +153,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Connection'), 'connect_timeout'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('connect_timeout', $data['connect_timeout'], false,
-						CSettingsSchema::getFieldLength('connect_timeout')
+						DB::getFieldLength('config', 'connect_timeout')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -167,7 +163,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Media type test'), 'media_type_test_timeout'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('media_type_test_timeout', $data['media_type_test_timeout'], false,
-						CSettingsSchema::getFieldLength('media_type_test_timeout')
+						DB::getFieldLength('config', 'media_type_test_timeout')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -177,7 +173,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Script execution'), 'script_timeout'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('script_timeout', $data['script_timeout'], false,
-						CSettingsSchema::getFieldLength('script_timeout')
+						DB::getFieldLength('config', 'script_timeout')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -187,7 +183,7 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Item test'), 'item_test_timeout'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('item_test_timeout', $data['item_test_timeout'], false,
-						CSettingsSchema::getFieldLength('item_test_timeout')
+						DB::getFieldLength('config', 'item_test_timeout')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
@@ -197,31 +193,15 @@ $form_grid = (new CFormGrid())
 				(new CLabel(_('Scheduled report test'), 'report_test_timeout'))->setAsteriskMark(),
 				new CFormField(
 					(new CTextBox('report_test_timeout', $data['report_test_timeout'], false,
-						CSettingsSchema::getFieldLength('report_test_timeout')
+						DB::getFieldLength('config', 'report_test_timeout')
 					))
 						->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 						->setAriaRequired()
 				)
 			])
-			->addItem(array_key_exists('device_link_timeout', $data)
-				? [
-					(new CLabel(_('Device link'), 'device_link_timeout'))->setAsteriskMark(),
-					new CFormField(
-						(new CTextBox('device_link_timeout', $data['device_link_timeout'], false,
-							CSettingsSchema::getFieldLength('device_link_timeout')
-						))
-							->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
-							->setAriaRequired()
-					)
-				]
-				: null
-			)
 	)
 	->addItem(
-		new CFormActions(
-			(new CSubmit('', _('Update')))->addClass('js-submit'),
-			[(new CButton('', _('Reset defaults')))->addClass('js-reset-defaults')]
-		)
+		new CFormActions(new CSubmit('update', _('Update')), [new CButton('reset-defaults', _('Reset defaults'))])
 	);
 
 $form->addItem(
@@ -237,8 +217,24 @@ $form->addItem(
 
 (new CScriptTag('
 	view.init('.json_encode([
-		'rules' => $data['js_validation_rules'],
-		'default_values' => $data['default_values']
+		'default_timeouts' => [
+			'timeout_zabbix_agent' => DB::getDefault('config', 'timeout_zabbix_agent'),
+			'timeout_simple_check' => DB::getDefault('config', 'timeout_simple_check'),
+			'timeout_snmp_agent' => DB::getDefault('config', 'timeout_snmp_agent'),
+			'timeout_external_check' => DB::getDefault('config', 'timeout_external_check'),
+			'timeout_db_monitor' => DB::getDefault('config', 'timeout_db_monitor'),
+			'timeout_http_agent' => DB::getDefault('config', 'timeout_http_agent'),
+			'timeout_ssh_agent' => DB::getDefault('config', 'timeout_ssh_agent'),
+			'timeout_telnet_agent' => DB::getDefault('config', 'timeout_telnet_agent'),
+			'timeout_script' => DB::getDefault('config', 'timeout_script'),
+			'timeout_browser' => DB::getDefault('config', 'timeout_browser'),
+			'socket_timeout' => DB::getDefault('config', 'socket_timeout'),
+			'connect_timeout' => DB::getDefault('config', 'connect_timeout'),
+			'media_type_test_timeout' => DB::getDefault('config', 'media_type_test_timeout'),
+			'script_timeout' => DB::getDefault('config', 'script_timeout'),
+			'item_test_timeout' => DB::getDefault('config', 'item_test_timeout'),
+			'report_test_timeout' => DB::getDefault('config', 'report_test_timeout')
+		]
 	]).');
 '))
 	->setOnDocumentReady()

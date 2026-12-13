@@ -54,38 +54,4 @@ class CMessageBehavior extends CBehavior {
 			}
 		}
 	}
-
-	/**
-	 * Compare inline message text and check that corresponding field is highlighted.
-	 *
-	 * @param CFormElement	$form		form that contains the field with the error
-	 * @param array			$fields		array of field selector and expected inline error string pairs
-	 */
-	public function assertInlineError($form, array $fields) {
-		foreach ($fields as $selector => $error_text) {
-			$field = (strpos($selector, ':') === false) ? $form->getField($selector) : $form->query($selector)->one();
-
-			$field->waitUntilClassesPresent('has-error');
-
-			if ($field->isAttributePresent('data-error-container')) {
-				$container_field = $form->query('id', $field->getAttribute('data-error-container'))->one();
-				$this->test->assertTrue(in_array($error_text, $container_field->query('class:error')->waitUntilPresent()
-						->all()->asText()), $error_text.' was not found among inline error messages.'
-				);
-			}
-			else {
-				$error = $field->query('xpath:./../span[@class="error"]|./../../span[@class="error"]')->waitUntilPresent();
-
-				try {
-					// The field can briefly show another error, so wait for the expected one before comparing.
-					$error->waitUntilTextPresent($error_text, 3);
-				}
-				catch (Exception $exception) {
-					// Code is not missing here.
-				}
-
-				$this->test->assertEquals($error_text, $error->one()->getText());
-			}
-		}
-	}
 }

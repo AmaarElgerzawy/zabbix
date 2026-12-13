@@ -858,7 +858,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 			if ($label === 'Hosts') {
 				$menu_button->select('Dashboard');
 				$form->checkValue(['Hosts' => 'Dashboard']);
-				$this->assertTrue($field->query('xpath:.//span[@data-hintbox-html="Dashboard is used as data source."]')
+				$this->assertTrue($field->query('xpath:.//span[@data-hintbox-contents="Dashboard is used as data source."]')
 						->one()->isVisible()
 				);
 			}
@@ -976,7 +976,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 		}
 
 		// Thresholds warning message.
-		$form->getLabel('Thresholds')->query('xpath:./button[@data-hintbox-html]')->one()->click();
+		$form->getLabel('Thresholds')->query('xpath:./button[@data-hintbox-contents]')->one()->click();
 		$warning = $this->query('xpath://div[@data-hintboxid]')->waitUntilVisible();
 		$this->assertEquals('This setting applies only to numeric data.', $warning->one()->getText());
 		$warning->one()->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
@@ -987,12 +987,12 @@ class testDashboardHoneycombWidget extends testWidgets {
 
 		// Threshold table with adding and removing lines.
 		$table = $form->query('id:thresholds-table')->asTable()->one();
-		$this->assertEquals(['', 'Threshold', ''], $table->getHeadersText());
+		$this->assertEquals(['', 'Threshold', 'Action'], $table->getHeadersText());
 
 		// Check added threshold colors.
 		$table->query('button:Add')->one()->click();
-		$colorpicker = $table->query(self::PATH_TO_COLOR_PICKER.'"thresholds[0][color]"]')->asColorPicker()->one();
-		$this->assertEquals('E65660', $colorpicker->getValue());
+		$colorpicker = $table->query('xpath:.//input[@id="thresholds_0_color"]/..')->asColorPicker()->one();
+		$this->assertEquals('FF465C', $colorpicker->getValue());
 		$this->assertTrue($colorpicker->isClickable());
 
 		// Check added threshold input field.
@@ -1025,15 +1025,39 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #1. Mixed scenario with color picker and show parameter check.
+			// #1.
 			[
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
 						'Item patterns' => 'test',
 						'id:show_1' => false, // Show - Primary label.
-						'id:show_2' => false, // Show - Secondary label.
-						self::PATH_TO_COLOR_PICKER.'"bg_color"]' => 'tests1'
+						'id:show_2' => false // Show - Secondary label.
+					],
+					'error_message' => [
+						'Invalid parameter "Show": at least one option must be selected.'
+					]
+				]
+			],
+			// #2.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Item patterns' => 'test',
+						'Background colour' => 'tests1'
+					],
+					'error_message' => [
+						'Invalid parameter "Background colour": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #3.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Item patterns' => 'test'
 					],
 					'thresholds' => [
 						[
@@ -1042,12 +1066,11 @@ class testDashboardHoneycombWidget extends testWidgets {
 						]
 					],
 					'error_message' => [
-						'Invalid parameter "Show": at least one option must be selected.'
-					],
-					'invalid_color' => true
+						'Invalid parameter "Thresholds/1/color": a hexadecimal colour code (6 symbols) is expected.'
+					]
 				]
 			],
-			// #2.
+			// #4.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1065,7 +1088,29 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #3.
+			// #5.
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Item patterns' => 'test'
+					],
+					'thresholds' => [
+						[
+							'threshold' => '1',
+							'color' => 'FF465C'
+						],
+						[
+							'threshold' => '1',
+							'color' => 'TESTS1'
+						]
+					],
+					'error_message' => [
+						'Invalid parameter "Thresholds/2/color": a hexadecimal colour code (6 symbols) is expected.'
+					]
+				]
+			],
+			// #6.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1087,7 +1132,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #4.
+			// #7.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1109,7 +1154,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #5.
+			// #8.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1122,7 +1167,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #6.
+			// #9.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1136,7 +1181,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #7.
+			// #10.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1153,7 +1198,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #8.
+			// #11.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1163,21 +1208,19 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:primary_label_size_type' => 'Custom', // Primary label Size - custom.
 						'id:secondary_label_size_type' => 'Custom', // Secondary label Size - custom.
 						'id:primary_label_size' => 'text', // Primary label Custom size input field.
-						'id:secondary_label_size' => 'text', // Secondary label Custom size input field.
+						'id:secondary_label_size' => 'text',  // Secondary label Custom size input field.
 						'id:primary_label' => '', // Primary label text field.
-						'id:secondary_label' => '', // Secondary label text field.
-						self::PATH_TO_COLOR_PICKER.'"primary_label_color"]' => 'TESTS1' // Primary label Color.
+						'id:secondary_label' => '' // Secondary label text field.
 					],
 					'error_message' => [
 						'Invalid parameter "Primary label: Text": cannot be empty.',
 						'Invalid parameter "Primary label: Size": value must be one of 1-100.',
 						'Invalid parameter "Secondary label: Text": cannot be empty.',
 						'Invalid parameter "Secondary label: Size": value must be one of 1-100.'
-					],
-					'invalid_color' => true
+					]
 				]
 			],
-			// #9.
+			// #12.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1190,25 +1233,29 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:secondary_label_size' => '🙂🙃',  // Secondary label Custom size input field.
 						'id:primary_label' => '', // Primary label text field.
 						'id:secondary_label' => '', // Secondary label text field.
-						self::PATH_TO_COLOR_PICKER.'"secondary_label_color"]' => 'ZABBIX' // Secondary label Color.
+						'xpath:.//input[@id="primary_label_color"]/..' => 'TESTS1', // Primary label Color.
+						'xpath:.//input[@id="secondary_label_color"]/..' => 'TESTS2' // Secondary label Color.
 					],
 					'thresholds' => [
 						[
 							'threshold' => '1',
-							'color' => 'ZABBIX'
+							'color' => 'TESTS1'
 						]
 					],
 					'error_message' => [
 						'Invalid parameter "Item patterns": cannot be empty.',
 						'Invalid parameter "Primary label: Text": cannot be empty.',
 						'Invalid parameter "Primary label: Size": value must be one of 1-100.',
+						'Invalid parameter "Primary label: Colour": a hexadecimal colour code (6 symbols) is expected.',
 						'Invalid parameter "Secondary label: Text": cannot be empty.',
-						'Invalid parameter "Secondary label: Size": value must be one of 1-100.'
-					],
-					'invalid_color' => true
+						'Invalid parameter "Secondary label: Size": value must be one of 1-100.',
+						'Invalid parameter "Secondary label: Colour": a hexadecimal colour code (6 symbols) is expected.',
+						'Invalid parameter "Thresholds/1/color": a hexadecimal colour code (6 symbols) is expected.',
+						'Invalid parameter "Thresholds/1/color": a hexadecimal colour code (6 symbols) is expected.'
+					]
 				]
 			],
-			// #10.
+			// #13.
 			[
 				[
 					'fields' => [
@@ -1219,7 +1266,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #11.
+			// #14.
 			[
 				[
 					'fields' => [
@@ -1229,11 +1276,11 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:primary_label' => '{$RANDOM}, some text, {TIME}, 12345, !@#$%^&*, {#WHY}',
 						'id:primary_label_size_type' => 'Custom', // Primary label Size - custom.
 						'id:primary_label_size' => 99,
-						self::PATH_TO_COLOR_PICKER.'"primary_label_color"]' => '81C784' // Primary label Color.
+						'xpath:.//input[@id="primary_label_color"]/..' => '81C784' // Primary label Color.
 					]
 				]
 			],
-			// #12.
+			// #15.
 			[
 				[
 					'fields' => [
@@ -1244,11 +1291,11 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:secondary_label' => '{$RANDOM}, some text, {TIME}, 12345, !@#$%^&*, {#WHY}',
 						'id:secondary_label_size_type' => 'Custom', // Primary label Size - custom.
 						'id:secondary_label_size' => 99,
-						self::PATH_TO_COLOR_PICKER.'"secondary_label_color"]' => '81C784' // Secondary label Color.
+						'xpath:.//input[@id="secondary_label_color"]/..' => '81C784' // Secondary label Color.
 					]
 				]
 			],
-			// #13.
+			// #16.
 			[
 				[
 					'fields' => [
@@ -1260,8 +1307,8 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:secondary_label_decimal_places' => 2,
 						'id:primary_label_bold' => true,
 						'id:secondary_label_bold' => true,
-						self::PATH_TO_COLOR_PICKER.'"primary_label_color"]' => '81C784', // Primary label Color.
-						self::PATH_TO_COLOR_PICKER.'"secondary_label_color"]' => '81C784', // Primary label Color.
+						'xpath:.//input[@id="primary_label_color"]/..' => '81C784', // Primary label Color.
+						'xpath:.//input[@id="secondary_label_color"]/..' => '81C784', // Primary label Color.
 						'id:primary_label_units_pos' => 'Before value',
 						'id:secondary_label_units_pos' => 'Before value',
 						'id:primary_label_units' => 'primary',
@@ -1269,7 +1316,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #14.
+			// #17.
 			[
 				[
 					'fields' => [
@@ -1280,7 +1327,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #15.
+			// #18.
 			[
 				[
 					'fields' => [
@@ -1296,7 +1343,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #16.
+			// #19.
 			[
 				[
 					'fields' => [
@@ -1315,7 +1362,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #17.
+			// #20.
 			[
 				[
 					'fields' => [
@@ -1335,7 +1382,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #18.
+			// #21.
 			[
 				[
 					'fields' => [
@@ -1345,7 +1392,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #19.
+			// #22.
 			[
 				[
 					'fields' => [
@@ -1372,7 +1419,7 @@ class testDashboardHoneycombWidget extends testWidgets {
 					]
 				]
 			],
-			// #20.
+			// #23.
 			[
 				[
 					'fields' => [
@@ -1389,8 +1436,8 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:secondary_label_bold' => false,
 						'id:primary_label_size' => 99,
 						'id:secondary_label_size' => 99,
-						self::PATH_TO_COLOR_PICKER.'"primary_label_color"]' => '81C784', // Primary label Color.
-						self::PATH_TO_COLOR_PICKER.'"secondary_label_color"]' => '81C784', // Primary label Color.
+						'xpath:.//input[@id="primary_label_color"]/..' => '81C784', // Primary label Color.
+						'xpath:.//input[@id="secondary_label_color"]/..' => '81C784', // Primary label Color.
 						'id:primary_label_units_pos' => 'Before value',
 						'id:primary_label_units' => 'primary',
 						'Background colour' => 'B2DFDB'
@@ -1780,8 +1827,8 @@ class testDashboardHoneycombWidget extends testWidgets {
 						'id:secondary_label_type' => 'Text',
 						'id:primary_label' => 'COLOR',
 						'id:secondary_label' => 'COLOR',
-						self::PATH_TO_COLOR_PICKER.'"primary_label_color"]' => '66BB6A', // Primary label Color.
-						self::PATH_TO_COLOR_PICKER.'"secondary_label_color"]' => '80DEEA', // Primary label Color.
+						'xpath:.//input[@id="primary_label_color"]/..' => '66BB6A', // Primary label Color.
+						'xpath:.//input[@id="secondary_label_color"]/..' => '80DEEA', // Primary label Color.
 						'Background colour' => 'D1C4E9'
 					],
 					'colors' => [
@@ -1923,7 +1970,6 @@ class testDashboardHoneycombWidget extends testWidgets {
 		// Save or cancel widget.
 		if (CTestArrayHelper::get($data, 'save_widget', false)) {
 			$form->submit();
-			$dashboard->waitUntilReady();
 
 			// Check that changes took place on the unsaved dashboard.
 			$this->assertTrue($dashboard->getWidget($new_name)->isVisible());
@@ -2580,7 +2626,6 @@ class testDashboardHoneycombWidget extends testWidgets {
 		if (array_key_exists('thresholds', $data)) {
 			$this->getTreshholdTable()->fill($data['thresholds']);
 			unset($data['thresholds']);
-			$this->checkColorPickerState($data);
 		}
 
 		if (array_key_exists('tags', $data)) {
@@ -2588,7 +2633,6 @@ class testDashboardHoneycombWidget extends testWidgets {
 		}
 
 		$form->fill($data['fields']);
-		$this->checkColorPickerState($data);
 		$form->submit();
 	}
 

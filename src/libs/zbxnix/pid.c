@@ -12,9 +12,10 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxcommon.h"
-
+#include "zbxnix.h"
 #include "pid.h"
+
+#include "zbxcommon.h"
 
 static FILE	*fpid = NULL;
 static int	fdpid = -1;

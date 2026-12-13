@@ -18,7 +18,7 @@ require_once __DIR__.'/../../include/CWebTest.php';
 require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 
 /**
- * @backup settings, widget, hosts
+ * @backup config, widget, hosts
  *
  * @onBefore prepareZoomData
  *
@@ -28,15 +28,6 @@ require_once __DIR__.'/../../include/helpers/CDataHelper.php';
  * @ignoreBrowserErrors
  */
 class testDashboardGeomapWidgetScreenshots extends CWebTest {
-
-	/**
-	 * Attach MessageBehavior to the test.
-	 *
-	 * @return array
-	 */
-	public function getBehaviors() {
-		return [CMessageBehavior::class];
-	}
 
 	// Dashboard for zoom screenshot tests.
 	protected static $zoom_dashboardid;
@@ -52,6 +43,15 @@ class testDashboardGeomapWidgetScreenshots extends CWebTest {
 				'Bergen' => null
 			]
 		];
+
+	/**
+	 * Attach MessageBehavior to the test.
+	 *
+	 * @return array
+	 */
+	public function getBehaviors() {
+		return ['class' => CMessageBehavior::class];
+	}
 
 	public function prepareZoomData() {
 		// Create hostgroup for hosts with items triggers.
@@ -295,7 +295,7 @@ class testDashboardGeomapWidgetScreenshots extends CWebTest {
 		$this->assertMessage(TEST_GOOD, 'Configuration updated');
 
 		$this->page->open('zabbix.php?action=dashboard.view&dashboardid='.self::$zoom_dashboardid);
-		CDashboardElement::find()->waitUntilReady();
+		$this->page->waitUntilReady();
 
 		$widgets = [
 			'Geomap for screenshots, 5',
@@ -337,6 +337,11 @@ class testDashboardGeomapWidgetScreenshots extends CWebTest {
 					CXPathHelper::escapeQuotes($widget)."]/../..")->waitUntilVisible()->one();
 
 			$count = count($this->errors);
+			/*
+			 * Zoom in and zoom out icons in the geomap widget are not centred on reference screenshots due to script
+			 * execution in the assertScreenshotExcept() method for text and image rendering. This is expected beahavior
+			 * and can only be reproduced by running a test.
+			 */
 			$this->assertScreenshot($element, $id);
 
 			if ($count !== count($this->errors)) {

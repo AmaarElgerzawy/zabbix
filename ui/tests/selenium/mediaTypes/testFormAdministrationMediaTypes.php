@@ -24,16 +24,14 @@ require_once __DIR__.'/../behaviors/CMessageBehavior.php';
  */
 class testFormAdministrationMediaTypes extends CWebTest {
 
-	const URL = 'zabbix.php?action=mediatype.list';
-
 	protected static $mediatype_sql = 'SELECT * FROM media_type ORDER BY mediatypeid';
+
 	protected static $update_mediatypes = [
 		'Email' => 'Email',
 		'SMS' => 'SMS',
 		'Script' => 'Test script'
 	];
 	protected static $delete_mediatype = 'Email (HTML)';
-	protected static $mediatypeids;
 
 	/**
 	 * Attach MessageBehavior to the test.
@@ -45,31 +43,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	}
 
 	public function prepareData() {
-		// Create media types for Oauth checks.
-		$oauth_media_data = [];
-		foreach (['Generic SMTP OAuth', 'Gmail OAuth', 'Gmail relay OAuth', 'Office365 OAuth'] as $provider => $name) {
-			$oauth_media_data[] = [
-				'type' => MEDIA_TYPE_EMAIL,
-				'provider' => $provider,
-				'name' => $name,
-				'smtp_server' => 'test@test.com',
-				'smtp_email' => 'zabbix@example.com',
-				'smtp_authentication' => 2,
-				'redirection_url' => 'https://test/zabbix.php?action=oauth.authorize',
-				'client_id' => 'test',
-				'client_secret' => 'test',
-				'authorization_url' => 'https://test/oauth2/v2/auth?response_type=code&scope=https%3A%2F%2Fmail.kstest.com%2F&access_type=offline&prompt=consent"',
-				'token_url' => 'https://zabbixexample.com/token?grant_type=authorization_code',
-				'tokens_status' => 3,
-				'access_token' => 'test',
-				'access_token_updated' => time(),
-				'access_expires_in' => '3599',
-				'refresh_token' => 'test'
-			];
-		}
-		CDataHelper::call('mediatype.create', $oauth_media_data);
-		self::$mediatypeids = CDataHelper::getIds('name');
-
 		CDataHelper::call('mediatype.create', [
 			[
 				'type' => MEDIA_TYPE_WEBHOOK,
@@ -152,7 +125,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	}
 
 	public function testFormAdministrationMediaTypes_GeneralLayout() {
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 		$this->query('button:Create media type')->waitUntilClickable()->one()->click();
 		$overlay = COverlayDialogElement::find()->one()->waitUntilReady();
 		$this->assertEquals('New media type', $overlay->getTitle());
@@ -161,14 +134,14 @@ class testFormAdministrationMediaTypes extends CWebTest {
 		$this->assertEquals(['Media type', 'Message templates', 'Options'], $form->getTabs());
 
 		// Check available media type types.
-		$this->assertEquals(['Email', 'Push', 'SMS', 'Script', 'Webhook'], $form->getField('Type')->getOptions()->asText());
+		$this->assertEquals(['Email', 'SMS', 'Script', 'Webhook'], $form->getField('Type')->getOptions()->asText());
 
 		// Check common fields in Media type and Options tabs. Message templates are covered in separate test.
 		$tabs = [
 			[
 				'tab name' => 'Media type',
 				'defaults' => [
-					'Name' => '',
+					'Name' =>  '',
 					'Type' => 'Email',
 					'Description' => '',
 					'Enabled' => true
@@ -299,7 +272,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	 * @dataProvider getLayoutMediaTypes
 	 */
 	public function testFormAdministrationMediaTypes_MediatypeLayout($data) {
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 		$this->query('button:Create media type')->waitUntilClickable()->one()->click();
 		$overlay = COverlayDialogElement::find()->one()->waitUntilReady();
 
@@ -373,11 +346,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 
 					// Check that certain fields are not displayed depending on email provider.
 					$hidden_fields = ['SMTP server', 'SMTP server port', 'SMTP helo', 'Connection security'];
-
-					if (in_array($email_provider, ['Gmail', 'Office365'])) {
-						$hidden_fields[] = implode(['Authentication', 'Password']);
-					}
-
+					$hidden_fields[] = (in_array($email_provider, ['Gmail', 'Office365'])) ? 'Authentication' : 'Password';
 					$this->assertEquals([], array_intersect($hidden_fields, $form->getLabels()
 							->filter(new CElementFilter(CElementFilter::VISIBLE))->asText())
 					);
@@ -386,146 +355,13 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						$this->checkTabFields($form, $auth['none']);
 
 						$auth_field = $form->getField('Authentication');
-						$this->assertEquals(['None', 'Email and password', 'OAuth'], $auth_field->getLabels()->asText());
+						$this->assertEquals(['None', 'Email and password'], $auth_field->getLabels()->asText());
 						$auth_field->fill('Email and password');
-
-						if ($email_provider === 'Office365 relay') {
-							$this->assertFalse($form->getField('OAuth')->isEnabled());
-						}
 					}
 
 					$this->checkTabFields($form, $auth['password']);
 				}
 
-				// Check OAuth form layout.
-				$oauth_fields = [
-					'generic_smtp' => [
-						'defaults' => [
-							'Redirection endpoint' => '',
-							'Client ID' => '',
-							'Client secret' => '',
-							'Authorization endpoint' => '',
-							'name:authorization_url_parameters[0][name]' => '',
-							'name:authorization_url_parameters[0][value]' => '',
-							'id:authorization_mode_0' => 'Automatic',
-							'id:code' => '',
-							'Token endpoint' => '',
-							'name:token_url_parameters[0][name]' => '',
-							'name:token_url_parameters[0][value]' => ''
-						],
-						'maxlength' => [
-							'Redirection endpoint' => 2048,
-							'Client ID' => 255,
-							'Client secret' => 255,
-							'Authorization endpoint' => 2048,
-							'name:authorization_url_parameters[0][name]' => 255,
-							'name:authorization_url_parameters[0][value]' => 255,
-							'id:code' => 255,
-							'Token endpoint' => 2048,
-							'name:token_url_parameters[0][name]' => 255,
-							'name:token_url_parameters[0][value]' => 255
-						],
-						'mandatory' => ['Redirection endpoint', 'Client ID', 'Client secret', 'Authorization endpoint', 'Token endpoint']
-					],
-					'other' => [
-						'defaults' => [
-							'Redirection endpoint' => '',
-							'Client ID' => '',
-							'Client secret' => ''
-						],
-						'maxlength' => [
-							'Redirection endpoint' => 2048,
-							'Client ID' => 255,
-							'Client secret' => 255
-						],
-						'mandatory' => ['Redirection endpoint', 'Client ID', 'Client secret']
-					]
-				];
-
-				foreach (['Generic SMTP', 'Gmail', 'Gmail relay', 'Office365'] as $email_provider) {
-					$form->fill(['Email provider' => $email_provider, 'Authentication' => 'OAuth']);
-
-					// Verify oauth fields are displayed.
-					$this->assertTrue($form->getLabel('OAuth tokens')->isDisplayed());
-					$this->assertTrue($form->isRequired('OAuth tokens'));
-					$this->assertTrue($form->query('button:Configure')->one()->isDisplayed());
-
-					// Open oauth form.
-					$form->query('button:Configure')->one()->click();
-					$oauth_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
-					$oauth_form = $oauth_overlay->asForm();
-					$this->assertEquals('New OAuth', $oauth_overlay->getTitle());
-
-					// Check that "Copy" button is enabled and displayed.
-					$this->assertTrue($oauth_form->query('xpath:.//button[contains(@class, "zi-copy")]')->one()->isClickable());
-
-					// Check fields attributes.
-					$oauth_provider = ($email_provider === 'Generic SMTP') ? $oauth_fields['generic_smtp'] : $oauth_fields['other'];
-					$this->checkFieldsAttributes($oauth_form, $oauth_provider);
-
-					// Check "Authorization code" related fields.
-					if ($email_provider === 'Generic SMTP') {
-						$this->assertEquals('Authorization code', $oauth_form->getField('id:code')->getAttribute('placeholder'));
-						$this->assertFalse($oauth_form->getField('id:code')->isEnabled());
-						$oauth_form->fill(['id:authorization_mode' => 'Manual']);
-						$this->assertTrue($oauth_form->getField('id:code')->isEnabled());
-					}
-
-					$hints_data = [
-						'common' => [
-							[
-								'label' => 'Redirection endpoint',
-								'text' => "Destination URL where successful authorization redirects.\n".
-								'The URL must comply with the OAuth provider\'s policy.'
-							],
-							[
-								'label' => 'Client ID',
-								'text' => 'The client identifier registered within the authorization server.'
-							],
-							[
-								'label' => 'Client secret',
-								'text' => 'The client secret registered within the authorization server.'
-							]
-						],
-						'generic' => [
-							[
-								'label' => 'Authorization endpoint',
-								'text' => 'Authorization server URL for requesting user authorization.'
-							],
-							[
-								'label' => 'Authorization code',
-								'text' => "Temporary token to exchange for an access token.\n".
-									"Select retrieval method: automatically through a redirection page or manually if automatic retrieval fails."
-							],
-							[
-								'label' => 'Token endpoint',
-								'text' => 'Authorization server URL to exchange the authorization code for an access token.'
-							]
-						]
-					];
-					$hints = ($email_provider === 'Generic SMTP')
-						? array_merge($hints_data['common'], $hints_data['generic'])
-						: $hints_data['common'];
-					foreach ($hints as $hint) {
-						$this->checkHint($oauth_form, 'zi-help-filled-small', $hint['text'], $hint['label']);
-					}
-
-					// Check buttons related to 'Authorization parameters' and 'Token parameters' tables.
-					if ($email_provider === 'Generic SMTP') {
-						foreach (['id:oauth-auth-parameters-table', 'id:oauth-token-parameters-table'] as $locator) {
-							$this->assertEquals(2, $oauth_form->query($locator)->one()->query('button', ['Add', 'Remove'])->all()
-									->filter((CElementFilter::CLICKABLE))->count()
-							);
-						}
-					}
-
-					// Check if footer buttons present and clickable.
-					$this->assertEquals(['Add', 'Cancel'], $oauth_overlay->getFooter()->query('button')->all()
-							->filter(CElementFilter::CLICKABLE)->asText()
-					);
-
-					$oauth_overlay->close();
-				}
 				break;
 
 			case 'SMS':
@@ -548,7 +384,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 
 			case 'Script':
 				$script_params = $form->getField('Script parameters')->asTable();
-				$this->assertEquals(['Value',''], $script_params->getHeadersText());
+				$this->assertEquals(['Value','Action'], $script_params->getHeadersText());
 				$this->assertEquals('Add', $script_params->query('xpath:./tfoot//button')->one()->getText());
 
 				// Click on the add button and check the added row for script parameter.
@@ -573,7 +409,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 				];
 
 				$params_table = $this->query('id:parameters_table')->asMultifieldTable()->one();
-				$this->assertEquals(['Name', 'Value', ''], $params_table->getHeadersText());
+				$this->assertEquals(['Name', 'Value', 'Action'], $params_table->getHeadersText());
 				$params_table->checkValue($webhook_params);
 
 				// Check that Remove button for each parameter and Add button are present and clickable in Parameters table.
@@ -630,7 +466,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	}
 
 	/**
-	 * Check fields attributes in particular tab.
+	 * Check attributes of provided fields.
 	 *
 	 * @param CFormElement	$form			form that contains the fields to be checked
 	 * @param array			$parameters		field names, their attributes and attribute values
@@ -640,16 +476,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 			$form->selectTab($parameters['tab name']);
 		}
 
-		$this->checkFieldsAttributes($form, $parameters);
-	}
-
-	/**
-	 * Check attributes of provided fields.
-	 *
-	 * @param CFormElement	$form			form that contains the fields to be checked
-	 * @param array			$parameters		field names, their attributes and attribute values
-	 */
-	protected function checkFieldsAttributes($form, $parameters) {
 		// Check field default values.
 		$form->checkValue($parameters['defaults']);
 
@@ -664,265 +490,97 @@ class testFormAdministrationMediaTypes extends CWebTest {
 		}
 	}
 
-	/**
-	 * Check field's hint text.
-	 *
-	 * @param CFormElement $form         given form
-	 * @param string       $selector     hintbox selector
-	 * @param string       $hint_text    text of the hint
-	 * @param string       $label        checked field's label
-	 */
-	protected function checkHint($form, $selector, $hint_text, $label = null) {
-		if ($label === null) {
-			$form->query('xpath://button[contains(@class, '.CXPathHelper::escapeQuotes($selector).')]')->one()->click();
-		}
-		else {
-			$form->getLabel($label)->query('xpath:./button[contains(@class, '.
-				CXPathHelper::escapeQuotes($selector).')]')->one()->click();
-		}
-
-		$hint = $this->query('xpath://div[@data-hintboxid]')->waitUntilVisible()->one();
-		$this->assertEquals($hint_text, $hint->getText());
-		$hint->query('xpath:.//button[@class="btn-overlay-close"]')->one()->click();
-		$hint->waitUntilNotPresent();
-	}
-
 	public function getMediaTypeData() {
 		return [
-			// #0 Check that OAuth field is mandatory.
+			// Empty name.
 			[
 				[
 					'expected' => TEST_BAD,
 					'mediatype_tab' => [
-						'Name' => 'Test',
-						'Authentication' => 'OAuth'
+						'Name' => ''
 					],
-					'inline_errors' => [
-						'name:tokens_status' => 'Invalid OAuth configuration'
-					]
+					'skip_prefix' => true,
+					'error' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
-			// #1 Check OAuth form validation using Generic SMTP provider.
+			// Empty space in name.
 			[
 				[
 					'expected' => TEST_BAD,
 					'mediatype_tab' => [
-						'Email provider' => 'Generic SMTP',
-						'Authentication' => 'OAuth'
+						'Name' => '   '
 					],
-					'oauth_form' => [
-						'Redirection endpoint' => '',
-						'Client ID' => '',
-						'Client secret' => '',
-						'Authorization endpoint' => '',
-						'Token endpoint' => '',
-						'id:authorization_mode' => 'Manual'
-					],
-					'inline_errors' => [
-						'Redirection endpoint' => 'This field cannot be empty.',
-						'Client ID' => 'This field cannot be empty.',
-						'Client secret' => 'This field cannot be empty.',
-						'Authorization endpoint' => 'This field cannot be empty.',
-						'id:code' => 'This field cannot be empty.',
-						'Token endpoint' => 'This field cannot be empty.'
-					]
+					'skip_prefix' => true,
+					'error' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			],
-			// #2 Check OAuth form validation using Gmail provider.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Gmail',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => '',
-						'Client ID' => '',
-						'Client secret' => ''
-					],
-					'inline_errors' => [
-						'Redirection endpoint' => 'This field cannot be empty.',
-						'Client ID' => 'This field cannot be empty.',
-						'Client secret' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #3 Error message when redirection url is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Gmail relay',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => '',
-						'Client ID' => 'test',
-						'Client secret' => 'test'
-					],
-					'inline_errors' => [
-						'Redirection endpoint' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #4 Error message when client ID is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Office365',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => 'test',
-						'Client ID' => '',
-						'Client secret' => 'test'
-					],
-					'inline_errors' => [
-						'Client ID' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #5 Error message when client secret is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Generic SMTP',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => 'test',
-						'Client ID' => 'test',
-						'Client secret' => '',
-						'Authorization endpoint' => 'test',
-						'Token endpoint' => 'test'
-					],
-					'inline_errors' => [
-						'Client secret' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #6 Error message when authorization endpoint is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Generic SMTP',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => 'test',
-						'Client ID' => 'test',
-						'Client secret' => 'test',
-						'Authorization endpoint' => '',
-						'Token endpoint' => 'test'
-					],
-					'inline_errors' => [
-						'Authorization endpoint' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #7 Error message when token endpoint is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Generic SMTP',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => 'test',
-						'Client ID' => 'test',
-						'Client secret' => 'test',
-						'Authorization endpoint' => 'test',
-						'Token endpoint' => ''
-					],
-					'inline_errors' => [
-						'Token endpoint' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #8 Error message when authorization code is empty.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Email provider' => 'Generic SMTP',
-						'Authentication' => 'OAuth'
-					],
-					'oauth_form' => [
-						'Redirection endpoint' => 'test',
-						'Client ID' => 'test',
-						'Client secret' => 'test',
-						'Authorization endpoint' => 'test',
-						'Token endpoint' => 'test',
-						'id:authorization_mode' => 'Manual'
-					],
-					'inline_errors' => [
-						'id:code' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #9 Empty mandatory fields.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Name' => '',
-						'SMTP server' => '',
-						'Email' => ''
-					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'SMTP server' => 'This field cannot be empty.',
-						'Email' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #10 Mandatory fields with multiple spaces.
-			[
-				[
-					'expected' => TEST_BAD,
-					'mediatype_tab' => [
-						'Name' => '   ',
-						'SMTP server' => '   ',
-						'Email' => '   '
-					],
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'SMTP server' => 'This field cannot be empty.',
-						'Email' => 'This field cannot be empty.'
-					]
-				]
-			],
-			// #11 Duplicate mediatype name.
+			// Duplicate mediatype name.
 			[
 				[
 					'expected' => TEST_BAD,
 					'mediatype_tab' => [
 						'Name' => 'Discord'
 					],
-					'inline_errors' => [
-						'Name' => 'This object already exists.'
-					]
+					'skip_prefix' => true,
+					'error' => 'Media type "Discord" already exists.'
 				]
 			],
-			// #12 Too high SMTP server port.
+			// Empty SMTP server.
 			[
 				[
 					'expected' => TEST_BAD,
 					'mediatype_tab' => [
-						'Name' => 'Too large value in SMTP server port',
-						'SMTP server port' => '99999'
+						'Name' => 'Empty SMTP server',
+						'SMTP server' => ''
 					],
-					'inline_errors' => [
-						'SMTP server port' => 'Value must be less than or equal to 65535.'
-					]
+					'error' => 'Invalid parameter "/1/smtp_server": cannot be empty.'
 				]
 			],
-			// #13 Empty password for Gmail provider email.
+			// Empty space in SMTP server.
+			[
+				[
+					'expected' => TEST_BAD,
+					'mediatype_tab' => [
+						'Name' => 'Empty space in SMTP server',
+						'SMTP server' => '   '
+					],
+					'error' => 'Invalid parameter "/1/smtp_server": cannot be empty.'
+				]
+			],
+			// Too high SMTP server port.
+			[
+				[
+					'expected' => TEST_BAD,
+					'mediatype_tab' => [
+						'Name' => 'Too high SMTP server port',
+						'SMTP server port' => '99999'
+					],
+					'error' => 'Invalid parameter "/1/smtp_port": value must be one of 0-65535.'
+				]
+			],
+			// Empty Email.
+			[
+				[
+					'expected' => TEST_BAD,
+					'mediatype_tab' => [
+						'Name' => 'Empty email',
+						'Email' => ''
+					],
+					'error' => 'Invalid email address "".'
+				]
+			],
+			// Empty space in Email.
+			[
+				[
+					'expected' => TEST_BAD,
+					'mediatype_tab' => [
+						'Name' => 'Empty space in Email',
+						'Email' => '   '
+					],
+					'error' => 'Invalid email address "".'
+				]
+			],
+			// Empty password for Gmail provider email.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -931,12 +589,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Email provider' => 'Gmail',
 						'Password' => ''
 					],
-					'inline_errors' => [
-						'Password' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/passwd": cannot be empty.'
 				]
 			],
-			// #14 Empty password for Gmail relay provider email.
+			// Empty password for Gmail relay provider email.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -946,12 +602,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Authentication' => 'Email and password',
 						'Password' => ''
 					],
-					'inline_errors' => [
-						'Password' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/passwd": cannot be empty.'
 				]
 			],
-			// #15 Empty password for Office365 provider email.
+			// Empty password for Office365 provider email.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -960,12 +614,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Email provider' => 'Office365',
 						'Password' => ''
 					],
-					'inline_errors' => [
-						'Password' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/passwd": cannot be empty.'
 				]
 			],
-			// #16 Empty password for Office365 relay provider email.
+			// Empty password for Office365 relay provider email.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -975,12 +627,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Authentication' => 'Email and password',
 						'Password' => ''
 					],
-					'inline_errors' => [
-						'Password' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/passwd": cannot be empty.'
 				]
 			],
-			// #17 Empty GSM modem.
+			// Empty GSM modem.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -989,12 +639,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Type' => 'SMS',
 						'GSM modem' => ''
 					],
-					'inline_errors' => [
-						'GSM modem' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/gsm_modem": cannot be empty.'
 				]
 			],
-			// #18 Empty space in GSM modem.
+			// Empty space in GSM modem.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1003,12 +651,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Type' => 'SMS',
 						'GSM modem' => '   '
 					],
-					'inline_errors' => [
-						'GSM modem' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/gsm_modem": cannot be empty.'
 				]
 			],
-			// #19 Empty Script name.
+			// Empty Script name.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1017,12 +663,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Type' => 'Script',
 						'Script name' => ''
 					],
-					'inline_errors' => [
-						'Script name' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/exec_path": cannot be empty.'
 				]
 			],
-			// #20 Empty space in Script name.
+			// Empty space in Script name.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1031,12 +675,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'Type' => 'Script',
 						'Script name' => '   '
 					],
-					'inline_errors' => [
-						'Script name' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/exec_path": cannot be empty.'
 				]
 			],
-			// #21 Options validation - Attempts.
+			// Options validation - Attempts.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1046,12 +688,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempts' => 0
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #22 Email with empty attempt.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1061,12 +700,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempts' => ''
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #23 Email with 101 attempts.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1076,12 +712,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempts' => 101
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be less than or equal to 100.'
-					]
+					'error' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #24 Email attempts with symbols.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1091,12 +724,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempts' => 'æų'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #25 Email attempts with symbols.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1106,12 +736,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempts' => '☺'
 					],
-					'inline_errors' => [
-						'Attempts' => 'Value must be greater than or equal to 1.'
-					]
+					'error' => 'Invalid parameter "/1/maxattempts": value must be one of 1-100.'
 				]
 			],
-			// #26 Options validation - Attempt interval.
+			// Options validation - Attempt interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1121,12 +749,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '3601s'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'Value must be between 0 and 3600s (1h).'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #31 Email with 3601 in interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1136,12 +761,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '3601'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'Value must be between 0 and 3600s (1h).'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #32 Email with 61m in interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1151,12 +773,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '61m'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'Value must be between 0 and 3600s (1h).'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #33 Email with 2h in interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1166,12 +785,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '2h'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'Value must be between 0 and 3600s (1h).'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #34 Email with symbols in interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1181,12 +797,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '1msms'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": a time unit is expected.'
 				]
 			],
-			// #35 Email with smiley in interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1196,12 +809,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '☺'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": a time unit is expected.'
 				]
 			],
-			// #36 Email with -1s interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1211,12 +821,9 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => '-1s'
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #37 Email with -1 interval.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1226,12 +833,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'options_tab' => [
 						'Attempt interval' => -1
 					],
-					'inline_errors' => [
-						'Attempt interval' => 'A time unit is expected.'
-					]
+					'error' => 'Invalid parameter "/1/attempt_interval": value must be one of 0-3600.'
 				]
 			],
-			// #38 Options validation - Concurrent sessions.
+			// Options validation - Concurrent sessions.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1242,12 +847,10 @@ class testFormAdministrationMediaTypes extends CWebTest {
 						'id:maxsessions_type' => 'Custom',
 						'id:maxsessions' => 101
 					],
-					'inline_errors' => [
-						'id:maxsessions' => 'Value must be less than or equal to 100.'
-					]
+					'error' => 'Invalid parameter "/1/maxsessions": value must be one of 0-100.'
 				]
 			],
-			// #39 Successful mediatype creation/update.
+			// Successful mediatype creation/update.
 			[
 				[
 					'mediatype_tab' => [
@@ -1255,7 +858,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #40 SMTP generic email with all possible parameters defined.
+			// SMTP generic email with all possible parameters defined.
 			[
 				[
 					'mediatype_tab' => [
@@ -1282,7 +885,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #41 Gmail relay email with all possible parameters defined.
+			// Gmail relay email with all possible parameters defined.
 			[
 				[
 					'mediatype_tab' => [
@@ -1303,7 +906,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #42 Office365 relay email with all possible parameters defined.
+			// Office365 relay email with all possible parameters defined.
 			[
 				[
 					'mediatype_tab' => [
@@ -1324,7 +927,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #43 SMS media type with default values.
 			[
 				[
 					'mediatype_tab' => [
@@ -1333,7 +935,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #44 SMS media type with all possible parameters.
 			[
 				[
 					'mediatype_tab' => [
@@ -1350,7 +951,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #45 Script media type with minimalset of values.
 			[
 				[
 					'mediatype_tab' => [
@@ -1360,7 +960,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #46 Script media type with parameters and options.
 			[
 				[
 					'mediatype_tab' => [
@@ -1390,7 +989,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'substitute_maxsessions' => true
 				]
 			],
-			// #47 Successfully create media type with different options.
+			// Successfully create media type with different options.
 			[
 				[
 					'mediatype_tab' => [
@@ -1405,7 +1004,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #48 Office365 email with options: 1h interval and default maxsessions (0).
 			[
 				[
 					'mediatype_tab' => [
@@ -1421,7 +1019,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					'substitute_maxsessions' => true
 				]
 			],
-			// #49 Email with trailing and leading spaces in params.
 			[
 				[
 					'mediatype_tab' => [
@@ -1459,7 +1056,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #50 SMS with trailing and leading spaces in params.
 			[
 				[
 					'mediatype_tab' => [
@@ -1475,7 +1071,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 					]
 				]
 			],
-			// #51 Script with trailing and leading spaces in params.
 			[
 				[
 					'mediatype_tab' => [
@@ -1527,7 +1122,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	public function testFormAdministrationMediaTypes_SimpleUpdate($data) {
 		$old_hash = CDBHelper::getHash(self::$mediatype_sql);
 
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 		$this->query('link', $data['media_type'])->one()->WaitUntilClickable()->click();
 		COverlayDialogElement::find()->one()->waitUntilReady()->asForm()->submit();
 		COverlayDialogElement::ensureNotPresent();
@@ -1547,7 +1142,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 		$old_hash = CDBHelper::getHash($clone_sql.zbx_dbstr($data['media_type']));
 
 		// Clone the media type.
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 		$this->query('link', $data['media_type'])->WaitUntilClickable()->one()->click();
 		$overlay = COverlayDialogElement::find()->one()->waitUntilReady();
 		$this->assertEquals('Media type', $overlay->getTitle());
@@ -1587,7 +1182,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	}
 
 	public function testFormAdministrationMediaTypes_Delete() {
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 		$this->query('link', self::$delete_mediatype)->WaitUntilClickable()->one()->click();
 		$dialog = COverlayDialogElement::find()->one()->waitUntilReady();
 		$dialog->query('button:Delete')->one()->waitUntilClickable()->click();
@@ -1630,7 +1225,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 			]
 		];
 		$old_hash = CDBHelper::getHash(self::$mediatype_sql);
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 
 		$locator = ($action === 'create') ? 'button:Create media type' : 'link:'.self::$update_mediatypes['Email'];
 		$this->query($locator)->waitUntilClickable()->one()->click();
@@ -1679,20 +1274,14 @@ class testFormAdministrationMediaTypes extends CWebTest {
 		}
 
 		// Open the corresponding media type form.
-		$this->page->login()->open(self::URL)->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=mediatype.list')->waitUntilReady();
 
 		if ($create) {
 			$this->query('button:Create media type')->waitUntilClickable()->one()->click();
 		}
 		else {
 			$type = CTestArrayHelper::get($data['mediatype_tab'], 'Type', 'Email');
-
-			if (array_key_exists('oauth_form', $data)) {
-				$this->query('link', $data['mediatype_tab']['Email provider'].' OAuth')->waitUntilClickable()->one()->click();
-			}
-			else {
-				$this->query('link', self::$update_mediatypes[$type])->waitUntilClickable()->one()->click();
-			}
+			$this->query('link', self::$update_mediatypes[$type])->waitUntilClickable()->one()->click();
 
 			// Add prefix to mediatype new name for update scenarios to avoid issues with duplicate names.
 			if (CTestArrayHelper::get($data, 'expected', TEST_GOOD) === TEST_GOOD) {
@@ -1711,19 +1300,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 
 		$form->fill($data['mediatype_tab']);
 
-		if (array_key_exists('oauth_form', $data)) {
-			$form->query('button:Configure')->one()->click();
-			$oauth_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
-			$oauth_form = $oauth_overlay->asForm();
-
-			if ($oauth_form->query('button:Change client secret')->one(false)->isValid()
-					&& array_key_exists('Client secret', $data['oauth_form'])) {
-				$oauth_form->query('button:Change client secret')->one()->click();
-			}
-
-			$oauth_form->fill($data['oauth_form']);
-		}
-
 		if (array_key_exists('script_parameters', $data)) {
 			$form->getField('Script parameters')->asMultifieldTable()->fill($data['script_parameters']);
 		}
@@ -1733,23 +1309,13 @@ class testFormAdministrationMediaTypes extends CWebTest {
 			$form->fill($data['options_tab']);
 		}
 
-		if (array_key_exists('oauth_form', $data)) {
-			$oauth_overlay->getFooter()->query('button', $create ? 'Add' : 'Update')->one()->click();
-		}
-		else {
-			$dialog->getFooter()->query('button', $create ? 'Add' : 'Update')->one()->click();
-		}
+		$dialog->getFooter()->query('button', $create ? 'Add' : 'Update')->one()->click();
 		$this->page->waitUntilReady();
 
 		if (CTestArrayHelper::get($data, 'expected') === TEST_BAD) {
-			if (array_key_exists('oauth_form', $data)) {
-				$this->assertInlineError($oauth_overlay->waitUntilReady()->asForm(), $data['inline_errors']);
-				$oauth_overlay->close();
-			}
-			else {
-				$this->assertInlineError($form, $data['inline_errors']);
-				$this->assertEquals($old_hash, CDBHelper::getHash(self::$mediatype_sql));
-			}
+			$title = ($create) ? 'Cannot add media type' : 'Cannot update media type';
+			$this->assertMessage(TEST_BAD, $title, $data['error']);
+			$this->assertEquals($old_hash, CDBHelper::getHash(self::$mediatype_sql));
 		}
 		else {
 			$title = ($create) ? 'Media type added' : 'Media type updated';
@@ -1920,7 +1486,7 @@ class testFormAdministrationMediaTypes extends CWebTest {
 	 * @dataProvider getSavedParametersData
 	 */
 	public function testFormAdministrationMediaTypes_SavedParameters($data) {
-		$this->page->login()->open(self::URL);
+		$this->page->login()->open('zabbix.php?action=mediatype.list');
 		$this->query('link', $data['object'])->waitUntilClickable()->one()->click();
 
 		$form = COverlayDialogElement::find()->asForm()->one()->waitUntilReady();
@@ -1946,138 +1512,6 @@ class testFormAdministrationMediaTypes extends CWebTest {
 		if (array_key_exists('custom_parameters', $data)) {
 			$form->getField('Parameters')->asMultifieldTable()->checkValue($data['custom_parameters']);
 		}
-
-		COverlayDialogElement::find()->one()->close();
-	}
-
-	/**
-	 * Check scenarios when warning tooltip does or doesn't appear.
-	 * Possible values for tokens_status parameter:
-	 * 		0 - (default) Both tokens contain invalid value;
-	 * 		1 - Access token contain valid value;
-	 * 		2 - Refresh token contain valid value;
-	 * 		3 - Both tokens contain valid value.
-	 */
-	public function testFormAdministrationMediaTypes_WarningTooltip() {
-		$this->page->login()->open(self::URL)->waitUntilReady();
-
-		foreach (['Generic SMTP OAuth', 'Gmail OAuth', 'Gmail relay OAuth', 'Office365 OAuth'] as $name) {
-			foreach ([0, 1, 2, 3] as $tokens_status) {
-				// Change the status of the corresponding mediatype token.
-				CDataHelper::call('mediatype.update', [
-					'mediatypeid' => self::$mediatypeids[$name],
-					'access_token' => 'test',
-					'refresh_token' => 'test',
-					'access_expires_in' => 3599,
-					'tokens_status' => $tokens_status
-				]);
-
-				// Check warning presence based on time access token was updated. '2147483647' - maximal valid unix time.
-				foreach (['2147483647', time()] as $access_token_updated) {
-					CDataHelper::call('mediatype.update', [
-						'mediatypeid' => self::$mediatypeids[$name],
-						'access_token_updated' => $access_token_updated
-					]);
-
-					$this->query('link', $name)->waitUntilClickable()->one()->click();
-					$form = COverlayDialogElement::find()->waitUntilReady()->asForm()->one();
-
-					// There will be two warning hints when refresh token is invalid and access token has "unexpected update time".
-					$warning = ($tokens_status === 0 || $tokens_status === 1)
-						? ($access_token_updated === '2147483647'
-							? "Refresh token is invalid or outdated.\nUnexpected access token update time."
-							: 'Refresh token is invalid or outdated.')
-						: ($access_token_updated === '2147483647'
-							? 'Unexpected access token update time.'
-							: null);
-
-					if ($warning !== null) {
-						$this->checkHint($form, 'zi-i-negative', $warning);
-					}
-					else {
-						$this->assertFalse($form->query('xpath://button[contains(@class, "zi-i-negative")]')->one(false)
-								->isValid()
-						);
-					}
-
-					COverlayDialogElement::find()->one()->close();
-				}
-			}
-		}
-	}
-
-	public function getTimeIntervalData() {
-		/**
-		 * The following units are used: years, months, days, hours, minutes.
-		 * Only the 3 most significant units will be displayed: #y #M #d, #M #d #h, #d #h #m and so on.
-		 */
-		return [
-			[
-				[
-					'access_token_updated' => strtotime('now')
-				]
-			],
-			[
-				[
-					'access_token_updated' => strtotime('-2 minutes -5 seconds')
-				]
-			],
-			[
-				[
-					'access_token_updated' => strtotime('-3 hours -2 minutes')
-				]
-			],
-			[
-				[
-					'access_token_updated' => strtotime('-4 days -5 hours -4 minutes -6 seconds') // 4d 5h 4m.
-				]
-			],
-			[
-				[
-					'access_token_updated' => strtotime('-2 weeks -1 day -1 hour -1 minute -1 second') // 15d 1h 1m.
-				]
-			],
-			/**
-			 * If time interval contains month with 31 day then expected result will be 1M 27d 2h, otherwise 1M 26d 2h.
-			 */
-			[
-				[
-					'access_token_updated' => strtotime('-1 months -3 weeks -5 days -2 hours -4 minutes -3 seconds')
-				]
-			],
-			/**
-			 * If time interval contains month with 31 day then expected result will be 1y 1M 9d, otherwise 1y 1M 8d.
-			 */
-			[
-				[
-					'access_token_updated' => strtotime('-1 year -1 month -1 week -1 day -1 hour 1 minute -1 second')
-				]
-			]
-		];
-	}
-
-	/**
-	 * Check OAuth tokens configured time.
-	 *
-	 * @dataProvider getTimeIntervalData
-	 */
-	public function testFormAdministrationMediaTypes_ConfiguredTime($data) {
-		DBexecute('UPDATE media_type_oauth SET access_token_updated='.$data['access_token_updated'].' WHERE mediatypeid='.
-				self::$mediatypeids['Generic SMTP OAuth']
-		);
-		$this->page->login()->open('zabbix.php?action=popup&popup=mediatype.edit&mediatypeid='.
-				self::$mediatypeids['Generic SMTP OAuth'])->waitUntilReady();
-		$form = COverlayDialogElement::find()->asForm()->one()->waitUntilReady();
-
-		// Check configured time taking into account that page and form opening could take extra time.
-		$reference_uptime = [];
-		for ($i = -1; $i <= 1; $i++) {
-			$reference_uptime[] = convertUnitsS(time() - $data['access_token_updated'] + $i);
-		}
-
-		// Remove text from both sides and compare token uptime results.
-		$uptime = preg_replace('/^Configured | ago$/', '', $form->query('id:js-oauth-status')->one()->getText());
-		$this->assertTrue(in_array($uptime, $reference_uptime), $uptime.' is not among values '.implode(', ', $reference_uptime));
 
 		COverlayDialogElement::find()->one()->close();
 	}

@@ -34,17 +34,13 @@ if (array_key_exists('problems', $data)) {
 	}
 
 	if ($data['trigger']['url'] !== '') {
-		$url_validator = new CUrlValidator(['schemes' => CSettingsHelper::getAllowedUriSchemes()]);
-
-		$link = $url_validator->validate($data['trigger']['url'])
-			? new CLink($data['trigger']['url'], $data['trigger']['url'])
-			: (new CLink($data['trigger']['url']))
-				->setAttribute('data-error', _s('Provided URL "%1$s" is invalid.', $data['trigger']['url']))
-				->onClick('alert(event.target.dataset.error);');
+		$trigger_url = CHtmlUrlValidator::validate($data['trigger']['url'], ['allow_user_macro' => false])
+			? $data['trigger']['url']
+			: 'javascript: alert('.json_encode(_s('Provided URL "%1$s" is invalid.', $data['trigger']['url'])).');';
 
 		$div->addItem(
 			(new CDiv())
-				->addItem($link)
+				->addItem(new CLink($data['trigger']['url'], $trigger_url))
 				->addClass(ZBX_STYLE_OVERLAY_DESCR_URL)
 				->addStyle('max-width: 500px')
 		);
@@ -84,12 +80,9 @@ if (array_key_exists('problems', $data)) {
 	$today = strtotime('today');
 
 	if ($data['problems'] && $data['show_tags'] != SHOW_TAGS_NONE) {
-		$tags = CTagHelper::getTagsHtml($data['problems'], ZBX_TAG_OBJECT_EVENT, [
-			'filter_tags' => $data['filter_tags'],
-			'tag_priority' => $data['tag_priority'],
-			'show_tags_limit' => $data['show_tags'],
-			'tag_name_format' => $data['tag_name_format']
-		]);
+		$tags = makeTags($data['problems'], true, 'eventid', $data['show_tags'], $data['filter_tags'], null,
+			$data['tag_name_format'], $data['tag_priority']
+		);
 	}
 
 	$url_details = $data['allowed_ui_problems']
@@ -178,16 +171,13 @@ if (array_key_exists('problems', $data)) {
 			];
 		}
 
-		$problem_update_url = (new CUrl('zabbix.php'))
-			->setArgument('action', 'popup')
-			->setArgument('popup', 'acknowledge.edit')
-			->setArgument('eventids[]', $problem['eventid'])
-			->getUrl();
-
 		// Create acknowledge link.
 		$problem_update_link = ($data['allowed_add_comments'] || $data['allowed_change_severity']
 				|| $data['allowed_acknowledge'] || $can_be_closed || $data['allowed_suppress'])
-			? (new CLink(_('Update'), $problem_update_url))->addClass(ZBX_STYLE_LINK_ALT)
+			? (new CLink(_('Update')))
+				->addClass(ZBX_STYLE_LINK_ALT)
+				->setAttribute('data-eventid', $problem['eventid'])
+				->onClick('acknowledgePopUp({eventids: [this.dataset.eventid]}, this);')
 			: new CSpan(_('Update'));
 
 		$table->addRow(array_merge($row, [

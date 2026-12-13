@@ -26,15 +26,12 @@ if (array_key_exists('actions', $data)) {
 			(new CDiv(
 				(new CDiv($data['foot_note']))
 					->addClass(ZBX_STYLE_TABLE_STATS)
-			))->addClass(ZBX_STYLE_PAGER_CONTAINER)
-		))->addClass(ZBX_STYLE_PAGER)
+			))->addClass(ZBX_STYLE_PAGING_BTN_CONTAINER)
+		))->addClass(ZBX_STYLE_TABLE_PAGING)
 		: null;
 
 	$output['data'] = (new CObject([
-		makeEventActionsTable($data['actions'], $data['users'], $data['mediatypes'], $data['maintenances'],
-			$data['ceprules']
-		),
-		$foot_note
+		makeEventActionsTable($data['actions'], $data['users'], $data['mediatypes']), $foot_note
 	]))->toString();
 }
 

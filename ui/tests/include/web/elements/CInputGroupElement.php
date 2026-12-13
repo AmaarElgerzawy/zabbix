@@ -32,7 +32,8 @@ class CInputGroupElement extends CElement {
 	 * @return string
 	 */
 	public function getValue() {
-		return $this->query('xpath:.//z-textarea-flexible|.//input[@type="password"]')->one()->getValue();
+		return $this->query('xpath:.//textarea[contains(@class, "textarea-flexible")]|.//input[@type="password"]')
+				->one()->getValue();
 	}
 
 	/**
@@ -43,7 +44,7 @@ class CInputGroupElement extends CElement {
 	 * @return $this
 	 */
 	public function changeInputType($new_type) {
-		return $this->query('xpath:.//button['.CXPathHelper::fromClass('btn-dropdown-toggle').']')
+		return $this->query('xpath:.//button['.CXPathHelper::fromClass('btn-dropdown-toggle').']')->waitUntilClickable()
 				->asPopupButton()->one()->getMenu()->waitUntilReady()->select($new_type);
 	}
 
@@ -94,10 +95,14 @@ class CInputGroupElement extends CElement {
 	 */
 	public function fill($input) {
 		if (!is_array($input)) {
-			$xpath = 'xpath:.//z-textarea-flexible|.//input[@type="password"]';
+			$xpath = 'xpath:.//textarea[contains(@class, "textarea-flexible")]|.//input[@type="password"]';
 			$this->query($xpath)->one()->fill($input);
 
 			return $this;
+		}
+
+		if (array_key_exists('type', $input) && $this->getInputType() !== $input['type']) {
+			$this->changeInputType($input['type']);
 		}
 
 		if (array_key_exists('text', $input)) {
@@ -106,12 +111,8 @@ class CInputGroupElement extends CElement {
 				$change_button->click();
 			}
 
-			$xpath = 'xpath:.//z-textarea-flexible|.//input[@type="password"]';
+			$xpath = 'xpath:.//textarea[contains(@class, "textarea-flexible")]|.//input[@type="password"]';
 			$this->query($xpath)->one()->fill($input['text']);
-		}
-
-		if (array_key_exists('type', $input) && $this->getInputType() !== $input['type']) {
-			$this->changeInputType($input['type']);
 		}
 
 		return $this;

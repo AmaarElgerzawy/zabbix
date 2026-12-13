@@ -100,7 +100,6 @@ class testAuditlogDashboard extends testAuditlogCommon {
 
 		$created = json_encode([
 			'dashboard.name' => ['add', 'Audit dashboard'],
-			'dashboard.auto_start' => ['add', '1'],
 			'dashboard.pages['.$pageid['dashboard_pageid'].'].widgets['.$widgetid['widgetid'].']' => ['add'],
 			'dashboard.pages['.$pageid['dashboard_pageid'].'].widgets['.$widgetid['widgetid'].'].type' => ['add', 'problems'],
 			'dashboard.pages['.$pageid['dashboard_pageid'].'].widgets['.$widgetid['widgetid'].'].width' => ['add', '12'],
@@ -153,9 +152,6 @@ class testAuditlogDashboard extends testAuditlogCommon {
 	}
 
 	public function testAuditlogDashboard_Update() {
-		$pageid_initial = CDBHelper::getValue('SELECT dashboard_pageid FROM dashboard_page WHERE dashboardid='.
-				zbx_dbstr(self::DASHBOARDID)
-		);
 		$this->call('dashboard.update', [
 			[
 				'dashboardid' => self::DASHBOARDID,
@@ -195,7 +191,7 @@ class testAuditlogDashboard extends testAuditlogCommon {
 		);
 
 		$updated = json_encode([
-			'dashboard.pages['.$pageid_initial.']' => ['delete'],
+			'dashboard.pages[1]' => ['delete'],
 			'dashboard.pages['.$pageid['dashboard_pageid'].'].widgets['.$widgetid['widgetid'].']' => ['add'],
 			'dashboard.pages['.$pageid['dashboard_pageid'].']' => ['add'],
 			'dashboard.userGroups['.$dashboard_usrgrpid['dashboard_usrgrpid'].']' => ['add'],

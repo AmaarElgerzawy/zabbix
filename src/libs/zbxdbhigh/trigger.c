@@ -13,8 +13,9 @@
 **/
 
 #include "zbxdbhigh.h"
-#include "zbxdb.h"
-#include "zbxstr.h"
+
+#include "zbxlog.h"
+#include "zbxnum.h"
 
 /******************************************************************************
  *                                                                            *
@@ -32,6 +33,8 @@ void	zbx_db_save_trigger_changes(const zbx_vector_trigger_diff_ptr_t *trigger_di
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	for (i = 0; i < trigger_diff->values_num; i++)
 	{
 		char	delim = ' ';
@@ -40,7 +43,7 @@ void	zbx_db_save_trigger_changes(const zbx_vector_trigger_diff_ptr_t *trigger_di
 		if (0 == (diff->flags & ZBX_FLAGS_TRIGGER_DIFF_UPDATE))
 			continue;
 
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update trigger_rtdata set");
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update triggers set");
 
 		if (0 != (diff->flags & ZBX_FLAGS_TRIGGER_DIFF_UPDATE_LASTCHANGE))
 		{
@@ -64,7 +67,7 @@ void	zbx_db_save_trigger_changes(const zbx_vector_trigger_diff_ptr_t *trigger_di
 		{
 			char	*error_esc;
 
-			error_esc = zbx_db_dyn_escape_field("trigger_rtdata", "error", diff->error);
+			error_esc = zbx_db_dyn_escape_field("triggers", "error", diff->error);
 			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%cerror='%s'", delim, error_esc);
 			zbx_free(error_esc);
 		}
@@ -75,7 +78,10 @@ void	zbx_db_save_trigger_changes(const zbx_vector_trigger_diff_ptr_t *trigger_di
 		zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
 	}
 
-	(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (sql_offset > 16)	/* in ORACLE always present begin..end; */
+		zbx_db_execute("%s", sql);
 
 	zbx_free(sql);
 

@@ -18,16 +18,6 @@ require 'include/forms.inc.php';
 
 class CControllerItemEdit extends CControllerItem {
 
-	/**
-	 * @var array
-	 */
-	private $host;
-
-	/**
-	 * @var array
-	 */
-	private $template;
-
 	protected function init() {
 		$this->disableCsrfValidation();
 	}
@@ -37,7 +27,7 @@ class CControllerItemEdit extends CControllerItem {
 			'clone' => 'in 1'
 		] + static::getValidationFields();
 
-		$ret = $this->validateInput($fields);
+		$ret = $this->validateInput($fields) && $this->validateReferredObjects();
 
 		if ($ret) {
 			if ($this->hasInput('clone') && !$this->hasInput('itemid')) {
@@ -63,52 +53,13 @@ class CControllerItemEdit extends CControllerItem {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
-		if (!CWebUser::isLoggedIn() || !$this->validateReferredObjects()) {
-			return false;
-		}
-
-		if ($this->getInput('context') === 'host') {
-			$host = API::Host()->get([
-				'output' => ['hostid', 'name', 'monitored_by', 'proxyid', 'assigned_proxyid', 'flags', 'status'],
-				'selectInterfaces' => ['interfaceid', 'ip', 'port', 'dns', 'useip', 'details', 'type', 'main'],
-				'hostids' => !$this->hasInput('itemid') ? [$this->getInput('hostid')] : null,
-				'itemids' => $this->hasInput('itemid') ? [$this->getInput('itemid')] : null
-			]);
-
-			if (!$host) {
-				return false;
-			}
-
-			$this->host = reset($host);
-		}
-		else {
-			$template = API::Template()->get([
-				'output' => ['templateid', 'name', 'flags'],
-				'templateids' => !$this->hasInput('itemid') ? [$this->getInput('hostid')] : null,
-				'itemids' => $this->hasInput('itemid') ? [$this->getInput('itemid')] : null
-			]);
-
-			if (!$template) {
-				return false;
-			}
-
-			$this->template = reset($template);
-		}
-
-		return parent::checkPermissions();
-	}
-
 	public function doAction() {
 		$host = $this->getInput('context') === 'host' ? $this->getHost() : $this->getTemplate();
 		$item = $this->hasInput('clone') ? $this->getClone($host) : $this->getItem($host);
 		$item['context'] = $this->getInput('context');
-
-		$inherited = getInheritedTimeouts($host['proxyid']);
-		$item['timeout_inaccessible'] = $inherited['source'] === 'inaccessible';
-		$item['inherited_timeout'] = array_key_exists($item['type'], $inherited['timeouts'])
-			? $inherited['timeouts'][$item['type']]
-			: '';
+		$inherited_timeouts = getInheritedTimeouts($host['proxyid'])['timeouts'];
+		$item['inherited_timeout'] = array_key_exists($item['type'], $inherited_timeouts)
+			? $inherited_timeouts[$item['type']] : '';
 
 		if ($item['timeout'] === DB::getDefault('items', 'timeout')) {
 			$item['timeout'] = $item['inherited_timeout'];
@@ -142,49 +93,13 @@ class CControllerItemEdit extends CControllerItem {
 			}
 		}
 
-		if ($item['flags'] & ZBX_FLAG_DISCOVERY_CREATED) {
-			$db_parent = API::ItemPrototype()->get([
-				'itemids' => $item['discoveryData']['parent_itemid'],
-				'selectDiscoveryRule' => ['itemid'],
-				'selectDiscoveryRulePrototype' => ['itemid'],
-				'nopermissions' => true
-			]);
-			$db_parent = reset($db_parent);
-
-			$parent_lld = $db_parent['discoveryRule'] ?: $db_parent['discoveryRulePrototype'];
-			$item['discoveryData']['lldruleid'] = $parent_lld['itemid'];
-		}
-
-		$history_override = [];
-
-		foreach (Manager::History()->getValueTypesStorageTtls() as $value_type => $storage) {
-			$history_override[$value_type] = $storage['value_ttl'] !== null
-				? convertSecondsToTimeUnits($storage['value_ttl'])
-				: '';
-		}
-
-		if (CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL)) {
-			$history_override += array_fill_keys([
-					ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64,
-					ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY, ITEM_VALUE_TYPE_JSON
-				],
-				CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY)
-			);
-		}
-
 		$data = [
-			'js_test_validation_rules' => (new CFormValidator(
-				CControllerPopupItemTestEdit::getValidationRules(allow_lld_macro: false)
-			))->getRules(),
-			'js_validation_rules' => !$this->hasInput('itemid') || $this->hasInput('clone')
-				? (new CFormValidator(CControllerItemCreate::getValidationRules()))->getRules()
-				: (new CFormValidator(CControllerItemUpdate::getValidationRules()))->getRules(),
 			'item' => $item,
 			'host' => $host,
-			'types' => array_diff_key(item_type2str(), array_flip([ITEM_TYPE_HTTPTEST, ITEM_TYPE_NESTED])),
+			'types' => array_diff_key(item_type2str(), array_flip([ITEM_TYPE_HTTPTEST])),
 			'testable_item_types' => CControllerPopupItemTest::getTestableItemTypes($host['hostid']),
 			'executable_item_types' => checkNowAllowedTypes(),
-			'inherited_timeouts' => $inherited['timeouts'],
+			'inherited_timeouts' => $inherited_timeouts,
 			'interface_types' => itemTypeInterface(),
 			'inventory_fields' => $inventory_fields,
 			'value_type_keys' => $value_type_keys,
@@ -200,8 +115,6 @@ class CControllerItemEdit extends CControllerItem {
 				'hk_trends_global' => CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS_GLOBAL),
 				'hk_trends' => CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS)
 			],
-			'history_override' => $history_override,
-			'storage_value_types' => array_keys(Manager::History()->getValueTypesStorageTtls()),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		];
 
@@ -216,7 +129,12 @@ class CControllerItemEdit extends CControllerItem {
 	 * @return array
 	 */
 	protected function getHost(): array {
-		$host = $this->host;
+		[$host] = API::Host()->get([
+			'output' => ['hostid', 'name', 'monitored_by', 'proxyid', 'assigned_proxyid', 'flags', 'status'],
+			'selectInterfaces' => ['interfaceid', 'ip', 'port', 'dns', 'useip', 'details', 'type', 'main'],
+			'hostids' => !$this->hasInput('itemid') ? [$this->getInput('hostid')] : null,
+			'itemids' => $this->hasInput('itemid') ? [$this->getInput('itemid')] : null
+		]);
 
 		if ($host['monitored_by'] == ZBX_MONITORED_BY_PROXY_GROUP) {
 			$host['proxyid'] = $host['assigned_proxyid'];
@@ -239,7 +157,11 @@ class CControllerItemEdit extends CControllerItem {
 	 * @return array
 	 */
 	protected function getTemplate(): array {
-		$template = $this->template;
+		[$template] = API::Template()->get([
+			'output' => ['templateid', 'name', 'flags'],
+			'templateids' => !$this->hasInput('itemid') ? [$this->getInput('hostid')] : null,
+			'itemids' => $this->hasInput('itemid') ? [$this->getInput('itemid')] : null
+		]);
 		$template += [
 			'hostid' => $template['templateid'],
 			'proxyid' => 0,
@@ -320,12 +242,11 @@ class CControllerItemEdit extends CControllerItem {
 					'description', 'inventory_link', 'lifetime', 'jmx_endpoint', 'master_itemid', 'url', 'query_fields',
 					'parameters', 'timeout', 'posts', 'status_codes', 'follow_redirects', 'post_type', 'http_proxy',
 					'headers', 'retrieve_mode', 'request_method', 'output_format', 'ssl_cert_file', 'ssl_key_file',
-					'ssl_key_password', 'verify_peer', 'verify_host', 'allow_traps', 'query', 'time_shift',
-					'lookback_limit', 'granularity'
+					'ssl_key_password', 'verify_peer', 'verify_host', 'allow_traps'
 				],
 				'selectDiscoveryRule' => ['name', 'templateid'],
 				'selectInterfaces' => ['interfaceid', 'type', 'ip', 'dns', 'port', 'useip', 'main'],
-				'selectDiscoveryData' => ['parent_itemid', 'disable_source'],
+				'selectItemDiscovery' => ['parent_itemid', 'disable_source'],
 				'selectPreprocessing' => ['type', 'params', 'error_handler', 'error_handler_params'],
 				'selectTags' => ['tag', 'value'],
 				'itemids' => [$this->getInput('itemid')]

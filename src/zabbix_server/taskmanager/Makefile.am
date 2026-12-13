@@ -5,9 +5,7 @@ noinst_LIBRARIES = libzbxtaskmanager_server.a
 libzbxtaskmanager_server_a_SOURCES = \
 	proxy_tasks.c \
 	taskmanager_server.c \
-	taskmanager_server.h \
-	postinit.c \
-	postinit.h
+	taskmanager_server.h
 
 libzbxtaskmanager_server_a_CFLAGS = \
 	$(TLS_CFLAGS)

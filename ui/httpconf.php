@@ -21,6 +21,7 @@ require_once dirname(__FILE__).'/include/forms.inc.php';
 
 $page['title'] = _('Configuration of web monitoring');
 $page['file'] = 'httpconf.php';
+$page['scripts'] = ['class.tagfilteritem.js', 'items.js', 'multilineinput.js'];
 
 require_once dirname(__FILE__).'/include/page_header.php';
 
@@ -740,12 +741,10 @@ else {
 	$options = [
 		'output' => ['httptestid', $sortField],
 		'selectTags' => ['tag', 'value'],
-		'selectInheritedTags' => ['tag', 'value'],
 		'hostids' => $filter['hosts'] ? array_keys($filter['hosts']) : null,
 		'groupids' => $filter_groupids ? $filter_groupids : null,
+		'tags' => $data['filter']['tags'],
 		'evaltype' => $data['filter']['evaltype'],
-		'tags' => $data['filter']['tags'] ?: null,
-		'inheritedTags' => true,
 		'templated' => ($data['context'] === 'template'),
 		'editable' => true,
 		'limit' => CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT) + 1,
@@ -767,8 +766,7 @@ else {
 	$http_tests = [];
 	while ($dbHttpTest = DBfetch($dbHttpTests)) {
 		$http_tests[$dbHttpTest['httptestid']] = $dbHttpTest + [
-			'tags' => $httpTests[$dbHttpTest['httptestid']]['tags'],
-			'inheritedTags' => $httpTests[$dbHttpTest['httptestid']]['inheritedTags']
+			'tags' => $httpTests[$dbHttpTest['httptestid']]['tags']
 		];
 	}
 
@@ -790,8 +788,6 @@ else {
 	$data['paging'] = CPagerHelper::paginate($page_num, $http_tests, $sortOrder,
 		(new CUrl('httpconf.php'))->setArgument('context', $data['context'])
 	);
-
-	CTagHelper::mergeOwnAndInheritedTags($http_tests, true);
 
 	// Get the error column data only for hosts.
 	if ($data['context'] === 'host') {
@@ -825,7 +821,7 @@ else {
 	$data['httpTestsLastData'] = $httpTestsLastData;
 	$data['allowed_ui_conf_templates'] = CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES);
 
-	$data['tags'] = CTagHelper::getTagsHtml($data['http_tests'], ZBX_TAG_OBJECT_HTTPTEST);
+	$data['tags'] = makeTags($data['http_tests'], true, 'httptestid', ZBX_TAG_COUNT_DEFAULT);
 
 	if (!$data['filter']['tags']) {
 		$data['filter']['tags'] = [[

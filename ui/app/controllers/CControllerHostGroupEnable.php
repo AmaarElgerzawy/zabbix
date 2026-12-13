@@ -54,15 +54,13 @@ class CControllerHostGroupEnable extends CController {
 			'editable' => true
 		]);
 
-		foreach ($hosts as &$host) {
-			$host['status'] = HOST_STATUS_MONITORED;
-		}
-		unset($host);
-
 		$result = true;
 
 		if ($hosts) {
-			$result = API::Host()->update($hosts);
+			$result = API::Host()->massUpdate([
+				'hosts' => $hosts,
+				'status' => HOST_STATUS_MONITORED
+			]);
 		}
 
 		$result = DBend($result);

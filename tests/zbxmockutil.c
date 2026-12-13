@@ -199,9 +199,6 @@ unsigned char	zbx_mock_str_to_value_type(const char *str)
 	if (0 == strcmp(str, "ITEM_VALUE_TYPE_BIN"))
 		return ITEM_VALUE_TYPE_BIN;
 
-	if (0 == strcmp(str, "ITEM_VALUE_TYPE_JSON"))
-		return ITEM_VALUE_TYPE_JSON;
-
 	fail_msg("Unknown value type \"%s\"", str);
 
 	return ITEM_VALUE_TYPE_NONE;
@@ -342,23 +339,6 @@ zbx_uint64_t	zbx_mock_get_object_member_uint64(zbx_mock_handle_t object, const c
 	return member;
 }
 
-zbx_uint32_t	zbx_mock_get_parameter_uint32(const char *path)
-{
-	zbx_mock_error_t	err;
-	zbx_mock_handle_t	handle;
-	zbx_uint32_t		parameter;
-
-	if (ZBX_MOCK_SUCCESS != (err = zbx_mock_parameter(path, &handle)) ||
-			ZBX_MOCK_SUCCESS != (err = zbx_mock_uint32(handle, &parameter)))
-	{
-		fail_msg("Cannot read parameter at \"%s\": %s", path, zbx_mock_error_string(err));
-
-		return 0;
-	}
-
-	return parameter;
-}
-
 double	zbx_mock_get_parameter_float(const char *path)
 {
 	zbx_mock_error_t	err;
@@ -473,58 +453,6 @@ int	zbx_mock_str_to_family(const char *str)
 
 /******************************************************************************
  *                                                                            *
- * Parameters: path   - [IN]  YAML path                                       *
- *             values - [OUT] vector with dynamically allocated elements      *
- *                                                                            *
- ******************************************************************************/
-void	zbx_mock_extract_yaml_values_str(const char *path, zbx_vector_str_t *values)
-{
-	zbx_mock_handle_t	hvalues, hvalue;
-	zbx_mock_error_t	err;
-	int			value_num = 0;
-
-	hvalues = zbx_mock_get_parameter_handle(path);
-
-	while (ZBX_MOCK_END_OF_VECTOR != (err = (zbx_mock_vector_element(hvalues, &hvalue))))
-	{
-		const char	*value;
-
-		if (ZBX_MOCK_SUCCESS != err || ZBX_MOCK_SUCCESS != (err = zbx_mock_string(hvalue, &value)))
-		{
-			value = NULL;
-			fail_msg("Cannot read value #%d: %s", value_num, zbx_mock_error_string(err));
-		}
-
-		zbx_vector_str_append(values, zbx_strdup(NULL, value));
-
-		value_num++;
-	}
-}
-
-/******************************************************************************
- *                                                                            *
- * Parameters: hdata  - [IN]  data handle                                     *
- *             values - [OUT]                                                 *
- *                                                                            *
- ******************************************************************************/
-void	zbx_mock_extract_yaml_values_ptr(zbx_mock_handle_t hdata, zbx_vector_ptr_t *values)
-{
-	zbx_mock_error_t	err;
-	zbx_mock_handle_t	hvalue;
-
-	while (ZBX_MOCK_END_OF_VECTOR != zbx_mock_vector_element(hdata, &hvalue))
-	{
-		zbx_uint64_t	value;
-
-		if (ZBX_MOCK_SUCCESS != (err = zbx_mock_uint64(hvalue, &value)))
-			fail_msg("Cannot read vector member: %s", zbx_mock_error_string(err));
-
-		zbx_vector_ptr_append(values, (void *)value);
-	}
-}
-
-/******************************************************************************
- *                                                                            *
  * Parameters: hdata  - [IN]  data handle                                     *
  *             values - [OUT]                                                 *
  *                                                                            *
@@ -564,27 +492,5 @@ void	zbx_mock_extract_yaml_values_dbl(zbx_mock_handle_t hdata, zbx_vector_dbl_t 
 			fail_msg("Cannot read vector member: %s", zbx_mock_error_string(err));
 
 		zbx_vector_dbl_append(values, value);
-	}
-}
-
-/******************************************************************************
- *                                                                            *
- * Parameters: hdata  - [IN]  data handle                                     *
- *             values - [OUT]                                                 *
- *                                                                            *
- ******************************************************************************/
-void	zbx_mock_extract_yaml_values_int32(zbx_mock_handle_t hdata, zbx_vector_int32_t *values)
-{
-	zbx_mock_handle_t	hvalue;
-
-	while (ZBX_MOCK_END_OF_VECTOR != zbx_mock_vector_element(hdata, &hvalue))
-	{
-		zbx_mock_error_t	err;
-		int	value;
-
-		if (ZBX_MOCK_SUCCESS != (err = zbx_mock_int(hvalue, &value)))
-			fail_msg("Cannot read vector member: %s", zbx_mock_error_string(err));
-
-		zbx_vector_int32_append(values, value);
 	}
 }

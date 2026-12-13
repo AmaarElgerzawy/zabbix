@@ -16,11 +16,11 @@
 
 class CControllerDashboardView extends CController {
 
-	protected function init(): void {
+	protected function init() {
 		$this->disableCsrfValidation();
 	}
 
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
 			'dashboardid' =>		'db dashboard.dashboardid',
 			'hostid' =>				'db hosts.hostid',
@@ -29,7 +29,7 @@ class CControllerDashboardView extends CController {
 			'clone' =>				'in 1',
 			'from' =>				'range_time',
 			'to' =>					'range_time',
-			'slideshow' =>			'in '.DASHBOARD_SLIDESHOW_OFF.','.DASHBOARD_SLIDESHOW_ON
+			'slideshow' =>			'in 1'
 		];
 
 		$ret = $this->validateInput($fields) && $this->validateTimeSelectorPeriod();
@@ -55,7 +55,7 @@ class CControllerDashboardView extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		if (!$this->checkAccess(CRoleHelper::UI_MONITORING_DASHBOARD)) {
 			return false;
 		}
@@ -78,7 +78,7 @@ class CControllerDashboardView extends CController {
 		return true;
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$widget_defaults = APP::ModuleManager()->getWidgetsDefaults();
 
 		[$dashboard, $stats, $error] = $this->getDashboard($widget_defaults);
@@ -102,6 +102,10 @@ class CControllerDashboardView extends CController {
 			));
 
 			return;
+		}
+
+		if ($this->hasInput('slideshow')) {
+			$dashboard['auto_start'] = '1';
 		}
 
 		$dashboard['can_edit_dashboards'] = $this->checkAccess(CRoleHelper::ACTIONS_EDIT_DASHBOARDS);
@@ -128,25 +132,16 @@ class CControllerDashboardView extends CController {
 
 		$dashboard_time_period = getTimeSelectorPeriod($time_selector_options);
 
-		if ($dashboard['dashboardid'] === null) {
-			$start_slideshow = false;
-		}
-		else {
-			$start_slideshow = $this->hasInput('slideshow')
-				? $this->getInput('slideshow') === DASHBOARD_SLIDESHOW_ON
-				: $dashboard['auto_start'] == 1;
-		}
-
 		$data = [
 			// The dashboard property shall only contain data used by the JavaScript framework.
 			'dashboard' => $dashboard,
 			'widget_defaults' => $widget_defaults,
 			'widget_last_type' => CDashboardHelper::getWidgetLastType(),
 			'configuration_hash' => $stats['configuration_hash'],
-			'start_slideshow' => $start_slideshow,
 			'can_view_reports' => $this->checkAccess(CRoleHelper::UI_REPORTS_SCHEDULED_REPORTS),
 			'can_create_reports' => $this->checkAccess(CRoleHelper::ACTIONS_MANAGE_SCHEDULED_REPORTS),
 			'has_related_reports' => $stats['has_related_reports'],
+			'broadcast_requirements' => $stats['broadcast_requirements'],
 			'dashboard_host' => $dashboard_host,
 			'dashboard_time_period' => $dashboard_time_period,
 			'clone' => $this->hasInput('clone'),
@@ -167,6 +162,7 @@ class CControllerDashboardView extends CController {
 
 		$stats = [
 			'has_related_reports' => false,
+			'broadcast_requirements' => [],
 			'configuration_hash' => null
 		];
 
@@ -229,6 +225,8 @@ class CControllerDashboardView extends CController {
 						'userGroups' => $db_dashboards[0]['userGroups']
 					]
 				];
+
+				$stats['broadcast_requirements'] = CDashboardHelper::getBroadcastRequirements($pages_prepared);
 			}
 			else {
 				$error = _('No permissions to referred object or it does not exist!');
@@ -283,6 +281,8 @@ class CControllerDashboardView extends CController {
 						'filter' => ['dashboardid' => $dashboard['dashboardid']],
 						'limit' => 1
 					]);
+
+					$stats['broadcast_requirements'] = CDashboardHelper::getBroadcastRequirements($pages_prepared);
 
 					CProfile::update('web.dashboard.dashboardid', $dashboardid, PROFILE_TYPE_ID);
 				}

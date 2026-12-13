@@ -19,7 +19,6 @@ import (
 	"fmt"
 
 	"golang.zabbix.com/agent2/plugins/oracle/dbconn"
-	"golang.zabbix.com/sdk/log"
 )
 
 const (
@@ -35,23 +34,13 @@ func PingHandler(ctx context.Context, conn dbconn.OraClient, _ map[string]string
 
 	row, err := conn.QueryRow(ctx, fmt.Sprintf("SELECT %d FROM DUAL", PingOk))
 	if err != nil {
-		log.Errf("[Oracle] PingHandler failed: %v\n", err.Error())
-
-		return PingFailed, nil
+		return PingFailed, nil //nolint:nilerr
 	}
 
 	err = row.Scan(&res)
 
-	if err != nil {
-		log.Errf("[Oracle] PingHandler failed: %v\n", err.Error())
-
-		return PingFailed, nil
-	}
-
-	if res != PingOk {
-		log.Errf("[Oracle] PingHandler failed\n")
-
-		return PingFailed, nil
+	if err != nil || res != PingOk {
+		return PingFailed, nil //nolint:nilerr
 	}
 
 	return PingOk, nil

@@ -26,7 +26,6 @@ require_once __DIR__.'/helpers/CDataHelper.php';
 require_once __DIR__.'/helpers/CExceptionHelper.php';
 require_once __DIR__.'/helpers/CTestArrayHelper.php';
 require_once __DIR__.'/helpers/CDateTimeHelper.php';
-require_once __DIR__.'/helpers/CTestDBSettingsHelper.php';
 require_once __DIR__.'/helpers/CMfaTotpHelper.php';
 
 define('TEST_GOOD', 0);

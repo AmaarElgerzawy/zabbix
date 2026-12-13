@@ -6,6 +6,7 @@ $ui-transitions: false;
 $red: #990000;
 
 $orange: #ed3400;
+
 $dark-yellow: #af6b00;
 $yellow: #a78820;
 $lighter-yellow: #f4f4f4;
@@ -19,13 +20,6 @@ $disabled-bg-color: #f0f0f0;
 $disabled-item-color: #ffffff;
 $disabled-item-bg-color: #9f9f9f;
 
-$error: #ad1f1f;
-$error-focus: #ad1f1f;
-
-$progress-complete-color: #111111;
-$progress-current-color: #484848;
-$progress-default-color: #9f9f9f;
-
 // Layout
 $header-bg-color: #f3f3f3;
 $sidebar-bg-color: #000000;
@@ -35,7 +29,6 @@ $sidebar-mode-icon-hover-color: #ffffff;
 
 // Main
 $font-color: #000000;
-$font-light-color: #222222;
 $font-selected-color: #ffffff;
 $font-alt-color: #333333;
 $body-bg-color: #ffffff;
@@ -112,9 +105,6 @@ $ui-tab-bg-selected-color: #888888;
 $form-border-color: #888888;
 $form-focus-border-color: #000000;
 $form-fields-group-border-color: #888888;
-$form-field-hint-color: #383838;
-$form-radio-selected-color: #000000;
-$form-description-border-color: #000000;
 
 $form-disabled-font-color: #9f9f9f;
 $form-disabled-bg-color: #f0f0f0;
@@ -205,10 +195,6 @@ $geomap-marker-selected-stroke: #747474;
 // Statuses
 $status-disabled-border-color: rgba(#000000, 0.2);
 
-$btn-plus-more: #333333;
-$btn-plus-more-bg-color: #ffffff;
-$btn-plus-more-border-color: #888888;
-
 // Multiselect
 $multiselect-selected-bg-color: #777777;
 
@@ -216,10 +202,6 @@ $multiselect-selected-bg-color: #777777;
 $compact-view-color: #000000;
 $compact-view-tag-color: #ffffff;
 $compact-view-tag-bg-color: $ui-bg-selected-color;
-
-// Dashboard list table.
-$dashboard-shared-bg-color: #555555;
-$dashboard-my-bg-color: #555555;
 
 // Import compare.
 $toc-title-bg-color: #333333;
@@ -231,11 +213,8 @@ $arrow-fill-up: #000000;
 $arrow-fill-down: #000000;
 $arrow-fill-up-down: #000000;
 
-// Trace.
-$trace-datatable-duration-bar-bg-color: #d9d9d9;
-
 // Important! @import string should come after variables
-@import 'screen';
+@import 'screen.scss';
 @import "base/icons-severity";
 
 // layout/sidebar
@@ -279,12 +258,6 @@ a.btn-icon,
 	&:focus,
 	&:visited {
 		border-bottom: none;
-	}
-}
-
-.skip-link {
-	&:focus-visible {
-		border-bottom-width: 1px;
 	}
 }
 
@@ -452,12 +425,6 @@ a.btn-icon,
 			}
 		}
 	}
-
-	&.has-error {
-		input[type="radio"]:focus + label {
-			box-shadow: 0 0 0 2px rgba($error-focus, 0.35);
-		}
-	}
 }
 
 a {
@@ -536,26 +503,25 @@ a.link-action {
 	}
 }
 
-.pager {
+.table-paging {
 	a {
-		&:focus {
-			background-color: #777777 !important;
-		}
-	}
-
-	.selected {
 		&:focus {
 			background-color: #777777 !important;
 		}
 	}
 }
 
+.paging-selected {
+	&:focus {
+		background-color: #777777 !important;
+	}
+}
+
 .tag {
-	&.tag-inherited,
-	&.tag-inherited-duplicate {
-		&::before {
-			opacity: 1;
-		}
+	&.green-bg,
+	&.yellow-bg {
+		background-color: $ui-bg-selected-color;
+		color: $white;
 	}
 }
 
@@ -585,25 +551,9 @@ a.link-action {
 	}
 }
 
-.multiselect-control {
-	&.has-error {
-		> .multiselect.active {
-			box-shadow: 0 0 0 1px $error-focus;
-		}
-	}
-}
-
 .checkbox-radio {
 	&:focus + label span {
 		box-shadow: 0 0 0 1px $btn-focus-outline-color;
-	}
-
-	&[type="checkbox"] {
-		&.has-error {
-			&:focus + label span {
-				box-shadow: 0 0 0 1px $error-focus;
-			}
-		}
 	}
 }
 
@@ -611,22 +561,6 @@ a.link-action {
 	li {
 		padding-left: 1px;
 		margin-left: -1px;
-	}
-}
-
-z-select.has-error button.focusable:active,
-z-select.has-error button.focusable:hover,
-z-select.has-error button.focusable,
-input[type="text"].has-error,
-input[type="password"].has-error,
-input[type="search"].has-error,
-input[type="number"].has-error,
-input[type="email"].has-error,
-input[type="time"].has-error,
-input[type="file"].has-error,
-textarea.has-error {
-	&:focus {
-		box-shadow: 0 0 0 1px $error-focus;
 	}
 }
 
@@ -738,6 +672,11 @@ textarea.has-error {
 	}
 }
 
+// Checkbox disabling.
+.filter-highlight-row-cb {
+	display: none;
+}
+
 // Severity statuses.
 
 .status-container {
@@ -750,17 +689,6 @@ textarea.has-error {
 		border-color: rgba($ui-bg-color, .2);
 		background-color: $ui-bg-selected-color;
 		color: $ui-bg-color;
-	}
-}
-
-.status-container {
-	.status-amp-severity-trace,
-	.status-amp-severity-debug,
-	.status-amp-severity-info,
-	.status-amp-severity-warn,
-	.status-amp-severity-error,
-	.status-amp-severity-fatal {
-		color: $font-color;
 	}
 }
 
@@ -1001,7 +929,7 @@ td.inactive-bg {
 }
 
 .problem-icon-link {
-	border-radius: var(--badge-border-radius);
+	border-radius: 3px;
 
 	&:focus {
 		box-shadow: 0 0 0 2px $btn-focus-outline-color;
@@ -1024,7 +952,7 @@ td.inactive-bg {
 			height: $icon-medium-size;
 			vertical-align: top;
 			margin-right: 4px;
-			border-radius: var(--badge-border-radius);
+			border-radius: 3px;
 			content: '';
 		}
 	}
@@ -1112,65 +1040,6 @@ td.inactive-bg {
 	.tabfilter-item-label {
 		&.focused {
 			box-shadow: 0 0 0 2px $btn-focus-outline-color;
-		}
-	}
-}
-
-// Datatable.
-
-.datatable {
-	.datatable-body {
-		.cell.cell-data {
-			&.na-bg,
-			&.info-bg,
-			&.warning-bg,
-			&.average-bg,
-			&.high-bg,
-			&.disaster-bg {
-				border-bottom-color: $ui-border-color;
-				color: #000000;
-				padding-left: 42px;
-			}
-		}
-
-		.row.row-selected .cell.cell-data {
-			border-bottom-color: $ui-border-color;
-
-			&.na-bg,
-			&.info-bg,
-			&.warning-bg,
-			&.average-bg,
-			&.high-bg,
-			&.disaster-bg {
-				background-color: $ui-hover-bg-color !important;
-			}
-		}
-
-		.row:not(.row-disabled):hover .cell.cell-data {
-			background-color: $ui-hover-bg-color !important;
-
-			&.na-bg,
-			&.info-bg,
-			&.warning-bg,
-			&.average-bg,
-			&.high-bg,
-			&.disaster-bg {
-				background-color: $ui-hover-bg-color !important;
-			}
-		}
-	}
-
-	&.compact-view .datatable-body .cell.cell-data {
-		&.na-bg,
-		&.info-bg,
-		&.warning-bg,
-		&.average-bg,
-		&.high-bg,
-		&.disaster-bg {
-			&::after {
-				background-position: center 0;
-				background-size: 22px;
-			}
 		}
 	}
 }

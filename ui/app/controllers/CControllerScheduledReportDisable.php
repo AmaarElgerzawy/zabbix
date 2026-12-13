@@ -16,11 +16,7 @@
 
 class CControllerScheduledReportDisable extends CController {
 
-	protected function init(): void {
-		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
-	}
-
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
 			'reportids' => 'required|array_db report.reportid'
 		];
@@ -34,7 +30,7 @@ class CControllerScheduledReportDisable extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		if (!$this->checkAccess(CRoleHelper::UI_REPORTS_SCHEDULED_REPORTS)
 				|| !$this->checkAccess(CRoleHelper::ACTIONS_MANAGE_SCHEDULED_REPORTS)) {
 			return false;
@@ -48,7 +44,7 @@ class CControllerScheduledReportDisable extends CController {
 		return ($report_count == count($this->getInput('reportids')));
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$reports = [];
 
 		foreach ($this->getInput('reportids') as $reportid) {
@@ -60,29 +56,24 @@ class CControllerScheduledReportDisable extends CController {
 
 		$result = API::Report()->update($reports);
 
-		if ($result) {
-			$output['success']['title'] =
-				_n('Scheduled report disabled', 'Scheduled reports disabled', count($reports));
+		$response = new CControllerResponseRedirect(
+			(new CUrl('zabbix.php'))
+				->setArgument('action', 'scheduledreport.list')
+				->setArgument('page', CPagerHelper::loadPage('scheduledreport.list', null))
+		);
 
-			if ($messages = get_and_clear_messages()) {
-				$output['success']['messages'] = array_column($messages, 'message');
-			}
+		$updated = count($reports);
+
+		if ($result) {
+			$response->setFormData(['uncheck' => '1']);
+			CMessageHelper::setSuccessTitle(_n('Scheduled report disabled', 'Scheduled reports disabled', $updated));
 		}
 		else {
-			$output['error'] = [
-				'title' => _n('Cannot disable scheduled report', 'Cannot disable scheduled reports', count($reports)),
-				'messages' => array_column(get_and_clear_messages(), 'message')
-			];
-
-			$reports = API::Report()->get([
-				'output' => [],
-				'reportid' => $this->getInput('reportids'),
-				'preservekeys' => true
-			]);
-
-			$output['keepids'] = array_keys($reports);
+			CMessageHelper::setErrorTitle(
+				_n('Cannot disable scheduled report', 'Cannot disable scheduled reports', $updated)
+			);
 		}
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
+		$this->setResponse($response);
 	}
 }

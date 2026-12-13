@@ -18,11 +18,9 @@
 #include "zbxjson.h"
 #include "jsonobj.h"
 
-#include "zbxalgo.h"
-
 typedef struct
 {
-	const zbx_jsonobj_t		*root;		/* the root object */
+	zbx_jsonobj_t			*root;		/* the root object */
 	zbx_jsonpath_t			*path;
 	unsigned char			found;		/* set to 1 when one object was matched and */
 							/* no more matches are required             */

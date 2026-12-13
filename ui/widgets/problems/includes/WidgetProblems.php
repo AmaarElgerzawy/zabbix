@@ -41,9 +41,7 @@ class WidgetProblems extends CTableInfo {
 	public function __construct(array $data) {
 		$this->data = $data;
 
-		$this->highlight_rows = array_key_exists('highlight_row', $this->data['fields'])
-			? $this->data['fields']['highlight_row'] == ZBX_HIGHLIGHT_ON
-			: ZBX_HIGHLIGHT_OFF;
+		$this->highlight_rows = $this->data['fields']['highlight_row'] == ZBX_HIGHLIGHT_ON;
 
 		parent::__construct();
 	}
@@ -173,25 +171,6 @@ class WidgetProblems extends CTableInfo {
 	 * @param bool       $nested                                If true, show the symptom rows with indentation.
 	 */
 	private function addProblemsToTable(array $problems, array $data, $nested): void {
-		if ($data['fields']['show_opdata'] != OPERATIONAL_DATA_SHOW_NONE) {
-			$events = [];
-
-			foreach ($problems as $problem) {
-				$trigger = $data['triggers'][$problem['objectid']];
-
-				if (array_key_exists('opdata', $trigger) && $trigger['opdata'] !== '') {
-					$events[$problem['eventid']] = [
-						'triggerid' => $trigger['triggerid'],
-						'expression' => $trigger['expression'],
-						'opdata' => $trigger['opdata'],
-						'clock' => ($problem['r_eventid'] != 0) ? $problem['r_clock'] : $problem['clock'],
-						'ns' => ($problem['r_eventid'] != 0) ? $problem['r_ns'] : $problem['ns']
-					];
-				}
-			}
-			$events = CMacrosResolverHelper::resolveEventOpdatas($events, ['html' => true]);
-		}
-
 		foreach ($problems as $problem) {
 			$trigger = $data['triggers'][$problem['objectid']];
 
@@ -268,16 +247,7 @@ class WidgetProblems extends CTableInfo {
 			}
 
 			if ($problem['r_eventid'] != 0) {
-				if ($problem['cep_ruleid'] != 0) {
-					$info_icons[] = makeInformationIcon(
-						array_key_exists($problem['cep_ruleid'], $data['cep_rules'])
-							? _s('Resolved by complex event processing rule "%1$s".',
-							$data['cep_rules'][$problem['cep_ruleid']]['name']
-						)
-							: _('Resolved by complex event processing rule.')
-					);
-				}
-				elseif ($problem['correlationid'] != 0) {
+				if ($problem['correlationid'] != 0) {
 					$info_icons[] = makeInformationIcon(
 						array_key_exists($problem['correlationid'], $data['correlations'])
 							? _s('Resolved by event correlation rule "%1$s".',
@@ -307,7 +277,6 @@ class WidgetProblems extends CTableInfo {
 					$info_icons[] = (new CButtonIcon(ZBX_ICON_EYE))
 						->addClass(ZBX_STYLE_COLOR_ICON)
 						->addClass('js-blink')
-						->setAttribute('aria-label', _('Manually unsuppressed'))
 						->setHint(_s('Unsuppressed by: %1$s', $user_unsuppressed));
 				}
 				elseif ($problem['suppression_data']) {
@@ -347,7 +316,19 @@ class WidgetProblems extends CTableInfo {
 					}
 				}
 				else {
-					$opdata = $events[$problem['eventid']]['opdata'];
+					$opdata = CMacrosResolverHelper::resolveTriggerOpdata(
+						[
+							'triggerid' => $trigger['triggerid'],
+							'expression' => $trigger['expression'],
+							'opdata' => $trigger['opdata'],
+							'clock' => ($problem['r_eventid'] != 0) ? $problem['r_clock'] : $problem['clock'],
+							'ns' => ($problem['r_eventid'] != 0) ? $problem['r_ns'] : $problem['ns']
+						],
+						[
+							'events' => true,
+							'html' => true
+						]
+					);
 
 					if ($data['fields']['show_opdata'] == OPERATIONAL_DATA_SHOW_SEPARATELY) {
 						$opdata = (new CCol($opdata))->addClass('opdata');
@@ -483,17 +464,14 @@ class WidgetProblems extends CTableInfo {
 				);
 			}
 
-			$problem_update_url = (new CUrl('zabbix.php'))
-				->setArgument('action', 'popup')
-				->setArgument('popup', 'acknowledge.edit')
-				->setArgument('eventids[]', $problem['eventid'])
-				->getUrl();
-
 			// Create acknowledge link.
 			$problem_update_link = ($data['allowed']['add_comments'] || $data['allowed']['change_severity']
 					|| $data['allowed']['acknowledge'] || $can_be_closed || $data['allowed']['suppress_problems']
 					|| $data['allowed']['rank_change'])
-				? (new CLink(_('Update'), $problem_update_url))->addClass(ZBX_STYLE_LINK_ALT)
+				? (new CLink(_('Update')))
+					->addClass(ZBX_STYLE_LINK_ALT)
+					->setAttribute('data-eventid', $problem['eventid'])
+					->onClick('acknowledgePopUp({eventids: [this.dataset.eventid]}, this);')
 				: new CSpan(_('Update'));
 
 			$row

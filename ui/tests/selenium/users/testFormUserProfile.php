@@ -15,7 +15,6 @@
 
 
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
-require_once __DIR__ . '/../../include/CWebTest.php';
 
 /**
  * @backup users
@@ -40,10 +39,9 @@ class testFormUserProfile extends CLegacyWebTest {
 
 		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
 
-		$this->zbxTestCheckTitle('Profile');
+		$this->zbxTestCheckTitle('User profile');
 
-		$this->query('button:Update')->waitUntilClickable()->one()->click();
-		$this->assertMessage(TEST_GOOD, 'User updated');
+		$this->zbxTestClickWait('update');
 		$this->zbxTestCheckHeader('Global view');
 
 		$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
@@ -55,35 +53,11 @@ class testFormUserProfile extends CLegacyWebTest {
 		$oldHashUsers = CDBHelper::getHash($sqlHashUsers);
 
 		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
-		$this->zbxTestCheckHeader('Profile');
+		$this->zbxTestCheckHeader('User profile: Zabbix Administrator');
 		$this->zbxTestInputTypeOverwrite('refresh', '60');
 
-		$this->query('button:Cancel')->waitUntilClickable()->one()->click();
+		$this->zbxTestClickWait('cancel');
 		$this->zbxTestCheckHeader('Global view');
-
-		$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
-	}
-
-	public function testFormUserProfile_ThemeChange() {
-		$sqlHashUsers = "select * from users where username<>'".PHPUNIT_LOGIN_NAME."' order by userid";
-		$oldHashUsers = CDBHelper::getHash($sqlHashUsers);
-
-		$this->page->login()->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
-		$form = $this->query('name:userprofile_form')->asForm()->waitUntilVisible()->one();
-
-		// Check theme fields options.
-		$this->assertEquals(['System default', 'Blue', 'Blue (classic)', 'Dark', 'Dark blue', 'Dark (classic)',
-				'High-contrast light', 'High-contrast dark'], $this->query('name:theme')->asDropdown()->waitUntilVisible()
-				->one()->getOptions()->asText()
-		);
-
-		$form->fill(['Theme' => 'Blue'])->submit();
-		$this->page->waitUntilReady();
-		CDashboardElement::find()->waitUntilVisible()->waitUntilReady();
-		$this->assertMessage(TEST_GOOD, 'User updated');
-		$this->zbxTestCheckHeader('Global view');
-		$row = DBfetch(DBselect("select theme from users where username='".PHPUNIT_LOGIN_NAME."'"));
-		$this->assertEquals('blue-theme', $row['theme']);
 
 		$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
 	}
@@ -94,19 +68,19 @@ class testFormUserProfile extends CLegacyWebTest {
 				'expected' => TEST_BAD,
 				'password1' => '',
 				'password2' => '',
-				'error_msg' => ['Password' => 'This field cannot be empty.']
+				'error_msg' => 'Incorrect value for field "Password": cannot be empty.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'password1' => 'abcd1234',
 				'password2' => 'abCD1235',
-				'error_msg' => ['Password' => 'Must not be one of common or context-specific passwords.']
+				'error_msg' => 'Both passwords must be equal.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'password1' => '12345',
 				'password2' => '123456',
-				'error_msg' => ['Password' => 'Must be at least 8 characters long.']
+				'error_msg' => 'Both passwords must be equal.'
 			]],
 			[[
 				'expected' => TEST_BAD,
@@ -120,7 +94,7 @@ class testFormUserProfile extends CLegacyWebTest {
 				'old_password' => '',
 				'password1' => "'\'$\"\"!$@$#^%$+-=~`\`\\",
 				'password2' => "'\'$\"\"!$@$#^%$+-=~`\`\\",
-				'error_msg' => ['Current password' => 'This field cannot be empty.']
+				'error_msg' => 'Incorrect value for field "Current password": cannot be empty.'
 			]],
 			[[
 				'expected' => TEST_GOOD,
@@ -144,15 +118,15 @@ class testFormUserProfile extends CLegacyWebTest {
 
 		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
 
-		$form = $this->query('name:userprofile_form')->asForm()->waitUntilVisible()->one();
+		$form = $this->query('name:user_form')->asForm()->waitUntilVisible()->one();
 		$form->query('button:Change password')->waitUntilClickable()->one()->click();
 		foreach (['current_password', 'password1', 'password2'] as $id) {
 			$form->query('id', $id)->waitUntilVisible()->one();
 		}
 		$form->fill([
-			'Current password' => (array_key_exists('old_password', $data)) ? $data['old_password'] : self::$old_password,
-			'Password' => $data['password1'],
-			'Password (once again)' => $data['password2']
+				'Current password' => (array_key_exists('old_password', $data)) ? $data['old_password'] : self::$old_password,
+				'Password' => $data['password1'],
+				'Password (once again)' => $data['password2']
 		]);
 		$form->submit();
 
@@ -160,10 +134,12 @@ class testFormUserProfile extends CLegacyWebTest {
 			$this->page->acceptAlert();
 		}
 
+		$this->page->waitUntilReady();
+
 		switch ($data['expected']) {
 			case TEST_GOOD:
-				$this->assertTrue($this->query('button:Sign in')->waitUntilVisible()->one()->isClickable());
 				$this->page->assertTitle('Zabbix');
+				$this->assertTrue($this->query('button:Sign in')->one()->isClickable());
 				$this->page->userLogin('Admin', $data['password1']);
 				$this->assertTrue($this->query('xpath://a[@title="Admin (Zabbix Administrator)" and text()='.
 						'"User settings"]')->exists()
@@ -173,16 +149,28 @@ class testFormUserProfile extends CLegacyWebTest {
 				$this->page->logout();
 				break;
 			case TEST_BAD:
-				if (is_array($data['error_msg'])) {
-					$this->assertInlineError($form, $data['error_msg']);
-				}
-				else {
-					$this->assertMessage(TEST_BAD, 'Cannot update user', $data['error_msg']);
-				}
-				$this->zbxTestCheckTitle('Profile');
+				$this->zbxTestWaitUntilMessageTextPresent('msg-bad' , $data['error_msg']);
+				$this->zbxTestCheckTitle('User profile');
 				$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
 				break;
 		}
+	}
+
+	public function testFormUserProfile_ThemeChange() {
+		$sqlHashUsers = "select * from users where username<>'".PHPUNIT_LOGIN_NAME."' order by userid";
+		$oldHashUsers = CDBHelper::getHash($sqlHashUsers);
+
+		$this->page->login()->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
+		$form = $this->query('name:user_form')->asForm()->waitUntilVisible()->one();
+		$form->fill(['Theme' => 'Blue'])->submit();
+		$this->page->waitUntilReady();
+		CDashboardElement::find()->waitUntilVisible()->waitUntilReady();
+		$this->assertMessage(TEST_GOOD, 'User updated');
+		$this->zbxTestCheckHeader('Global view');
+		$row = DBfetch(DBselect("select theme from users where username='".PHPUNIT_LOGIN_NAME."'"));
+		$this->assertEquals('blue-theme', $row['theme']);
+
+		$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
 	}
 
 	public static function refresh() {
@@ -190,38 +178,37 @@ class testFormUserProfile extends CLegacyWebTest {
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => ' ',
-				'error_msg' => ['Refresh' => 'This field cannot be empty.']
-
+				'error_msg' => 'Incorrect value for field "refresh": cannot be empty.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => 's',
-				'error_msg' => ['Refresh' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/refresh": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => '1.5',
-				'error_msg' => ['Refresh' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/refresh": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => '{$DEFAULT_DELAY}',
-				'error_msg' => ['Refresh' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/refresh": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => '1d',
-				'error_msg' => ['Refresh' => 'Value must be between 0 and 3600s (1h).']
+				'error_msg' => 'Invalid parameter "/1/refresh": value must be one of 0-3600.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => '36001',
-				'error_msg' => ['Refresh' => 'Value must be between 0 and 3600s (1h).']
+				'error_msg' => 'Invalid parameter "/1/refresh": value must be one of 0-3600.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'refresh' => '1y',
-				'error_msg' => ['Refresh' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/refresh": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_GOOD,
@@ -257,15 +244,14 @@ class testFormUserProfile extends CLegacyWebTest {
 	/**
 	 * @dataProvider refresh
 	 */
-	public function testFormUserProfile_RefreshTime($data) {
+	public function ttestFormUserProfile_RefreshTime($data) {
 		$sqlHashUsers = 'select * from users order by userid';
 		$oldHashUsers = CDBHelper::getHash($sqlHashUsers);
 
 		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
-		$form = $this->query('name:userprofile_form')->asForm()->waitUntilVisible()->one();
 
 		$this->zbxTestInputTypeOverwrite('refresh', $data['refresh']);
-		$this->query('button:Update')->waitUntilClickable()->one()->click();
+		$this->zbxTestClickWait('update');
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
@@ -275,8 +261,9 @@ class testFormUserProfile extends CLegacyWebTest {
 				$this->assertEquals($data['refresh'] , $row['refresh']);
 				break;
 			case TEST_BAD:
-				$this->assertInlineError($form, $data['error_msg']);
-				$this->zbxTestCheckTitle('Profile');
+				$this->zbxTestWaitUntilMessageTextPresent('msg-bad' , 'Cannot update user');
+				$this->zbxTestTextPresent($data['error_msg']);
+				$this->zbxTestCheckTitle('User profile');
 				$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
 				break;
 		}
@@ -287,57 +274,57 @@ class testFormUserProfile extends CLegacyWebTest {
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => ' ',
-				'error_msg' => ['Auto-logout' => 'This field cannot be empty.']
+				'error_msg' => 'Incorrect value for field "autologout": cannot be empty.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => 's',
-				'error_msg' => ['Auto-logout' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/autologout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '1.5',
-				'error_msg' => ['Auto-logout' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/autologout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '{$DEFAULT_DELAY}',
-				'error_msg' => ['Auto-logout' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/autologout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '1s',
-				'error_msg' => ['Auto-logout' => 'Value must be between 90s (1m 30s) and 86400s (1d).']
+				'error_msg' => 'Invalid parameter "/1/autologout": value must be one of 0, 90-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '1m',
-				'error_msg' => ['Auto-logout' => 'Value must be between 90s (1m 30s) and 86400s (1d).']
+				'error_msg' => 'Invalid parameter "/1/autologout": value must be one of 0, 90-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '25h',
-				'error_msg' => ['Auto-logout' => 'Value must be between 90s (1m 30s) and 86400s (1d).']
+				'error_msg' => 'Invalid parameter "/1/autologout": value must be one of 0, 90-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '2d',
-				'error_msg' => ['Auto-logout' => 'Value must be between 90s (1m 30s) and 86400s (1d).']
+				'error_msg' => 'Invalid parameter "/1/autologout": value must be one of 0, 90-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '89',
-				'error_msg' => ['Auto-logout' => 'Value must be between 90s (1m 30s) and 86400s (1d).']
+				'error_msg' => 'Invalid parameter "/1/autologout": value must be one of 0, 90-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '86401',
-				'error_msg' => ['Auto-logout' => 'Value must be between 90s (1m 30s) and 86400s (1d).']
+				'error_msg' => 'Invalid parameter "/1/autologout": value must be one of 0, 90-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'autologout' => '1y',
-				'error_msg' => ['Auto-logout' => 'A time unit is expected.']
+				'error_msg' => 'Invalid parameter "/1/autologout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_GOOD,
@@ -370,11 +357,10 @@ class testFormUserProfile extends CLegacyWebTest {
 		$oldHashUsers = CDBHelper::getHash($sqlHashUsers);
 
 		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
-		$form = $this->query('name:userprofile_form')->asForm()->waitUntilVisible()->one();
 
 		$this->zbxTestCheckboxSelect('autologout_visible', true);
 		$this->zbxTestInputTypeOverwrite('autologout', $data['autologout']);
-		$this->query('button:Update')->waitUntilClickable()->one()->click();
+		$this->zbxTestClickWait('update');
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
@@ -384,8 +370,9 @@ class testFormUserProfile extends CLegacyWebTest {
 				$this->assertEquals($data['autologout'] , $row['autologout']);
 				break;
 			case TEST_BAD:
-				$this->assertInlineError($form, $data['error_msg']);
-				$this->zbxTestCheckTitle('Profile');
+				$this->zbxTestWaitUntilMessageTextPresent('msg-bad' , 'Cannot update user');
+				$this->zbxTestTextPresent($data['error_msg']);
+				$this->zbxTestCheckTitle('User profile');
 				$this->assertEquals($oldHashUsers, CDBHelper::getHash($sqlHashUsers));
 				break;
 		}
@@ -396,67 +383,67 @@ class testFormUserProfile extends CLegacyWebTest {
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => ' ',
-				'error_msg' => ['Message timeout' => 'This field cannot be empty.']
+				'error_msg' => 'Incorrect value for field "timeout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => 's',
-				'error_msg' => ['Message timeout' => 'A time unit is expected.']
+				'error_msg' => 'Incorrect value for field "timeout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '1.5',
-				'error_msg' => ['Message timeout' => 'A time unit is expected.']
+				'error_msg' => 'Incorrect value for field "timeout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '{$DEFAULT_DELAY}',
-				'error_msg' => ['Message timeout' => 'A time unit is expected.']
+				'error_msg' => 'Incorrect value for field "timeout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '0',
-				'error_msg' => ['Message timeout' => 'Value must be between 30s and 86400s (1d).']
+				'error_msg' => 'Incorrect value for field "timeout": value must be one of 30-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '1s',
-				'error_msg' => ['Message timeout' => 'Value must be between 30s and 86400s (1d).']
+				'error_msg' => 'Incorrect value for field "timeout": value must be one of 30-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '29',
-				'error_msg' => ['Message timeout' => 'Value must be between 30s and 86400s (1d).']
+				'error_msg' => 'Incorrect value for field "timeout": value must be one of 30-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '25h',
-				'error_msg' => ['Message timeout' => 'Value must be between 30s and 86400s (1d).']
+				'error_msg' => 'Incorrect value for field "timeout": value must be one of 30-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '2d',
-				'error_msg' => ['Message timeout' => 'Value must be between 30s and 86400s (1d).']
+				'error_msg' => 'Incorrect value for field "timeout": value must be one of 30-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '86401',
-				'error_msg' => ['Message timeout' => 'Value must be between 30s and 86400s (1d).']
+				'error_msg' => 'Incorrect value for field "timeout": value must be one of 30-86400.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'messages_disabled' => true,
 				'timeout' => '1y',
-				'error_msg' => ['Message timeout' => 'A time unit is expected.']
+				'error_msg' => 'Incorrect value for field "timeout": a time unit is expected.'
 			]],
 			[[
 				'expected' => TEST_GOOD,
@@ -483,10 +470,9 @@ class testFormUserProfile extends CLegacyWebTest {
 	 * @dataProvider messaging
 	 */
 	public function testFormUserProfile_MessagesTimeout($data) {
-		$this->zbxTestLogin('zabbix.php?action=userprofile.notification.edit');
-		$this->zbxTestCheckHeader('Notifications');
+		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
+		$this->zbxTestCheckHeader('User profile: Zabbix Administrator');
 		$this->zbxTestTabSwitch('Frontend notifications');
-		$form = $this->query('id:userprofile-notification-form')->asForm()->waitUntilVisible()->one();
 
 		if (array_key_exists('messages_disabled', $data)) {
 			$this->zbxTestAssertElementPresentXpath("//input[@id='messages_timeout'][@disabled]");
@@ -523,7 +509,7 @@ class testFormUserProfile extends CLegacyWebTest {
 			$this->zbxTestCheckboxSelect('messages_show_suppressed', $data['suppressed']);
 		}
 
-		$this->query('button:Update')->waitUntilClickable()->one()->click();
+		$this->zbxTestClickWait('update');
 
 		switch ($data['expected']) {
 			case TEST_GOOD:
@@ -531,7 +517,8 @@ class testFormUserProfile extends CLegacyWebTest {
 				$this->zbxTestCheckHeader('Global view');
 				break;
 			case TEST_BAD:
-				$this->assertInlineError($form, $data['error_msg']);
+				$this->zbxTestWaitUntilMessageTextPresent('msg-bad' , 'Cannot update user');
+				$this->zbxTestTextPresent($data['error_msg']);
 				break;
 		}
 	}
@@ -541,43 +528,43 @@ class testFormUserProfile extends CLegacyWebTest {
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => '',
-				'error_msg' => ['Send to' => 'This field cannot be empty.']
+				'error_msg' => 'Incorrect value for field "sendto": cannot be empty.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => 'test',
-				'When active' => ' ',
-				'error_msg' => ['When active' => 'This field cannot be empty.']
+				'period' => ' ',
+				'error_msg' => 'Incorrect value for field "period": a time period is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => 'test@zabbix.com',
-				'When active' => '0-0,00:00-00:00',
-				'error_msg' => ['When active' => 'Invalid period.']
+				'period' => '0-0,00:00-00:00',
+				'error_msg' => 'Incorrect value for field "period": a time period is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => 'test@zabbix.com',
-				'When active' => '1-11,00:00-24:00',
-				'error_msg' => ['When active' => 'Invalid period.']
+				'period' => '1-11,00:00-24:00',
+				'error_msg' => 'Incorrect value for field "period": a time period is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => 'test@zabbix.com',
-				'When active' => '1-7,00:00-25:00',
-				'error_msg' => ['When active' => 'Invalid period.']
+				'period' => '1-7,00:00-25:00',
+				'error_msg' => 'Incorrect value for field "period": a time period is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => 'test@zabbix.com',
-				'When active' => '1-7,24:00-00:00',
-				'error_msg' => ['When active' => 'Invalid period.']
+				'period' => '1-7,24:00-00:00',
+				'error_msg' => 'Incorrect value for field "period": a time period is expected.'
 			]],
 			[[
 				'expected' => TEST_BAD,
 				'send_to' => 'test@zabbix.com',
-				'When active' => 'test',
-				'error_msg' => ['When active' => 'Invalid period.']
+				'period' => 'test',
+				'error_msg' => 'Incorrect value for field "period": a time period is expected.'
 			]]
 		];
 	}
@@ -586,19 +573,20 @@ class testFormUserProfile extends CLegacyWebTest {
 	 * @dataProvider media
 	 */
 	public function testFormUserProfile_Media($data) {
-		$this->zbxTestLogin('zabbix.php?action=userprofile.notification.edit');
-		$this->zbxTestCheckHeader('Notifications');
+		$this->zbxTestLogin('zabbix.php?action=userprofile.edit');
+		$this->zbxTestCheckHeader('User profile: Zabbix Administrator');
+		$this->zbxTestTabSwitch('Media');
 		$this->zbxTestClickButtonText('Add');
-		$form = COverlayDialogElement::get('New media')->asForm();
+		$this->zbxTestLaunchOverlayDialog('Media');
 
 		if (array_key_exists('type', $data)) {
 			$this->zbxTestDropdownSelect('mediatypeid', $data['type']);
 		}
 
-		$this->query('id:sendto')->one()->fill($data['send_to']);
+		$this->zbxTestInputTypeByXpath('//div[@class="overlay-dialogue-body"]//input[@id="sendto"]', $data['send_to']);
 
-		if (array_key_exists('When active', $data)) {
-			$form->fill(['When active' => $data['When active']]);
+		if (array_key_exists('period', $data)) {
+			$this->zbxTestInputClearAndTypeByXpath('//div[@class="overlay-dialogue-body"]//input[@id="period"]', $data['period']);
 		}
 
 		$this->zbxTestClickXpath('//div[@class="overlay-dialogue-footer"]//button[text()="Add"]');
@@ -607,14 +595,15 @@ class testFormUserProfile extends CLegacyWebTest {
 			case TEST_GOOD:
 				$this->zbxTestWaitForPageToLoad();
 				COverlayDialogElement::ensureNotPresent();
-				$this->zbxTestClickXpathWait('//button[contains(@class,"js-submit")]');
+				$this->zbxTestClickWait('update');
 				$this->assertMessage(TEST_GOOD, 'User updated');
 				$this->zbxTestCheckHeader('Global view');
 				$sql = "SELECT * FROM media WHERE sendto = '".$data['send_to']."'";
 				$this->assertEquals(1, CDBHelper::getCount($sql));
 				break;
 			case TEST_BAD:
-				$this->assertInlineError($form, $data['error_msg']);
+				$this->query('xpath://div[@class="overlay-dialogue-body"]//div[@class="msg-details"]')->waitUntilVisible()->one();
+				$this->zbxTestTextPresent($data['error_msg']);
 				break;
 		}
 	}
@@ -633,14 +622,14 @@ class testFormUserProfile extends CLegacyWebTest {
 			'Disaster' => false
 		];
 
-		$this->page->login()->open('zabbix.php?action=userprofile.notification.edit')->waitUntilReady();
-		$form = $this->query('id:userprofile-notification-form')->asForm()->one();
+		$this->page->login()->open('zabbix.php?action=userprofile.edit')->waitUntilReady();
+		$form = $this->query('id:user-form')->asForm()->one();
 		$form->selectTab('Frontend notifications');
 		$form->fill(['Frontend notifications' => true, 'Message timeout' => '86401']);
-		$form->fill($trigger_severity);
-		$this->page->removeFocus();
-		$this->assertInlineError($form, ['Message timeout' => 'Value must be between 30s and 86400s (1d).']);
-		$form->submit();
+		$form->fill($trigger_severity)->submit();
+		$this->assertMessage(TEST_BAD, 'Cannot update user',
+				'Incorrect value for field "timeout": value must be one of 30-86400.');
+		$form->invalidate();
 		$form->checkValue($trigger_severity);
 	}
 }

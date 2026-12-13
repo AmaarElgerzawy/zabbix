@@ -16,11 +16,11 @@
 
 #include "zbxjson.h"
 #include "zbxcacheconfig.h"
+#include "zbxsysinfo.h"
 #include "zbxcomms.h"
-#include "zbxagentget.h"
-#include "zbxversion.h"
-
+#include "zbxtypes.h"
 #include <stddef.h>
+#include "zbxagentget.h"
 
 /******************************************************************************
  *                                                                            *
@@ -87,7 +87,7 @@ int	zbx_agent_get_value(const zbx_dc_item_t *item, const char *config_source_ip,
 	}
 
 	if (SUCCEED == zbx_tcp_connect(&s, config_source_ip, item->interface.addr, item->interface.port,
-			item->timeout + 1, item->host.tls_connect, tls_arg1, tls_arg2, ZBX_DNS_FAILOVER_ENABLED))
+			item->timeout + 1, item->host.tls_connect, tls_arg1, tls_arg2))
 	{
 		struct zbx_json	j;
 		char		*ptr;

@@ -23,8 +23,6 @@ class CMenuHelper {
 	 * @return CMenu
 	 */
 	public static function getMainMenu(): CMenu {
-		global $ZBX_FEATURE_FLAGS;
-
 		$menu = new CMenu();
 
 		if (CWebUser::checkAccess(CRoleHelper::UI_MONITORING_DASHBOARD)) {
@@ -73,30 +71,6 @@ class CMenuHelper {
 					->setId('view')
 					->setIcon(ZBX_ICON_MONITORING)
 					->setSubMenu(new CMenu($submenu_monitoring))
-			);
-		}
-
-		$submenu_apm = array_filter([
-			CWebUser::checkAccess(CRoleHelper::UI_APM_TRACES)
-				? (new CMenuItem(_('Traces')))
-					->setAction('apm.trace.list')
-				: null,
-			CWebUser::checkAccess(CRoleHelper::UI_APM_METRICS)
-				? (new CMenuItem(_('Metrics')))
-					->setAction('apm.metric.list')
-				: null,
-			CWebUser::checkAccess(CRoleHelper::UI_APM_LOGS)
-				? (new CMenuItem(_('Logs')))
-					->setAction('apm.log.list')
-				: null
-		]);
-
-		if ($submenu_apm) {
-			$menu->add(
-				(new CMenuItem(_('APM')))
-					->setId('apm')
-					->setIcon(ZBX_ICON_APM)
-					->setSubMenu(new CMenu($submenu_apm))
 			);
 		}
 
@@ -158,8 +132,8 @@ class CMenuHelper {
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_REPORTS_AVAILABILITY_REPORT)
 				? (new CMenuItem(_('Availability report')))
-					->setAction('availabilityreport.list')
-					->setAliases(['availabilityreport.trigger'])
+					->setUrl(new CUrl('report2.php'), 'report2.php')
+					->setAliases(['chart4.php'])
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_REPORTS_TOP_TRIGGERS)
 				? (new CMenuItem(_('Top 100 triggers')))->setAction('toptriggers.list')
@@ -188,40 +162,40 @@ class CMenuHelper {
 		$submenu_data_collection = [
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATE_GROUPS)
 				? (new CMenuItem(_('Template groups')))->setAction('templategroup.list')
+					->setAliases(['templategroup.edit'])
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOST_GROUPS)
 				? (new CMenuItem(_('Host groups')))->setAction('hostgroup.list')
+					->setAliases(['hostgroup.edit'])
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES)
 				? (new CMenuItem(_('Templates')))
 					->setAction('template.list')
 					->setAliases([
 						'template.dashboard.list', 'template.dashboard.edit', 'item.list?context=template',
-						'trigger.list?context=template', 'graph.list?context=template',
-						'lldrule.list?context=template', 'item.prototype.list?context=template',
-						'trigger.prototype.list?context=template', 'graph.prototype.list?context=template',
-						'host.prototype.list?context=template', 'httpconf.php?context=template',
-						'lldrule.prototype.list?context=template'
+						'trigger.list?context=template', 'graphs.php?context=template',
+						'host_discovery.php?context=template', 'item.prototype.list?context=template',
+						'trigger.prototype.list?context=template', 'host_prototypes.php?context=template',
+						'httpconf.php?context=template'
 					])
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)
 				? (new CMenuItem(_('Hosts')))
 					->setAction('host.list')
 					->setAliases([
-						'item.list?context=host', 'trigger.list?context=host', 'graph.list?context=host',
-						'lldrule.list?context=host', 'item.prototype.list?context=host',
-						'trigger.prototype.list?context=host', 'graph.prototype.list?context=host',
-						'host.prototype.list?context=host', 'httpconf.php?context=host',
-						'lldrule.prototype.list?context=host'
+						'item.list?context=host', 'trigger.list?context=host', 'graphs.php?context=host',
+						'host_discovery.php?context=host', 'item.prototype.list?context=host',
+						'trigger.prototype.list?context=host', 'host_prototypes.php?context=host',
+						'httpconf.php?context=host', 'host.edit'
 					])
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_MAINTENANCE)
 				? (new CMenuItem(_('Maintenance')))->setAction('maintenance.list')
 				: null,
-			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_CEPRULES)
-				? (new CMenuItem(_('Event processing')))
-					->setAction('ceprule.list')
-					->setAliases(['ceprule.edit'])
+			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_EVENT_CORRELATION)
+				? (new CMenuItem(_('Event correlation')))
+					->setAction('correlation.list')
+					->setAliases(['correlation.edit'])
 				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_DISCOVERY)
 				? (new CMenuItem(_('Discovery')))
@@ -342,11 +316,6 @@ class CMenuHelper {
 			CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_AUTHENTICATION)
 				? (new CMenuItem(_('Authentication')))
 					->setAction('authentication.edit')
-				: null,
-			!CWebUser::isGuest() && CSettingsHelper::isMobileDevicesEnabled() &&
-				CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_LINKED_DEVICES)
-				? (new CMenuItem(_('Devices')))
-					->setAction('user.device.list')
 				: null
 		];
 		$submenu_users = array_filter($submenu_users);
@@ -361,13 +330,6 @@ class CMenuHelper {
 		}
 
 		$submenu_administration = [
-			CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_DATA_SOURCE)
-				? (new CMenuItem(_('Data source')))
-					->setSubMenu(new CMenu([
-						(new CMenuItem(_('APM')))
-							->setAction('apm.db.edit')
-					]))
-				: null,
 			CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL)
 				? (new CMenuItem(_('General')))
 					->setId('main-menu-general')
@@ -391,11 +353,9 @@ class CMenuHelper {
 							->setAction('trigdisplay.edit'),
 						(new CMenuItem(_('Geographical maps')))
 							->setAction('geomaps.edit'),
-						$ZBX_FEATURE_FLAGS['modules_config_enabled']
-							? (new CMenuItem(_('Modules')))
-								->setAction('module.list')
-								->setAliases(['module.edit', 'module.scan'])
-							: null,
+						(new CMenuItem(_('Modules')))
+							->setAction('module.list')
+							->setAliases(['module.edit', 'module.scan']),
 						(new CMenuItem(_('Connectors')))
 							->setAction('connector.list')
 							->setAliases(['connector.edit']),
@@ -464,10 +424,10 @@ class CMenuHelper {
 			$lang = CWebUser::getLang();
 			$menu
 				->add(
-					(new CMenuItem(_('Subscriptions')))
-						->setIcon(ZBX_ICON_SUBSCRIPTIONS)
-						->setUrl(new CUrl(getSubscriptionsUrl($lang)))
-						->setTitle(_('Zabbix Subscriptions'))
+					(new CMenuItem(_('Support')))
+						->setIcon(ZBX_ICON_SUPPORT)
+						->setUrl(new CUrl(getSupportUrl($lang)))
+						->setTitle(_('Zabbix Technical Support'))
 						->setTarget('_blank')
 				)
 				->add(
@@ -499,34 +459,26 @@ class CMenuHelper {
 					->setTitle(getUserFullname($user))
 			);
 		}
-		else {
-			$submenu = new CMenu([
-				(new CMenuItem(_('Profile')))
-					->setAction('userprofile.edit'),
-				(new CMenuItem(_('Notifications')))
-					->setAction('userprofile.notification.edit')
-			]);
-
-			if (CWebUser::checkAccess(CRoleHelper::ACTIONS_MANAGE_API_TOKENS)) {
-				$submenu->add(
-					(new CMenuItem(_('API tokens')))
-						->setAction('user.token.list')
-				);
-			}
-
-			if (CSettingsHelper::isMobileDevicesEnabled() && CWebUser::checkAccess(CRoleHelper::DEVICES_ACCESS)) {
-				$submenu->add(
-					(new CMenuItem(_('Devices')))
-						->setAction('userprofile.device.list')
-				);
-			}
-
+		elseif (CWebUser::checkAccess(CRoleHelper::ACTIONS_MANAGE_API_TOKENS)) {
 			$menu->add(
 				(new CMenuItem(_('User settings')))
 					->setId('user-menu-user-settings')
 					->setIcon(ZBX_ICON_USER_SETTINGS)
 					->setTitle(getUserFullname($user))
-					->setSubMenu($submenu)
+					->setSubMenu(new CMenu([
+						(new CMenuItem(_('Profile')))
+							->setAction('userprofile.edit'),
+						(new CMenuItem(_('API tokens')))
+							->setAction('user.token.list')
+					]))
+			);
+		}
+		else {
+			$menu->add(
+				(new CMenuItem(_('User settings')))
+					->setIcon(ZBX_ICON_USER_SETTINGS)
+					->setAction('userprofile.edit')
+					->setTitle(getUserFullname($user))
 			);
 		}
 

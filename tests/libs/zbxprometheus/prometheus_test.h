@@ -17,7 +17,7 @@
 #define PROMETHEUS_TEST_H
 
 #include "zbxalgo.h"
-#include "zbxstr.h"
+#include "zbxexpr.h"
 
 typedef struct
 {

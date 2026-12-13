@@ -42,10 +42,6 @@
 #	include "zbxnix.h"
 #endif
 
-#ifdef HAVE_ARES_QUERY_CACHE
-#include "zbxresolver.h"
-#endif
-
 typedef struct
 {
 	zbx_uint64_t	itemid;
@@ -432,16 +428,12 @@ static void	add_command(const char *key, zbx_uint64_t id, int timeout)
  *     config_revision_local - [IN/OUT] revision of processed configuration     *
  *     config_timeout        - [IN] global timeout value for checks without     *
  *                                  timeouts                                    *
- *     config_hostname       - [IN]                                             *
- *     addrs                 - [IN]                                             *
- *     config_tls            - [IN]                                             *
- *     config_source_ip      - [IN]                                             *
- *     config_buffer_send    - [IN]                                             *
- *     config_buffer_size    - [IN]                                             *
- *     debug_level           - [IN]                                             *
  *                                                                              *
- * Return value: SUCCEED     - list of active checks parsed successfully        *
- *               FAIL        - error occurred                                   *
+ * Comments:                                                                    *
+ *    String is represented as "ZBX_EOF" termination list, with '\n'            *
+ *    delimiter between elements.                                               *
+ *    Each element represented as:                                              *
+ *           <key>:<refresh time>:<last log size>:<modification time>           *
  *                                                                              *
  ********************************************************************************/
 static int	parse_list_of_checks(char *str, const char *host, unsigned short port,
@@ -993,8 +985,8 @@ static int	refresh_active_checks(zbx_vector_addr_ptr_t *addrs, const zbx_config_
 		char	ip_port[MAX_STRING_LEN];
 
 		zabbix_log(LOG_LEVEL_WARNING, "Active check configuration update from [%s] is working again",
-			zbx_join_hostport(ip_port, sizeof(ip_port), ((zbx_addr_t *)addrs->values[0])->ip,
-			((zbx_addr_t *)addrs->values[0])->port));
+				zbx_join_hostport(ip_port, sizeof(ip_port), ((zbx_addr_t *)addrs->values[0])->ip,
+				((zbx_addr_t *)addrs->values[0])->port));
 	}
 
 	last_ret = ret;
@@ -1956,12 +1948,8 @@ ZBX_THREAD_ENTRY(active_checks_thread, args)
 	zbx_tls_init_child(activechks_args_in->zbx_config_tls, activechks_args_in->zbx_get_program_type_cb_arg, NULL);
 #endif
 	init_active_metrics(activechks_args_in->config_buffer_size);
-	zbx_cfg_set_process_num(process_num);
 
 #ifndef _WINDOWS
-#ifdef HAVE_ARES_QUERY_CACHE
-	zbx_ares_library_init();
-#endif
 	zbx_set_sigusr_handler(zbx_active_checks_sigusr_handler);
 #endif
 
@@ -2108,7 +2096,10 @@ ZBX_THREAD_ENTRY(active_checks_thread, args)
 
 	zbx_thread_exit(EXIT_SUCCESS);
 #else
-	exit(EXIT_SUCCESS);
+	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(process_type), process_num);
+
+	while (1)
+		zbx_sleep(SEC_PER_MIN);
 #endif
 #	undef RETRY_INTERVAL_MIN
 #	undef RETRY_INTERVAL_MAX

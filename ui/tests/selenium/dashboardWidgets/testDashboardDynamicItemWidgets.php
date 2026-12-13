@@ -319,7 +319,7 @@ class testDashboardDynamicItemWidgets extends CWebTest {
 	 */
 	public function testDashboardDynamicItemWidgets_Layout($data) {
 		$this->page->login()->open('zabbix.php?action=dashboard.view&dashboardid='.
-				self::$dashboardids['Dashboard for Dynamic item'])->waitUntilReady();
+				self::$dashboardids['Dashboard for Dynamic item']);
 		$dashboard = CDashboardElement::find()->one();
 
 		if (CTestArrayHelper::get($data, 'host_filter', false)) {
@@ -349,7 +349,7 @@ class testDashboardDynamicItemWidgets extends CWebTest {
 	}
 
 	private function assertWidgetContent($data) {
-		$dashboard = CDashboardElement::find()->one()->waitUntilReady();
+		$dashboard = CDashboardElement::find()->one();
 		$widgets = $dashboard->getWidgets();
 		$this->assertEquals(count($data), $widgets->count());
 
@@ -357,6 +357,7 @@ class testDashboardDynamicItemWidgets extends CWebTest {
 			$widget = $widgets->get($key);
 			$widget->waitUntilReady();
 			$widget_content = $widget->getContent();
+			$widget->getHeader()->waitUntilTextPresent($expected['header']);
 			$this->assertEquals($expected['header'], $widget->getHeaderText());
 
 			// Check widget empty content, because the host doesn't match dynamic option criteria.
@@ -366,7 +367,7 @@ class testDashboardDynamicItemWidgets extends CWebTest {
 
 				switch ($expected['type']) {
 					case 'Item history':
-						$message = 'No data found';
+						$message = 'No data.';
 						break;
 					case 'URL':
 						$message = 'No host selected.';

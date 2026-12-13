@@ -17,23 +17,19 @@
 
 window.service_status_rule_edit_popup = new class {
 
-	init({rules}) {
+	init() {
 		this.overlay = overlays_stack.getById('service_status_rule_edit');
 		this.dialogue = this.overlay.$dialogue[0];
-		this.footer = this.overlay.$dialogue.$footer[0];
-		this.form_element = this.overlay.$dialogue.$body[0].querySelector('form');
-		this.form = new CForm(this.form_element, rules);
+		this.form = this.overlay.$dialogue.$body[0].querySelector('form');
 
 		document
 			.getElementById('service-status-rule-type')
-			.addEventListener('change', () => this.#update());
+			.addEventListener('change', (e) => this._update());
 
-		this.#update();
-
-		this.footer.querySelector('.js-submit').addEventListener('click', () => this.#submit());
+		this._update();
 	}
 
-	#update() {
+	_update() {
 		const type = document.getElementById('service-status-rule-type').value;
 
 		const limit_value_label = document.getElementById('service-status-rule-limit-value-label');
@@ -65,35 +61,17 @@ window.service_status_rule_edit_popup = new class {
 		}
 	}
 
-	#submit() {
-		this.#removePopupMessages();
-		const fields = this.form.getAllValues();
+	submit() {
+		this.overlay.setLoading();
 
-		this.form.validateSubmit(fields)
-			.then((result) => {
-				if (!result) {
-					this.overlay.unsetLoading();
+		const curl = new Curl('zabbix.php');
 
-					return;
-				}
+		curl.setArgument('action', 'service.statusrule.validate');
 
-				const curl = new Curl('zabbix.php');
-
-				curl.setArgument('action', 'service.statusrule.validate');
-
-				this.#post(curl.getUrl(), fields, (response) => {
-					overlayDialogueDestroy(this.overlay.dialogueid);
-
-					this.dialogue.dispatchEvent(new CustomEvent('dialogue.submit', {detail: response.body}));
-				});
-			});
-	}
-
-	#post(url, data, success_callback) {
-		fetch(url, {
+		fetch(curl.getUrl(), {
 			method: 'POST',
 			headers: {'Content-Type': 'application/json'},
-			body: JSON.stringify(getFormFields(this.form_element))
+			body: JSON.stringify(getFormFields(this.form))
 		})
 			.then((response) => response.json())
 			.then((response) => {
@@ -101,40 +79,33 @@ window.service_status_rule_edit_popup = new class {
 					throw {error: response.error};
 				}
 
-				if ('form_errors' in response) {
-					this.form.setErrors(response.form_errors, true, true);
-					this.form.renderErrors();
+				overlayDialogueDestroy(this.overlay.dialogueid);
 
-					return;
+				this.dialogue.dispatchEvent(new CustomEvent('dialogue.submit', {detail: response.body}));
+			})
+			.catch((exception) => {
+				for (const element of this.form.parentNode.children) {
+					if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
+						element.parentNode.removeChild(element);
+					}
 				}
 
-				success_callback(response);
+				let title, messages;
+
+				if (typeof exception === 'object' && 'error' in exception) {
+					title = exception.error.title;
+					messages = exception.error.messages;
+				}
+				else {
+					messages = [<?= json_encode(_('Unexpected server error.')) ?>];
+				}
+
+				const message_box = makeMessageBox('bad', messages, title)[0];
+
+				this.form.parentNode.insertBefore(message_box, this.form);
 			})
-			.catch((exception) => this.#ajaxExceptionHandler(exception))
-			.finally(() => this.overlay.unsetLoading());
-	}
-
-	#removePopupMessages() {
-		for (const el of this.form_element.parentNode.children) {
-			if (el.matches('.msg-good, .msg-bad, .msg-warning')) {
-				el.parentNode.removeChild(el);
-			}
-		}
-	}
-
-	#ajaxExceptionHandler(exception) {
-		let title, messages;
-
-		if (typeof exception === 'object' && 'error' in exception) {
-			title = exception.error.title;
-			messages = exception.error.messages;
-		}
-		else {
-			messages = [<?= json_encode(_('Unexpected server error.')) ?>];
-		}
-
-		const message_box = makeMessageBox('bad', messages, title)[0];
-
-		this.form_element.parentNode.insertBefore(message_box, this.form_element);
+			.finally(() => {
+				this.overlay.unsetLoading();
+			});
 	}
 };

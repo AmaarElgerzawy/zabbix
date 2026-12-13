@@ -1,4 +1,4 @@
-<?php declare(strict_types = 0);
+<?php
 /*
 ** Copyright (C) 2001-2026 Zabbix SIA
 **
@@ -21,6 +21,7 @@
 
 $this->addJsFile('flickerfreescreen.js');
 $this->addJsFile('gtlc.js');
+$this->addJsFile('class.calendar.js');
 
 $this->includeJsFile('reports.auditlog.list.js.php');
 
@@ -51,14 +52,6 @@ $filter_actions = (new CCheckBoxList('filter_actions'))
 $html_page = (new CHtmlPage())
 	->setTitle(_('Audit log'))
 	->setDocUrl(CDocHelper::getUrl(CDocHelper::REPORTS_AUDITLOG_LIST))
-	->setControls(
-		(new CTag('nav', true,
-			(new CList())
-				->addItem(
-					new CRedirectButton(_('Export to CSV'), (new CUrl())->setArgument('action', 'auditlog.csv'))
-				)
-		))->setAttribute('aria-label', _('Content controls'))
-	)
 	->addItem($filter
 		->addVar('action', $data['action'])
 		->setProfile($data['timeline']['profileIdx'])
@@ -77,7 +70,7 @@ $html_page = (new CHtmlPage())
 								'srctbl' => 'users',
 								'srcfld1' => 'userid',
 								'srcfld2' => 'fullname',
-								'dstfrm' => CFilter::FORM_NAME,
+								'dstfrm' => 'zbx_filter',
 								'context' => 'audit',
 								'dstfld1' => 'filter_userids_'
 							]

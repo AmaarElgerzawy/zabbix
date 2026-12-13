@@ -13,11 +13,9 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-
 require_once __DIR__.'/../../include/CWebTest.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 require_once __DIR__.'/../behaviors/CTableBehavior.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
 require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 
 /**
@@ -28,15 +26,14 @@ require_once __DIR__.'/../../include/helpers/CDataHelper.php';
 class testFormValueMappings extends CWebTest {
 
 	/**
-	 * Attach MessageBehavior, TableBehavior and DatatableBehavior to the test.
+	 * Attach MessageBehavior and TableBehavior to the test.
 	 *
 	 * @return array
 	 */
 	public function getBehaviors() {
 		return [
 			CMessageBehavior::class,
-			CTableBehavior::class,
-			CDatatableBehavior::class
+			CTableBehavior::class
 		];
 	}
 
@@ -98,17 +95,17 @@ class testFormValueMappings extends CWebTest {
 
 		// Check mappings table layout.
 		$mappings_table = $mapping_form->query('id:mappings-table')->asTable()->one();
-		$this->assertEquals(['', 'Type', 'Value', '', 'Mapped to', ''], $mappings_table->getHeadersText());
+		$this->assertEquals(['', 'Type', 'Value', '', 'Mapped to', 'Action', ''], $mappings_table->getHeadersText());
 		$row = $mappings_table->getRow(0);
 		foreach (['Value', 'Mapped to'] as $mapping_column) {
-			$mapping_field = $row->getColumn($mapping_column)->query('xpath:.//z-textarea-flexible')->one();
+			$mapping_field = $row->getColumn($mapping_column)->query('xpath:.//input')->one();
 			$this->assertEquals('64', $mapping_field->getAttribute('maxlength'));
 		}
 		$this->assertEquals(1, $row->query('xpath:.//td[text()="⇒"]')->all()->count());
 		$this->assertTrue($row->query('button:Remove')->one()->isClickable());
 
 		// Check types.
-		$value_column = $row->getColumn('Value')->query('xpath:.//z-textarea-flexible')->one();
+		$value_column = $row->getColumn('Value')->query('xpath:.//input')->one();
 		$dropdown = $row->query('name:mappings[0][type]')->asDropdown()->one();
 		$types = ['equals', 'is greater than or equals', 'is less than or equals', 'in range', 'regexp', 'default'];
 		$this->assertEquals($types, $dropdown->getOptions()->asText());
@@ -116,7 +113,7 @@ class testFormValueMappings extends CWebTest {
 		foreach ($types as $type) {
 			$dropdown->select($type);
 			if ($type === 'default') {
-				$this->assertTrue($value_column->hasClass('visibility-hidden'));
+				$this->assertEquals('visibility-hidden', $value_column->getAttribute('class'));
 			}
 			else {
 				$placeholder = ($type === 'regexp') ? 'regexp' : 'value';
@@ -126,8 +123,7 @@ class testFormValueMappings extends CWebTest {
 
 		// Check that both overlay control buttons are clickable.
 		$this->assertEquals(2, $dialog->getFooter()->query('button', ['Add', 'Cancel'])->all()
-				->filter(new CElementFilter(CElementFilter::CLICKABLE))->count()
-		);
+			->filter(new CElementFilter(CElementFilter::CLICKABLE))->count());
 
 		$dialog->close();
 		COverlayDialogElement::find()->one()->close();
@@ -148,12 +144,9 @@ class testFormValueMappings extends CWebTest {
 		$this->page->waitUntilReady();
 		$this->assertMessage(TEST_GOOD);
 
-		// Host and template lists use different filter field names.
-		$filter_field = ($source === 'host') ? 'filter_host' : 'filter_name';
-		$this->page->open('zabbix.php?action='.$source.'.list&'.$filter_field.'='.urlencode('Clone Valuemap Test').
-				'&filter_set=1')->waitUntilReady();
+		$this->page->open('zabbix.php?action='.$source.'.list&filter_name=Clone Valuemap Test&filter_set=1')->waitUntilReady();
 
-		$this->query('link', 'Clone Valuemap Test')->waitUntilClickable()->one()->click();
+		$this->query('link', 'Clone Valuemap Test')->one()->click();
 		COverlayDialogElement::find()->asForm()->one()->waitUntilVisible()->selectTab('Value mapping');
 		$this->assertTableData(self::EXISTING_VALUEMAPS, 'id:valuemap-formlist');
 		COverlayDialogElement::find()->one()->close();
@@ -161,7 +154,7 @@ class testFormValueMappings extends CWebTest {
 
 	public function getValuemapData() {
 		return [
-			// #0 Mapping type - default.
+			// Mapping type - default.
 			[
 				[
 					'name' => 'default',
@@ -175,7 +168,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #1 Successful creation/update of value mapping with multiple mappings and type equals.
+			// Successful creation/update of value mapping with multiple mappings and type equals.
 			[
 				[
 					'name' => 'ABC!@#$%^&*()_+=[].абвгдеёжзāīōēūšķļ€‡Œ™£¥©µ¾ÆÖÕæƩƴƵɷʁΔβφψϾֆ۝ܫज',
@@ -211,7 +204,7 @@ class testFormValueMappings extends CWebTest {
 					'trim' => true
 				]
 			],
-			// #2 Successful creation/update of value mapping with all available types.
+			// Successful creation/update of value mapping with all available types.
 			[
 				[
 					'name' => 'all types together',
@@ -251,7 +244,7 @@ class testFormValueMappings extends CWebTest {
 					'screenshot_id' => 'ValuemapScreenshot1'
 				]
 			],
-			// #3 Successful creation/update of value mapping with empty value field.
+			// Successful creation/update of value mapping with empty value field.
 			[
 				[
 					'name' => 'Equals without value',
@@ -266,7 +259,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #4 Successful creation/update of value mapping with type - is greater than or equals.
+			// Successful creation/update of value mapping with type - is greater than or equals.
 			[
 				[
 					'name' => 'greater than or equals',
@@ -306,7 +299,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #5 Successful creation/update of value mapping with type - is less than or equals.
+			// Successful creation/update of value mapping with type - is less than or equals.
 			[
 				[
 					'name' => 'less than or equals',
@@ -346,7 +339,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #6 Successful creation/update of value mapping with type - in range.
+			// Successful creation/update of value mapping with type - in range.
 			[
 				[
 					'name' => 'in range',
@@ -391,7 +384,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #7 Successful creation/update of value mapping with type - regex.
+			// Successful creation/update of value mapping with type - regex.
 			[
 				[
 					'name' => 'regex',
@@ -416,7 +409,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #8 Successful creation/update for value mapping with same value and types - in range, equals.
+			// Successful creation/update for value mapping with same value and types - in range, equals.
 			[
 				[
 					'name' => 'equals and inrange',
@@ -436,7 +429,7 @@ class testFormValueMappings extends CWebTest {
 					]
 				]
 			],
-			// #9 Value mapping with duplicate name.
+			// Value mapping with duplicate name.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -457,12 +450,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => '3'
 						]
 					],
-					'inline_error' => [
-						'Name' => 'Given valuemap name is already taken.'
-					]
+					'error_details' => 'Incorrect value for field "Name": value (Valuemap for delete) already exists.'
 				]
 			],
-			// #10 Empty name.
+			// Empty name.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -475,23 +466,19 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => '1'
 						]
 					],
-					'inline_error' => [
-						'Name' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Name": cannot be empty.'
 				]
 			],
-			// #11 No mappings.
+			// No mappings.
 			[
 				[
 					'expected' => TEST_BAD,
 					'name' => 'Valuemap without mappings',
 					'remove_all' => true,
-					'inline_error' => [
-						'xpath:.//div[@data-field-name="mappings"]' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mappings": cannot be empty.'
 				]
 			],
-			// #12 Empty Mapped to field.
+			// Empty Mapped to field.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -512,12 +499,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_{index}_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #13 Space in Name field.
+			// Space in Name field.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -530,12 +515,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => '1'
 						]
 					],
-					'inline_error' => [
-						'Name' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Name": cannot be empty.'
 				]
 			],
-			// #14 Space in mapped to field.
+			// Space in mapped to field.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -556,12 +539,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => '    '
 						]
 					],
-					'inline_error' => [
-						'id:mappings_{index}_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #15 Duplicate value field values within the same value mapping.
+			// Duplicate value field values within the same value mapping.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -582,12 +563,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => '1 again'
 						]
 					],
-					'inline_error' => [
-						'name:mappings[{index}][type]' => 'Mapping type and value combination is not unique.'
-					]
+					'error_details' => 'Incorrect value for field "Value": value (one) already exists.'
 				]
 			],
-			// #16 Text in value field with type - is greater than or equals.
+			// Text in value field with type - is greater than or equals.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -601,12 +580,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'this is text'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: This value is not a valid floating-point value.'
-					]
+					'error_details' => 'Incorrect value for field "Value": a floating point value is expected.'
 				]
 			],
-			// #17 Text in value field with type - is less than or equals.
+			// Text in value field with type - is less than or equals.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -620,12 +597,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'this is text'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: This value is not a valid floating-point value.'
-					]
+					'error_details' => 'Incorrect value for field "Value": a floating point value is expected.'
 				]
 			],
-			// #18 Incorrect value for - in range.
+			// Incorrect value for - in range.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -634,17 +609,15 @@ class testFormValueMappings extends CWebTest {
 						[
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
-							'value' => '5---10',
 							'type' => 'in range',
+							'value' => '5---10',
 							'newvalue' => 'several symbols'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: Invalid range.'
-					]
+					'error_details' => 'Incorrect value for field "Value": invalid range expression.'
 				]
 			],
-			// #19 Empty value for - regexp.
+			// Empty value for - regexp.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -658,12 +631,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'empty value'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Value": cannot be empty.'
 				]
 			],
-			// #20 Empty value for - is greater or equals.
+			// Empty value for - is greater or equals.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -677,12 +648,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'empty value'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Value": a floating point value is expected.'
 				]
 			],
-			// #21 Empty value for - is less than or equals.
+			// Empty value for - is less than or equals.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -696,12 +665,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'empty value'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Value": a floating point value is expected.'
 				]
 			],
-			// #22 Empty value for - in range.
+			// Empty value for - in range.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -715,12 +682,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'empty value'
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_value' => 'Value: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Value": cannot be empty.'
 				]
 			],
-			// #23 Two empty values for - equals.
+			// 2 empty values for - equals.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -739,12 +704,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => 'empty value2'
 						]
 					],
-					'inline_error' => [
-						'name:mappings[{index}][type]' => 'Mapping type and value combination is not unique.'
-					]
+					'error_details' => 'Incorrect value for field "Value": value () already exists.'
 				]
 			],
-			// #24 Empty "Mapped to" field for type - in range.
+			// Empty "Mapped to" field for type - in range.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -753,17 +716,15 @@ class testFormValueMappings extends CWebTest {
 						[
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
-							'value' => '1-10',
 							'type' => 'in range',
+							'value' => '1-10',
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #25 Empty "Mapped to" field for type - less.
+			// Empty "Mapped to" field for type - less.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -772,17 +733,15 @@ class testFormValueMappings extends CWebTest {
 						[
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
-							'value' => '11',
 							'type' => 'is less than or equals',
+							'value' => '11',
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #26 Empty "Mapped to" field for type - greater.
+			// Empty "Mapped to" field for type - greater.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -791,17 +750,15 @@ class testFormValueMappings extends CWebTest {
 						[
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
-							'value' => '12',
 							'type' => 'is greater than or equals',
+							'value' => '12',
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #27 Empty "Mapped to" field for type - regex.
+			// Empty "Mapped to" field for type - regex.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -810,17 +767,15 @@ class testFormValueMappings extends CWebTest {
 						[
 							'action' => USER_ACTION_UPDATE,
 							'index' => 0,
-							'value' => 'regexp',
 							'type' => 'regexp',
+							'value' => 'regexp',
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #28 Empty "Mapped to" field for type - equals.
+			// Empty "Mapped to" field for type - equals.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -834,12 +789,10 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			],
-			// #29 Empty "Mapped to" field for type - default.
+			// Empty "Mapped to" field for type - default.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -852,9 +805,7 @@ class testFormValueMappings extends CWebTest {
 							'newvalue' => ''
 						]
 					],
-					'inline_error' => [
-						'id:mappings_0_newvalue' => 'Mapped to: This field cannot be empty.'
-					]
+					'error_details' => 'Incorrect value for field "Mapped to": cannot be empty.'
 				]
 			]
 		];
@@ -885,7 +836,7 @@ class testFormValueMappings extends CWebTest {
 		$this->query(($action === 'create')
 			? 'name:valuemap_add'
 			: 'link:'.($expected === TEST_GOOD ? self::$previous_valuemap_name : self::UPDATE_VALUEMAP2
-		))->WaitUntilVisible()->one()->click();
+			))->waitUntilClickable()->one()->click();
 
 		// Fill in the name of the valuemap and the parameters of its mappings.
 		$dialog = COverlayDialogElement::find()->waitUntilVisible()->all()->last();
@@ -903,29 +854,10 @@ class testFormValueMappings extends CWebTest {
 			}
 			$mapping_table->fill($data['mappings']);
 		}
-
-		if (array_key_exists('inline_error', $data)) {
-			$this->page->removeFocus();
-		}
-		else {
-			$form->submit();
-			$this->page->waitUntilReady();
-		}
+		$form->submit();
 
 		if ($expected === TEST_BAD) {
-			$inline_error = [];
-			$key = array_key_first($data['inline_error']);
-
-			if (str_contains($key, '{index}')) {
-				// Mapping index is by 1 less than the count of mappings.
-				$new_key = str_replace('{index}', $mapping_table->getRows()->count() - 1, $key);
-				$inline_error[$new_key] = $data['inline_error'][$key];
-			}
-			else {
-				$inline_error = $data['inline_error'];
-			}
-
-			$this->assertInlineError($form, $inline_error);
+			$this->assertMessage(TEST_BAD, null, $data['error_details']);
 			$this->assertEquals($old_hash, CDBHelper::getHash($sql));
 
 			$dialog->close();
@@ -967,8 +899,7 @@ class testFormValueMappings extends CWebTest {
 				// Check the screenshot of the whole value mappings tab.
 				$this->openValueMappingTab($source, false);
 				$this->assertScreenshot($this->query('id', ($source === 'template' ? 'template-' : '').'valuemap-table')->one(),
-						$action.$source.$data['screenshot_id']
-				);
+					$action.$source.$data['screenshot_id']);
 				COverlayDialogElement::find()->one()->close();
 			}
 		}
@@ -1020,12 +951,8 @@ class testFormValueMappings extends CWebTest {
 		// Get name of host or template for the filter and link.
 		$name = CDBHelper::getValue('SELECT host FROM hosts WHERE hostid='.zbx_dbstr($sourceid));
 
-		// Host and template lists use different filter field names.
-		$filter_field = ($source === 'host') ? 'filter_host' : 'filter_name';
-		$this->page->open('zabbix.php?action='.$source.'.list&'.$filter_field.'='.urlencode($name).'&filter_set=1')
-				->waitUntilReady();
-		$this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady();
-		$this->query('link', $name)->one()->scrollIntoView(50)->click();
+		$this->page->open('zabbix.php?action='.$source.'.list&filter_name='.$name.'&filter_set=1')->waitUntilReady();
+		$this->query('link', $name)->one()->click();
 		$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
 
 		if ($open_tab) {
@@ -1042,7 +969,7 @@ class testFormValueMappings extends CWebTest {
 	 */
 	public function checkSimpleUpdate($source) {
 		$sql = 'SELECT * FROM valuemap v INNER JOIN valuemap_mapping vm ON vm.valuemapid=v.valuemapid'.
-				' ORDER BY v.name, v.valuemapid, vm.sortorder';
+			' ORDER BY v.name, v.valuemapid, vm.sortorder';
 		$old_hash = CDBHelper::getHash($sql);
 
 		// Open configuration of a value mapping and save it without making any changes.
@@ -1085,7 +1012,7 @@ class testFormValueMappings extends CWebTest {
 		];
 
 		$sql = 'SELECT * FROM valuemap v INNER JOIN valuemap_mapping vm ON vm.valuemapid=v.valuemapid'.
-				' ORDER BY v.name, v.valuemapid, vm.sortorder';
+			' ORDER BY v.name, v.valuemapid, vm.sortorder';
 		$old_hash = CDBHelper::getHash($sql);
 
 		// Open value mapping configuration and update its fields.
@@ -1159,7 +1086,7 @@ class testFormValueMappings extends CWebTest {
 		$this->query('button:Create '.$source)->one()->click();
 
 		$form = COverlayDialogElement::find()->asForm()->one()->waitUntilVisible();
-		$form->getField(ucfirst($source).' name')->fill('Test '.$source);
+		$form->getField(ucfirst($source).' groups')->fill(($source === 'host') ? 'Discovered hosts' : 'Templates');
 
 		// Open value mappings tab and add a value mapping.
 		$form->selectTab('Value mapping');
@@ -1172,20 +1099,7 @@ class testFormValueMappings extends CWebTest {
 		// Submit host/template configuration and wait for the error message to appear.
 		$form->submit();
 		$this->page->waitUntilReady();
-
-		if ($source === 'host') {
-			$errors = [
-				'Host name' => 'This object already exists.',
-				'Host groups' => 'This field cannot be empty.'
-			];
-			$this->assertInlineError($form, $errors);
-			$this->assertEquals('Host', $form->getSelectedTab());
-			$form->selectTab('Value mapping');
-		}
-		else {
-			$this->assertInlineError($form, ['Template groups' => 'This field cannot be empty.']);
-			$form->selectTab('Value mapping');
-		}
+		$this->assertMessage(TEST_BAD);
 
 		// Check that the value mapping data is still populated.
 		$this->assertTableData($reference_valuemaps, 'id:valuemap-formlist');
@@ -1200,7 +1114,7 @@ class testFormValueMappings extends CWebTest {
 	 */
 	public function checkMassValuemappingScreenshot($source) {
 		$this->page->login()->open(($source === 'hosts') ? 'zabbix.php?action=host.list' : 'zabbix.php?action=template.list')->waitUntilReady();
-		$this->selectDatatableRows();
+		$this->selectTableRows();
 		$this->query('button:Mass update')->one()->click();
 		$update_form = COverlayDialogElement::find()->asForm()->one()->waitUntilReady();
 		$update_form->selectTab('Value mapping');

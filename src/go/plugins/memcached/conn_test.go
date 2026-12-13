@@ -23,11 +23,11 @@ import (
 )
 
 func TestConnManager_closeUnused(t *testing.T) {
-	connMgr := NewConnManager(1*time.Microsecond, 30*time.Second)
+	connMgr := NewConnManager(1*time.Microsecond, 30*time.Second, hkInterval*time.Second)
 	defer connMgr.Destroy()
 
 	uri, _ := uri.New("tcp://127.0.0.1", nil)
-	_ = connMgr.create(*uri, hkInterval)
+	_ = connMgr.create(*uri)
 
 	t.Run("Unused connections should have been deleted", func(t *testing.T) {
 		connMgr.closeUnused()
@@ -38,11 +38,11 @@ func TestConnManager_closeUnused(t *testing.T) {
 }
 
 func TestConnManager_closeAll(t *testing.T) {
-	connMgr := NewConnManager(300*time.Second, 30*time.Second)
+	connMgr := NewConnManager(300*time.Second, 30*time.Second, hkInterval*time.Second)
 	defer connMgr.Destroy()
 
 	uri, _ := uri.New("tcp://127.0.0.1", nil)
-	_ = connMgr.create(*uri, hkInterval)
+	_ = connMgr.create(*uri)
 
 	t.Run("All connections should have been deleted", func(t *testing.T) {
 		connMgr.closeAll()
@@ -55,7 +55,7 @@ func TestConnManager_closeAll(t *testing.T) {
 func TestConnManager_create(t *testing.T) {
 	u, _ := uri.New("tcp://127.0.0.1", nil)
 
-	connMgr := NewConnManager(300*time.Second, 30*time.Second)
+	connMgr := NewConnManager(300*time.Second, 30*time.Second, hkInterval*time.Second)
 	defer connMgr.Destroy()
 
 	type args struct {
@@ -95,7 +95,7 @@ func TestConnManager_create(t *testing.T) {
 				}()
 			}
 
-			if got := tt.c.create(tt.args.uri, hkInterval); reflect.TypeFor[*MCConn]() != reflect.TypeFor[*MCConn]() {
+			if got := tt.c.create(tt.args.uri); reflect.TypeOf(got) != reflect.TypeOf(tt.want) {
 				t.Errorf("ConnManager.create() = %v, want %v", got, tt.want)
 			}
 		})
@@ -105,20 +105,20 @@ func TestConnManager_create(t *testing.T) {
 func TestConnManager_get(t *testing.T) {
 	u, _ := uri.New("tcp://127.0.0.1", nil)
 
-	connMgr := NewConnManager(300*time.Second, 30*time.Second)
+	connMgr := NewConnManager(300*time.Second, 30*time.Second, hkInterval*time.Second)
 	defer connMgr.Destroy()
 
 	t.Run("Should return nil if connection does not exist", func(t *testing.T) {
-		if got := connMgr.get(*u, hkInterval); got != nil {
+		if got := connMgr.get(*u); got != nil {
 			t.Errorf("ConnManager.get() = %v, want <nil>", got)
 		}
 	})
 
-	conn := connMgr.create(*u, hkInterval)
+	conn := connMgr.create(*u)
 	lastTimeAccess := conn.lastTimeAccess
 
 	t.Run("Should return connection if it exists", func(t *testing.T) {
-		got := connMgr.get(*u, hkInterval)
+		got := connMgr.get(*u)
 		if !reflect.DeepEqual(got, conn) {
 			t.Errorf("ConnManager.get() = %v, want %v", got, conn)
 		}
@@ -133,11 +133,11 @@ func TestConnManager_GetConnection(t *testing.T) {
 
 	u, _ := uri.New("tcp://127.0.0.1", nil)
 
-	connMgr := NewConnManager(300*time.Second, 30*time.Second)
+	connMgr := NewConnManager(300*time.Second, 30*time.Second, hkInterval*time.Second)
 	defer connMgr.Destroy()
 
 	t.Run("Should create connection if it does not exist", func(t *testing.T) {
-		got := connMgr.GetConnection(*u, hkInterval)
+		got := connMgr.GetConnection(*u)
 		if reflect.TypeOf(got) != reflect.TypeOf(conn) {
 			t.Errorf("ConnManager.GetConnection() = %s, want *MCConn", reflect.TypeOf(got))
 		}
@@ -145,7 +145,7 @@ func TestConnManager_GetConnection(t *testing.T) {
 	})
 
 	t.Run("Should return previously created connection", func(t *testing.T) {
-		got := connMgr.GetConnection(*u, hkInterval)
+		got := connMgr.GetConnection(*u)
 		if !reflect.DeepEqual(got, conn) {
 			t.Errorf("ConnManager.GetConnection() = %v, want %v", got, conn)
 		}

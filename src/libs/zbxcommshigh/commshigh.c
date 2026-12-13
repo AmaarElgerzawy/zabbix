@@ -14,11 +14,10 @@
 
 #include "zbxcommshigh.h"
 
+#include "zbxcommon.h"
 #include "zbxjson.h"
 #include "zbxlog.h"
 #include "zbxip.h"
-#include "zbxcomms.h"
-#include "zbxnum.h"
 
 #if !defined(_WINDOWS) && !defined(__MINGW32)
 #include "zbxnix.h"
@@ -50,7 +49,7 @@ static int	zbx_tcp_connect_failover(zbx_socket_t *s, const char *source_ip, zbx_
 		addr = (zbx_addr_t *)addrs->values[0];
 
 		if (FAIL != (ret = zbx_tcp_connect(s, source_ip, addr->ip, addr->port, connect_timeout, tls_connect,
-				tls_arg1, tls_arg2, ZBX_DNS_FAILOVER_ENABLED)))
+				tls_arg1, tls_arg2)))
 		{
 			zbx_socket_set_deadline(s, timeout);
 			break;
@@ -111,7 +110,7 @@ int	zbx_connect_to_server(zbx_socket_t *sock, const char *source_ip, zbx_vector_
 					timeout, connect_timeout, config_tls->connect_mode, tls_arg1,
 					tls_arg2, LOG_LEVEL_DEBUG)))
 			{
-				int	now = (int)time(NULL), retries_num = retry_interval;
+				int	now = (int)time(NULL);
 
 				if (ZBX_LOG_ENTRY_INTERVAL_DELAY <= now - lastlogtime)
 				{
@@ -119,11 +118,7 @@ int	zbx_connect_to_server(zbx_socket_t *sock, const char *source_ip, zbx_vector_
 					lastlogtime = now;
 				}
 
-				while (ZBX_IS_RUNNING() && 0 < retries_num)
-				{
-					sleep(1);
-					retries_num--;
-				}
+				sleep((unsigned int)retry_interval);
 			}
 
 			if (FAIL != res)

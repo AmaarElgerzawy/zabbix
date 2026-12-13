@@ -14,6 +14,62 @@
 
 
 /**
+ * Get menu popup history section data.
+ *
+ * @param string options['itemid']           Item ID.
+ * @param bool   options['hasLatestGraphs']  Link to history page with showgraph action (optional).
+ *
+ * @return array
+ */
+function getMenuPopupHistory(options) {
+	var items = [],
+		url = new Curl('history.php');
+
+	if (!options.allowed_ui_latest_data) {
+		return [];
+	}
+
+	url.setArgument('itemids[]', options.itemid);
+
+	// latest graphs
+	if (options.hasLatestGraphs !== undefined && options.hasLatestGraphs) {
+		url.setArgument('action', 'showgraph');
+		url.setArgument('to', 'now');
+
+		url.setArgument('from', 'now-1h');
+		items.push({
+			label: t('Last hour graph'),
+			url: url.getUrl()
+		});
+
+		url.setArgument('from', 'now-7d');
+		items.push({
+			label: t('Last week graph'),
+			url: url.getUrl()
+		});
+
+		url.setArgument('from', 'now-1M');
+		items.push({
+			label: t('Last month graph'),
+			url: url.getUrl()
+		});
+	}
+
+	// latest values
+	url.setArgument('action', 'showvalues');
+	url.setArgument('from', 'now-1h');
+	items.push({
+		label: t('Latest values'),
+		url: url.getUrl()
+	});
+
+	return [{
+		label: t('History'),
+		items: items
+	}];
+}
+
+/**
  * Get menu popup host section data.
  *
  * @param {string} options['hostid']                  Host ID.
@@ -161,28 +217,21 @@ function getMenuPopupHost(options, trigger_element) {
 
 		// Configuration
 		if (options.allowed_ui_conf_hosts) {
-			// host wizard
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'host.wizard.edit');
-			url.setArgument('hostid', options.hostid);
-
-			configuration.push({
-				label: t('Host Wizard'),
-				disabled: !options.isWriteable || options.isDiscovered,
-				url: url.getUrl()
-			});
-
 			// host
 			url = new Curl('zabbix.php');
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'host.edit');
+			url.setArgument('action', 'host.edit');
 			url.setArgument('hostid', options.hostid);
 
 			configuration.push({
 				label: t('Host'),
 				disabled: !options.isWriteable,
-				url: url.getUrl()
+				url: url.getUrl(),
+				clickCallback: function(e) {
+					e.preventDefault();
+					jQuery(this).closest('.menu-popup').menuPopup('close', null);
+
+					view.editHost(options.hostid);
+				}
 			});
 
 			// items
@@ -212,8 +261,7 @@ function getMenuPopupHost(options, trigger_element) {
 			});
 
 			// graphs
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'graph.list');
+			url = new Curl('graphs.php');
 			url.setArgument('filter_set', '1');
 			url.setArgument('filter_hostids[]', options.hostid);
 			url.setArgument('context', 'host');
@@ -225,8 +273,7 @@ function getMenuPopupHost(options, trigger_element) {
 			});
 
 			// discovery
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'lldrule.list');
+			url = new Curl('host_discovery.php');
 			url.setArgument('filter_set', '1');
 			url.setArgument('filter_hostids[]', options.hostid);
 			url.setArgument('context', 'host');
@@ -470,16 +517,18 @@ function getMenuPopupMapElementTrigger(options) {
 		const item_urls = [];
 
 		for (const value of options.triggers) {
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'trigger.edit');
-			url.setArgument('context', 'host');
-			url.setArgument('triggerid', value.triggerid);
-
 			trigger_urls.push({
 				label: value.description,
-				url: url.getUrl()
-			})
+				clickCallback: function(e) {
+					e.preventDefault();
+					jQuery(this).closest('.menu-popup-top').menuPopup('close', null);
+
+					view.editTrigger({
+						triggerid: value.triggerid,
+						context: 'host'
+					});
+				}
+			});
 		}
 
 		config_urls.push({
@@ -496,18 +545,17 @@ function getMenuPopupMapElementTrigger(options) {
 					});
 				}
 				else {
-					url = new Curl('zabbix.php');
-					url.setArgument('action', 'popup');
-					url.setArgument('popup', 'item.edit');
-					url.setArgument('context', 'host');
-					url.setArgument('itemid', item.params.itemid);
-
 					item_urls.push({
 						label: item.name,
-						url: url.getUrl()
+						clickCallback: () => {
+							view.editItem(null, {
+								context: 'host',
+								itemid: item.params.itemid
+							});
+						}
 					});
 				}
-			}
+			};
 
 			config_urls.push({
 				label: t('Items'),
@@ -569,111 +617,101 @@ function getMenuPopupMapElementImage(options) {
  */
 function getMenuPopupDashboard(options, trigger_element) {
 	const sections = [];
+	const parameters = {dashboardid: options.dashboardid};
 
-	const main_section = [];
-
+	// Dashboard actions.
 	if (options.can_edit_dashboards) {
-		main_section.push({
-			label: t('Sharing'),
-			clickCallback: function() {
-				jQuery(this).closest('.menu-popup').menuPopup('close', null);
+		const url_create = new Curl('zabbix.php');
+		url_create.setArgument('action', 'dashboard.view');
+		url_create.setArgument('new', '1');
 
-				PopUp('popup.dashboard.share.edit', {dashboardid: options.dashboardid}, {
-					dialogueid: 'dashboard_share_edit',
-					dialogue_class: 'modal-popup-generic',
-					trigger_element
-				});
-			},
-			disabled: !options.editable
-		});
+		const url_clone = new Curl('zabbix.php');
+		url_clone.setArgument('action', 'dashboard.view');
+		url_clone.setArgument('dashboardid', options.dashboardid);
+		url_clone.setArgument('clone', '1');
 
-		main_section.push({
-			label: t('Create new'),
-			url: zabbixUrl({action: 'dashboard.view', new: '1'})
-		});
+		const url_delete = new Curl('zabbix.php');
+		url_delete.setArgument('action', 'dashboard.delete');
+		url_delete.setArgument('dashboardids', [options.dashboardid]);
+		url_delete.setArgument(CSRF_TOKEN_NAME, options.csrf_token);
 
-		main_section.push({
-			label: t('Clone'),
-			url: zabbixUrl({action: 'dashboard.view', dashboardid: options.dashboardid, clone: '1'})
-		});
+		sections.push({
+			label: t('Actions'),
+			items: [
+				{
+					label: t('Sharing'),
+					clickCallback: function () {
+						jQuery(this).closest('.menu-popup').menuPopup('close', null);
 
-		main_section.push({
-			label: t('Delete'),
-			clickCallback: function () {
-				jQuery(this).closest('.menu-popup').menuPopup('close', null);
+						PopUp('popup.dashboard.share.edit', parameters, {
+							dialogueid: 'dashboard_share_edit',
+							dialogue_class: 'modal-popup-generic',
+							trigger_element
+						});
+					},
+					disabled: !options.editable
+				},
+				{
+					label: t('Create new'),
+					url: url_create.getUrl()
+				},
+				{
+					label: t('Clone'),
+					url: url_clone.getUrl()
+				},
+				{
+					label: t('Delete'),
+					clickCallback: function () {
+						jQuery(this).closest('.menu-popup').menuPopup('close', null);
 
-				if (!confirm(t('Delete dashboard?'))) {
-					return false;
+						if (!confirm(t('Delete dashboard?'))) {
+							return false;
+						}
+
+						redirect(url_delete.getUrl(), 'post', CSRF_TOKEN_NAME, true);
+					},
+					disabled: !options.editable
 				}
-
-				const delete_url = zabbixUrl({
-					action: 'dashboard.delete',
-					dashboardids: [options.dashboardid],
-					[CSRF_TOKEN_NAME]: options.csrf_token
-				});
-
-				redirect(delete_url, 'post', CSRF_TOKEN_NAME, true);
-			},
-			disabled: !options.editable
+			]
 		});
 	}
 
-	const export_url_params = {
-		action: 'export.dashboards',
-		dashboardids: [options.dashboardid],
-		backurl: zabbixUrl({action: 'dashboard.view'})
-	};
-
-	main_section.push({
-		label: t('Export'),
-		items: [
-			{
-				label: t('YAML'),
-				url: zabbixUrl({...export_url_params, format: 'yaml'})
-			},
-			{
-				label: t('XML'),
-				url: zabbixUrl({...export_url_params, format: 'xml'})
-			},
-			{
-				label: t('JSON'),
-				url: zabbixUrl({...export_url_params, format: 'json'})
-			}
-		]
-	});
-
-	sections.push({items: main_section});
-
+	// Report actions.
 	if (options.can_view_reports) {
-		const reports_section = [];
+		const report_actions = [
+			{
+				label: t('View related reports'),
+				clickCallback: function () {
+					jQuery(this).closest('.menu-popup').menuPopup('close', null);
+
+					PopUp('popup.scheduledreport.list', parameters, {
+						dialogue_class: 'modal-popup-generic',
+						trigger_element
+					});
+				},
+				disabled: !options.has_related_reports
+			}
+		];
 
 		if (options.can_create_reports) {
-			reports_section.push({
+			report_actions.unshift({
 				label: t('Create new report'),
-				clickCallback: function() {
+				clickCallback: function () {
 					jQuery(this).closest('.menu-popup').menuPopup('close', null);
-					ZABBIX.PopupManager.open('scheduledreport.edit', {dashboardid: options.dashboardid});
+
+					PopUp('popup.scheduledreport.edit', parameters, {
+						dialogue_class: 'modal-popup-generic',
+						trigger_element
+					});
 				}
 			});
 		}
 
-		reports_section.push({
-			label: t('View related reports'),
-			clickCallback: function() {
-				jQuery(this).closest('.menu-popup').menuPopup('close', null);
-
-				PopUp('popup.scheduledreport.list', {dashboardid: options.dashboardid}, {
-					dialogue_class: 'modal-popup-generic',
-					trigger_element
-				});
-			},
-			disabled: !options.has_related_reports
-		});
-
-		sections.push({items: reports_section});
+		sections.push({
+			label: options.can_edit_dashboards ? null : t('Actions'),
+			items: report_actions
+		})
 	}
-
-	sections[0].label = t('Actions');
 
 	return sections;
 }
@@ -688,11 +726,8 @@ function getMenuPopupDashboard(options, trigger_element) {
  *        {bool}   options['allowed_ui_conf_hosts']       Whether user has access to Configuration > Hosts.
  *        {bool}   options['allowed_ui_latest_data']      Whether user has access to Monitoring > Latest data.
  *        {bool}   options['allowed_ui_problems']         Whether user has access to Monitoring > Problems.
- *        {bool}   options['allowed_ui_conf_maintenance'] Whether user has access to Configuration > Maintenance.
- *        {bool}   options['allowed_edit_maintenance']    Whether user has permission to edit Maintenance.
  *        {bool}   options['backurl']                     URL from where the menu popup was called.
  *        {bool}   options['show_events']                 Show Problems item enabled. Default: false.
- *        {bool}   options['isWritable']                  Whether user has edit permission to related trigger.
  *        {string} options['eventid']                     (optional) Required for "Update problem" section and event
  *                                                        rank change.
  *        {array}  options['eventids']                    (optional)
@@ -760,16 +795,15 @@ function getMenuPopupTrigger(options, trigger_element) {
 	}
 
 	if ('show_update_problem' in options && options.show_update_problem) {
-		url = new Curl('zabbix.php');
-		url.setArgument('action', 'popup');
-		url.setArgument('popup', 'acknowledge.edit');
-		url.setArgument('eventids[]', options.eventid);
-
 		sections.push({
 			label: t('Actions'),
 			items: [{
 				label: t('Update problem'),
-				url: url.getUrl()
+				clickCallback: function() {
+					jQuery(this).closest('.menu-popup-top').menuPopup('close', null);
+
+					acknowledgePopUp({eventids: [options.eventid]}, trigger_element);
+				}
 			}]
 		});
 	}
@@ -779,15 +813,17 @@ function getMenuPopupTrigger(options, trigger_element) {
 		const config_urls = [];
 		const item_urls = [];
 
-		url = new Curl('zabbix.php');
-		url.setArgument('action', 'popup');
-		url.setArgument('popup', 'trigger.edit');
-		url.setArgument('context', 'host');
-		url.setArgument('triggerid', options.triggerid);
-
 		config_urls.push({
 			label: t('Trigger'),
-			url: url.getUrl()
+			clickCallback: function(e) {
+				e.preventDefault();
+				jQuery(this).closest('.menu-popup').menuPopup('close', null);
+
+				view.editTrigger({
+					triggerid: options.triggerid,
+					context: 'host'
+				});
+			}
 		});
 
 		if (options.items.length) {
@@ -799,15 +835,14 @@ function getMenuPopupTrigger(options, trigger_element) {
 					});
 				}
 				else {
-					url = new Curl('zabbix.php');
-					url.setArgument('action', 'popup');
-					url.setArgument('popup', 'item.edit');
-					url.setArgument('context', 'host');
-					url.setArgument('itemid', item.params.itemid);
-
 					item_urls.push({
 						label: item.name,
-						url: url.getUrl()
+						clickCallback: () => {
+							view.editItem(null, {
+								context: 'host',
+								itemid: item.params.itemid
+							});
+						}
 					});
 				}
 			}
@@ -831,7 +866,7 @@ function getMenuPopupTrigger(options, trigger_element) {
 		let items = [];
 		const curl = new Curl('zabbix.php');
 
-		curl.setArgument('action', 'acknowledge.rank.change');
+		curl.setArgument('action', 'popup.acknowledge.create');
 
 		/*
 		 * Some widgets cannot show symptoms. So it is not possible to convert to symptoms cause if only cause events
@@ -942,36 +977,6 @@ function getMenuPopupTrigger(options, trigger_element) {
 		};
 	}
 
-	const has_eventid = options.eventid !== undefined && Number(options.eventid) > 0;
-
-	if (options.allowed_ui_conf_maintenance && options.allowed_edit_maintenance && has_eventid) {
-		const item_urls = [];
-
-		const maintenance = [
-			{label: t('Suppress host'), context: 'host'},
-			{label: t('Suppress trigger'), context: 'trigger'},
-			{label: t('Suppress by event name'), context: 'event_name'},
-			{label: t('Suppress by tags'), context: 'event_tags'}
-		];
-
-		for (const item of maintenance) {
-			item_urls.push({
-				label: item.label,
-				url: zabbixUrl({
-					action: 'popup',
-					popup: 'maintenance.edit',
-					context: item.context,
-					eventids: [options.eventid]
-				}),
-				disabled: !options.isWritable
-			});
-		}
-		sections.push({
-			label: t('Maintenance'),
-			items: item_urls
-		});
-	}
-
 	// urls
 	if ('urls' in options) {
 		sections.push({
@@ -1045,7 +1050,7 @@ function getMenuPopupItem(options) {
 		items.push({
 			label: t('Values'),
 			url: url.getUrl(),
-			disabled: !options.history
+			disabled: !options.history && !options.trends
 		});
 
 		url = new Curl('history.php');
@@ -1055,7 +1060,7 @@ function getMenuPopupItem(options) {
 		items.push({
 			label: t('500 latest values'),
 			url: url.getUrl(),
-			disabled: !options.history
+			disabled: !options.history && !options.trends
 		});
 
 		sections.push({
@@ -1068,43 +1073,38 @@ function getMenuPopupItem(options) {
 		const config_urls = [];
 		const config_triggers = {
 			label: t('Triggers'),
-			disabled: !options.is_trigger_supported || options.triggers.length === 0
+			disabled: options.binary_value_type || options.triggers.length === 0
 		};
 
 		if (options.isWriteable) {
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'item.edit');
-			url.setArgument('context', options.context);
-			url.setArgument('itemid', options.itemid);
-
 			config_urls.push({
 				label: t('Item'),
-				url: url.getUrl()
+				clickCallback: () => {
+					view.editItem(null, {
+						context: options.context,
+						itemid: options.itemid
+					});
+				}
 			});
 		}
 
 		if (options.context === 'host') {
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'host.edit');
-			url.setArgument('hostid', options.hostid);
+			const action = new URLSearchParams(options.backurl.split('?')[1]).get('action');
 
 			config_urls.push({
 				label: t('Host'),
 				disabled: !options.isWriteable,
-				url: url.getUrl()
+				clickCallback: (e) => {
+					action === 'item.list' ? view.editHost(e, options.hostid) : view.editHost(options.hostid);
+				}
 			});
 		}
 		else {
-			url = new Curl('zabbix.php');
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'template.edit');
-			url.setArgument('templateid', options.hostid);
-
 			config_urls.push({
 				label: t('Template'),
-				url: url.getUrl()
+				clickCallback: (e) => {
+					view.editTemplate(e, options.hostid);
+				}
 			});
 		}
 
@@ -1112,16 +1112,18 @@ function getMenuPopupItem(options) {
 			const trigger_items = [];
 
 			for (const value of options.triggers) {
-				url = new Curl('zabbix.php');
-				url.setArgument('action', 'popup');
-				url.setArgument('popup', 'trigger.edit');
-				url.setArgument('triggerid', value.triggerid);
-				url.setArgument('hostid', options.hostid);
-				url.setArgument('context', options.context);
-
 				trigger_items.push({
 					label: value.description,
-					url: url.getUrl()
+					clickCallback: function(e) {
+						e.preventDefault();
+						jQuery(this).closest('.menu-popup-top').menuPopup('close', null)
+
+						view.editTrigger({
+							triggerid: value.triggerid,
+							hostid: options.hostid,
+							context: options.context
+						});
+					}
 				});
 			}
 
@@ -1132,9 +1134,12 @@ function getMenuPopupItem(options) {
 
 		config_urls.push({
 			label: t('Create trigger'),
-			disabled: !options.is_trigger_supported,
-			clickCallback: function() {
-				ZABBIX.PopupManager.open('trigger.edit', {
+			disabled: options.binary_value_type,
+			clickCallback: function(e) {
+				e.preventDefault();
+				jQuery(this).closest('.menu-popup').menuPopup('close', null);
+
+				view.editTrigger({
 					hostid: options.hostid,
 					name: options.name,
 					expression: 'func(/' + options.host + '/' + options.key + ')',
@@ -1143,30 +1148,38 @@ function getMenuPopupItem(options) {
 			}
 		});
 
-		config_urls.push({
-			label: t('Create dependent item'),
-			disabled: options.isDiscovery,
-			clickCallback: () => {
-				ZABBIX.PopupManager.open('item.edit', {
-					context: options.context,
-					hostid: options.hostid,
-					master_itemid: options.itemid,
-					type: 18 // ITEM_TYPE_DEPENDENT
-				});
-			}
-		});
+		if (options.isDiscovery) {
+			config_urls.push({
+				label: t('Create dependent item'),
+				disabled: true
+			});
+		}
+		else {
+			config_urls.push({
+				label: t('Create dependent item'),
+				clickCallback: () => {
+					view.editItem(null, {
+						context: options.context,
+						hostid: options.hostid,
+						master_itemid: options.itemid,
+						type: 18 // ITEM_TYPE_DEPENDENT
+					});
+				}
+			});
+		}
+
+		url = new Curl('host_discovery.php');
+		url.setArgument('form', 'create');
+		url.setArgument('hostid', options.hostid);
+		url.setArgument('type', 18); // ITEM_TYPE_DEPENDENT
+		url.setArgument('master_itemid', options.itemid);
+		url.setArgument('backurl', options.backurl);
+		url.setArgument('context', options.context);
 
 		config_urls.push({
 			label: t('Create dependent discovery rule'),
-			disabled: options.isDiscovery,
-			clickCallback: () => {
-				ZABBIX.PopupManager.open('lldrule.edit', {
-					context: options.context,
-					hostid: options.hostid,
-					master_itemid: options.itemid,
-					type: 18 // ITEM_TYPE_DEPENDENT
-				});
-			}
+			url: url.getUrl(),
+			disabled: options.isDiscovery
 		});
 
 		sections.push({
@@ -1226,31 +1239,35 @@ function getMenuPopupItemPrototype(options) {
 		disabled: true
 	};
 
-	const url = new Curl('zabbix.php');
-	url.setArgument('action', 'popup');
-	url.setArgument('popup', 'item.prototype.edit');
-	url.setArgument('context', options.context);
-	url.setArgument('itemid', options.itemid);
-	url.setArgument('parent_discoveryid', options.parent_discoveryid);
+	let url;
 
 	config_urls.push({
 		label: t('Item prototype'),
-		url: url.getUrl()
+		clickCallback: () => {
+			view.editItemPrototype(null, {
+				context: options.context,
+				itemid: options.itemid,
+				parent_discoveryid: options.parent_discoveryid
+			});
+		}
 	});
 
 	if (options.trigger_prototypes.length) {
 		const trigger_prototypes = [];
 
 		for (const value of options.trigger_prototypes) {
-			url.setArgument('action', 'popup');
-			url.setArgument('popup', 'trigger.prototype.edit');
-			url.setArgument('context', options.context);
-			url.setArgument('triggerid', value.triggerid);
-			url.setArgument('parent_discoveryid', options.parent_discoveryid);
-
 			trigger_prototypes.push({
 				label: value.description,
-				url: url.getUrl()
+				clickCallback: function(e) {
+					e.preventDefault();
+					jQuery(this).closest('.menu-popup-top').menuPopup('close', null)
+
+					view.editTriggerPrototype({
+						triggerid: value.triggerid,
+						parent_discoveryid: options.parent_discoveryid,
+						context: options.context
+					});
+				}
 			});
 		}
 
@@ -1263,9 +1280,12 @@ function getMenuPopupItemPrototype(options) {
 
 	config_urls.push({
 		label: t('Create trigger prototype'),
-		disabled: !options.is_trigger_supported || options.is_discovered_prototype,
-		clickCallback: () => {
-			ZABBIX.PopupManager.open('trigger.prototype.edit', {
+		disabled: options.is_binary_value_type,
+		clickCallback: function(e) {
+			e.preventDefault();
+			jQuery(this).closest('.menu-popup').menuPopup('close', null);
+
+			view.editTriggerPrototype({
 				parent_discoveryid: options.parent_discoveryid,
 				name: options.name,
 				hostid: options.hostid,
@@ -1277,9 +1297,8 @@ function getMenuPopupItemPrototype(options) {
 
 	config_urls.push({
 		label: t('Create dependent item'),
-		disabled: options.is_discovered_prototype,
 		clickCallback: () => {
-			ZABBIX.PopupManager.open('item.prototype.edit', {
+			view.editItemPrototype(null, {
 				context: options.context,
 				master_itemid: options.itemid,
 				parent_discoveryid: options.parent_discoveryid,
@@ -1507,8 +1526,7 @@ function getMenuPopupURLData(urls, trigger_element, hostid, eventid) {
 				manualinput_default_value: url.manualinput_default_value,
 				scriptid: url.scriptid,
 				hostid,
-				eventid,
-				error: 'error' in url ? url.error : null
+				eventid
 			});
 		}
 	}
@@ -1566,11 +1584,7 @@ function getMenuPopupURLItems(tree, trigger_elm) {
 			}
 
 			if (data.params !== undefined) {
-
-				if (data.params.error !== null) {
-					item.error = data.params.error;
-				}
-				else if (data.params.scriptid !== undefined) {
+				if (data.params.scriptid !== undefined) {
 					item.clickCallback = function(e) {
 						jQuery(this)
 							.closest('.menu-popup-top')
@@ -1653,15 +1667,15 @@ function getMenuPopupDRule(options) {
 	const sections = [];
 	const config_urls = [];
 
-	const url = new Curl('zabbix.php');
-	url.setArgument('action', 'popup');
-	url.setArgument('popup', 'discovery.edit');
-	url.setArgument('druleid', options.druleid);
-
 	config_urls.push({
 		label: t('Discovery rule'),
 		disabled: !options.allowed_ui_conf_drules,
-		url: url.getUrl()
+		clickCallback: function(e) {
+			e.preventDefault();
+			jQuery(this).closest('.menu-popup').menuPopup('close', null);
+
+			view.editDRule({druleid: options.druleid});
+		}
 	});
 
 	sections.push({
@@ -1738,7 +1752,6 @@ jQuery(function($) {
 				if (sections.length > 1 && section_label !== null) {
 					item.ariaLabel = section_label + ', ' + item['label'];
 				}
-
 				$menu_popup.append(createMenuItem(item));
 			});
 		});
@@ -2260,31 +2273,20 @@ jQuery(function($) {
 			link.addClass('disabled');
 		}
 		else {
-			if ('error' in options && options.error) {
-				if (options.dataAttributes === undefined) {
-					options.dataAttributes = {};
+			if (options.url !== undefined) {
+				link.attr('href', options.url);
+
+				if ('target' in options) {
+					link.attr('target', options.target);
 				}
 
-				options.dataAttributes.error = options.error;
-
-				link.on('click', (e) => alert(e.target.dataset.error));
+				if ('rel' in options) {
+					link.attr('rel', options.rel);
+				}
 			}
-			else {
-				if (options.url !== undefined) {
-					link.attr('href', options.url);
 
-					if ('target' in options) {
-						link.attr('target', options.target);
-					}
-
-					if ('rel' in options) {
-						link.attr('rel', options.rel);
-					}
-				}
-
-				if (options.clickCallback !== undefined) {
-					link.on('click', options.clickCallback);
-				}
+			if (options.clickCallback !== undefined) {
+				link.on('click', options.clickCallback);
 			}
 		}
 

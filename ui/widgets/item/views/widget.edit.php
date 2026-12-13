@@ -21,11 +21,9 @@
  * @var array $data
  */
 
-use Widgets\Item\Widget;
+use Zabbix\Widgets\Fields\CWidgetFieldColumnsList;
 
 $form = new CWidgetFormView($data);
-
-$aggregate_function_field = $form->registerField(new CWidgetFieldSelectView($data['fields']['aggregate_function']));
 
 $form
 	->addField(
@@ -35,8 +33,7 @@ $form
 				ITEM_VALUE_TYPE_STR,
 				ITEM_VALUE_TYPE_LOG,
 				ITEM_VALUE_TYPE_UINT64,
-				ITEM_VALUE_TYPE_TEXT,
-				ITEM_VALUE_TYPE_JSON
+				ITEM_VALUE_TYPE_TEXT
 			])
 	)
 	->addField(
@@ -60,14 +57,25 @@ $form
 			->addFieldsGroup(
 				getChangeIndicatorFieldsGroupView($data['fields'])->addRowClass('fields-group-change-indicator')
 			)
-			->addItem(
-				(new CWidgetFieldSparklineView($data['fields']['sparkline']))->addRowClass('js-sparkline-row')
-			)
 			->addField(
 				new CWidgetFieldColorView($data['fields']['bg_color'])
 			)
 			->addFieldsGroup(
 				getThresholdFieldsGroupView($data['fields'])->addRowClass('js-row-thresholds')
+			)
+			->addField(
+				(new CWidgetFieldSelectView($data['fields']['aggregate_function']))
+					->setFieldHint(
+						makeWarningIcon(_('With this setting only numeric items will be displayed.'))
+							->addStyle('display: none')
+							->setId('item-aggregate-function-warning')
+					)
+			)
+			->addField(
+				(new CWidgetFieldTimePeriodView($data['fields']['time_period']))
+					->setDateFormat(ZBX_FULL_DATE_TIME)
+					->setFromPlaceholder(_('YYYY-MM-DD hh:mm:ss'))
+					->setToPlaceholder(_('YYYY-MM-DD hh:mm:ss'))
 			)
 			->addField(
 				(new CWidgetFieldRadioButtonListView($data['fields']['history']))->setFieldHint(
@@ -76,34 +84,10 @@ $form
 					)->setId('item-history-data-warning')
 				)
 			)
-			->addItem([
-				$aggregate_function_field->getLabel(),
-				new CFormField([
-					$aggregate_function_field->getView(),
-					makeWarningIcon(_('With this setting only numeric items will be displayed.'))
-						->addStyle('display: none')
-						->setId('numeric-items-warning'),
-					makeWarningIcon(_('Aggregation function does not affect the sparkline.'))
-						->addStyle('display: none')
-						->setId('sparkline-warning'),
-					makeWarningIcon([
-						new CDiv(_('With this setting only numeric items will be displayed.')),
-						new CDiv(_('Aggregation function does not affect the sparkline.'))
-					])
-						->addStyle('display: none')
-						->setId('combined-warning')
-				])
-			])
-			->addField(
-				(new CWidgetFieldTimePeriodView($data['fields']['time_period']))
-					->setDateFormat(ZBX_FULL_DATE_TIME)
-					->setFromPlaceholder(_('YYYY-MM-DD hh:mm:ss'))
-					->setToPlaceholder(_('YYYY-MM-DD hh:mm:ss'))
-			)
 	)
 	->includeJsFile('widget.edit.js.php')
-	->initFormJs('widget_form.init('.json_encode([
-		'thresholds_colors' => Widget::DEFAULT_COLOR_PALETTE
+	->addJavaScript('widget_item_form.init('.json_encode([
+		'thresholds_colors' => CWidgetFieldColumnsList::THRESHOLDS_DEFAULT_COLOR_PALETTE
 	], JSON_THROW_ON_ERROR).');')
 	->show();
 

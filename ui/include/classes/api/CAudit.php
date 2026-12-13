@@ -86,9 +86,6 @@ class CAudit {
 	public const RESOURCE_HISTORY = 53;
 	public const RESOURCE_MFA = 54;
 	public const RESOURCE_PROXY_GROUP = 55;
-	public const RESOURCE_LLD_RULE_PROTOTYPE = 56;
-	public const RESOURCE_DEVICE = 57;
-	public const RESOURCE_CEP_RULE = 58;
 
 	/**
 	 * Audit details actions.
@@ -114,17 +111,17 @@ class CAudit {
 	 */
 	private const TABLE_NAMES = [
 		self::RESOURCE_ACTION => 'actions',
+		self::RESOURCE_AUTHENTICATION => 'config',
 		self::RESOURCE_AUTH_TOKEN => 'token',
-		self::RESOURCE_CEP_RULE => 'cep_rule',
+		self::RESOURCE_AUTOREGISTRATION => 'config',
 		self::RESOURCE_CONNECTOR => 'connector',
 		self::RESOURCE_CORRELATION => 'correlation',
 		self::RESOURCE_DASHBOARD => 'dashboard',
-		self::RESOURCE_DEVICE => 'device',
 		self::RESOURCE_LLD_RULE => 'items',
-		self::RESOURCE_LLD_RULE_PROTOTYPE => 'items',
 		self::RESOURCE_HOST => 'hosts',
 		self::RESOURCE_HOST_GROUP => 'hstgrp',
 		self::RESOURCE_HOST_PROTOTYPE => 'hosts',
+		self::RESOURCE_HOUSEKEEPING => 'config',
 		self::RESOURCE_ICON_MAP => 'icon_map',
 		self::RESOURCE_IMAGE => 'images',
 		self::RESOURCE_ITEM => 'items',
@@ -141,6 +138,7 @@ class CAudit {
 		self::RESOURCE_SCENARIO => 'httptest',
 		self::RESOURCE_SCHEDULED_REPORT => 'report',
 		self::RESOURCE_SCRIPT => 'scripts',
+		self::RESOURCE_SETTINGS => 'config',
 		self::RESOURCE_SLA => 'sla',
 		self::RESOURCE_TEMPLATE => 'hosts',
 		self::RESOURCE_TEMPLATE_DASHBOARD => 'dashboard',
@@ -157,6 +155,7 @@ class CAudit {
 	 * @var array
 	 */
 	private const ID_FIELD_NAMES = [
+		self::RESOURCE_PROXY => 'proxyid',
 		self::RESOURCE_TEMPLATE => 'templateid'
 	];
 
@@ -168,17 +167,17 @@ class CAudit {
 	 */
 	private const FIELD_NAMES = [
 		self::RESOURCE_ACTION => 'name',
+		self::RESOURCE_AUTHENTICATION => null,
 		self::RESOURCE_AUTH_TOKEN => 'name',
-		self::RESOURCE_CEP_RULE => 'name',
+		self::RESOURCE_AUTOREGISTRATION => null,
 		self::RESOURCE_CONNECTOR => 'name',
 		self::RESOURCE_CORRELATION => 'name',
 		self::RESOURCE_DASHBOARD => 'name',
-		self::RESOURCE_DEVICE => 'name',
 		self::RESOURCE_LLD_RULE => 'name',
-		self::RESOURCE_LLD_RULE_PROTOTYPE => 'name',
 		self::RESOURCE_HOST => 'host',
 		self::RESOURCE_HOST_GROUP => 'name',
 		self::RESOURCE_HOST_PROTOTYPE => 'host',
+		self::RESOURCE_HOUSEKEEPING => null,
 		self::RESOURCE_ICON_MAP => 'name',
 		self::RESOURCE_IMAGE => 'name',
 		self::RESOURCE_ITEM => 'name',
@@ -195,6 +194,7 @@ class CAudit {
 		self::RESOURCE_SCENARIO => 'name',
 		self::RESOURCE_SCHEDULED_REPORT => 'name',
 		self::RESOURCE_SCRIPT => 'name',
+		self::RESOURCE_SETTINGS => null,
 		self::RESOURCE_SLA => 'name',
 		self::RESOURCE_TEMPLATE => 'host',
 		self::RESOURCE_TEMPLATE_DASHBOARD => 'name',
@@ -215,13 +215,10 @@ class CAudit {
 		self::RESOURCE_AUTHENTICATION => 'authentication',
 		self::RESOURCE_AUTH_TOKEN => 'token',
 		self::RESOURCE_AUTOREGISTRATION => 'autoregistration',
-		self::RESOURCE_CEP_RULE => 'ceprule',
 		self::RESOURCE_CONNECTOR => 'connector',
 		self::RESOURCE_CORRELATION => 'correlation',
 		self::RESOURCE_DASHBOARD => 'dashboard',
-		self::RESOURCE_DEVICE => 'device',
 		self::RESOURCE_LLD_RULE => 'discoveryrule',
-		self::RESOURCE_LLD_RULE_PROTOTYPE => 'discoveryruleprototype',
 		self::RESOURCE_HOST => 'host',
 		self::RESOURCE_HOST_GROUP => 'hostgroup',
 		self::RESOURCE_HOST_PROTOTYPE => 'hostprototype',
@@ -276,9 +273,6 @@ class CAudit {
 			],
 			['paths' => ['connector.ssl_key_password']]
 		],
-		self::RESOURCE_DEVICE => [
-			'paths' => ['device.push_token', 'device.keys.key_']
-		],
 		self::RESOURCE_LLD_RULE => [
 			[
 				'paths' => ['discoveryrule.password'],
@@ -297,25 +291,6 @@ class CAudit {
 				]
 			],
 			['paths' => ['discoveryrule.ssl_key_password'], 'conditions' => ['type' => ITEM_TYPE_HTTPAGENT]]
-		],
-		self::RESOURCE_LLD_RULE_PROTOTYPE => [
-			[
-				'paths' => ['discoveryruleprototype.password'],
-				'conditions' => [
-					[
-						'type' => [ITEM_TYPE_SIMPLE, ITEM_TYPE_DB_MONITOR, ITEM_TYPE_SSH, ITEM_TYPE_TELNET,
-							ITEM_TYPE_JMX
-						]
-					],
-					[
-						'type' => ITEM_TYPE_HTTPAGENT,
-						'authtype' => [ZBX_HTTP_AUTH_BASIC, ZBX_HTTP_AUTH_NTLM, ZBX_HTTP_AUTH_KERBEROS,
-							ZBX_HTTP_AUTH_DIGEST
-						]
-					]
-				]
-			],
-			['paths' => ['discoveryruleprototype.ssl_key_password'], 'conditions' => ['type' => ITEM_TYPE_HTTPAGENT]]
 		],
 		self::RESOURCE_HOST_PROTOTYPE => [
 			'paths' => ['hostprototype.macros.value'],
@@ -364,33 +339,28 @@ class CAudit {
 			'conditions' => ['type' => ZBX_MACRO_TYPE_SECRET]
 		],
 		self::RESOURCE_MEDIA_TYPE => [
-			[
-				'paths' => ['mediatype.passwd'],
-				'conditions' => [
-					['smtp_authentication' => SMTP_AUTHENTICATION_PASSWORD]
-				]
-			],
-			[
-				'paths' => ['mediatype.client_secret', 'mediatype.access_token', 'mediatype.refresh_token'],
-				'conditions' => [
-					['smtp_authentication' => SMTP_AUTHENTICATION_OAUTH]
+			'paths' => ['mediatype.passwd'],
+			'conditions' => [
+				[
+					'provider' => [CMediatypeHelper::EMAIL_PROVIDER_SMTP, CMediatypeHelper::EMAIL_PROVIDER_GMAIL_RELAY,
+						CMediatypeHelper::EMAIL_PROVIDER_OFFICE365_RELAY
+					],
+					'smtp_authentication' => SMTP_AUTHENTICATION_NORMAL
+				],
+				[
+					'provider' => [CMediatypeHelper::EMAIL_PROVIDER_GMAIL, CMediatypeHelper::EMAIL_PROVIDER_OFFICE365]
 				]
 			]
 		],
 		self::RESOURCE_MFA => ['paths' => ['mfa.client_secret']],
 		self::RESOURCE_PROXY => ['paths' => ['proxy.tls_psk_identity', 'proxy.tls_psk']],
 		self::RESOURCE_SCRIPT => ['paths' => ['script.password']],
-		self::RESOURCE_SETTINGS => [
-			'paths' => ['settings.apm_global_db.password'],
-			'conditions' => ['authentication_type' => APM_GLOBAL_DB_AUTHTYPE_PASSWORD]
-		],
 		self::RESOURCE_TEMPLATE => [
 			'paths' => ['template.macros.value'],
 			'conditions' => ['type' => ZBX_MACRO_TYPE_SECRET]
 		],
 		self::RESOURCE_USER => ['paths' => ['user.passwd']],
-		self::RESOURCE_USERDIRECTORY => ['paths' => ['userdirectory.bind_password', 'userdirectory.idp_certificate',
-			'userdirectory.sp_certificate', 'userdirectory.sp_private_key']]
+		self::RESOURCE_USERDIRECTORY => ['paths' => ['userdirectory.bind_password']]
 	];
 
 	/**
@@ -428,14 +398,6 @@ class CAudit {
 		'action.update_operations.opcommand' => 'opcommand',
 		'action.update_operations.opcommand_grp' => 'opcommand_grp',
 		'action.update_operations.opcommand_hst' => 'opcommand_hst',
-		'ceprule.filter' => 'cep_rule',
-		'ceprule.filter.conditions' => 'cep_condition',
-		'ceprule.operations' => 'cep_operation',
-		'ceprule.operations.filter' => 'cep_operation',
-		'ceprule.operations.filter.conditions' => 'cep_operation_condition',
-		'ceprule.operations.scope_filter' => 'cep_operation',
-		'ceprule.operations.scope_filter.conditions' => 'cep_operation_scope_condition',
-		'ceprule.window' => 'cep_rule_window',
 		'connector.tags' => 'connector_tag',
 		'correlation.filter' => 'correlation',
 		'correlation.filter.conditions' => 'corr_condition',
@@ -445,7 +407,6 @@ class CAudit {
 		'dashboard.pages' => 'dashboard_page',
 		'dashboard.pages.widgets' => 'widget',
 		'dashboard.pages.widgets.fields' => 'widget_field',
-		'device.keys' => 'device_key',
 		'discoveryrule.filter' => 'items',
 		'discoveryrule.filter.conditions' => 'item_condition',
 		'discoveryrule.lld_macro_paths' => 'lld_macro_path',
@@ -464,24 +425,6 @@ class CAudit {
 		'discoveryrule.overrides.operations.optrends' => 'lld_override_optrends',
 		'discoveryrule.parameters' => 'item_parameter',
 		'discoveryrule.preprocessing' => 'item_preproc',
-		'discoveryruleprototype.filter' => 'items',
-		'discoveryruleprototype.filter.conditions' => 'item_condition',
-		'discoveryruleprototype.lld_macro_paths' => 'lld_macro_path',
-		'discoveryruleprototype.overrides' => 'lld_override',
-		'discoveryruleprototype.overrides.filter' => 'lld_override',
-		'discoveryruleprototype.overrides.filter.conditions' => 'lld_override_condition',
-		'discoveryruleprototype.overrides.operations' => 'lld_override_operation',
-		'discoveryruleprototype.overrides.operations.opdiscover' => 'lld_override_opdiscover',
-		'discoveryruleprototype.overrides.operations.ophistory' => 'lld_override_ophistory',
-		'discoveryruleprototype.overrides.operations.opinventory' => 'lld_override_opinventory',
-		'discoveryruleprototype.overrides.operations.opperiod' => 'lld_override_opperiod',
-		'discoveryruleprototype.overrides.operations.opseverity' => 'lld_override_opseverity',
-		'discoveryruleprototype.overrides.operations.opstatus' => 'lld_override_opstatus',
-		'discoveryruleprototype.overrides.operations.optag' => 'lld_override_optag',
-		'discoveryruleprototype.overrides.operations.optemplate' => 'lld_override_optemplate',
-		'discoveryruleprototype.overrides.operations.optrends' => 'lld_override_optrends',
-		'discoveryruleprototype.parameters' => 'item_parameter',
-		'discoveryruleprototype.preprocessing' => 'item_preproc',
 		'hostgroup.hosts' => 'hosts_groups',
 		'hostprototype.groupLinks' => 'group_prototype',
 		'hostprototype.groupPrototypes' => 'group_prototype',
@@ -499,8 +442,6 @@ class CAudit {
 		'itemprototype.tags' => 'item_tag',
 		'maintenance.groups' => 'maintenances_groups',
 		'maintenance.hosts' => 'maintenances_hosts',
-		'maintenance.triggers' => 'maintenance_trigger',
-		'maintenance.event_names' => 'maintenance_eventname',
 		'maintenance.tags' => 'maintenance_tag',
 		'maintenance.timeperiods' => 'timeperiods',
 		'mediatype.message_templates' => 'media_type_message',
@@ -533,26 +474,10 @@ class CAudit {
 		'userdirectory.provision_media' => 'userdirectory_media',
 		'userdirectory.provision_groups' => 'userdirectory_idpgroup',
 		'userdirectory.provision_groups.user_groups' => 'userdirectory_usrgrp',
-		'usergroup.apm_filters' => 'usrgrp_apm_filter',
 		'usergroup.hostgroup_rights' => 'rights',
 		'usergroup.templategroup_rights' => 'rights',
 		'usergroup.tag_filters' => 'tag_filter',
-		'usergroup.users' => 'users_groups',
-		'usergroup.proxies' => 'usrgrp_proxy',
-		'usergroup.proxy_groups' => 'usrgrp_proxy_group'
-	];
-
-	/**
-	 * List of field names having indexed array of scalar values as value.
-	 *
-	 * @var array
-	 */
-	private const SCALAR_VALUE_LIST_FIELD = [
-		'ceprule.window.tags',
-		'discoveryrule.query.aggregated_columns.parameters',
-		'discoveryruleprototype.query.aggregated_columns.parameters',
-		'item.query.aggregated_columns.parameters',
-		'itemprototype.query.aggregated_columns.parameters'
+		'usergroup.users' => 'users_groups'
 	];
 
 	/**
@@ -582,10 +507,6 @@ class CAudit {
 		'action.update_operations.opmessage_usr' => 'opmessage_usrid',
 		'action.update_operations.opcommand_grp' => 'opcommand_grpid',
 		'action.update_operations.opcommand_hst' => 'opcommand_hstid',
-		'ceprule.filter.conditions' => 'cep_conditionid',
-		'ceprule.operations' => 'cep_operationid',
-		'ceprule.operations.filter.conditions' => 'cep_operation_conditionid',
-		'ceprule.operations.scope_filter.conditions' => 'cep_operation_scope_conditionid',
 		'connector.tags' => 'connector_tagid',
 		'correlation.filter.conditions' => 'corr_conditionid',
 		'correlation.operations' => 'corr_operationid',
@@ -594,7 +515,6 @@ class CAudit {
 		'dashboard.pages' => 'dashboard_pageid',
 		'dashboard.pages.widgets' => 'widgetid',
 		'dashboard.pages.widgets.fields' => 'widget_fieldid',
-		'device.keys' => 'device_keyid',
 		'discoveryrule.filter.conditions' => 'item_conditionid',
 		'discoveryrule.headers' => 'sortorder',
 		'discoveryrule.lld_macro_paths' => 'lld_macro_pathid',
@@ -606,23 +526,6 @@ class CAudit {
 		'discoveryrule.parameters' => 'item_parameterid',
 		'discoveryrule.preprocessing' => 'item_preprocid',
 		'discoveryrule.query_fields' => 'sortorder',
-		'discoveryrule.query.aggregated_columns' => null,
-		'discoveryrule.query.columns' => null,
-		'discoveryrule.query.filter.conditions' => null,
-		'discoveryruleprototype.filter.conditions' => 'item_conditionid',
-		'discoveryruleprototype.headers' => 'sortorder',
-		'discoveryruleprototype.lld_macro_paths' => 'lld_macro_pathid',
-		'discoveryruleprototype.overrides' => 'lld_overrideid',
-		'discoveryruleprototype.overrides.filter.conditions' => 'lld_override_conditionid',
-		'discoveryruleprototype.overrides.operations' => 'lld_override_operationid',
-		'discoveryruleprototype.overrides.operations.optag' => 'lld_override_optagid',
-		'discoveryruleprototype.overrides.operations.optemplate' => 'lld_override_optemplateid',
-		'discoveryruleprototype.parameters' => 'item_parameterid',
-		'discoveryruleprototype.preprocessing' => 'item_preprocid',
-		'discoveryruleprototype.query_fields' => 'sortorder',
-		'discoveryruleprototype.query.aggregated_columns' => null,
-		'discoveryruleprototype.query.columns' => null,
-		'discoveryruleprototype.query.filter.conditions' => null,
 		'hostgroup.hosts' => 'hostgroupid',
 		'hostprototype.groupLinks' => 'group_prototypeid',
 		'hostprototype.groupPrototypes' => 'group_prototypeid',
@@ -636,27 +539,18 @@ class CAudit {
 		'item.preprocessing' => 'item_preprocid',
 		'item.tags' => 'itemtagid',
 		'item.query_fields' => 'sortorder',
-		'item.query.columns' => null,
-		'item.query.aggregated_columns' => null,
-		'item.query.filter.conditions' => null,
 		'itemprototype.headers' => 'sortorder',
 		'itemprototype.parameters' => 'item_parameterid',
 		'itemprototype.preprocessing' => 'item_preprocid',
 		'itemprototype.tags' => 'itemtagid',
 		'itemprototype.query_fields' => 'sortorder',
-		'itemprototype.query.columns' => null,
-		'itemprototype.query.aggregated_columns' => null,
-		'itemprototype.query.filter.conditions' => null,
 		'maintenance.groups' => 'maintenance_groupid',
 		'maintenance.hosts' => 'maintenance_hostid',
-		'maintenance.triggers' => 'maintenance_triggerid',
-		'maintenance.event_names' => 'maintenance_eventnameid',
 		'maintenance.tags' => 'maintenancetagid',
 		'maintenance.timeperiods' => 'timeperiodid',
 		'mediatype.message_templates' => 'mediatype_messageid',
 		'mediatype.parameters' => 'mediatype_paramid',
 		'proxy.hosts' => 'hostid',
-		'proxy.apm.additional_resource_attributes' => 'id',
 		'regexp.expressions' => 'expressionid',
 		'report.users' => 'reportuserid',
 		'report.user_groups' => 'reportusrgrpid',
@@ -671,7 +565,6 @@ class CAudit {
 		'sla.excluded_downtimes' => 'sla_excluded_downtimeid',
 		'template.groups' => 'hostgroupid',
 		'template.macros' => 'hostmacroid',
-		'template.macros.config.options' => null,
 		'template.tags' => 'hosttagid',
 		'template.templates' => 'hosttemplateid',
 		'template.templates_clear' => 'hosttemplateid',
@@ -684,13 +577,10 @@ class CAudit {
 		'userdirectory.provision_media' => 'userdirectory_mediaid',
 		'userdirectory.provision_groups' => 'userdirectory_idpgroupid',
 		'userdirectory.provision_groups.user_groups' => 'userdirectory_usrgrpid',
-		'usergroup.apm_filters' => 'usrgrp_apm_filterid',
 		'usergroup.hostgroup_rights' => 'rightid',
 		'usergroup.templategroup_rights' => 'rightid',
 		'usergroup.tag_filters' => 'tag_filterid',
-		'usergroup.users' => 'id',
-		'usergroup.proxies' => 'proxyid',
-		'usergroup.proxy_groups' => 'proxy_groupid'
+		'usergroup.users' => 'id'
 	];
 
 	/**
@@ -754,41 +644,18 @@ class CAudit {
 				break;
 
 			default:
-				if (array_key_exists($resource, self::ID_FIELD_NAMES)) {
-					$pk = self::ID_FIELD_NAMES[$resource];
-				}
-				elseif (array_key_exists($resource, self::TABLE_NAMES)) {
-					$pk = DB::getPk(self::TABLE_NAMES[$resource]);
-				}
-				else {
-					$diff = self::handleObjectDiff($resource, $action, reset($objects), reset($db_objects));
-
-					if (!$diff) {
-						return;
-					}
-
-					$auditlog[] = [
-						'userid' => $userid,
-						'username' => $username,
-						'clock' => $clock,
-						'ip' => $ip,
-						'action' => $action,
-						'resourcetype' => $resource,
-						'resourceid' => null,
-						'resourcename' => '',
-						'recordsetid' => $recordsetid,
-						'details' => json_encode($diff)
-					];
-
-					break;
-				}
+				$table_key = array_key_exists($resource, self::ID_FIELD_NAMES)
+					? self::ID_FIELD_NAMES[$resource]
+					: DB::getPk(self::TABLE_NAMES[$resource]);
 
 				foreach ($objects as $object) {
-					$resourceid = $object[$pk];
-					$db_object = $action == self::ACTION_UPDATE ? $db_objects[$resourceid] : [];
+					$resourceid = $object[$table_key];
+					$db_object = ($action == self::ACTION_UPDATE) ? $db_objects[$resourceid] : [];
+					$resource_name = self::getResourceName($resource, $action, $object, $db_object);
+
 					$diff = self::handleObjectDiff($resource, $action, $object, $db_object);
 
-					if ($action == self::ACTION_UPDATE && !$diff) {
+					if ($action == self::ACTION_UPDATE && count($diff) === 0) {
 						continue;
 					}
 
@@ -800,9 +667,9 @@ class CAudit {
 						'action' => $action,
 						'resourcetype' => $resource,
 						'resourceid' => $resourceid,
-						'resourcename' => self::getResourceName($resource, $action, $object, $db_object),
+						'resourcename' => $resource_name,
 						'recordsetid' => $recordsetid,
-						'details' => $diff ? json_encode($diff) : ''
+						'details' => (count($diff) == 0) ? '' : json_encode($diff)
 					];
 				}
 		}
@@ -882,56 +749,61 @@ class CAudit {
 				return self::handleAdd($resource, $details);
 
 			case self::ACTION_UPDATE:
-				self::intersectObjectFields($api_name, $db_object, $object);
-
-				$db_details = self::convertKeysToPaths($api_name, $db_object);
+				$db_details = self::convertKeysToPaths($api_name,
+					self::intersectObjects($api_name, $db_object, $object)
+				);
 
 				return self::handleUpdate($resource, $details, $db_details);
 		}
 	}
 
-	private static function intersectObjectFields(string $path, array &$db_object, array $object): void {
-		foreach ($db_object as $field => &$db_value) {
-			if (!array_key_exists($field, $object)) {
-				unset($db_object[$field]);
-
+	/**
+	 * Computes the intersection of $db_object and $object using keys for comparison.
+	 * Recursively removes $db_object properties if they are not present in $object.
+	 *
+	 * @param string $path
+	 * @param array  $db_object
+	 * @param array  $object
+	 *
+	 * @return array
+	 */
+	private static function intersectObjects(string $path, array $db_object, array $object): array {
+		foreach ($db_object as $db_key => &$db_value) {
+			if (is_string($db_key) && !array_key_exists($db_key, $object)) {
+				unset($db_object[$db_key]);
 				continue;
 			}
 
-			if (is_array($db_value) && $db_value) {
-				$abstract_path = $path.'.'.$field;
+			if (!is_array($db_value)) {
+				continue;
+			}
 
-				if (array_key_exists($abstract_path, self::NESTED_OBJECTS_ID_FIELD_NAMES)) {
-					ctype_digit((string) key($db_value))
-						? self::intersectNestedObjects($abstract_path, $db_value, $object[$field])
-						: self::intersectObjectFields($abstract_path, $db_value, $object[$field]);
+			$key = $db_key;
+			$subpath = $path.'.'.$db_key;
+
+			if (is_int($db_key)) {
+				$key = null;
+
+				$pk = self::NESTED_OBJECTS_ID_FIELD_NAMES[$path];
+
+				foreach ($object as $i => $nested_object) {
+					if (bccomp($nested_object[$pk], $db_key) == 0) {
+						$key = $i;
+						$subpath = $path;
+						break;
+					}
 				}
-				elseif (in_array($abstract_path, self::SCALAR_VALUE_LIST_FIELD, true)) {
-					self::intersectObjectFields($abstract_path, $db_value, $object[$field]);
+
+				if ($key === null) {
+					continue;
 				}
 			}
+
+			$db_value = self::intersectObjects($subpath, $db_value, $object[$key]);
 		}
 		unset($db_value);
-	}
 
-	private static function intersectNestedObjects(string $path, array &$db_objects, array $objects): void {
-		$id_field_name = self::NESTED_OBJECTS_ID_FIELD_NAMES[$path];
-
-		if ($id_field_name === null) {
-			foreach ($db_objects as $i => &$db_object) {
-				if (array_key_exists($i, $objects)) {
-					self::intersectObjectFields($path, $db_object, $objects[$i]);
-				}
-			}
-			unset($db_object);
-		}
-		else {
-			foreach ($objects as $object) {
-				if (array_key_exists($object[$id_field_name], $db_objects)) {
-					self::intersectObjectFields($path, $db_objects[$object[$id_field_name]], $object);
-				}
-			}
-		}
+		return $db_object;
 	}
 
 	/**
@@ -1016,46 +888,41 @@ class CAudit {
 	private static function convertKeysToPaths(string $path, array $object): array {
 		$result = [];
 
-		$is_nested_object_field = strpos($path, '.') !== false && !preg_match('/\[[0-9]+\]$/', $path);
+		$is_field_of_another_object = strpos($path, '.') !== false && !preg_match('/\[[0-9]+\]$/', $path);
+		$is_array_of_objects = false;
 
-		if ($is_nested_object_field) {
+		if ($is_field_of_another_object) {
 			$abstract_path = self::getAbstractPath($path);
+			$is_array_of_objects = array_key_exists($abstract_path, self::NESTED_OBJECTS_ID_FIELD_NAMES);
 
-			if (array_key_exists($abstract_path, self::NESTED_OBJECTS_ID_FIELD_NAMES)) {
-				$objects = $object;
+			if ($is_array_of_objects) {
 				$id_field_name = self::NESTED_OBJECTS_ID_FIELD_NAMES[$abstract_path];
-
-				foreach ($objects as $i => $object) {
-					$path_to_object = $id_field_name === null
-						? $path.'['.$i.']'
-						: $path.'['.$object[$id_field_name].']';
-
-					$result += self::convertKeysToPaths($path_to_object, $object);
-				}
-
-				return $result;
-			}
-			elseif (in_array($abstract_path, self::SCALAR_VALUE_LIST_FIELD, true)) {
-				foreach ($object as $i => $value) {
-					$result[$path.'['.$i.']'] = $value;
-				}
-
-				return $result;
 			}
 		}
 
-		foreach ($object as $field => $value) {
-			$path_to_field = $path.'.'.$field;
+		if ($is_array_of_objects) {
+			$objects = $object;
 
-			if (in_array(self::getAbstractPath($path_to_field), self::SKIP_FIELDS)) {
-				continue;
-			}
+			foreach ($objects as $object) {
+				$path_to_object = $path.'['.$object[$id_field_name].']';
 
-			if (is_array($value)) {
-				$result += self::convertKeysToPaths($path_to_field, $value);
+				$result += self::convertKeysToPaths($path_to_object, $object);
 			}
-			else {
-				$result[$path_to_field] = (string) $value;
+		}
+		else {
+			foreach ($object as $field => $value) {
+				$path_to_field = $path.'.'.$field;
+
+				if (in_array(self::getAbstractPath($path_to_field), self::SKIP_FIELDS)) {
+					continue;
+				}
+
+				if (is_array($value)) {
+					$result += self::convertKeysToPaths($path_to_field, $value);
+				}
+				else {
+					$result[$path_to_field] = (string) $value;
+				}
 			}
 		}
 
@@ -1156,9 +1023,7 @@ class CAudit {
 				continue;
 			}
 
-			$object_path = in_array(self::getAbstractPath($path), self::SCALAR_VALUE_LIST_FIELD, true)
-				? $path
-				: self::getLastObjectPath($path);
+			$object_path = self::getLastObjectPath($path);
 
 			if (!in_array($object_path, $paths)) {
 				$paths[] = $object_path;

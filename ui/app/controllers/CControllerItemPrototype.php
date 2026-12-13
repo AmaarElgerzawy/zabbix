@@ -36,7 +36,7 @@ abstract class CControllerItemPrototype extends CController {
 			'name'					=> 'db items.name',
 			'type'					=> 'in '.implode(',', array_keys(item_type2str())),
 			'key'					=> 'db items.key_',
-			'value_type'			=> 'in '.implode(',', [ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY, ITEM_VALUE_TYPE_JSON]),
+			'value_type'			=> 'in '.implode(',', [ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY]),
 			'url'					=> 'db items.url',
 			'query_fields'			=> 'array',
 			'parameters'			=> 'array',
@@ -75,16 +75,6 @@ abstract class CControllerItemPrototype extends CController {
 			'params_es'				=> 'db items.params',
 			'params_ap'				=> 'db items.params',
 			'params_f'				=> 'db items.params',
-			'time_shift'			=> 'db items.time_shift',
-			'lookback_limit'		=> 'db items.lookback_limit',
-			'granularity'			=> 'db items.granularity',
-			'signal_type'			=> 'in '.implode(',', [CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES, CItemTypeTelemetryQuery::SIGNAL_TYPE_METRICS, CItemTypeTelemetryQuery::SIGNAL_TYPE_LOGS]),
-			'metric_point_type'		=> 'in '.implode(',', [CItemTypeTelemetryQuery::METRICS_POINT_SUM, CItemTypeTelemetryQuery::METRICS_POINT_GAUGE, CItemTypeTelemetryQuery::METRICS_POINT_HISTOGRAM, CItemTypeTelemetryQuery::METRICS_POINT_EXPONENTIAL_HISTOGRAM]),
-			'columns'				=> 'array',
-			'aggregated_columns'	=> 'array',
-			'evaltype'				=> 'in '.implode(',', [CONDITION_EVAL_TYPE_AND_OR, CONDITION_EVAL_TYPE_AND, CONDITION_EVAL_TYPE_OR, CONDITION_EVAL_TYPE_EXPRESSION]),
-			'formula'				=> 'string',
-			'conditions'			=> 'array',
 			'units'					=> 'db items.units',
 			'delay'					=> 'db items.delay',
 			'delay_flex'			=> 'array',
@@ -111,6 +101,61 @@ abstract class CControllerItemPrototype extends CController {
 	}
 
 	/**
+	 * Additional validation for user input consumed by create and update actions.
+	 *
+	 * @return bool
+	 */
+	protected function validateInputEx(): bool {
+		$ret = true;
+		$type = $this->getInput('type', -1);
+		$fields = array_fill_keys(['name', 'key'], '');
+		$this->getInputs($fields, array_keys($fields));
+
+		foreach ($fields as $field => $value) {
+			if ($value === '') {
+				$ret = false;
+				error(_s('Incorrect value for field "%1$s": %2$s.', $field, _('cannot be empty')));
+			}
+		}
+
+		if (isItemExampleKey($type, $this->getInput('key', ''))) {
+			$ret = false;
+		}
+
+		$delay_flex = $this->getInput('delay_flex', []);
+
+		if ($delay_flex && !isValidCustomIntervals($delay_flex, true)) {
+			$ret = false;
+		}
+
+		$simple_interval_parser = new CSimpleIntervalParser([
+			'usermacros' => true,
+			'lldmacros' => true
+		]);
+
+		if (!in_array($type, [ITEM_TYPE_TRAPPER, ITEM_TYPE_SNMPTRAP, ITEM_TYPE_DEPENDENT])
+				&& !($type == ITEM_TYPE_ZABBIX_ACTIVE && strncmp($this->getInput('key', ''), 'mqtt.get', 8) == 0)
+				&& $simple_interval_parser->parse($this->getInput('delay', '')) != CParser::PARSE_SUCCESS) {
+			error(_s('Incorrect value for field "%1$s": %2$s.', 'delay', _('a time unit is expected')));
+			$ret = false;
+		}
+
+		$timeout_types = [ITEM_TYPE_ZABBIX, ITEM_TYPE_SIMPLE, ITEM_TYPE_ZABBIX_ACTIVE, ITEM_TYPE_EXTERNAL,
+			ITEM_TYPE_DB_MONITOR, ITEM_TYPE_SSH, ITEM_TYPE_TELNET, ITEM_TYPE_SNMP, ITEM_TYPE_HTTPAGENT,
+			ITEM_TYPE_SCRIPT, ITEM_TYPE_BROWSER
+		];
+
+		if (in_array($type, $timeout_types)
+				&& $this->getInput('custom_timeout', -1) == ZBX_ITEM_CUSTOM_TIMEOUT_ENABLED
+				&& $simple_interval_parser->parse($this->getInput('timeout', '')) != CParser::PARSE_SUCCESS) {
+			error(_s('Incorrect value for field "%1$s": %2$s.', 'timeout', _('a time unit is expected')));
+			$ret = false;
+		}
+
+		return $ret && $this->validateReferredObjects();
+	}
+
+	/**
 	 * Validate for referred objects exists and user have access.
 	 *
 	 * @return bool
@@ -119,33 +164,23 @@ abstract class CControllerItemPrototype extends CController {
 		$ret = true;
 
 		if ($this->hasInput('itemid')) {
-			$options = [
+			$ret = (bool) API::ItemPrototype()->get([
 				'output' => ['itemid'],
-				'itemids' => [$this->getInput('itemid')],
-				'editable' => true
-			];
-
-			if ($this->hasInput('parent_discoveryid')) {
-				$options['discoveryids'] = $this->getInput('parent_discoveryid');
-			}
-
-			$ret = (bool) API::ItemPrototype()->get($options);
+				'itemids' => [$this->getInput('itemid')]
+			]);
 		}
 
 		if ($ret && $this->hasInput('parent_discoveryid')) {
-			$options = [
+			$lld = API::DiscoveryRule()->get([
 				'output' => ['itemid'],
 				'selectHosts' => ['status'],
 				'itemids' => [$this->getInput('parent_discoveryid')]
-			];
-
-			$parent_discovery = API::DiscoveryRule()->get($options) ?: API::DiscoveryRulePrototype()->get($options);
-
-			$ret = (bool) $parent_discovery;
+			]);
+			$ret = (bool) $lld;
 
 			if ($ret) {
 				$context = $this->getInput('context');
-				$is_template_lld = $parent_discovery[0]['hosts'][0]['status'] == HOST_STATUS_TEMPLATE;
+				$is_template_lld = $lld[0]['hosts'][0]['status'] == HOST_STATUS_TEMPLATE;
 				$ret = ($context === 'template' && $is_template_lld) || ($context === 'host' && !$is_template_lld);
 			}
 		}

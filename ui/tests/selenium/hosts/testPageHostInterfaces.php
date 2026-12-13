@@ -439,7 +439,7 @@ class testPageHostInterfaces extends CWebTest {
 	 */
 	public function testPageHostInterfaces_DiscoveryPage($data) {
 		$id = CDBHelper::getValue('SELECT hostid FROM hosts WHERE host ='.zbx_dbstr($data['host']));
-		$link = 'zabbix.php?action=lldrule.list&filter_set=1&filter_hostids%5B0%5D='.$id.'&context=host';
+		$link = 'host_discovery.php?filter_set=1&filter_hostids%5B0%5D='.$id.'&context=host';
 		$this->checkInterfaces($data, $link, $selector = null, true);
 	}
 
@@ -456,18 +456,17 @@ class testPageHostInterfaces extends CWebTest {
 
 		// Unstable test ConfigurationHosts#3 on Jenkins due to insufficient table width and horizontal scroll appears.
 		if (CTestArrayHelper::get($data, 'filter', false) && $selector === 'hosts') {
-			$table = $this->query('class:datatable')->asDatatable()->one();
 			$filter_form = CFilterElement::find()->one()->getForm();
 			$filter_form->fill($data['filter']);
 			$filter_form->submit();
-			$table->waitUntilReloaded();
 		}
 
 		if ($navigation) {
 			$availability = $this->query('xpath://div[@class="status-container"]')->waitUntilPresent()->one();
 		}
 		else {
-			$table = $this->query('class:datatable')->asDatatable()->one()->waitUntilReady();
+			$table = $this->query('xpath://form[@name='.zbx_dbstr($selector).']/table[@class="list-table"]')
+					->waitUntilReady()->asTable()->one();
 			$availability = $table->findRow('Name', $data['host'])->getColumn('Availability');
 		}
 
@@ -478,10 +477,9 @@ class testPageHostInterfaces extends CWebTest {
 			$host_interfaces[] = $interface_name;
 			// Check interface color in availability column.
 			$this->assertEquals($data['interfaces'][$interface_name]['color'], $interface->getCSSValue('background-color'));
-			// Open interface popup.
-			$interface->scrollIntoView(50)->waitUntilClickable()->click();
-			$overlay = $this->query('xpath://div[contains(@class, "hintbox-static")]')->asOverlayDialog()
-				->waitUntilPresent()->one();
+			// Open interface popup. Unstable test on Jenkins, requires hoverMouse.
+			$interface->hoverMouse()->waitUntilClickable()->click();
+			$overlay = $this->query('css:div.overlay-dialogue.wordbreak')->asOverlayDialog()->waitUntilPresent()->one();
 			$interface_table = $overlay->query('xpath:.//table[@class="list-table"]')->asTable()->one();
 			// Check table headers in popup.
 			$this->assertSame(['Interface', 'Status', 'Error'], $interface_table->getHeadersText());
@@ -495,8 +493,7 @@ class testPageHostInterfaces extends CWebTest {
 					'Error' => $interface_details['Error']
 				]);
 				$this->assertEquals($interface_details['Status']['color'], $row->getColumn('Status')
-						->query('xpath:.//span[contains(@class, "status")]')->one()->getCSSValue('background-color')
-				);
+						->query('xpath:.//span[contains(@class, "status")]')->one()->getCSSValue('background-color'));
 			}
 
 			$overlay->close();

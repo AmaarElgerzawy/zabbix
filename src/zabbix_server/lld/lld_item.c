@@ -17,6 +17,7 @@
 #include "lld_audit.h"
 
 #include "zbx_item_constants.h"
+#include "zbxexpression.h"
 #include "zbxregexp.h"
 #include "zbxprometheus.h"
 #include "zbxxml.h"
@@ -34,7 +35,6 @@
 #include "zbxexpr.h"
 #include "zbxjson.h"
 #include "zbxstr.h"
-#include "zbxtelemetry.h"
 #include "zbxtime.h"
 #include "../server_constants.h"
 
@@ -42,7 +42,7 @@ ZBX_PTR_VECTOR_IMPL(lld_item_full_ptr, zbx_lld_item_full_t*)
 
 ZBX_PTR_VECTOR_IMPL(lld_item_preproc_ptr, zbx_lld_item_preproc_t*)
 
-static zbx_lld_item_preproc_t	*lld_item_preproc_create(zbx_uint64_t item_preprocid, zbx_uint64_t flags, int step,
+static zbx_lld_item_preproc_t	*zbx_init_lld_item_preproc(zbx_uint64_t item_preprocid, zbx_uint64_t flags, int step,
 		int type, const char *params, int error_handler, const char *error_handler_params)
 {
 	zbx_lld_item_preproc_t	*preproc_op;
@@ -88,6 +88,17 @@ static int	lld_item_index_compare_func(const void *d1, const void *d2)
 	return 0;
 }
 
+/* string pointer hashset (used to check for duplicate item keys) support functions */
+static zbx_hash_t	lld_items_keys_hash_func(const void *data)
+{
+	return ZBX_DEFAULT_STRING_HASH_FUNC(*(char **)data);
+}
+
+static int	lld_items_keys_compare_func(const void *d1, const void *d2)
+{
+	return ZBX_DEFAULT_STR_COMPARE_FUNC(d1, d2);
+}
+
 static int	lld_item_preproc_sort_by_step(const void *d1, const void *d2)
 {
 	zbx_lld_item_preproc_t	*op1 = *(zbx_lld_item_preproc_t **)d1;
@@ -102,7 +113,7 @@ static zbx_hash_t	lld_item_ref_key_hash_func(const void *data)
 {
 	const zbx_lld_item_ref_t	*ref = (const zbx_lld_item_ref_t *)data;
 
-	return ZBX_DEFAULT_STRING_HASH_FUNC(ref->item->key_);
+	return ZBX_DEFAULT_STRING_HASH_FUNC(ref->item->key);
 }
 
 static int	lld_item_ref_key_compare_func(const void *d1, const void *d2)
@@ -110,7 +121,7 @@ static int	lld_item_ref_key_compare_func(const void *d1, const void *d2)
 	const zbx_lld_item_ref_t	*ref1 = (const zbx_lld_item_ref_t *)d1;
 	const zbx_lld_item_ref_t	*ref2 = (const zbx_lld_item_ref_t *)d2;
 
-	return strcmp(ref1->item->key_, ref2->item->key_);
+	return strcmp(ref1->item->key, ref2->item->key);
 }
 
 static void	lld_item_preproc_free(zbx_lld_item_preproc_t *op)
@@ -154,12 +165,6 @@ static void	lld_item_prototype_free(zbx_lld_item_prototype_t *item_prototype)
 	zbx_free(item_prototype->ssl_cert_file);
 	zbx_free(item_prototype->ssl_key_file);
 	zbx_free(item_prototype->ssl_key_password);
-	zbx_free(item_prototype->query);
-	zbx_free(item_prototype->time_shift);
-	zbx_free(item_prototype->lookback_limit);
-	zbx_free(item_prototype->granularity);
-	zbx_free(item_prototype->lifetime);
-	zbx_free(item_prototype->enabled_lifetime);
 
 	zbx_vector_lld_row_ptr_destroy(&item_prototype->lld_rows);
 
@@ -172,23 +177,18 @@ static void	lld_item_prototype_free(zbx_lld_item_prototype_t *item_prototype)
 	zbx_vector_db_tag_ptr_clear_ext(&item_prototype->item_tags, zbx_db_tag_free);
 	zbx_vector_db_tag_ptr_destroy(&item_prototype->item_tags);
 
-	zbx_sync_rowset_clear(&item_prototype->macro_paths);
-	zbx_sync_rowset_clear(&item_prototype->filters);
-	zbx_sync_rowset_clear_ext(&item_prototype->overrides, lld_override_data_free);
-
 	zbx_hashset_destroy(&item_prototype->item_index);
-
 	zbx_vector_str_destroy(&item_prototype->keys);
 
 	zbx_free(item_prototype);
 }
 
-static void	lld_item_full_free(zbx_lld_item_full_t *item)
+static void	lld_item_free(zbx_lld_item_full_t *item)
 {
 	zbx_free(item->key_proto);
 	zbx_free(item->name);
 	zbx_free(item->name_proto);
-	zbx_free(item->key_);
+	zbx_free(item->key);
 	zbx_free(item->key_orig);
 	zbx_free(item->delay);
 	zbx_free(item->delay_orig);
@@ -233,22 +233,10 @@ static void	lld_item_full_free(zbx_lld_item_full_t *item)
 	zbx_free(item->ssl_key_password);
 	zbx_free(item->ssl_key_password_orig);
 	zbx_free(item->trapper_hosts_orig);
-	zbx_free(item->formula);
 	zbx_free(item->formula_orig);
 	zbx_free(item->logtimefmt_orig);
 	zbx_free(item->publickey_orig);
 	zbx_free(item->privatekey_orig);
-	zbx_free(item->query);
-	zbx_free(item->query_orig);
-	zbx_free(item->time_shift);
-	zbx_free(item->time_shift_orig);
-	zbx_free(item->lookback_limit);
-	zbx_free(item->lookback_limit_orig);
-	zbx_free(item->granularity);
-	zbx_free(item->granularity_orig);
-
-	zbx_free(item->lifetime_orig);
-	zbx_free(item->enabled_lifetime_orig);
 
 	zbx_vector_lld_item_preproc_ptr_clear_ext(&item->preproc_ops, lld_item_preproc_free);
 	zbx_vector_lld_item_preproc_ptr_destroy(&item->preproc_ops);
@@ -259,10 +247,6 @@ static void	lld_item_full_free(zbx_lld_item_full_t *item)
 	zbx_vector_lld_item_full_ptr_destroy(&item->dependent_items);
 
 	zbx_vector_db_tag_ptr_destroy(&item->override_tags);
-
-	zbx_sync_rowset_clear(&item->macro_paths);
-	zbx_sync_rowset_clear(&item->filters);
-	zbx_sync_rowset_clear_ext(&item->overrides, lld_override_data_free);
 
 	zbx_free(item);
 }
@@ -300,90 +284,16 @@ static void	zbx_item_discovery_free(zbx_item_discovery_t *data)
 	zbx_free(data);
 }
 
-static void	add_batch_select_condition(char **sql, size_t *sql_alloc, size_t *sql_offset, const char* column,
-		const zbx_vector_uint64_t *itemids, int *index)
-{
-	int	new_index = *index + ZBX_DB_LARGE_QUERY_BATCH_SIZE;
-
-	if (new_index > itemids->values_num)
-		new_index = itemids->values_num;
-
-	zbx_db_add_condition_alloc(sql, sql_alloc, sql_offset, column,
-			itemids->values + *index, new_index - *index);
-
-	*index = new_index;
-}
-
-static void	update_item_template_cache(zbx_vector_uint64_t *in_itemids)
-{
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	char			*sql = NULL, *template_names = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0, tmp_alloc = 64;
-	zbx_vector_uint64_t	itc_itemids, itc_link_hostids;
-	zbx_db_insert_t		db_insert;
-
-	if (0 == in_itemids->values_num)
-		return;
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-	template_names = (char *)zbx_malloc(template_names, tmp_alloc);
-
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-			"select id.itemid,itc.link_hostid from item_template_cache itc"
-			" join item_discovery id on itc.itemid=id.parent_itemid"
-			" where");
-
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "id.itemid",
-			in_itemids->values, in_itemids->values_num);
-
-	result = zbx_db_select("%s", sql);
-
-	zbx_vector_uint64_create(&itc_itemids);
-	zbx_vector_uint64_create(&itc_link_hostids);
-
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		zbx_uint64_t	itc_itemid, itc_link_hostid;
-
-		ZBX_STR2UINT64(itc_itemid, row[0]);
-		ZBX_STR2UINT64(itc_link_hostid, row[1]);
-
-		zbx_vector_uint64_append(&itc_itemids, itc_itemid);
-		zbx_vector_uint64_append(&itc_link_hostids, itc_link_hostid);
-	}
-
-	zbx_db_execute_multiple_query(
-			"delete from item_template_cache"
-			" where", "itemid", &itc_itemids);
-
-	zbx_db_insert_prepare(&db_insert, "item_template_cache", "itemid", "link_hostid", (char *)NULL);
-
-	for (int i = 0; i < itc_itemids.values_num; i++)
-		zbx_db_insert_add_values(&db_insert, itc_itemids.values[i], itc_link_hostids.values[i]);
-
-	zbx_db_insert_execute(&db_insert);
-
-	zbx_db_insert_clean(&db_insert);
-	zbx_vector_uint64_destroy(&itc_itemids);
-	zbx_vector_uint64_destroy(&itc_link_hostids);
-	zbx_db_free_result(result);
-	zbx_free(sql);
-	zbx_free(template_names);
-}
-
 /******************************************************************************
  *                                                                            *
  * Purpose: Retrieves existing items for the specified item prototypes.       *
  *                                                                            *
  * Parameters: item_prototypes - [IN]                                         *
- *             linked_ruleids  - [IN] discovery rule ids when discovering     *
- *                                    prototypes (optional)                   *
  *             items           - [OUT]                                        *
  *                                                                            *
  ******************************************************************************/
 static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
-		const zbx_vector_uint64_t *linked_ruleids, zbx_vector_lld_item_full_ptr_t *items)
+		zbx_vector_lld_item_full_ptr_t *items)
 {
 	zbx_db_result_t			result;
 	zbx_db_row_t			row;
@@ -396,7 +306,7 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 	char				*sql = NULL;
 	size_t				sql_alloc = 0, sql_offset = 0;
 	zbx_vector_item_discovery_ptr_t	item_discoveries;
-	zbx_vector_uint64_t		itemids, lldruleids, tag_itemids;
+	zbx_vector_uint64_t		itemids;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
@@ -404,8 +314,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 	zbx_vector_uint64_reserve(&parent_itemids, item_prototypes->values_num);
 	zbx_vector_item_discovery_ptr_create(&item_discoveries);
 	zbx_vector_uint64_create(&itemids);
-	zbx_vector_uint64_create(&lldruleids);
-	zbx_vector_uint64_create(&tag_itemids);
 
 	for (int i = 0; i < item_prototypes->values_num; i++)
 	{
@@ -421,14 +329,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "parent_itemid", parent_itemids.values,
 			parent_itemids.values_num);
-
-	/* limit to prototypes belonging to the LLD rule prototypes being processed */
-	if (NULL != linked_ruleids)
-	{
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and");
-		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "lldruleid", linked_ruleids->values,
-				linked_ruleids->values_num);
-	}
 
 	result = zbx_db_select("%s", sql);
 
@@ -478,16 +378,14 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 	while (batch_index < itemids.values_num)
 	{
 		sql_offset = 0;
-		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
 				"select itemid,name,key_,type,value_type,delay,history,trends,trapper_hosts,units,"
 					"formula,logtimefmt,valuemapid,params,ipmi_sensor,snmp_oid,authtype,username,"
 					"password,publickey,privatekey,description,interfaceid,jmx_endpoint,"
 					"master_itemid,timeout,url,query_fields,posts,status_codes,follow_redirects,"
 					"post_type,http_proxy,headers,retrieve_mode,request_method,output_format,"
 					"ssl_cert_file,ssl_key_file,ssl_key_password,verify_peer,verify_host,"
-					"allow_traps,status,lifetime,lifetime_type,enabled_lifetime,"
-					"enabled_lifetime_type,evaltype,flags,discover,query,time_shift,lookback_limit,"
-					"granularity"
+					"allow_traps,status"
 				" from items"
 				" where");
 
@@ -517,7 +415,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 
 			item->itemid = item_discovery->itemid;
 			item->parent_itemid = item_discovery->parent_itemid;
-			item->prototype = item_prototype;
 			item->key_proto = zbx_strdup(NULL, item_discovery->key_proto);
 			item->lastcheck = item_discovery->lastcheck;
 			item->discovery_status = item_discovery->discovery_status;
@@ -527,7 +424,7 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 
 			item->name = zbx_strdup(NULL, row[1]);
 			item->name_proto = NULL;
-			item->key_ = zbx_strdup(NULL, row[2]);
+			item->key = zbx_strdup(NULL, row[2]);
 			item->key_orig = NULL;
 			item->flags = ZBX_FLAG_LLD_ITEM_UNSET;
 
@@ -565,7 +462,11 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 			item->units_orig = NULL;
 
 			item->formula_orig = NULL;
-			item->formula = zbx_strdup(NULL, row[10]);
+			if (0 != strcmp(row[10], item_prototype->formula))
+			{
+				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_FORMULA;
+				item->formula_orig = zbx_strdup(NULL, row[10]);
+			}
 
 			item->logtimefmt_orig = NULL;
 			if (0 != strcmp(row[11], item_prototype->logtimefmt))
@@ -714,76 +615,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 
 			ZBX_STR2UCHAR(item->status, row[43]);
 
-			if (0 != strcmp(row[44], item_prototype->lifetime))
-			{
-				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_LIFETIME;
-				item->lifetime_orig = zbx_strdup(NULL, row[44]);
-			}
-			else
-				item->lifetime_orig = NULL;
-
-			if (atoi(row[45]) != item_prototype->lifetime_type)
-			{
-				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_LIFETIME_TYPE;
-				item->lifetime_type_orig = atoi(row[45]);
-			}
-
-			if (0 != strcmp(row[46], item_prototype->enabled_lifetime))
-			{
-				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_ENABLED_LIFETIME;
-				item->enabled_lifetime_orig = zbx_strdup(NULL, row[46]);
-			}
-			else
-				item->enabled_lifetime_orig = NULL;
-
-			if (atoi(row[47]) != item_prototype->enabled_lifetime_type)
-			{
-				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_ENABLED_LIFETIME_TYPE;
-				item->enabled_lifetime_type_orig = atoi(row[47]);
-			}
-
-			if (atoi(row[48]) != item_prototype->evaltype)
-			{
-				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_EVALTYPE;
-				item->evaltype_orig = atoi(row[48]);
-			}
-
-			item->item_flags = atoi(row[49]);
-			if (0 != (item->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-				zbx_vector_uint64_append(&lldruleids, item->itemid);
-			else
-				zbx_vector_uint64_append(&tag_itemids, item->itemid);
-
-			if (0 != (item->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-			{
-				item->discover = atoi(row[50]);
-				if (item->discover != item_prototype->discover)
-				{
-					item->discover_orig = item->discover;
-					item->discover = item_prototype->discover;
-					item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_DISCOVER;
-				}
-
-				if (item->status != item_prototype->status)
-				{
-					item->status_orig = item->status;
-					item->status = item_prototype->status;
-					item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_STATUS;
-				}
-			}
-
-			item->query = zbx_strdup(NULL, row[51]);
-			item->query_orig = NULL;
-
-			item->time_shift = zbx_strdup(NULL, row[52]);
-			item->time_shift_orig = NULL;
-
-			item->lookback_limit = zbx_strdup(NULL, row[53]);
-			item->lookback_limit_orig = NULL;
-
-			item->granularity = zbx_strdup(NULL, row[54]);
-			item->granularity_orig = NULL;
-
 			item->lld_row = NULL;
 
 			zbx_vector_lld_item_preproc_ptr_create(&item->preproc_ops);
@@ -791,10 +622,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 			zbx_vector_item_param_ptr_create(&item->item_params);
 			zbx_vector_db_tag_ptr_create(&item->item_tags);
 			zbx_vector_db_tag_ptr_create(&item->override_tags);
-
-			zbx_sync_rowset_init(&item->macro_paths, 2);
-			zbx_sync_rowset_init(&item->filters, 3);
-			zbx_sync_rowset_init(&item->overrides, 5);
 
 			zbx_vector_lld_item_full_ptr_append(items, item);
 		}
@@ -804,9 +631,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 
 	if (0 == items->values_num)
 		goto out;
-
-	zbx_vector_uint64_sort(&tag_itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_sort(&lldruleids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
 	zbx_vector_lld_item_full_ptr_sort(items, lld_item_full_compare_func);
 
@@ -876,7 +700,7 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 
 			item = items->values[index];
 			ZBX_STR2UINT64(item_preprocid, row[0]);
-			preproc_op = lld_item_preproc_create(item_preprocid, ZBX_FLAG_LLD_ITEM_PREPROC_UNSET,
+			preproc_op = zbx_init_lld_item_preproc(item_preprocid, ZBX_FLAG_LLD_ITEM_PREPROC_UNSET,
 					atoi(row[2]), atoi(row[3]), row[4], atoi(row[5]), row[6]);
 			zbx_vector_lld_item_preproc_ptr_append(&item->preproc_ops, preproc_op);
 		}
@@ -920,172 +744,49 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 		zbx_db_free_result(result);
 	}
 
-	if (0 != tag_itemids.values_num)
+	batch_index = 0;
+
+	while (batch_index < itemids.values_num)
 	{
-		batch_index = 0;
+		sql_offset = 0;
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
+				"select itemtagid,itemid,tag,value"
+				" from item_tag"
+				" where");
 
-		while (batch_index < tag_itemids.values_num)
+		add_batch_select_condition(&sql, &sql_alloc, &sql_offset, "itemid", &itemids, &batch_index);
+
+		result = zbx_db_select("%s", sql);
+
+		while (NULL != (row = zbx_db_fetch(result)))
 		{
-			sql_offset = 0;
-			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-					"select itemtagid,itemid,tag,value"
-					" from item_tag"
-					" where");
+			zbx_db_tag_t	*db_tag;
 
-			add_batch_select_condition(&sql, &sql_alloc, &sql_offset, "itemid", &tag_itemids, &batch_index);
+			ZBX_STR2UINT64(itemid, row[1]);
 
-			result = zbx_db_select("%s", sql);
+			zbx_lld_item_full_t	cmp = {.itemid = itemid};
 
-			while (NULL != (row = zbx_db_fetch(result)))
+			if (FAIL == (index = zbx_vector_lld_item_full_ptr_bsearch(items, &cmp,
+					lld_item_full_compare_func)))
 			{
-				zbx_db_tag_t	*db_tag;
-
-				ZBX_STR2UINT64(itemid, row[1]);
-
-				zbx_lld_item_full_t	cmp = {.itemid = itemid};
-
-				if (FAIL == (index = zbx_vector_lld_item_full_ptr_bsearch(items, &cmp,
-						lld_item_full_compare_func)))
-				{
-					THIS_SHOULD_NEVER_HAPPEN;
-					continue;
-				}
-
-				item = items->values[index];
-
-				db_tag = zbx_db_tag_create(row[2], row[3]);
-				ZBX_STR2UINT64(db_tag->tagid, row[0]);
-				zbx_vector_db_tag_ptr_append(&item->item_tags, db_tag);
+				THIS_SHOULD_NEVER_HAPPEN;
+				continue;
 			}
 
-			zbx_db_free_result(result);
-		}
-	}
+			item = items->values[index];
 
-	if (0 != lldruleids.values_num)
-	{
-		batch_index = 0;
-		while (batch_index < lldruleids.values_num)
-		{
-			sql_offset = 0;
-			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-					"select lld_macro_pathid,itemid,lld_macro,path"
-					" from lld_macro_path"
-					" where");
-
-			add_batch_select_condition(&sql, &sql_alloc, &sql_offset, "itemid", &lldruleids, &batch_index);
-
-			result = zbx_db_select("%s", sql);
-
-			while (NULL != (row = zbx_db_fetch(result)))
-			{
-				zbx_lld_item_full_t	item_local;
-
-				ZBX_STR2UINT64(item_local.itemid, row[1]);
-
-				if (FAIL == (index = zbx_vector_lld_item_full_ptr_bsearch(items, &item_local,
-						lld_item_full_compare_func)))
-				{
-					THIS_SHOULD_NEVER_HAPPEN;
-					continue;
-				}
-
-				item = items->values[index];
-
-				zbx_sync_rowset_add_row(&item->macro_paths, row[0], row[2], row[3]);
-			}
-			zbx_db_free_result(result);
+			db_tag = zbx_db_tag_create(row[2], row[3]);
+			ZBX_STR2UINT64(db_tag->tagid, row[0]);
+			zbx_vector_db_tag_ptr_append(&item->item_tags, db_tag);
 		}
 
-		batch_index = 0;
-		while (batch_index < lldruleids.values_num)
-		{
-			sql_offset = 0;
-			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-					"select item_conditionid,itemid,operator,macro,value"
-					" from item_condition"
-					" where");
-
-			add_batch_select_condition(&sql, &sql_alloc, &sql_offset, "itemid", &lldruleids, &batch_index);
-
-			result = zbx_db_select("%s", sql);
-
-			while (NULL != (row = zbx_db_fetch(result)))
-			{
-				zbx_lld_item_full_t	item_local;
-
-				ZBX_STR2UINT64(item_local.itemid, row[1]);
-
-				if (FAIL == (index = zbx_vector_lld_item_full_ptr_bsearch(items, &item_local,
-						lld_item_full_compare_func)))
-				{
-					THIS_SHOULD_NEVER_HAPPEN;
-					continue;
-				}
-
-				item = items->values[index];
-
-				zbx_sync_rowset_add_row(&item->filters, row[0], row[2], row[3], row[4]);
-			}
-			zbx_db_free_result(result);
-		}
-
-		/* fetch overrides */
-
-		zbx_vector_lld_override_data_ptr_t	overrides;
-
-		zbx_vector_lld_override_data_ptr_create(&overrides);
-
-		batch_index = 0;
-		while (batch_index < lldruleids.values_num)
-		{
-			sql_offset = 0;
-
-			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-					"select lld_overrideid,itemid,name,step,stop,evaltype,formula"
-					" from lld_override where");
-			add_batch_select_condition(&sql, &sql_alloc, &sql_offset, "itemid", &lldruleids, &batch_index);
-
-			result = zbx_db_select("%s", sql);
-
-			while (NULL != (row = zbx_db_fetch(result)))
-			{
-				zbx_lld_item_full_t	item_local;
-				zbx_sync_row_t		*sync_row;
-				zbx_lld_override_data_t	*data;
-
-				ZBX_STR2UINT64(item_local.itemid, row[1]);
-
-				if (FAIL == (index = zbx_vector_lld_item_full_ptr_bsearch(items, &item_local,
-						lld_item_full_compare_func)))
-				{
-					THIS_SHOULD_NEVER_HAPPEN;
-					continue;
-				}
-
-				sync_row = zbx_sync_rowset_add_row(&items->values[index]->overrides, row[0], row[2],
-						row[3], row[4], row[5], row[6]);
-
-				data = lld_override_data_create(sync_row->rowid);
-				sync_row->data = data;
-
-				zbx_vector_lld_override_data_ptr_append(&overrides, data);
-			}
-			zbx_db_free_result(result);
-		}
-
-		if (0 != overrides.values_num)
-			lld_rule_fetch_override_data(&overrides);
-
-		zbx_vector_lld_override_data_ptr_destroy(&overrides);
+		zbx_db_free_result(result);
 	}
 out:
 	zbx_free(sql);
 	zbx_vector_uint64_destroy(&parent_itemids);
 	zbx_vector_item_discovery_ptr_clear_ext(&item_discoveries, zbx_item_discovery_free);
 	zbx_vector_item_discovery_ptr_destroy(&item_discoveries);
-	zbx_vector_uint64_destroy(&tag_itemids);
-	zbx_vector_uint64_destroy(&lldruleids);
 	zbx_vector_uint64_destroy(&itemids);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -1116,70 +817,6 @@ static int	is_user_macro(const char *str)
 	return SUCCEED;
 }
 
-/******************************************************************************
- *                                                                            *
- * Purpose: generate description string based on item flags                   *
- *                                                                            *
- * Parameters: item_flags - [IN] flags that determine item type               *
- *                                                                            *
- * Return value: dynamically allocated string with item description           *
- *               ("item", "discovery rule", "item prototype" or               *
- *                "discovery rule prototype")                                 *
- *                                                                            *
- ******************************************************************************/
-static char	*lld_item_description(int item_flags)
-{
-	char	*desc = NULL;
-	size_t	desc_alloc = 0, desc_offset = 0;
-
-	if (0 != (item_flags & ZBX_FLAG_DISCOVERY_RULE))
-		zbx_strcpy_alloc(&desc, &desc_alloc, &desc_offset, "discovery rule");
-	else
-		zbx_strcpy_alloc(&desc, &desc_alloc, &desc_offset, "item");
-
-	if (0 != (item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-		zbx_strcpy_alloc(&desc, &desc_alloc, &desc_offset, " prototype");
-
-	return desc;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: add error message about an item to the error buffer               *
- *                                                                            *
- * Parameters: item   - [IN] discovered item                                  *
- *             error  - [OUT] error message buffer                            *
- *             format - [IN] format string for error message                  *
- *             ...    - [IN] variable arguments for format string             *
- *                                                                            *
- ******************************************************************************/
-static void	lld_item_add_error(const zbx_lld_item_full_t *item, char **error, const char *format, ...)
-{
-	char		key[ZBX_ITEM_KEY_LEN * ZBX_MAX_BYTES_IN_UTF8_CHAR + 1], *desc, *msg = NULL;
-	const char	*pkey;
-	size_t		msg_len = 0, msg_offset = 0;
-	va_list	args;
-
-	va_start(args, format);
-	zbx_vsnprintf_alloc(&msg, &msg_len, &msg_offset, format, args);
-	va_end(args);
-
-	if (ZBX_ITEM_NAME_LEN < zbx_strlen_utf8(item->name))
-	{
-		zbx_truncate_value(item->key_, ZBX_ITEM_KEY_LEN, key, sizeof(key));
-		pkey = key;
-	}
-	else
-		pkey = item->key_;
-
-	desc = lld_item_description(item->item_flags);
-	*error = zbx_strdcatf(*error, "Cannot %s %s \"%s\": %s.\n", (0 != item->itemid ? "update" : "create"),
-			desc, pkey, msg);
-
-	zbx_free(desc);
-	zbx_free(msg);
-}
-
 static void	lld_validate_item_field(zbx_lld_item_full_t *item, char **field, char **field_orig, zbx_uint64_t flag,
 		size_t field_len, char **error)
 {
@@ -1193,7 +830,8 @@ static void	lld_validate_item_field(zbx_lld_item_full_t *item, char **field, cha
 	if (SUCCEED != zbx_is_utf8(*field))
 	{
 		zbx_replace_invalid_utf8(*field);
-		lld_item_add_error(item, error, "value \"%s\" has invalid UTF-8 sequence", *field);
+		*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": value \"%s\" has invalid UTF-8 sequence.\n",
+				(0 != item->itemid ? "update" : "create"), item->name, *field);
 	}
 	else if (zbx_strlen_utf8(*field) > field_len)
 	{
@@ -1202,60 +840,48 @@ static void	lld_validate_item_field(zbx_lld_item_full_t *item, char **field, cha
 		if (0 != (flag & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
 		{
 			zbx_truncate_itemkey(*field, VALUE_ERRMSG_MAX, value_short, sizeof(value_short));
-			lld_item_add_error(item, error, "value \"%s\" key \"%s\" is too long", value_short);
+			*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": key is too long.\n",
+					(0 != item->itemid ? "update" : "create"), value_short);
 		}
 		else
 		{
 			zbx_truncate_value(*field, VALUE_ERRMSG_MAX, value_short, sizeof(value_short));
-			lld_item_add_error(item, error, "value \"%s\" is too long", value_short);
+
+			*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": value \"%s\" is too long.\n",
+					(0 != item->itemid ? "update" : "create"), item->key, value_short);
 		}
 	}
 	else
 	{
-		int	ret;
 		int	value;
 		char	*errmsg = NULL;
-		char	errmsg_buf[MAX_STRING_LEN];
 
 		switch (flag)
 		{
 			case ZBX_FLAG_LLD_ITEM_UPDATE_NAME:
-				if ('\0' == **field)
-				{
-					lld_item_add_error(item, error, "name is empty");
-					break;
-				}
-				return;
-			case ZBX_FLAG_LLD_ITEM_UPDATE_KEY:
-				if (0 != (item->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-				{
-					if (SUCCEED != lld_text_has_lld_macro(*field))
-					{
-						lld_item_add_error(item, error, "key does not contain LLD macro");
-						break;
-					}
-				}
-				return;
+				if ('\0' != **field)
+					return;
+
+				*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": name is empty.\n",
+						(0 != item->itemid ? "update" : "create"), item->key);
+				break;
 			case ZBX_FLAG_LLD_ITEM_UPDATE_DELAY:
 				switch (item->type)
 				{
 					case ITEM_TYPE_TRAPPER:
 					case ITEM_TYPE_SNMPTRAP:
 					case ITEM_TYPE_DEPENDENT:
-					case ITEM_TYPE_NESTED_LLD:
 						return;
 					case ITEM_TYPE_ZABBIX_ACTIVE:
-						if (0 == strncmp(item->key_, "mqtt.get[",
-								ZBX_CONST_STRLEN("mqtt.get[")))
-						{
+						if (0 == strncmp(item->key, "mqtt.get[", ZBX_CONST_STRLEN("mqtt.get[")))
 							return;
-						}
 				}
 
 				if (SUCCEED == zbx_validate_interval(*field, &errmsg))
 					return;
 
-				lld_item_add_error(item, error, "%s", errmsg);
+				*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": %s\n",
+						(0 != item->itemid ? "update" : "create"), item->key, errmsg);
 				zbx_free(errmsg);
 
 				/* delay alone cannot be rolled back as it depends on item type, revert all updates */
@@ -1275,7 +901,8 @@ static void	lld_validate_item_field(zbx_lld_item_full_t *item, char **field, cha
 					return;
 				}
 
-				lld_item_add_error(item, error, "invalid history storage period  \"%s\"", *field);
+				*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": invalid history storage period"
+						" \"%s\".\n", (0 != item->itemid ? "update" : "create"), item->key, *field);
 				break;
 			case ZBX_FLAG_LLD_ITEM_UPDATE_TRENDS:
 				if (SUCCEED == is_user_macro(*field))
@@ -1287,40 +914,8 @@ static void	lld_validate_item_field(zbx_lld_item_full_t *item, char **field, cha
 					return;
 				}
 
-				lld_item_add_error(item, error, "invalid trends storage period \"%s\"", *field);
-				break;
-			case ZBX_FLAG_LLD_ITEM_UPDATE_TIME_SHIFT:
-			case ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT:
-			case ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY:
-				if (SUCCEED == is_user_macro(*field))
-					return;
-
-				if (0 != (item->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE) &&
-						SUCCEED == lld_is_lld_macro(*field))
-				{
-					return;
-				}
-
-				if (ZBX_FLAG_LLD_ITEM_UPDATE_TIME_SHIFT == flag)
-				{
-					ret = zbx_tq_validate_time_shift(*field, NULL, errmsg_buf,
-							sizeof(errmsg_buf));
-				}
-				else if (ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT == flag)
-				{
-					ret = zbx_tq_validate_lookback_limit(*field, NULL, errmsg_buf,
-							sizeof(errmsg_buf));
-				}
-				else /* ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY */
-				{
-					ret = zbx_tq_validate_granularity(*field, NULL, errmsg_buf,
-							sizeof(errmsg_buf));
-				}
-
-				if (SUCCEED == ret)
-					return;
-
-				lld_item_add_error(item, error, "%s", errmsg_buf);
+				*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": invalid trends storage period"
+						" \"%s\".\n", (0 != item->itemid ? "update" : "create"), item->key, *field);
 				break;
 			default:
 				return;
@@ -1339,15 +934,16 @@ static void	lld_validate_item_field(zbx_lld_item_full_t *item, char **field, cha
  *          process.                                                          *
  *                                                                            *
  * Parameters: pp       - [IN] item preprocessing step                        *
- *             item     - [IN] item being validated                           *
+ *             itemid   - [IN] item id for logging                            *
+ *             key      - [IN] item key for error message                     *
  *             error    - [OUT] error message                                 *
  *                                                                            *
  * Return value: SUCCEED - if preprocessing step is valid                     *
  *               FAIL    - if preprocessing step is not valid                 *
  *                                                                            *
  ******************************************************************************/
-static int	lld_items_preproc_step_validate(const zbx_lld_item_preproc_t * pp, zbx_lld_item_full_t *item,
-		char **error)
+static int	lld_items_preproc_step_validate(const zbx_lld_item_preproc_t * pp, zbx_uint64_t itemid,
+		const char *key, char **error)
 {
 	int		ret = SUCCEED;
 	zbx_token_t	token;
@@ -1401,9 +997,6 @@ static int	lld_items_preproc_step_validate(const zbx_lld_item_preproc_t * pp, zb
 		case ZBX_PREPROC_JSONPATH:
 			/* break; is not missing here */
 		case ZBX_PREPROC_ERROR_FIELD_JSON:
-			if (0 != (ZBX_FLAG_DISCOVERY_PROTOTYPE & item->item_flags))
-				break;
-
 			if (FAIL == (ret = zbx_jsonpath_compile(pp->params, &jsonpath)))
 				zbx_strlcpy(err, zbx_json_strerror(), sizeof(err));
 			else
@@ -1544,7 +1137,8 @@ static int	lld_items_preproc_step_validate(const zbx_lld_item_preproc_t * pp, zb
 out:
 	if (SUCCEED != ret)
 	{
-		lld_item_add_error(item, error, "invalid value for preprocessing step #%d: %s", pp->step, err);
+		*error = zbx_strdcatf(*error, "Cannot %s item \"%s\": invalid value for preprocessing step #%d: %s.\n",
+				(0 != itemid ? "update" : "create"), key, pp->step, err);
 	}
 
 	return ret;
@@ -1552,192 +1146,33 @@ out:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: reset discovery flags for all dependent item tree                 *
- *                                                                            *
- *****************************************************************************/
-static void	lld_item_update_dep_discovery(zbx_lld_item_full_t *item, zbx_uint64_t reset_flags)
-{
-	if (0 == reset_flags && 0 != (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
-		return;
-
-	for (int i = 0; i < item->dependent_items.values_num; i++)
-	{
-		zbx_lld_item_full_t	*dep = item->dependent_items.values[i];
-
-		dep->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
-		lld_item_update_dep_discovery(item->dependent_items.values[i], ZBX_FLAG_LLD_ITEM_DISCOVERED);
-	}
-}
-
-
-
-/******************************************************************************
- *                                                                            *
- * Purpose: check for duplicated keys in database                             *
- *                                                                            *
- *****************************************************************************/
-static void	lld_items_validate_db_key(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr_t *items,
-		zbx_hashset_t *key_index, char **error)
-{
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	zbx_vector_str_t	keys;
-	char			*sql = NULL;
-	size_t			sql_alloc = 256, sql_offset = 0, sql_reset;
-	int			offset, size;
-
-	zbx_vector_str_create(&keys);		/* list of item keys */
-
-	for (int i = 0; i < items->values_num; i++)
-	{
-		zbx_lld_item_full_t	*item;
-
-		item = items->values[i];
-
-		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
-			continue;
-
-		if (0 == item->itemid || 0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
-			zbx_vector_str_append(&keys, item->key_);
-	}
-
-	if (0 == keys.values_num)
-		goto out;
-
-	sql = (char *)zbx_malloc(sql, sql_alloc);
-
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select key_,itemid,flags"
-			" from items"
-			" where hostid=" ZBX_FS_UI64
-				" and",
-			hostid);
-
-	sql_reset = sql_offset;
-
-	for (offset = 0; offset < keys.values_num; offset += ZBX_DB_LARGE_QUERY_BATCH_SIZE)
-	{
-		sql_offset = sql_reset;
-		size = ZBX_DB_LARGE_QUERY_BATCH_SIZE;
-		if (offset + size > keys.values_num)
-			size = keys.values_num - offset;
-
-		zbx_db_add_str_condition_alloc(&sql, &sql_alloc, &sql_offset, "key_",
-				(const char **)keys.values + offset, size);
-
-		result = zbx_db_select("%s", sql);
-
-		while (NULL != (row = zbx_db_fetch(result)))
-		{
-			zbx_lld_item_full_t	*item, item_stub;
-			zbx_lld_item_ref_t	*ref, ref_local = {.item = &item_stub};
-			char			*desc;
-
-			ZBX_STR2UINT64(item_stub.itemid, row[1]);
-			item_stub.key_ = row[0];
-
-			if (NULL == (ref = (zbx_lld_item_ref_t *)zbx_hashset_search(key_index, &ref_local)) ||
-					ref->item->itemid == ref_local.item->itemid ||
-					0 == (ref->item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
-			{
-				continue;
-			}
-
-			item = ref->item;
-
-			desc = lld_item_description(atoi(row[2]));
-			lld_item_add_error(item, error, "%s with the same key already exists", desc);
-			zbx_free(desc);
-
-			if (0 != item->itemid)
-			{
-				lld_field_str_rollback(&item->key_, &item->key_orig, &item->flags,
-						ZBX_FLAG_LLD_ITEM_UPDATE_KEY);
-			}
-			else
-				item->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
-		}
-		zbx_db_free_result(result);
-	}
-
-	zbx_free(sql);
-out:
-	zbx_vector_str_destroy(&keys);
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: Validates that granularity <= lookback limit, otherwise rolls     *
- *          back both fields.                                                 *
- *                                                                            *
- ******************************************************************************/
-static void	lld_validate_lookback_limit_and_granularity(zbx_lld_item_full_t *item, char **error)
-{
-	char	errmsg_buf[MAX_STRING_LEN];
-
-	if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
-		return;
-
-	/* only new items or items with changed lookback limit or granularity will be validated */
-	if (0 != item->itemid && 0 == (item->flags &
-			(ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT | ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY)))
-	{
-		return;
-	}
-
-	if (SUCCEED == is_user_macro(item->lookback_limit) || SUCCEED == is_user_macro(item->granularity))
-		return;
-
-	if (0 != (item->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-	{
-		if (SUCCEED == lld_is_lld_macro(item->lookback_limit) || SUCCEED == lld_is_lld_macro(item->granularity))
-			return;
-	}
-
-	if (SUCCEED == zbx_tq_validate_lookback_limit_and_granularity(item->lookback_limit, NULL,
-			item->granularity, NULL, errmsg_buf, sizeof(errmsg_buf)))
-	{
-		return;
-	}
-
-	lld_item_add_error(item, error, "%s", errmsg_buf);
-
-	if (0 != item->itemid)
-	{
-		lld_field_str_rollback(&item->lookback_limit, &item->lookback_limit_orig, &item->flags,
-				ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT);
-		lld_field_str_rollback(&item->granularity, &item->granularity_orig, &item->flags,
-				ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY);
-	}
-	else
-	{
-		item->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
-	}
-}
-
-/******************************************************************************
- *                                                                            *
  * Parameters: hostid            - [IN]                                       *
  *             items             - [IN]                                       *
- *             item_prototypes   - [IN]                                       *
- *             item_dependencies - [IN]                                       *
  *             error             - [OUT] error message                        *
  *                                                                            *
  *****************************************************************************/
 static void	lld_items_validate(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr_t *items, char **error)
 {
-	zbx_hashset_t		key_index;
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_lld_item_full_t	*item;
+	zbx_vector_uint64_t	itemids;
+	zbx_vector_str_t	keys;
+	zbx_hashset_t		items_keys;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
+
+	zbx_vector_uint64_create(&itemids);
+	zbx_vector_str_create(&keys);		/* list of item keys */
 
 	/* check an item name validity */
 	for (int i = 0; i < items->values_num; i++)
 	{
-		zbx_lld_item_full_t	*item = items->values[i];
+		item = items->values[i];
 
 		lld_validate_item_field(item, &item->name, &item->name_proto,
 				ZBX_FLAG_LLD_ITEM_UPDATE_NAME, ZBX_ITEM_NAME_LEN, error);
-		lld_validate_item_field(item, &item->key_, &item->key_orig,
+		lld_validate_item_field(item, &item->key, &item->key_orig,
 				ZBX_FLAG_LLD_ITEM_UPDATE_KEY, ZBX_ITEM_KEY_LEN, error);
 		lld_validate_item_field(item, &item->delay, &item->delay_orig,
 				ZBX_FLAG_LLD_ITEM_UPDATE_DELAY, ZBX_ITEM_DELAY_LEN, error);
@@ -1781,47 +1216,31 @@ static void	lld_items_validate(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 				ZBX_FLAG_LLD_ITEM_UPDATE_SSL_KEY_FILE, ZBX_ITEM_SSL_KEY_FILE_LEN, error);
 		lld_validate_item_field(item, &item->ssl_key_password, &item->ssl_key_password_orig,
 				ZBX_FLAG_LLD_ITEM_UPDATE_SSL_KEY_PASSWORD, ZBX_ITEM_SSL_KEY_PASSWORD_LEN, error);
-		lld_validate_item_field(item, &item->query, &item->query_orig,
-				ZBX_FLAG_LLD_ITEM_UPDATE_QUERY, ZBX_ITEM_QUERY_LEN, error);
-		lld_validate_item_field(item, &item->time_shift, &item->time_shift_orig,
-				ZBX_FLAG_LLD_ITEM_UPDATE_TIME_SHIFT, ZBX_ITEM_TIME_SHIFT_LEN, error);
-		lld_validate_item_field(item, &item->lookback_limit, &item->lookback_limit_orig,
-				ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT, ZBX_ITEM_LOOKBACK_LIMIT_LEN, error);
-		lld_validate_item_field(item, &item->granularity, &item->granularity_orig,
-				ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY, ZBX_ITEM_GRANULARITY_LEN, error);
-	}
-
-	for (int i = 0; i < items->values_num; i++)
-	{
-		lld_validate_lookback_limit_and_granularity(items->values[i], error);
 	}
 
 	/* check duplicated item keys */
 
-	zbx_hashset_create(&key_index, 0, lld_item_ref_key_hash_func, lld_item_ref_key_compare_func);
+	zbx_hashset_create(&items_keys, items->values_num, lld_items_keys_hash_func, lld_items_keys_compare_func);
 
 	/* add 'good' (existing, discovered and not updated) keys to the hashset */
 	for (int i = 0; i < items->values_num; i++)
 	{
-		zbx_lld_item_full_t	*item = items->values[i];
+		item = items->values[i];
 
 		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
 			continue;
 
 		/* skip new or updated item keys */
-		if (0 != item->itemid && 0 == (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
-		{
-			zbx_lld_item_ref_t	ref_local = {.item = item};
+		if (0 == item->itemid || 0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
+			continue;
 
-			zbx_hashset_insert(&key_index, &ref_local, sizeof(ref_local));
-		}
+		zbx_hashset_insert(&items_keys, &item->key, sizeof(char *));
 	}
 
 	/* check new and updated keys for duplicated keys in discovered items */
 	for (int i = 0; i < items->values_num; i++)
 	{
-		zbx_lld_item_full_t	*item = items->values[i];
-		zbx_lld_item_ref_t	*ref, ref_local;
+		item = items->values[i];
 
 		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
 			continue;
@@ -1830,37 +1249,41 @@ static void	lld_items_validate(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 		if (0 != item->itemid && 0 == (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
 			continue;
 
-		ref_local.item = item;
-		ref = (zbx_lld_item_ref_t *)zbx_hashset_insert(&key_index, &ref_local, sizeof(ref_local));
-
-		if (ref->item != item)	/* another item with the same key was already indexed */
+		if (NULL != zbx_hashset_search(&items_keys, &item->key))
 		{
-			char	*desc = lld_item_description(ref->item->item_flags);
+			char key_short[VALUE_ERRMSG_MAX * ZBX_MAX_BYTES_IN_UTF8_CHAR + 1];
 
-			lld_item_add_error(item, error, "%s with the same key already exists", desc);
-			zbx_free(desc);
+			*error = zbx_strdcatf(*error, "Cannot %s item: item with the same key \"%s\" already exists.\n",
+						(0 != item->itemid ? "update" : "create"),
+						zbx_truncate_itemkey(item->key, VALUE_ERRMSG_MAX,
+						key_short, sizeof(key_short)));
 
 			if (0 != item->itemid)
 			{
-				lld_field_str_rollback(&item->key_, &item->key_orig, &item->flags,
+				lld_field_str_rollback(&item->key, &item->key_orig, &item->flags,
 						ZBX_FLAG_LLD_ITEM_UPDATE_KEY);
 			}
 			else
 				item->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
 		}
+		else
+			zbx_hashset_insert(&items_keys, &item->key, sizeof(char *));
 	}
+
+	zbx_hashset_destroy(&items_keys);
 
 	/* check preprocessing steps for new and updated discovered items */
 	for (int i = 0; i < items->values_num; i++)
 	{
-		zbx_lld_item_full_t	*item = items->values[i];
+		item = items->values[i];
 
 		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
 			continue;
 
 		for (int j = 0; j < item->preproc_ops.values_num; j++)
 		{
-			if (SUCCEED != lld_items_preproc_step_validate(item->preproc_ops.values[j], item, error))
+			if (SUCCEED != lld_items_preproc_step_validate(item->preproc_ops.values[j], item->itemid,
+					item->key, error))
 			{
 				item->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
 				break;
@@ -1868,13 +1291,91 @@ static void	lld_items_validate(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 		}
 	}
 
-	lld_items_validate_db_key(hostid, items, &key_index, error);
+	/* check duplicated keys in DB */
+	for (int i = 0; i < items->values_num; i++)
+	{
+		item = items->values[i];
 
-	zbx_hashset_destroy(&key_index);
+		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
+			continue;
+
+		if (0 != item->itemid)
+			zbx_vector_uint64_append(&itemids, item->itemid);
+
+		if (0 != item->itemid && 0 == (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
+			continue;
+
+		zbx_vector_str_append(&keys, item->key);
+	}
+
+	if (0 != keys.values_num)
+	{
+		char	*sql = NULL;
+		size_t	sql_alloc = 256, sql_offset = 0;
+
+		sql = (char *)zbx_malloc(sql, sql_alloc);
+
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
+				"select key_"
+				" from items"
+				" where hostid=" ZBX_FS_UI64
+					" and",
+				hostid);
+		zbx_db_add_str_condition_alloc(&sql, &sql_alloc, &sql_offset, "key_",
+				(const char **)keys.values, keys.values_num);
+
+		if (0 != itemids.values_num)
+		{
+			zbx_vector_uint64_sort(&itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and not");
+			zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid",
+					itemids.values, itemids.values_num);
+		}
+
+		result = zbx_db_select("%s", sql);
+
+		while (NULL != (row = zbx_db_fetch(result)))
+		{
+			for (int i = 0; i < items->values_num; i++)
+			{
+				item = items->values[i];
+
+				if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
+					continue;
+
+				if (0 == strcmp(item->key, row[0]))
+				{
+					char key_short[VALUE_ERRMSG_MAX * ZBX_MAX_BYTES_IN_UTF8_CHAR + 1];
+
+					*error = zbx_strdcatf(*error, "Cannot %s item:"
+							" item with the same key \"%s\" already exists.\n",
+							(0 != item->itemid ? "update" : "create"),
+							zbx_truncate_itemkey(item->key, VALUE_ERRMSG_MAX,
+							key_short, sizeof(key_short)));
+
+					if (0 != item->itemid)
+					{
+						lld_field_str_rollback(&item->key, &item->key_orig, &item->flags,
+								ZBX_FLAG_LLD_ITEM_UPDATE_KEY);
+					}
+					else
+						item->flags &= ~ZBX_FLAG_LLD_ITEM_DISCOVERED;
+
+					continue;
+				}
+			}
+		}
+		zbx_db_free_result(result);
+
+		zbx_free(sql);
+	}
+
+	zbx_vector_str_destroy(&keys);
+	zbx_vector_uint64_destroy(&itemids);
 
 	/* update discovered flags for dependent items */
 	for (int i = 0; i < items->values_num; i++)
-		lld_item_update_dep_discovery(items->values[i], 0);
+		lld_update_dependent_item_discovery(items->values[i], 0);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -1884,35 +1385,23 @@ static void	lld_items_validate(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
  * Purpose: Substitutes LLD macros in calculated item formula expression.     *
  *                                                                            *
  * Parameters: data            - [IN/OUT] expression                          *
- *             lld_obj         - [IN] LLD data row                            *
+ *             jp_row          - [IN] LLD data row                            *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             error           - [OUT] error message                          *
  *                                                                            *
  ******************************************************************************/
-static int	substitute_formula_macros(char **data, const zbx_lld_entry_t *lld_obj, char **error)
+static int	substitute_formula_macros(char **data, const struct zbx_json_parse *jp_row,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **error)
 {
 	int	ret;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() formula:%s", __func__, *data);
 
-	ret = zbx_substitute_expression_lld_macros(data, ZBX_EVAL_CALC_EXPRESSION_LLD, lld_obj, error);
+	ret = zbx_substitute_expression_lld_macros(data, ZBX_EVAL_CALC_EXPRESSION_LLD, jp_row, lld_macro_paths, error);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s() formula:%s", __func__, *data);
 
 	return ret;
-}
-
-static int	lld_resolver(char **data, char *error, size_t maxerrlen, va_list args)
-{
-	/* Passed arguments */
-	const zbx_lld_entry_t	*lld_obj = va_arg(args, const zbx_lld_entry_t *);
-
-	ZBX_UNUSED(error);
-	ZBX_UNUSED(maxerrlen);
-
-	/* error message in substitution is being ignored */
-	zbx_substitute_lld_macros(data, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-
-	return SUCCEED;
 }
 
 /*******************************************************************************
@@ -1921,16 +1410,18 @@ static int	lld_resolver(char **data, char *error, size_t maxerrlen, va_list args
  *                                                                             *
  * Parameters: item_prototype  - [IN]                                          *
  *             lld_row         - [IN]                                          *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row     *
  *             error           - [OUT] error message                           *
  *                                                                             *
  * Returns: The created item or NULL if cannot create new item from prototype. *
  *                                                                             *
  *******************************************************************************/
 static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_prototype,
-		const zbx_lld_row_t *lld_row, int lastcheck, char **error)
+		const zbx_lld_row_t *lld_row, const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, int lastcheck,
+		char **error)
 {
 	zbx_lld_item_full_t		*item;
-	const zbx_lld_entry_t		*lld_obj = lld_row->data;
+	const struct zbx_json_parse	*jp_row = (struct zbx_json_parse *)&lld_row->jp_row;
 	char				err[MAX_STRING_LEN];
 	int				ret;
 	const char			*delay, *history, *trends;
@@ -1942,7 +1433,6 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
 
 	item->itemid = 0;
 	item->parent_itemid = item_prototype->itemid;
-	item->prototype = item_prototype;
 	item->lastcheck = lastcheck;
 	item->discovery_status = ZBX_LLD_DISCOVERY_STATUS_NORMAL;
 	item->ts_delete = 0;
@@ -1951,64 +1441,51 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
 	item->type = item_prototype->type;
 	item->key_proto = NULL;
 	item->master_itemid = item_prototype->master_itemid;
-	item->item_flags = item_prototype->item_flags;
 
 	item->name = zbx_strdup(NULL, item_prototype->name);
 	item->name_proto = NULL;
-	zbx_substitute_lld_macros(&item->name, lld_obj, ZBX_TOKEN_LLD_MACRO | ZBX_TOKEN_LLD_FUNC_MACRO, NULL, 0);
+	zbx_substitute_lld_macros(&item->name, jp_row, lld_macro_paths, ZBX_TOKEN_LLD_MACRO | ZBX_TOKEN_LLD_FUNC_MACRO,
+			NULL, 0);
 	zbx_lrtrim(item->name, ZBX_WHITESPACE);
 
 	delay = item_prototype->delay;
 	history = item_prototype->history;
 	trends = item_prototype->trends;
 	item->status = item_prototype->status;
+	discover = item_prototype->discover;
 
 	zbx_vector_db_tag_ptr_create(&item->override_tags);
 
-	if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-	{
-		discover = item_prototype->discover;
+	lld_override_item(&lld_row->overrides, item->name, &delay, &history, &trends, &item->override_tags,
+			&item->status, &discover);
 
-		if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-		{
-			lld_override_item(&lld_row->overrides, item->name, &delay, &history, &trends,
-					&item->override_tags, &item->status, &discover);
-		}
-		else
-		{
-			lld_override_lldrule(&lld_row->overrides, item->name, &delay, &item->status, &discover);
-		}
-	}
-	else
-		discover = ZBX_PROTOTYPE_DISCOVER;
-
-	item->key_ = zbx_strdup(NULL, item_prototype->key);
+	item->key = zbx_strdup(NULL, item_prototype->key);
 	item->key_orig = NULL;
 
-	if (FAIL == (ret = zbx_substitute_item_key_params(&item->key_, err, sizeof(err), lld_substitute_key_cb,
-			lld_obj)))
+	if (FAIL == (ret = zbx_substitute_key_macros(&item->key, NULL, NULL, jp_row, lld_macro_paths,
+			ZBX_MACRO_TYPE_ITEM_KEY, err, sizeof(err))))
 	{
 		*error = zbx_strdcatf(*error, "Cannot create item, error in item key parameters %s.\n", err);
 	}
 
 	item->delay = zbx_strdup(NULL, delay);
 	item->delay_orig = NULL;
-	zbx_substitute_lld_macros(&item->delay, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->delay, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->delay, ZBX_WHITESPACE);
 
 	item->history = zbx_strdup(NULL, history);
 	item->history_orig = NULL;
-	zbx_substitute_lld_macros(&item->history, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->history, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->history, ZBX_WHITESPACE);
 
 	item->trends = zbx_strdup(NULL, trends);
 	item->trends_orig = NULL;
-	zbx_substitute_lld_macros(&item->trends, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->trends, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->trends, ZBX_WHITESPACE);
 
 	item->units = zbx_strdup(NULL, item_prototype->units);
 	item->units_orig = NULL;
-	zbx_substitute_lld_macros(&item->units, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->units, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->units, ZBX_WHITESPACE);
 
 	item->params = zbx_strdup(NULL, item_prototype->params);
@@ -2017,28 +1494,29 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
 	if (ITEM_TYPE_CALCULATED == item_prototype->type)
 	{
 		char	*errmsg = NULL;
-		if (SUCCEED == ret && FAIL == (ret = substitute_formula_macros(&item->params, lld_obj, &errmsg)))
+		if (SUCCEED == ret && FAIL == (ret = substitute_formula_macros(&item->params, jp_row, lld_macro_paths,
+				&errmsg)))
 		{
 			*error = zbx_strdcatf(*error, "Cannot create item, error in formula: %s.\n", errmsg);
 			zbx_free(errmsg);
 		}
 	}
 	else
-		zbx_substitute_lld_macros(&item->params, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+		zbx_substitute_lld_macros(&item->params, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 
 	zbx_lrtrim(item->params, ZBX_WHITESPACE);
 
 	item->ipmi_sensor = zbx_strdup(NULL, item_prototype->ipmi_sensor);
 	item->ipmi_sensor_orig = NULL;
-	zbx_substitute_lld_macros(&item->ipmi_sensor, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->ipmi_sensor, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->ipmi_sensor, ZBX_WHITESPACE); is not missing here */
 
 	item->snmp_oid = zbx_strdup(NULL, item_prototype->snmp_oid);
 	item->snmp_oid_orig = NULL;
 
 	if (SUCCEED == ret && ITEM_TYPE_SNMP == item_prototype->type &&
-			FAIL == (ret = zbx_substitute_snmp_oid_params(&item->snmp_oid, err, sizeof(err),
-					lld_substitute_key_cb, lld_obj)))
+			FAIL == (ret = zbx_substitute_key_macros(&item->snmp_oid, NULL, NULL, jp_row, lld_macro_paths,
+			ZBX_MACRO_TYPE_SNMP_OID, err, sizeof(err))))
 	{
 		*error = zbx_strdcatf(*error, "Cannot create item, error in SNMP OID key parameters: %s.\n", err);
 	}
@@ -2047,39 +1525,39 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
 
 	item->username = zbx_strdup(NULL, item_prototype->username);
 	item->username_orig = NULL;
-	zbx_substitute_lld_macros(&item->username, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->username, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->username, ZBX_WHITESPACE); is not missing here */
 
 	item->password = zbx_strdup(NULL, item_prototype->password);
 	item->password_orig = NULL;
-	zbx_substitute_lld_macros(&item->password, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->password, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->password, ZBX_WHITESPACE); is not missing here */
 
 	item->description = zbx_strdup(NULL, item_prototype->description);
 	item->description_orig = NULL;
-	zbx_substitute_lld_macros(&item->description, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->description, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->description, ZBX_WHITESPACE);
 
 	item->jmx_endpoint = zbx_strdup(NULL, item_prototype->jmx_endpoint);
 	item->jmx_endpoint_orig = NULL;
-	zbx_substitute_lld_macros(&item->jmx_endpoint, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->jmx_endpoint, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->ipmi_sensor, ZBX_WHITESPACE); is not missing here */
 
 	item->timeout = zbx_strdup(NULL, item_prototype->timeout);
 	item->timeout_orig = NULL;
-	zbx_substitute_lld_macros(&item->timeout, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->timeout, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->timeout, ZBX_WHITESPACE);
 
 	item->url = zbx_strdup(NULL, item_prototype->url);
 	item->url_orig = NULL;
-	zbx_substitute_lld_macros(&item->url, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->url, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->url, ZBX_WHITESPACE);
 
 	item->query_fields = zbx_strdup(NULL, item_prototype->query_fields);
 	item->query_fields_orig = NULL;
 
-	if (SUCCEED == ret && FAIL == (ret = zbx_substitute_macros_in_json_pairs(&item->query_fields, lld_obj,
-			err, sizeof(err))))
+	if (SUCCEED == ret && FAIL == (ret = zbx_substitute_macros_in_json_pairs(&item->query_fields, jp_row,
+			lld_macro_paths, err, sizeof(err))))
 	{
 		*error = zbx_strdcatf(*error, "Cannot create item, error in JSON: %s.\n", err);
 	}
@@ -2090,86 +1568,57 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
 	switch (item_prototype->post_type)
 	{
 		case ZBX_POSTTYPE_JSON:
-			zbx_substitute_lld_macros(&item->posts, lld_obj, ZBX_MACRO_JSON, NULL, 0);
+			zbx_substitute_lld_macros(&item->posts, jp_row, lld_macro_paths, ZBX_MACRO_JSON, NULL, 0);
 			break;
 		case ZBX_POSTTYPE_XML:
-			if (SUCCEED == ret && FAIL == (ret = zbx_xml_traverse(&item->posts, err, sizeof(err),
-					lld_resolver, lld_obj)))
+			if (SUCCEED == ret && FAIL == (ret = zbx_substitute_macros_xml(&item->posts, NULL, jp_row,
+					lld_macro_paths, err, sizeof(err))))
 			{
 				zbx_lrtrim(err, ZBX_WHITESPACE);
 				*error = zbx_strdcatf(*error, "Cannot create item, error in XML: %s.\n", err);
 			}
 			break;
 		default:
-			zbx_substitute_lld_macros(&item->posts, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+			zbx_substitute_lld_macros(&item->posts, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 			/* zbx_lrtrim(item->posts, ZBX_WHITESPACE); is not missing here */
 			break;
 	}
 
 	item->status_codes = zbx_strdup(NULL, item_prototype->status_codes);
 	item->status_codes_orig = NULL;
-	zbx_substitute_lld_macros(&item->status_codes, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->status_codes, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->status_codes, ZBX_WHITESPACE);
 
 	item->http_proxy = zbx_strdup(NULL, item_prototype->http_proxy);
 	item->http_proxy_orig = NULL;
-	zbx_substitute_lld_macros(&item->http_proxy, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->http_proxy, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(item->http_proxy, ZBX_WHITESPACE);
 
 	item->headers = zbx_strdup(NULL, item_prototype->headers);
 	item->headers_orig = NULL;
-	zbx_substitute_lld_macros(&item->headers, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->headers, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->headers, ZBX_WHITESPACE); is not missing here */
 
 	item->ssl_cert_file = zbx_strdup(NULL, item_prototype->ssl_cert_file);
 	item->ssl_cert_file_orig = NULL;
-	zbx_substitute_lld_macros(&item->ssl_cert_file, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->ssl_cert_file, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->ipmi_sensor, ZBX_WHITESPACE); is not missing here */
 
 	item->ssl_key_file = zbx_strdup(NULL, item_prototype->ssl_key_file);
 	item->ssl_key_file_orig = NULL;
-	zbx_substitute_lld_macros(&item->ssl_key_file, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->ssl_key_file, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->ipmi_sensor, ZBX_WHITESPACE); is not missing here */
 
 	item->ssl_key_password = zbx_strdup(NULL, item_prototype->ssl_key_password);
 	item->ssl_key_password_orig = NULL;
-	zbx_substitute_lld_macros(&item->ssl_key_password, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&item->ssl_key_password, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(item->ipmi_sensor, ZBX_WHITESPACE); is not missing here */
 
-	item->query = zbx_strdup(NULL, item_prototype->query);
-	item->query_orig = NULL;
-
-	if (SUCCEED == ret && ITEM_TYPE_TELEMETRY_QUERY == item_prototype->type &&
-			FAIL == (ret = zbx_substitute_macros_in_telemetry_query(&item->query, lld_obj,
-			item_prototype->item_flags, err, sizeof(err))))
-	{
-		*error = zbx_strdcatf(*error, "Cannot create item, error in query: %s.\n", err);
-	}
-
-	item->time_shift = zbx_strdup(NULL, item_prototype->time_shift);
-	item->time_shift_orig = NULL;
-	zbx_substitute_lld_macros(&item->time_shift, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(item->time_shift, ZBX_WHITESPACE);
-
-	item->lookback_limit = zbx_strdup(NULL, item_prototype->lookback_limit);
-	item->lookback_limit_orig = NULL;
-	zbx_substitute_lld_macros(&item->lookback_limit, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(item->lookback_limit, ZBX_WHITESPACE);
-
-	item->granularity = zbx_strdup(NULL, item_prototype->granularity);
-	item->granularity_orig = NULL;
-	zbx_substitute_lld_macros(&item->granularity, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(item->granularity, ZBX_WHITESPACE);
-
 	item->trapper_hosts_orig = NULL;
-	item->formula = zbx_strdup(NULL, item_prototype->formula);
 	item->formula_orig = NULL;
 	item->logtimefmt_orig = NULL;
 	item->publickey_orig = NULL;
 	item->privatekey_orig = NULL;
-
-	item->lifetime_orig = NULL;
-	item->enabled_lifetime_orig = NULL;
 
 	item->lld_row = lld_row;
 
@@ -2177,10 +1626,6 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
 	zbx_vector_lld_item_full_ptr_create(&item->dependent_items);
 	zbx_vector_item_param_ptr_create(&item->item_params);
 	zbx_vector_db_tag_ptr_create(&item->item_tags);
-
-	zbx_sync_rowset_init(&item->macro_paths, 2);
-	zbx_sync_rowset_init(&item->filters, 3);
-	zbx_sync_rowset_init(&item->overrides, 5);
 
 	if (SUCCEED == ret && ZBX_PROTOTYPE_NO_DISCOVER != discover)
 		item->flags = ZBX_FLAG_LLD_ITEM_DISCOVERED;
@@ -2198,22 +1643,23 @@ static zbx_lld_item_full_t	*lld_item_make(const zbx_lld_item_prototype_t *item_p
  *                                                                             *
  * Parameters: item_prototype  - [IN]                                          *
  *             lld_row         - [IN]                                          *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row     *
  *             item            - [IN/OUT] existing item or NULL                *
  *             error           - [OUT] error message                           *
  *                                                                             *
  *******************************************************************************/
 static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, const zbx_lld_row_t *lld_row,
-		zbx_lld_item_full_t *item, char **error)
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, zbx_lld_item_full_t *item, char **error)
 {
 	char			*buffer = NULL, err[MAX_STRING_LEN];
-	const zbx_lld_entry_t	*lld_obj = lld_row->data;
+	struct zbx_json_parse	*jp_row = (struct zbx_json_parse *)&lld_row->jp_row;
 	const char		*delay, *history, *trends;
 	unsigned char		discover;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	buffer = zbx_strdup(buffer, item_prototype->name);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_TOKEN_LLD_MACRO | ZBX_TOKEN_LLD_FUNC_MACRO,
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_TOKEN_LLD_MACRO | ZBX_TOKEN_LLD_FUNC_MACRO,
 			NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
@@ -2228,33 +1674,20 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	delay = item_prototype->delay;
 	history = item_prototype->history;
 	trends = item_prototype->trends;
+	discover = item_prototype->discover;
 
-	if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-	{
-		discover = item_prototype->discover;
-
-		if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-		{
-			lld_override_item(&lld_row->overrides, item->name, &delay, &history, &trends,
-					&item->override_tags, NULL, &discover);
-		}
-		else
-		{
-			lld_override_lldrule(&lld_row->overrides, item->name, &delay, NULL, &discover);
-		}
-	}
-	else
-		discover = ZBX_PROTOTYPE_DISCOVER;
+	lld_override_item(&lld_row->overrides, item->name, &delay, &history, &trends, &item->override_tags, NULL,
+			&discover);
 
 	if (0 != strcmp(item->key_proto, item_prototype->key))
 	{
 		buffer = zbx_strdup(buffer, item_prototype->key);
 
-		if (SUCCEED == zbx_substitute_item_key_params(&buffer, err, sizeof(err), lld_substitute_key_cb,
-				lld_obj))
+		if (SUCCEED == zbx_substitute_key_macros(&buffer, NULL, NULL, jp_row, lld_macro_paths,
+				ZBX_MACRO_TYPE_ITEM_KEY, err, sizeof(err)))
 		{
-			item->key_orig = item->key_;
-			item->key_ = buffer;
+			item->key_orig = item->key;
+			item->key = buffer;
 			buffer = NULL;
 			item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_KEY;
 		}
@@ -2263,7 +1696,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, delay);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->delay, buffer))
@@ -2275,7 +1708,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, history);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->history, buffer))
@@ -2287,7 +1720,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, trends);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->trends, buffer))
@@ -2299,7 +1732,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->units);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->units, buffer))
@@ -2316,7 +1749,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	{
 		char	*errmsg = NULL;
 
-		if (SUCCEED == substitute_formula_macros(&buffer, lld_obj, &errmsg))
+		if (SUCCEED == substitute_formula_macros(&buffer, jp_row, lld_macro_paths, &errmsg))
 		{
 			zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
@@ -2336,7 +1769,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 	else
 	{
-		zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+		zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 		zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 		if (0 != strcmp(item->params, buffer))
@@ -2349,7 +1782,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->ipmi_sensor);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 	if (0 != strcmp(item->ipmi_sensor, buffer))
 	{
@@ -2361,9 +1794,8 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 
 	buffer = zbx_strdup(buffer, item_prototype->snmp_oid);
 
-	if (ITEM_TYPE_SNMP == item_prototype->type &&
-			FAIL == zbx_substitute_snmp_oid_params(&buffer, err, sizeof(err), lld_substitute_key_cb,
-					lld_obj))
+	if (ITEM_TYPE_SNMP == item_prototype->type && FAIL == zbx_substitute_key_macros(&buffer, NULL, NULL, jp_row,
+			lld_macro_paths, ZBX_MACRO_TYPE_SNMP_OID, err, sizeof(err)))
 	{
 		*error = zbx_strdcatf(*error, "Cannot update item, error in SNMP OID key parameters: %s.\n", err);
 	}
@@ -2379,7 +1811,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->username);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->username, buffer))
@@ -2391,7 +1823,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->password);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->password, buffer))
@@ -2403,7 +1835,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->description);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->description, buffer))
@@ -2415,7 +1847,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->jmx_endpoint);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->jmx_endpoint, buffer))
@@ -2427,7 +1859,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->timeout);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->timeout, buffer))
@@ -2439,7 +1871,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->url);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->url, buffer))
@@ -2452,7 +1884,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 
 	buffer = zbx_strdup(buffer, item_prototype->query_fields);
 
-	if (FAIL == zbx_substitute_macros_in_json_pairs(&buffer, lld_obj, err, sizeof(err)))
+	if (FAIL == zbx_substitute_macros_in_json_pairs(&buffer, jp_row, lld_macro_paths, err, sizeof(err)))
 		*error = zbx_strdcatf(*error, "Cannot update item, error in JSON: %s.\n", err);
 
 	if (0 != strcmp(item->query_fields, buffer))
@@ -2467,18 +1899,18 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 
 	if (ZBX_POSTTYPE_JSON == item_prototype->post_type)
 	{
-		zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_JSON, NULL, 0);
+		zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_JSON, NULL, 0);
 	}
 	else if (ZBX_POSTTYPE_XML == item_prototype->post_type)
 	{
-		if (FAIL == zbx_xml_traverse(&buffer, err, sizeof(err), lld_resolver, lld_obj))
+		if (FAIL == zbx_substitute_macros_xml(&buffer, NULL, jp_row, lld_macro_paths, err, sizeof(err)))
 		{
 			zbx_lrtrim(err, ZBX_WHITESPACE);
 			*error = zbx_strdcatf(*error, "Cannot update item, error in XML: %s.\n", err);
 		}
 	}
 	else
-		zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+		zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 	if (0 != strcmp(item->posts, buffer))
 	{
@@ -2489,7 +1921,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->status_codes);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->status_codes, buffer))
@@ -2501,7 +1933,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->http_proxy);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	zbx_lrtrim(buffer, ZBX_WHITESPACE);
 
 	if (0 != strcmp(item->http_proxy, buffer))
@@ -2513,7 +1945,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->headers);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/*zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->headers, buffer))
@@ -2525,7 +1957,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->ssl_cert_file);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->ssl_cert_file, buffer))
@@ -2537,7 +1969,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->ssl_key_file);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->ssl_key_file, buffer))
@@ -2549,7 +1981,7 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 	}
 
 	buffer = zbx_strdup(buffer, item_prototype->ssl_key_password);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
+	zbx_substitute_lld_macros(&buffer, jp_row, lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 	/* zbx_lrtrim(buffer, ZBX_WHITESPACE); is not missing here */
 
 	if (0 != strcmp(item->ssl_key_password, buffer))
@@ -2558,58 +1990,6 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
 		item->ssl_key_password = buffer;
 		buffer = NULL;
 		item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_SSL_KEY_PASSWORD;
-	}
-
-	buffer = zbx_strdup(buffer, item_prototype->query);
-
-	if (ITEM_TYPE_TELEMETRY_QUERY == item_prototype->type &&
-			FAIL == zbx_substitute_macros_in_telemetry_query(&buffer, lld_obj, item_prototype->item_flags,
-			err, sizeof(err)))
-	{
-		*error = zbx_strdcatf(*error, "Cannot update item, error in query: %s.\n", err);
-	}
-	else if (0 != strcmp(item->query, buffer))
-	{
-		item->query_orig = item->query;
-		item->query = buffer;
-		buffer = NULL;
-		item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_QUERY;
-	}
-
-	buffer = zbx_strdup(buffer, item_prototype->time_shift);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(buffer, ZBX_WHITESPACE);
-
-	if (0 != strcmp(item->time_shift, buffer))
-	{
-		item->time_shift_orig = item->time_shift;
-		item->time_shift = buffer;
-		buffer = NULL;
-		item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_TIME_SHIFT;
-	}
-
-	buffer = zbx_strdup(buffer, item_prototype->lookback_limit);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(buffer, ZBX_WHITESPACE);
-
-	if (0 != strcmp(item->lookback_limit, buffer))
-	{
-		item->lookback_limit_orig = item->lookback_limit;
-		item->lookback_limit = buffer;
-		buffer = NULL;
-		item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT;
-	}
-
-	buffer = zbx_strdup(buffer, item_prototype->granularity);
-	zbx_substitute_lld_macros(&buffer, lld_obj, ZBX_MACRO_ANY, NULL, 0);
-	zbx_lrtrim(buffer, ZBX_WHITESPACE);
-
-	if (0 != strcmp(item->granularity, buffer))
-	{
-		item->granularity_orig = item->granularity;
-		item->granularity = buffer;
-		buffer = NULL;
-		item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY;
 	}
 
 	if (ZBX_PROTOTYPE_NO_DISCOVER != discover)
@@ -2629,16 +2009,17 @@ static void	lld_item_update(const zbx_lld_item_prototype_t *item_prototype, cons
  *                                                                            *
  * Parameters: item_prototypes - [IN]                                         *
  *             lld_rows        - [IN] LLD data rows                           *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             items           - [IN/OUT] sorted list of items                *
  *             items_index     - [OUT] Index of items based on prototype ids  *
- *                                     and LLD rows. Used to quickly find an  *
+ *                                     and LLD rows. Used to quckly find an   *
  *                                     item by prototype and lld_row.         *
  *             error           - [OUT] error message                          *
  *                                                                            *
  ******************************************************************************/
 static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
-		zbx_vector_lld_row_ptr_t *lld_rows, zbx_vector_lld_item_full_ptr_t *items, zbx_hashset_t *items_index,
-		int lastcheck, char **error)
+		zbx_vector_lld_row_ptr_t *lld_rows, const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths,
+		zbx_vector_lld_item_full_ptr_t *items, zbx_hashset_t *items_index, int lastcheck, char **error)
 {
 	int				index;
 	zbx_lld_item_prototype_t	*item_prototype;
@@ -2656,7 +2037,6 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 		for (int j = 0; j < lld_rows->values_num; j++)
 			zbx_vector_lld_row_ptr_append(&item_prototype->lld_rows, lld_rows->values[j]);
 	}
-
 
 	for (int i = 0; i < items->values_num; i++)
 	{
@@ -2686,6 +2066,7 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 			zbx_vector_str_append(&item_prototype->keys, item->key_proto);
 	}
 
+	/* match previously discovered items with prototypes and lld rows */
 	for (int i = 0; i < item_prototypes->values_num; i++)
 	{
 		zbx_lld_item_full_t	item_stub = {0};
@@ -2699,10 +2080,10 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 
 			for (int k = 0; k < item_prototype->keys.values_num; k++)
 			{
-				item_stub.key_ = zbx_strdup(item_stub.key_, item_prototype->keys.values[k]);
+				item_stub.key = zbx_strdup(item_stub.key, item_prototype->keys.values[k]);
 
-				if (SUCCEED != zbx_substitute_item_key_params(&item_stub.key_, NULL, 0,
-						lld_substitute_key_cb, lld_row->data))
+				if (SUCCEED != zbx_substitute_key_macros(&item_stub.key, NULL, NULL, &lld_row->jp_row,
+						lld_macro_paths, ZBX_MACRO_TYPE_ITEM_KEY, NULL, 0))
 				{
 					continue;
 				}
@@ -2713,26 +2094,10 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 					continue;
 				}
 
-				if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
+				if (SUCCEED != lld_validate_item_override_no_discover(&lld_row->overrides,
+						ref->item->name, item_prototype->discover))
 				{
-					if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-					{
-						if (SUCCEED != lld_validate_item_override_no_discover(
-								&lld_row->overrides, ref->item->name,
-								item_prototype->discover))
-						{
-							continue;
-						}
-					}
-					else
-					{
-						if (SUCCEED != lld_validate_lldrule_override_no_discover(
-								&lld_row->overrides, ref->item->name,
-								item_prototype->discover))
-						{
-							continue;
-						}
-					}
+					continue;
 				}
 
 				item_index_local.parent_itemid = ref->item->parent_itemid;
@@ -2747,7 +2112,7 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 			}
 		}
 
-		zbx_free(item_stub.key_);
+		zbx_free(item_stub.key);
 	}
 
 	/* update/create discovered items */
@@ -2763,7 +2128,8 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 			if (NULL == (item_index = (zbx_lld_item_index_t *)zbx_hashset_search(items_index,
 					&item_index_local)))
 			{
-				item = lld_item_make(item_prototype, item_index_local.lld_row, lastcheck, error);
+				item = lld_item_make(item_prototype, item_index_local.lld_row, lld_macro_paths,
+						lastcheck, error);
 
 				/* add the created item to items vector and update index */
 				zbx_vector_lld_item_full_ptr_append(items, item);
@@ -2771,7 +2137,8 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
 				zbx_hashset_insert(items_index, &item_index_local, sizeof(item_index_local));
 			}
 			else
-				lld_item_update(item_prototype, item_index_local.lld_row, item_index->item, error);
+				lld_item_update(item_prototype, item_index_local.lld_row, lld_macro_paths,
+						item_index->item, error);
 		}
 	}
 
@@ -2787,10 +2154,12 @@ static void	lld_items_make(const zbx_vector_lld_item_prototype_ptr_t *item_proto
  *                                                                            *
  * Parameters: type            - [IN] item preprocessing step type            *
  *             lld_row         - [IN] LLD source value                        *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             sub_params      - [IN/OUT] preprocessing parameters            *
  *                                                                            *
  ******************************************************************************/
-static void	substitute_lld_macros_in_preproc_params(int type, const zbx_lld_row_t *lld_row, char **sub_params)
+static void	substitute_lld_macros_in_preproc_params(int type, const zbx_lld_row_t *lld_row,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **sub_params)
 {
 	int	params_num = 1, flags1, flags2;
 
@@ -2846,8 +2215,8 @@ static void	substitute_lld_macros_in_preproc_params(int type, const zbx_lld_row_
 			return;
 		}
 
-		zbx_substitute_lld_macros(&param1, lld_row->data, flags1, NULL, 0);
-		zbx_substitute_lld_macros(&param2, lld_row->data, flags2, NULL, 0);
+		zbx_substitute_lld_macros(&param1, &lld_row->jp_row, lld_macro_paths, flags1, NULL, 0);
+		zbx_substitute_lld_macros(&param2, &lld_row->jp_row, lld_macro_paths, flags2, NULL, 0);
 
 		params_alloc = strlen(param1) + strlen(param2) + 2;
 		*sub_params = (char*)zbx_realloc(*sub_params, params_alloc);
@@ -2860,7 +2229,7 @@ static void	substitute_lld_macros_in_preproc_params(int type, const zbx_lld_row_
 		zbx_free(param2);
 	}
 	else
-		zbx_substitute_lld_macros(sub_params, lld_row->data, flags1, NULL, 0);
+		zbx_substitute_lld_macros(sub_params, &lld_row->jp_row, lld_macro_paths, flags1, NULL, 0);
 }
 
 /******************************************************************************
@@ -2869,11 +2238,12 @@ static void	substitute_lld_macros_in_preproc_params(int type, const zbx_lld_row_
  *          ones based on item prototypes.                                    *
  *                                                                            *
  * Parameters: item_prototypes - [IN]                                         *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             items           - [IN/OUT] sorted list of items                *
  *                                                                            *
  ******************************************************************************/
 static void	lld_items_preproc_make(const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
-		zbx_vector_lld_item_full_ptr_t *items)
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, zbx_vector_lld_item_full_ptr_t *items)
 {
 	int				index, preproc_num;
 	zbx_lld_item_full_t		*item;
@@ -2908,12 +2278,13 @@ static void	lld_items_preproc_make(const zbx_vector_lld_item_prototype_ptr_t *it
 			if (j >= item->preproc_ops.values_num)
 			{
 				ppsrc = item_proto->preproc_ops.values[j];
-				ppdst = lld_item_preproc_create(0, ZBX_FLAG_LLD_ITEM_PREPROC_DISCOVERED |
+				ppdst = zbx_init_lld_item_preproc(0, ZBX_FLAG_LLD_ITEM_PREPROC_DISCOVERED |
 						ZBX_FLAG_LLD_ITEM_PREPROC_UPDATE, ppsrc->step, ppsrc->type,
 						ppsrc->params, ppsrc->error_handler, ppsrc->error_handler_params);
-				substitute_lld_macros_in_preproc_params(ppsrc->type, item->lld_row, &ppdst->params);
-				zbx_substitute_lld_macros(&ppdst->error_handler_params, item->lld_row->data,
-						ZBX_MACRO_ANY, NULL, 0);
+				substitute_lld_macros_in_preproc_params(ppsrc->type, item->lld_row, lld_macro_paths,
+						&ppdst->params);
+				zbx_substitute_lld_macros(&ppdst->error_handler_params, &item->lld_row->jp_row,
+						lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 
 				zbx_vector_lld_item_preproc_ptr_append(&item->preproc_ops, ppdst);
 				continue;
@@ -2946,7 +2317,7 @@ static void	lld_items_preproc_make(const zbx_vector_lld_item_prototype_ptr_t *it
 			}
 
 			buffer = zbx_strdup(buffer, ppsrc->params);
-			substitute_lld_macros_in_preproc_params(ppsrc->type, item->lld_row, &buffer);
+			substitute_lld_macros_in_preproc_params(ppsrc->type, item->lld_row, lld_macro_paths, &buffer);
 
 			if (0 != strcmp(ppdst->params, buffer))
 			{
@@ -2965,7 +2336,8 @@ static void	lld_items_preproc_make(const zbx_vector_lld_item_prototype_ptr_t *it
 			}
 
 			buffer = zbx_strdup(buffer, ppsrc->error_handler_params);
-			zbx_substitute_lld_macros(&buffer, item->lld_row->data, ZBX_MACRO_ANY, NULL, 0);
+			zbx_substitute_lld_macros(&buffer, &item->lld_row->jp_row, lld_macro_paths, ZBX_MACRO_ANY,
+					NULL, 0);
 
 			if (0 != strcmp(ppdst->error_handler_params, buffer))
 			{
@@ -2987,12 +2359,14 @@ static void	lld_items_preproc_make(const zbx_vector_lld_item_prototype_ptr_t *it
  *          item prototypes.                                                  *
  *                                                                            *
  * Parameters: item_prototypes - [IN]                                         *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
  *             items           - [IN/OUT] sorted list of items                *
  *             error           - [OUT] error message                          *
  *                                                                            *
  ******************************************************************************/
 static void	lld_items_param_make(const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
-		zbx_vector_lld_item_full_ptr_t *items, char **error)
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, zbx_vector_lld_item_full_ptr_t *items,
+		char **error)
 {
 	int				index;
 	zbx_lld_item_prototype_t	*item_proto;
@@ -3026,8 +2400,10 @@ static void	lld_items_param_make(const zbx_vector_lld_item_prototype_ptr_t *item
 			db_item_param = zbx_item_param_create(item_proto->item_params.values[j]->name,
 					item_proto->item_params.values[j]->value);
 
-			zbx_substitute_lld_macros(&db_item_param->name, item->lld_row->data, ZBX_MACRO_ANY, NULL, 0);
-			zbx_substitute_lld_macros(&db_item_param->value, item->lld_row->data, ZBX_MACRO_ANY, NULL, 0);
+			zbx_substitute_lld_macros(&db_item_param->name, &item->lld_row->jp_row,
+					lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
+			zbx_substitute_lld_macros(&db_item_param->value, &item->lld_row->jp_row,
+					lld_macro_paths, ZBX_MACRO_ANY, NULL, 0);
 
 			zbx_vector_item_param_ptr_append(&new_item_params, db_item_param);
 		}
@@ -3053,13 +2429,18 @@ static void	lld_items_param_make(const zbx_vector_lld_item_prototype_ptr_t *item
  * Purpose: Updates existing items tags and creates new ones based on item    *
  *          prototypes.                                                       *
  *                                                                            *
- * Parameters: items           - [IN/OUT] sorted list of items                *
+ * Parameters: item_prototypes - [IN]                                         *
+ *             lld_macro_paths - [IN] use JSON path to extract from jp_row    *
+ *             items           - [IN/OUT] sorted list of items                *
  *             error           - [OUT] error message                          *
  *                                                                            *
  ******************************************************************************/
-static void	lld_items_tags_make(zbx_vector_lld_item_full_ptr_t *items, char **error)
+static void	lld_items_tags_make(const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, zbx_vector_lld_item_full_ptr_t *items,
+		char **error)
 {
-	const zbx_lld_item_prototype_t	*item_proto;
+	int				index;
+	zbx_lld_item_prototype_t	*item_proto;
 	zbx_vector_db_tag_ptr_t		new_tags;
 	zbx_db_tag_t			*db_tag;
 
@@ -3072,10 +2453,16 @@ static void	lld_items_tags_make(zbx_vector_lld_item_full_ptr_t *items, char **er
 		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
 			continue;
 
-		if (0 != (item->prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-			continue;
+		zbx_lld_item_prototype_t	cmp = {.itemid = item->parent_itemid};
 
-		item_proto = item->prototype;
+		if (FAIL == (index = zbx_vector_lld_item_prototype_ptr_bsearch(item_prototypes, &cmp,
+				lld_item_prototype_compare_func)))
+		{
+			THIS_SHOULD_NEVER_HAPPEN;
+			continue;
+		}
+
+		item_proto = item_prototypes->values[index];
 
 		for (int j = 0; j < item_proto->item_tags.values_num; j++)
 		{
@@ -3093,10 +2480,10 @@ static void	lld_items_tags_make(zbx_vector_lld_item_full_ptr_t *items, char **er
 
 		for (int j = 0; j < new_tags.values_num; j++)
 		{
-			zbx_substitute_lld_macros(&new_tags.values[j]->tag, item->lld_row->data, ZBX_MACRO_ANY, NULL,
-					0);
-			zbx_substitute_lld_macros(&new_tags.values[j]->value, item->lld_row->data, ZBX_MACRO_ANY, NULL,
-					0);
+			zbx_substitute_lld_macros(&new_tags.values[j]->tag, &item->lld_row->jp_row, lld_macro_paths,
+					ZBX_MACRO_ANY, NULL, 0);
+			zbx_substitute_lld_macros(&new_tags.values[j]->value, &item->lld_row->jp_row, lld_macro_paths,
+					ZBX_MACRO_ANY, NULL, 0);
 		}
 
 		if (SUCCEED != zbx_merge_tags(&item->item_tags, &new_tags, "item", error))
@@ -3131,16 +2518,12 @@ static void	lld_items_tags_make(zbx_vector_lld_item_full_ptr_t *items, char **er
  *             db_insert_irtdata    - [IN] prepared item real-time data bulk  *
  *                                         insert                             *
  *             db_insert_irtname    - [IN]                                    *
- *             rule_index           - [IN] mapping of lld rows to discovered  *
- *                                        lld rules (optional)                *
- *             new_itemids          - [OUT]                                   *
  *                                                                            *
  ******************************************************************************/
 static void	lld_item_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
 		zbx_lld_item_full_t *item, zbx_uint64_t *itemid, zbx_uint64_t *itemdiscoveryid,
 		zbx_db_insert_t *db_insert_items, zbx_db_insert_t *db_insert_idiscovery,
-		zbx_db_insert_t *db_insert_irtdata, zbx_db_insert_t *db_insert_irtname, zbx_hashset_t *rule_index,
-		zbx_vector_uint64_t *new_itemids)
+		zbx_db_insert_t *db_insert_irtdata, zbx_db_insert_t *db_insert_irtname)
 {
 	int	index;
 
@@ -3159,54 +2542,33 @@ static void	lld_item_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 	if (0 == item->itemid)
 	{
 		const zbx_lld_item_prototype_t	*item_prototype = item_prototypes->values[index];
-		zbx_uint64_t 			lldruleid = 0, parent_itemid = item->parent_itemid;
 
-		zbx_db_insert_add_values(db_insert_items, *itemid, item->name, item->key_, hostid,
+		zbx_db_insert_add_values(db_insert_items, *itemid, item->name, item->key, hostid,
 				(int)item_prototype->type, (int)item_prototype->value_type,
 				item->delay, item->history, item->trends,
 				(int)item->status, item_prototype->trapper_hosts, item->units,
-				item->formula, item_prototype->logtimefmt, item_prototype->valuemapid,
+				item_prototype->formula, item_prototype->logtimefmt, item_prototype->valuemapid,
 				item->params, item->ipmi_sensor, item->snmp_oid, (int)item_prototype->authtype,
 				item->username, item->password, item_prototype->publickey, item_prototype->privatekey,
-				item->description, item_prototype->interfaceid,
-				item_prototype->item_flags | ZBX_FLAG_DISCOVERY_CREATED,
+				item->description, item_prototype->interfaceid, (int)ZBX_FLAG_DISCOVERY_CREATED,
 				item->jmx_endpoint, item->master_itemid,
 				item->timeout, item->url, item->query_fields, item->posts, item->status_codes,
 				item_prototype->follow_redirects, item_prototype->post_type, item->http_proxy,
 				item->headers, item_prototype->retrieve_mode, item_prototype->request_method,
 				item_prototype->output_format, item->ssl_cert_file, item->ssl_key_file,
 				item->ssl_key_password, item_prototype->verify_peer, item_prototype->verify_host,
-				item_prototype->allow_traps, item_prototype->lifetime, item_prototype->lifetime_type,
-				item_prototype->enabled_lifetime, item_prototype->enabled_lifetime_type,
-				item_prototype->evaltype, item_prototype->discover, item->query, item->time_shift,
-				item->lookback_limit, item->granularity);
-
-		/* In the case of prototype item discovery find the discovered LLD rule id */
-		if (NULL != rule_index)
-		{
-			zbx_lld_row_ruleid_t    row_ruleid_local, *row_ruleid;
-
-			row_ruleid_local.data = item->lld_row->data;
-			if (NULL != (row_ruleid = zbx_hashset_search(rule_index, &row_ruleid_local)))
-				lldruleid = row_ruleid->ruleid;
-		}
-
-		zbx_vector_uint64_append(new_itemids, *itemid);
+				item_prototype->allow_traps);
 
 		zbx_db_insert_add_values(db_insert_idiscovery, (*itemdiscoveryid)++, *itemid,
-				parent_itemid, item_prototype->key, item->lastcheck, lldruleid);
+				item->parent_itemid, item_prototype->key, item->lastcheck);
 
-		if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
-			zbx_db_insert_add_values(db_insert_irtdata, *itemid);
+		zbx_db_insert_add_values(db_insert_irtdata, *itemid);
+		zbx_db_insert_add_values(db_insert_irtname, *itemid, item->name, item->name);
 
-		if (0 == (item_prototype->item_flags & (ZBX_FLAG_DISCOVERY_PROTOTYPE | ZBX_FLAG_DISCOVERY_RULE)))
-			zbx_db_insert_add_values(db_insert_irtname, *itemid, item->name, item->name);
-
+		zbx_audit_item_create_entry(ZBX_AUDIT_LLD_CONTEXT, ZBX_AUDIT_ACTION_ADD, *itemid, item->name,
+				ZBX_FLAG_DISCOVERY_CREATED);
+		zbx_audit_item_update_json_add_lld_data(*itemid, item, item_prototype, hostid);
 		item->itemid = (*itemid)++;
-
-		zbx_audit_item_create_entry(ZBX_AUDIT_LLD_CONTEXT, ZBX_AUDIT_ACTION_ADD, item->itemid, item->name,
-				item_prototype->item_flags | ZBX_FLAG_DISCOVERY_CREATED);
-		zbx_audit_item_update_json_add_lld_data(item, item_prototype, hostid, lldruleid);
 	}
 
 	for (index = 0; index < item->dependent_items.values_num; index++)
@@ -3215,29 +2577,26 @@ static void	lld_item_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 
 		dependent->master_itemid = item->itemid;
 		lld_item_save(hostid, item_prototypes, dependent, itemid, itemdiscoveryid, db_insert_items,
-				db_insert_idiscovery, db_insert_irtdata, db_insert_irtname, rule_index, new_itemids);
+				db_insert_idiscovery, db_insert_irtdata, db_insert_irtname);
 	}
 }
 
-/*********************************************************************************
- *                                                                               *
- * Purpose: prepares SQL to update LLD item                                      *
- *                                                                               *
- * Parameters: item_prototype          - [IN]                                    *
- *             item                    - [IN] item to be updated                 *
- *             itemids_value_type_diff - [OUT] items with changed type requiring *
- *                                             sysmap link indicator to be set   *
- *                                             to 'static' type                  *
- *             sql                     - [IN/OUT] SQL buffer pointer used for    *
- *                                             update operations                 *
- *             sql_alloc               - [IN/OUT] SQL buffer already allocated   *
- *                                             memory                            *
- *             sql_offset              - [IN/OUT] offset for writing within SQL  *
- *                                             buffer                            *
- *                                                                               *
- *********************************************************************************/
+/******************************************************************************
+ *                                                                            *
+ * Purpose: prepares SQL to update LLD item                                   *
+ *                                                                            *
+ * Parameters: item_prototype       - [IN]                                    *
+ *             item                 - [IN] item to be updated                 *
+ *             sql                  - [IN/OUT] SQL buffer pointer used for    *
+ *                                             update operations              *
+ *             sql_alloc            - [IN/OUT] SQL buffer already allocated   *
+ *                                             memory                         *
+ *             sql_offset           - [IN/OUT] offset for writing within SQL  *
+ *                                             buffer                         *
+ *                                                                            *
+ ******************************************************************************/
 static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototype, const zbx_lld_item_full_t *item,
-		zbx_vector_uint64_t *itemids_value_type_diff, char **sql, size_t *sql_alloc, size_t *sql_offset)
+		char **sql, size_t *sql_alloc, size_t *sql_offset)
 {
 	char				*value_esc;
 	const char			*d = "";
@@ -3250,16 +2609,16 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "name='%s'", value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_name(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->name_proto, item->name);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->name_proto, item->name);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
 	{
-		value_esc = zbx_db_dyn_escape_string(item->key_);
+		value_esc = zbx_db_dyn_escape_string(item->key);
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%skey_='%s'", d, value_esc);
 		d = ",";
-		zbx_audit_item_update_json_update_key_(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->key_orig, item->key_);
+		zbx_audit_item_update_json_update_key(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->key_orig, item->key);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_TYPE))
@@ -3267,21 +2626,15 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%stype=%d", d, (int)item_prototype->type);
 		d = ",";
 		zbx_audit_item_update_json_update_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->type_orig, (int)item_prototype->type);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->type_orig, (int)item_prototype->type);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_VALUE_TYPE))
 	{
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%svalue_type=%d", d, (int)item_prototype->value_type);
 		d = ",";
 		zbx_audit_item_update_json_update_value_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->value_type_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->value_type_orig,
 				(int)item_prototype->value_type);
-
-		if (SUCCEED == zbx_db_item_value_type_changed_category(item_prototype->value_type,
-				item->value_type_orig))
-		{
-			zbx_vector_uint64_append(itemids_value_type_diff, item->itemid);
-		}
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_DELAY))
 	{
@@ -3289,7 +2642,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sdelay='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_delay(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->delay_orig, item->delay);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->delay_orig, item->delay);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_HISTORY))
@@ -3298,7 +2651,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%shistory='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_history(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->history_orig, item->history);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->history_orig, item->history);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_TRENDS))
@@ -3307,7 +2660,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%strends='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_trends(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->trends_orig, item->trends);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->trends_orig, item->trends);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_TRAPPER_HOSTS))
@@ -3316,7 +2669,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%strapper_hosts='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_trapper_hosts(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->trapper_hosts_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->trapper_hosts_orig,
 				item_prototype->trapper_hosts);
 		zbx_free(value_esc);
 	}
@@ -3326,16 +2679,16 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sunits='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_units(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->units_orig, item->units);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->units_orig, item->units);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_FORMULA))
 	{
-		value_esc = zbx_db_dyn_escape_string(item->formula);
+		value_esc = zbx_db_dyn_escape_string(item_prototype->formula);
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sformula='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_formula(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->formula_orig, item->formula);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->formula_orig, item_prototype->formula);
 		zbx_free(value_esc);
 
 	}
@@ -3345,7 +2698,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%slogtimefmt='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_logtimefmt(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->logtimefmt_orig, item_prototype->logtimefmt);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->logtimefmt_orig, item_prototype->logtimefmt);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_VALUEMAPID))
@@ -3354,7 +2707,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				d, zbx_db_sql_id_ins(item_prototype->valuemapid));
 		d = ",";
 		zbx_audit_item_update_json_update_valuemapid(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->valuemapid_orig, item_prototype->valuemapid);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->valuemapid_orig, item_prototype->valuemapid);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_PARAMS))
 	{
@@ -3362,7 +2715,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sparams='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_params(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->params_orig, item->params);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->params_orig, item->params);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_IPMI_SENSOR))
@@ -3371,7 +2724,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sipmi_sensor='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_ipmi_sensor(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->ipmi_sensor_orig, item->ipmi_sensor);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->ipmi_sensor_orig, item->ipmi_sensor);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_SNMP_OID))
@@ -3380,7 +2733,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%ssnmp_oid='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_snmp_oid(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->snmp_oid_orig, item->snmp_oid);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->snmp_oid_orig, item->snmp_oid);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_AUTHTYPE))
@@ -3388,7 +2741,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sauthtype=%d", d, (int)item_prototype->authtype);
 		d = ",";
 		zbx_audit_item_update_json_update_authtype(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->authtype_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->authtype_orig,
 				(int)item_prototype->authtype);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_USERNAME))
@@ -3397,7 +2750,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%susername='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_username(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->username_orig, item->username);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->username_orig, item->username);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_PASSWORD))
@@ -3405,9 +2758,8 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		value_esc = zbx_db_dyn_escape_string(item->password);
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%spassword='%s'", d, value_esc);
 		d = ",";
-
 		zbx_audit_item_update_json_update_password(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (0 == strcmp("", item->password_orig) ? "" :
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (0 == strcmp("", item->password_orig) ? "" :
 				ZBX_SECRET_MASK), (0 == strcmp("", item->password) ? "" : ZBX_SECRET_MASK));
 		zbx_free(value_esc);
 	}
@@ -3417,7 +2769,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%spublickey='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_publickey(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->publickey_orig, item_prototype->publickey);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->publickey_orig, item_prototype->publickey);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_PRIVATEKEY))
@@ -3426,7 +2778,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sprivatekey='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_privatekey(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->privatekey_orig, item_prototype->privatekey);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->privatekey_orig, item_prototype->privatekey);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_DESCRIPTION))
@@ -3435,7 +2787,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sdescription='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_description(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->description_orig, item->description);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->description_orig, item->description);
 		zbx_free(value_esc);
 
 	}
@@ -3445,7 +2797,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				d, zbx_db_sql_id_ins(item_prototype->interfaceid));
 		d = ",";
 		zbx_audit_item_update_json_update_interfaceid(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->interfaceid_orig, item_prototype->interfaceid);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->interfaceid_orig, item_prototype->interfaceid);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_JMX_ENDPOINT))
 	{
@@ -3453,7 +2805,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sjmx_endpoint='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_jmx_endpoint(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->jmx_endpoint_orig, item->jmx_endpoint);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->jmx_endpoint_orig, item->jmx_endpoint);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_MASTER_ITEM))
@@ -3462,7 +2814,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				d, zbx_db_sql_id_ins(item->master_itemid));
 		d = ",";
 		zbx_audit_item_update_json_update_master_itemid(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->master_itemid_orig, item->master_itemid);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->master_itemid_orig, item->master_itemid);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_TIMEOUT))
 	{
@@ -3470,7 +2822,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%stimeout='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_timeout(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->timeout_orig, item->timeout);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->timeout_orig, item->timeout);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_URL))
@@ -3479,7 +2831,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%surl='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_url(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->url_orig, item->url);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->url_orig, item->url);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_QUERY_FIELDS))
@@ -3488,7 +2840,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%squery_fields='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_query_fields(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->query_fields_orig, item->query_fields);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->query_fields_orig, item->query_fields);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_POSTS))
@@ -3497,7 +2849,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sposts='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_posts(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->posts_orig, item->posts);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->posts_orig, item->posts);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_STATUS_CODES))
@@ -3506,7 +2858,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sstatus_codes='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_status_codes(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->status_codes_orig, item->status_codes);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->status_codes_orig, item->status_codes);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_FOLLOW_REDIRECTS))
@@ -3515,7 +2867,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				(int)item_prototype->follow_redirects);
 		d = ",";
 		zbx_audit_item_update_json_update_follow_redirects(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->follow_redirects_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->follow_redirects_orig,
 				(int)item_prototype->follow_redirects);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_POST_TYPE))
@@ -3523,7 +2875,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%spost_type=%d", d, (int)item_prototype->post_type);
 		d = ",";
 		zbx_audit_item_update_json_update_post_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->post_type_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->post_type_orig,
 				(int)item_prototype->post_type);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_HTTP_PROXY))
@@ -3532,7 +2884,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%shttp_proxy='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_http_proxy(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->http_proxy_orig, item->http_proxy);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->http_proxy_orig, item->http_proxy);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_HEADERS))
@@ -3541,7 +2893,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sheaders='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_headers(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->headers_orig, item->headers);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->headers_orig, item->headers);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_RETRIEVE_MODE))
@@ -3550,7 +2902,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				(int)item_prototype->retrieve_mode);
 		d = ",";
 		zbx_audit_item_update_json_update_retrieve_mode(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->retrieve_mode_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->retrieve_mode_orig,
 				(int)item_prototype->retrieve_mode);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_REQUEST_METHOD))
@@ -3559,7 +2911,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				(int)item_prototype->request_method);
 		d = ",";
 		zbx_audit_item_update_json_update_request_method(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->request_method_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->request_method_orig,
 				(int)item_prototype->request_method);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_OUTPUT_FORMAT))
@@ -3568,7 +2920,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				(int)item_prototype->output_format);
 		d = ",";
 		zbx_audit_item_update_json_update_output_format(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->output_format_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->output_format_orig,
 				(int)item_prototype->output_format);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_SSL_CERT_FILE))
@@ -3577,7 +2929,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sssl_cert_file='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_ssl_cert_file(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->ssl_cert_file_orig, item->ssl_cert_file);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->ssl_cert_file_orig, item->ssl_cert_file);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_SSL_KEY_FILE))
@@ -3586,7 +2938,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sssl_key_file='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_ssl_key_file(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->ssl_key_file_orig, item->ssl_key_file);
+				(int)ZBX_FLAG_DISCOVERY_CREATED, item->ssl_key_file_orig, item->ssl_key_file);
 		zbx_free(value_esc);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_SSL_KEY_PASSWORD))
@@ -3595,7 +2947,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sssl_key_password='%s'", d, value_esc);
 		d = ",";
 		zbx_audit_item_update_json_update_ssl_key_password(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (0 == strcmp("", item->ssl_key_password_orig) ?
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (0 == strcmp("", item->ssl_key_password_orig) ?
 				"" : ZBX_SECRET_MASK), (0 == strcmp("", item->ssl_key_password) ? "" :
 				ZBX_SECRET_MASK));
 		zbx_free(value_esc);
@@ -3605,7 +2957,7 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sverify_peer=%d", d, (int)item_prototype->verify_peer);
 		d = ",";
 		zbx_audit_item_update_json_update_verify_peer(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->verify_peer_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->verify_peer_orig,
 				(int)item_prototype->verify_peer);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_VERIFY_HOST))
@@ -3613,116 +2965,22 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sverify_host=%d", d, (int)item_prototype->verify_host);
 		d = ",";
 		zbx_audit_item_update_json_update_verify_host(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->verify_host_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->verify_host_orig,
 				(int)item_prototype->verify_host);
 	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_ALLOW_TRAPS))
 	{
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sallow_traps=%d", d, (int)item_prototype->allow_traps);
 		zbx_audit_item_update_json_update_allow_traps(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, (int)item->allow_traps_orig,
+				(int)ZBX_FLAG_DISCOVERY_CREATED, (int)item->allow_traps_orig,
 				(int)item_prototype->allow_traps);
-		d = ",";
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_LIFETIME))
-	{
-		value_esc = zbx_db_dyn_escape_string(item_prototype->lifetime);
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%slifetime='%s'", d, value_esc);
-		d = ",";
-		zbx_audit_item_update_json_update_lifetime(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->lifetime_orig, item_prototype->lifetime);
-		zbx_free(value_esc);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_LIFETIME_TYPE))
-	{
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%slifetime_type=%d", d, item_prototype->lifetime_type);
-		d = ",";
-		zbx_audit_item_update_json_update_lifetime_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->lifetime_type_orig,
-				item_prototype->lifetime_type);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_ENABLED_LIFETIME))
-	{
-		value_esc = zbx_db_dyn_escape_string(item_prototype->enabled_lifetime);
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%senabled_lifetime='%s'", d, value_esc);
-		d = ",";
-		zbx_audit_item_update_json_update_enabled_lifetime(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->enabled_lifetime_orig,
-				item_prototype->enabled_lifetime);
-		zbx_free(value_esc);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_ENABLED_LIFETIME_TYPE))
-	{
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%senabled_lifetime_type=%d", d,
-				item_prototype->enabled_lifetime_type);
-		d = ",";
-		zbx_audit_item_update_json_update_enabled_lifetime_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->enabled_lifetime_type_orig,
-				item_prototype->enabled_lifetime_type);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_EVALTYPE))
-	{
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sevaltype=%d", d, item_prototype->evaltype);
-		d = ",";
-		zbx_audit_item_update_json_update_evaltype(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->evaltype_orig, item_prototype->evaltype);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_STATUS))
-	{
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sstatus=%d", d, item->status);
-		d = ",";
-		zbx_audit_item_update_json_update_status(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->status_orig, item->status);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_DISCOVER))
-	{
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sdiscover=%d", d, item->discover);
-		d = ",";
-		zbx_audit_item_update_json_update_discover(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->discover_orig, item->discover);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_QUERY))
-	{
-		value_esc = zbx_db_dyn_escape_string(item->query);
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%squery='%s'", d, value_esc);
-		d = ",";
-		zbx_audit_item_update_json_update_query(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->query_orig, item->query);
-		zbx_free(value_esc);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_TIME_SHIFT))
-	{
-		value_esc = zbx_db_dyn_escape_string(item->time_shift);
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%stime_shift='%s'", d, value_esc);
-		d = ",";
-		zbx_audit_item_update_json_update_time_shift(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->time_shift_orig, item->time_shift);
-		zbx_free(value_esc);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT))
-	{
-		value_esc = zbx_db_dyn_escape_string(item->lookback_limit);
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%slookback_limit='%s'", d, value_esc);
-		d = ",";
-		zbx_audit_item_update_json_update_lookback_limit(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->lookback_limit_orig, item->lookback_limit);
-		zbx_free(value_esc);
-	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY))
-	{
-		value_esc = zbx_db_dyn_escape_string(item->granularity);
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sgranularity='%s'", d, value_esc);
-		zbx_audit_item_update_json_update_granularity(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->granularity_orig, item->granularity);
-		zbx_free(value_esc);
 	}
 
 	zbx_snprintf_alloc(sql, sql_alloc, sql_offset, " where itemid=" ZBX_FS_UI64 ";\n", item->itemid);
 
 	zbx_db_execute_overflowed_sql(sql, sql_alloc, sql_offset);
 
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_NAME) &&
-			0 == (item_prototype->item_flags & (ZBX_FLAG_DISCOVERY_PROTOTYPE | ZBX_FLAG_DISCOVERY_RULE)))
+	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_NAME))
 	{
 		value_esc = zbx_db_dyn_escape_string(item->name);
 
@@ -3775,8 +3033,6 @@ static void lld_item_discovery_prepare_update(const zbx_lld_item_prototype_t *it
  *             items           - [IN/OUT] items to save                       *
  *             items_index     - [IN] LLD item index                          *
  *             host_locked     - [IN/OUT] host record is locked               *
- *             rule_index      - [IN] mapping of LLD rows to discovered LLD   *
- *                                    rules                                   *
  *                                                                            *
  * Return value: SUCCEED - if items were successfully saved or saving was not *
  *                         necessary                                          *
@@ -3784,23 +3040,22 @@ static void lld_item_discovery_prepare_update(const zbx_lld_item_prototype_t *it
  *                                                                            *
  ******************************************************************************/
 static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
-		zbx_vector_lld_item_full_ptr_t *items, zbx_hashset_t *items_index, int *host_locked,
-		zbx_hashset_t *rule_index)
+		zbx_vector_lld_item_full_ptr_t *items, zbx_hashset_t *items_index, int *host_locked)
 {
 	int				ret = SUCCEED, new_items = 0, upd_items = 0;
 	zbx_lld_item_full_t		*item;
 	zbx_uint64_t			itemid, itemdiscoveryid;
 	zbx_db_insert_t			db_insert_items, db_insert_idiscovery, db_insert_irtdata, db_insert_irtname;
 	zbx_lld_item_index_t		item_index_local;
-	zbx_vector_uint64_t		item_protoids, new_itemids;
+	zbx_vector_uint64_t		upd_keys, item_protoids;
 	char				*sql = NULL;
 	size_t				sql_alloc = 8 * ZBX_KIBIBYTE, sql_offset = 0;
 	zbx_lld_item_prototype_t	*item_prototype;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
+	zbx_vector_uint64_create(&upd_keys);
 	zbx_vector_uint64_create(&item_protoids);
-	zbx_vector_uint64_create(&new_itemids);
 
 	if (0 == items->values_num)
 		goto out;
@@ -3818,27 +3073,17 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 		}
 		else
 		{
-			zbx_lld_item_prototype_t	item_prototype_local;
-			int				index;
-
-			item_prototype_local.itemid = item->parent_itemid;
-
-			if (FAIL == (index = zbx_vector_lld_item_prototype_ptr_bsearch(item_prototypes,
-					&item_prototype_local, lld_item_prototype_compare_func)))
-			{
-				THIS_SHOULD_NEVER_HAPPEN;
-				continue;
-			}
-
-			item_prototype = item_prototypes->values[index];
-
 			zbx_audit_item_create_entry(ZBX_AUDIT_LLD_CONTEXT, ZBX_AUDIT_ACTION_UPDATE, item->itemid,
 					(NULL == item->name_proto) ? item->name : item->name_proto,
-					item_prototype->item_flags | ZBX_FLAG_DISCOVERY_CREATED);
+					ZBX_FLAG_DISCOVERY_CREATED);
 		}
 
 		if (0 != item->itemid && 0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE))
+		{
 			upd_items++;
+			if(0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_KEY))
+				zbx_vector_uint64_append(&upd_keys, item->itemid);
+		}
 	}
 
 	if (0 == new_items && 0 == upd_items)
@@ -3872,6 +3117,28 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 	if (0 != upd_items)
 		sql = (char*)zbx_malloc(NULL, sql_alloc);
 
+	if (0 != upd_keys.values_num)
+	{
+		sql_offset = 0;
+
+		zbx_vector_uint64_sort(&upd_keys, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+
+#ifdef HAVE_MYSQL
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update items set key_=concat('#',key_) where");
+#else
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update items set key_='#'||key_ where");
+#endif
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", upd_keys.values,
+				upd_keys.values_num);
+
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
+		{
+			ret = FAIL;
+			goto out;
+		}
+
+	}
+
 	if (0 != new_items)
 	{
 		itemid = zbx_db_get_maxid_num("items", new_items);
@@ -3885,13 +3152,10 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 				"jmx_endpoint", "master_itemid", "timeout", "url", "query_fields", "posts",
 				"status_codes", "follow_redirects", "post_type", "http_proxy", "headers",
 				"retrieve_mode", "request_method", "output_format", "ssl_cert_file", "ssl_key_file",
-				"ssl_key_password", "verify_peer", "verify_host", "allow_traps",
-				"lifetime", "lifetime_type", "enabled_lifetime", "enabled_lifetime_type",
-				"evaltype", "discover", "query", "time_shift", "lookback_limit", "granularity",
-				(char *)NULL);
+				"ssl_key_password", "verify_peer", "verify_host", "allow_traps", (char *)NULL);
 
 		zbx_db_insert_prepare(&db_insert_idiscovery, "item_discovery", "itemdiscoveryid", "itemid",
-				"parent_itemid", "key_", "lastcheck", "lldruleid", (char *)NULL);
+				"parent_itemid", "key_", "lastcheck", (char *)NULL);
 
 		zbx_db_insert_prepare(&db_insert_irtdata, "item_rtdata", "itemid", (char *)NULL);
 		zbx_db_insert_prepare(&db_insert_irtname, "item_rtname", "itemid", "name_resolved",
@@ -3907,8 +3171,7 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 		if (0 == item->master_itemid)
 		{
 			lld_item_save(hostid, item_prototypes, item, &itemid, &itemdiscoveryid, &db_insert_items,
-					&db_insert_idiscovery, &db_insert_irtdata, &db_insert_irtname, rule_index,
-					&new_itemids);
+					&db_insert_idiscovery, &db_insert_irtdata, &db_insert_irtname);
 		}
 		else
 		{
@@ -3920,9 +3183,10 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 			{
 				lld_item_save(hostid, item_prototypes, item, &itemid, &itemdiscoveryid,
 						&db_insert_items, &db_insert_idiscovery, &db_insert_irtdata,
-						&db_insert_irtname, rule_index, &new_itemids);
+						&db_insert_irtname);
 			}
 		}
+
 	}
 
 	if (0 != new_items)
@@ -3935,7 +3199,6 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 
 		zbx_db_insert_execute(&db_insert_irtname);
 		zbx_db_insert_clean(&db_insert_irtname);
-
 		zbx_db_insert_execute(&db_insert_irtdata);
 		zbx_db_insert_clean(&db_insert_irtdata);
 
@@ -3944,11 +3207,11 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 
 	if (0 != upd_items)
 	{
-		int			index;
-		zbx_vector_uint64_t	itemids_value_type_diff;
+		int	index;
 
 		sql_offset = 0;
-		zbx_vector_uint64_create(&itemids_value_type_diff);
+
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 		for (int i = 0; i < items->values_num; i++)
 		{
@@ -3971,22 +3234,18 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 
 			item_prototype = item_prototypes->values[index];
 
-			lld_item_prepare_update(item_prototype, item, &itemids_value_type_diff, &sql, &sql_alloc,
-					&sql_offset);
-
+			lld_item_prepare_update(item_prototype, item, &sql, &sql_alloc, &sql_offset);
 			lld_item_discovery_prepare_update(item_prototype, item, &sql, &sql_alloc, &sql_offset);
 		}
 
-		zbx_db_update_item_map_links(&itemids_value_type_diff);
-
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
-
-		zbx_vector_uint64_destroy(&itemids_value_type_diff);
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+		if (sql_offset > 16)
+			zbx_db_execute("%s", sql);
 	}
 out:
 	zbx_free(sql);
 	zbx_vector_uint64_destroy(&item_protoids);
-	zbx_vector_uint64_destroy(&new_itemids);
+	zbx_vector_uint64_destroy(&upd_keys);
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 
 	return ret;
@@ -4032,7 +3291,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 			{
 				zbx_vector_uint64_append(&deleteids, preproc_op->item_preprocid);
 				zbx_audit_item_delete_preproc(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, preproc_op->item_preprocid);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, preproc_op->item_preprocid);
 				continue;
 			}
 
@@ -4061,6 +3320,11 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 		*host_locked = 1;
 	}
 
+	if (0 != update_preproc_num)
+	{
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+	}
+
 	if (0 != new_preproc_num)
 	{
 		new_preprocid = zbx_db_get_maxid_num("item_preproc", new_preproc_num);
@@ -4087,7 +3351,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 						preproc_op->type, preproc_op->params, preproc_op->error_handler,
 						preproc_op->error_handler_params);
 				zbx_audit_item_update_json_add_item_preproc(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						new_preprocid, item->item_flags, preproc_op->step,
+						new_preprocid, (int)ZBX_FLAG_DISCOVERY_CREATED, preproc_op->step,
 						preproc_op->type, preproc_op->params, preproc_op->error_handler,
 						preproc_op->error_handler_params);
 				new_preprocid++;
@@ -4098,7 +3362,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 				continue;
 
 			zbx_audit_item_update_json_update_item_preproc_create_entry(ZBX_AUDIT_LLD_CONTEXT,
-					item->itemid, item->item_flags, preproc_op->item_preprocid);
+					item->itemid, (int)ZBX_FLAG_DISCOVERY_CREATED, preproc_op->item_preprocid);
 
 			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update item_preproc set");
 
@@ -4108,7 +3372,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 				delim = ',';
 
 				zbx_audit_item_update_json_update_item_preproc_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, preproc_op->item_preprocid,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, preproc_op->item_preprocid,
 						preproc_op->type_orig, preproc_op->type);
 			}
 
@@ -4127,7 +3391,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 
 				delim = ',';
 				zbx_audit_item_update_json_update_item_preproc_params(ZBX_AUDIT_LLD_CONTEXT,
-						item->itemid, item->item_flags,
+						item->itemid, (int)ZBX_FLAG_DISCOVERY_CREATED,
 						preproc_op->item_preprocid, preproc_op->params_orig,
 						preproc_op->params);
 				zbx_free(params_esc);
@@ -4140,7 +3404,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 				delim = ',';
 
 				zbx_audit_item_update_json_update_item_preproc_error_handler(ZBX_AUDIT_LLD_CONTEXT,
-						item->itemid, item->item_flags,
+						item->itemid, (int)ZBX_FLAG_DISCOVERY_CREATED,
 						preproc_op->item_preprocid, preproc_op->error_handler_orig,
 						preproc_op->error_handler);
 			}
@@ -4155,7 +3419,7 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 
 				zbx_audit_item_update_json_update_item_preproc_error_handler_params(
 						ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, preproc_op->item_preprocid,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, preproc_op->item_preprocid,
 						preproc_op->error_handler_params_orig,
 						preproc_op->error_handler_params);
 
@@ -4170,7 +3434,12 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 	}
 
 	if (0 != update_preproc_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_preproc_num)
 	{
@@ -4180,8 +3449,12 @@ static int	lld_items_preproc_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_
 
 	if (0 != deleteids.values_num)
 	{
-		zbx_vector_uint64_sort(&deleteids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_db_execute_multiple_query("delete from item_preproc where", "item_preprocid", &deleteids);
+		sql_offset = 0;
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "delete from item_preproc where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "item_preprocid", deleteids.values,
+				deleteids.values_num);
+		zbx_db_execute("%s", sql);
+
 		delete_preproc_num = deleteids.values_num;
 	}
 out:
@@ -4233,7 +3506,7 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 			{
 				zbx_vector_uint64_append(&deleteids, item_param->item_parameterid);
 				zbx_audit_item_delete_params(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, item_param->item_parameterid);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_param->item_parameterid);
 				continue;
 			}
 
@@ -4265,6 +3538,11 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 		*host_locked = 1;
 	}
 
+	if (0 != update_param_num)
+	{
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+	}
+
 	if (0 != new_param_num)
 	{
 		new_paramid = zbx_db_get_maxid_num("item_parameter", new_param_num);
@@ -4291,7 +3569,7 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 						item_param->value);
 
 				zbx_audit_item_update_json_add_params(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, new_paramid, item_param->name,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, new_paramid, item_param->name,
 						item_param->value);
 
 				new_paramid++;
@@ -4312,7 +3590,7 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 
 				delim = ',';
 				zbx_audit_item_update_json_update_params_name(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, item_param->item_parameterid,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_param->item_parameterid,
 						item_param->name_orig, item_param->name);
 				zbx_free(name_esc);
 			}
@@ -4325,7 +3603,7 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 				zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%cvalue='%s'", delim, value_esc);
 
 				zbx_audit_item_update_json_update_params_value(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, item_param->item_parameterid,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_param->item_parameterid,
 						item_param->value_orig, item_param->value);
 
 				zbx_free(value_esc);
@@ -4339,7 +3617,12 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 	}
 
 	if (0 != update_param_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_param_num)
 	{
@@ -4349,8 +3632,12 @@ static int	lld_items_param_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_pt
 
 	if (0 != deleteids.values_num)
 	{
-		zbx_vector_uint64_sort(&deleteids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_db_execute_multiple_query("delete from item_parameter where", "item_parameterid", &deleteids);
+		sql_offset = 0;
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "delete from item_parameter where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "item_parameterid", deleteids.values,
+				deleteids.values_num);
+		zbx_db_execute("%s", sql);
+
 		delete_param_num = deleteids.values_num;
 	}
 out:
@@ -4394,9 +3681,6 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
 			continue;
 
-		if (0 != (item->prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-			continue;
-
 		for (int j = 0; j < item->item_tags.values_num; j++)
 		{
 			item_tag = item->item_tags.values[j];
@@ -4405,7 +3689,7 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 			{
 				zbx_vector_uint64_append(&deleteids, item_tag->tagid);
 				zbx_audit_item_delete_tag(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, item_tag->tagid);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_tag->tagid);
 				continue;
 			}
 
@@ -4437,6 +3721,11 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 		*host_locked = 1;
 	}
 
+	if (0 != update_tag_num)
+	{
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+	}
+
 	if (0 != new_tag_num)
 	{
 		new_tagid = zbx_db_get_maxid_num("item_tag", new_tag_num);
@@ -4462,7 +3751,7 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 				zbx_db_insert_add_values(&db_insert, new_tagid, item->itemid, item_tag->tag,
 						item_tag->value);
 				zbx_audit_item_update_json_add_item_tag(ZBX_AUDIT_LLD_CONTEXT, item->itemid, new_tagid,
-						item->item_flags, item_tag->tag, item_tag->value);
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_tag->tag, item_tag->value);
 				new_tagid++;
 				continue;
 			}
@@ -4471,7 +3760,7 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 				continue;
 
 			zbx_audit_item_update_json_update_item_tag_create_entry(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-					item->item_flags, item_tag->tagid);
+					(int)ZBX_FLAG_DISCOVERY_CREATED, item_tag->tagid);
 			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "update item_tag set");
 
 			if (0 != (item_tag->flags & ZBX_FLAG_DB_TAG_UPDATE_TAG))
@@ -4482,7 +3771,7 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 				zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%ctag='%s'", delim, tag_esc);
 
 				zbx_audit_item_update_json_update_item_tag_tag(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, item_tag->tagid,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_tag->tagid,
 						item_tag->tag_orig, item_tag->tag);
 				zbx_free(tag_esc);
 				delim = ',';
@@ -4496,7 +3785,7 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 				zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%cvalue='%s'", delim, value_esc);
 
 				zbx_audit_item_update_json_update_item_tag_value(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-						item->item_flags, item_tag->tagid,
+						(int)ZBX_FLAG_DISCOVERY_CREATED, item_tag->tagid,
 						item_tag->value_orig, item_tag->value);
 
 				zbx_free(value_esc);
@@ -4510,7 +3799,12 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 	}
 
 	if (0 != update_tag_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_tag_num)
 	{
@@ -4520,8 +3814,12 @@ static int	lld_items_tags_save(zbx_uint64_t hostid, zbx_vector_lld_item_full_ptr
 
 	if (0 != deleteids.values_num)
 	{
-		zbx_vector_uint64_sort(&deleteids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		zbx_db_execute_multiple_query("delete from item_tag where", "itemtagid", &deleteids);
+		sql_offset = 0;
+		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "delete from item_tag where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemtagid", deleteids.values,
+				deleteids.values_num);
+		zbx_db_execute("%s", sql);
+
 		delete_tag_num = deleteids.values_num;
 	}
 out:
@@ -4534,7 +3832,7 @@ out:
 	return ret;
 }
 
-static	unsigned char	get_item_status_value(int status)
+static	int	get_item_status_value(int status)
 {
 	if (ZBX_LLD_OBJECT_STATUS_ENABLED == status)
 		return ITEM_STATUS_ACTIVE;
@@ -4572,7 +3870,7 @@ static void	lld_item_links_populate(const zbx_vector_lld_item_prototype_ptr_t *i
 			item_link->parent_itemid = item_index->item->parent_itemid;
 			item_link->itemid = item_index->item->itemid;
 
-			zbx_vector_lld_item_link_ptr_append(&item_index->lld_row->item_links, item_link);
+			zbx_vector_lld_item_link_ptr_append(&item_index_local.lld_row->item_links, item_link);
 		}
 	}
 }
@@ -4595,8 +3893,7 @@ void	lld_item_links_sort(zbx_vector_lld_row_ptr_t *lld_rows)
  *             item_prototypes - [OUT]                                        *
  *                                                                            *
  ******************************************************************************/
-static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item_prototype_ptr_t *item_prototypes,
-		int dflags)
+static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item_prototype_ptr_t *item_prototypes)
 {
 	zbx_db_result_t			result;
 	zbx_db_row_t			row;
@@ -4605,15 +3902,8 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 	zbx_item_param_t		*item_param;
 	zbx_uint64_t			itemid;
 	int				index;
-	zbx_vector_uint64_t		protoids, tag_protoids, lldrule_protoids;
-	char				*sql = NULL;
-	size_t				sql_alloc = 0, sql_offset = 0;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	zbx_vector_uint64_create(&protoids);
-	zbx_vector_uint64_create(&tag_protoids);
-	zbx_vector_uint64_create(&lldrule_protoids);
 
 	result = zbx_db_select(
 			"select i.itemid,i.name,i.key_,i.type,i.value_type,i.delay,"
@@ -4623,25 +3913,19 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 				"i.jmx_endpoint,i.master_itemid,i.timeout,i.url,i.query_fields,"
 				"i.posts,i.status_codes,i.follow_redirects,i.post_type,i.http_proxy,i.headers,"
 				"i.retrieve_mode,i.request_method,i.output_format,i.ssl_cert_file,i.ssl_key_file,"
-				"i.ssl_key_password,i.verify_peer,i.verify_host,i.allow_traps,i.discover,"
-				"i.lifetime,i.lifetime_type,i.enabled_lifetime,i.enabled_lifetime_type,i.evaltype,"
-				"i.flags,i.query,i.time_shift,i.lookback_limit,i.granularity"
+				"i.ssl_key_password,i.verify_peer,i.verify_host,i.allow_traps,i.discover"
 			" from items i,item_discovery id"
 			" where i.itemid=id.itemid"
-				" and id.lldruleid=" ZBX_FS_UI64,
+				" and id.parent_itemid=" ZBX_FS_UI64,
 			lld_ruleid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		item_prototype = (zbx_lld_item_prototype_t *)zbx_malloc(NULL, sizeof(zbx_lld_item_prototype_t));
 
-		/* reset prototype flag unless it's explicitly set in dflags */
-		item_prototype->item_flags = (atoi(row[50]) & (~ZBX_FLAG_DISCOVERY_PROTOTYPE)) | dflags;
-
 		ZBX_STR2UINT64(item_prototype->itemid, row[0]);
 		item_prototype->name = zbx_strdup(NULL, row[1]);
 		item_prototype->key = zbx_strdup(NULL, row[2]);
-		zbx_vector_str_create(&item_prototype->keys);
 		ZBX_STR2UCHAR(item_prototype->type, row[3]);
 		ZBX_STR2UCHAR(item_prototype->value_type, row[4]);
 		item_prototype->delay = zbx_strdup(NULL, row[5]);
@@ -4686,51 +3970,33 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 		ZBX_STR2UCHAR(item_prototype->allow_traps, row[43]);
 		ZBX_STR2UCHAR(item_prototype->discover, row[44]);
 
-		item_prototype->lifetime = zbx_strdup(NULL, row[45]);
-		item_prototype->lifetime_type = atoi(row[46]);
-		item_prototype->enabled_lifetime = zbx_strdup(NULL, row[47]);
-		item_prototype->enabled_lifetime_type = atoi(row[48]);
-		item_prototype->evaltype = atoi(row[49]);
-
-		item_prototype->query = zbx_strdup(NULL, row[51]);
-		item_prototype->time_shift = zbx_strdup(NULL, row[52]);
-		item_prototype->lookback_limit = zbx_strdup(NULL, row[53]);
-		item_prototype->granularity = zbx_strdup(NULL, row[54]);
-
 		zbx_vector_lld_row_ptr_create(&item_prototype->lld_rows);
 		zbx_vector_lld_item_preproc_ptr_create(&item_prototype->preproc_ops);
 		zbx_vector_item_param_ptr_create(&item_prototype->item_params);
 		zbx_vector_db_tag_ptr_create(&item_prototype->item_tags);
+
 		zbx_hashset_create(&item_prototype->item_index, 0, lld_item_ref_key_hash_func,
 				lld_item_ref_key_compare_func);
 
-		zbx_sync_rowset_init(&item_prototype->macro_paths, ZBX_LLD_ITEM_PROTOTYPE_MACRO_PATH_COLS_NUM);
-		zbx_sync_rowset_init(&item_prototype->filters, ZBX_LLD_ITEM_PROTOTYPE_FILTERS_COLS_NUM);
-		zbx_sync_rowset_init(&item_prototype->overrides, 5);
+		zbx_vector_str_create(&item_prototype->keys);
 
 		zbx_vector_lld_item_prototype_ptr_append(item_prototypes, item_prototype);
-
-		zbx_vector_uint64_append(&protoids, item_prototype->itemid);
-
-		if (0 == (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-			zbx_vector_uint64_append(&tag_protoids, item_prototype->itemid);
-		else
-			zbx_vector_uint64_append(&lldrule_protoids, item_prototype->itemid);
 	}
 	zbx_db_free_result(result);
 
 	zbx_vector_lld_item_prototype_ptr_sort(item_prototypes, lld_item_prototype_compare_func);
-	zbx_vector_uint64_sort(&protoids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
 	if (0 == item_prototypes->values_num)
 		goto out;
 
 	/* get item prototype preprocessing options */
 
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset,
-			"select itemid,step,type,params,error_handler,error_handler_params from item_preproc where");
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", protoids.values, protoids.values_num);
-	result = zbx_db_select("%s", sql);
+	result = zbx_db_select(
+			"select ip.itemid,ip.step,ip.type,ip.params,ip.error_handler,ip.error_handler_params"
+			" from item_preproc ip,item_discovery id"
+			" where ip.itemid=id.itemid"
+				" and id.parent_itemid=" ZBX_FS_UI64,
+			lld_ruleid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -4746,7 +4012,7 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 		}
 
 		item_prototype = item_prototypes->values[index];
-		preproc_op = lld_item_preproc_create(0, ZBX_FLAG_LLD_ITEM_PREPROC_UNSET, atoi(row[1]), atoi(row[2]),
+		preproc_op = zbx_init_lld_item_preproc(0, ZBX_FLAG_LLD_ITEM_PREPROC_UNSET, atoi(row[1]), atoi(row[2]),
 				row[3], atoi(row[4]), row[5]);
 		zbx_vector_lld_item_preproc_ptr_append(&item_prototype->preproc_ops, preproc_op);
 	}
@@ -4761,10 +4027,12 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 
 	/* get item prototype parameters */
 
-	sql_offset = 0;
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select itemid,name,value from item_parameter where");
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", protoids.values, protoids.values_num);
-	result = zbx_db_select("%s", sql);
+	result = zbx_db_select(
+			"select ip.itemid,ip.name,ip.value"
+			" from item_parameter ip,item_discovery id"
+			" where ip.itemid=id.itemid"
+				" and id.parent_itemid=" ZBX_FS_UI64,
+			lld_ruleid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -4787,53 +4055,35 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 
 	/* get item prototype tags */
 
-	if (0 != tag_protoids.values_num)
+	result = zbx_db_select(
+			"select it.itemid,it.tag,it.value"
+			" from item_tag it,item_discovery id"
+			" where it.itemid=id.itemid"
+				" and id.parent_itemid=" ZBX_FS_UI64,
+			lld_ruleid);
+
+	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_vector_uint64_sort(&tag_protoids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		zbx_db_tag_t	*db_tag;
 
-		sql_offset = 0;
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select itemid,tag,value from item_tag where");
-		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "itemid", tag_protoids.values,
-				tag_protoids.values_num);
-		result = zbx_db_select("%s", sql);
+		ZBX_STR2UINT64(itemid, row[0]);
 
-		while (NULL != (row = zbx_db_fetch(result)))
+		zbx_lld_item_prototype_t	cmp = {.itemid = itemid};
+
+		if (FAIL == (index = zbx_vector_lld_item_prototype_ptr_bsearch(item_prototypes, &cmp,
+				lld_item_prototype_compare_func)))
 		{
-			zbx_db_tag_t	*db_tag;
-
-			ZBX_STR2UINT64(itemid, row[0]);
-
-			zbx_lld_item_prototype_t	cmp = {.itemid = itemid};
-
-			if (FAIL == (index = zbx_vector_lld_item_prototype_ptr_bsearch(item_prototypes, &cmp,
-					lld_item_prototype_compare_func)))
-			{
-				THIS_SHOULD_NEVER_HAPPEN;
-				continue;
-			}
-
-			item_prototype = item_prototypes->values[index];
-
-			db_tag = zbx_db_tag_create(row[1], row[2]);
-			zbx_vector_db_tag_ptr_append(&item_prototype->item_tags, db_tag);
+			THIS_SHOULD_NEVER_HAPPEN;
+			continue;
 		}
-		zbx_db_free_result(result);
-	}
 
-	if (0 != lldrule_protoids.values_num)
-	{
-		zbx_vector_uint64_sort(&lldrule_protoids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		item_prototype = item_prototypes->values[index];
 
-		lld_rule_get_prototype_macro_paths(item_prototypes, &lldrule_protoids);
-		lld_rule_get_prototype_filters(item_prototypes, &lldrule_protoids);
-		lld_rule_get_prototype_overrides(item_prototypes, &lldrule_protoids);
+		db_tag = zbx_db_tag_create(row[1], row[2]);
+		zbx_vector_db_tag_ptr_append(&item_prototype->item_tags, db_tag);
 	}
+	zbx_db_free_result(result);
 out:
-	zbx_free(sql);
-	zbx_vector_uint64_destroy(&lldrule_protoids);
-	zbx_vector_uint64_destroy(&tag_protoids);
-	zbx_vector_uint64_destroy(&protoids);
-
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%d prototypes", __func__, item_prototypes->values_num);
 }
 
@@ -4881,14 +4131,12 @@ static void	lld_link_dependent_items(zbx_vector_lld_item_full_ptr_t *items, zbx_
 static void	lld_process_lost_items(zbx_vector_lld_item_full_ptr_t *items, const zbx_lld_lifetime_t *lifetime,
 		const zbx_lld_lifetime_t *enabled_lifetime, int now)
 {
-	zbx_hashset_t		discoveries;
-	zbx_vector_uint64_t	itc_itemids;
+	zbx_hashset_t	discoveries;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	zbx_hashset_create(&discoveries, (size_t)items->values_num, ZBX_DEFAULT_UINT64_HASH_FUNC,
 			ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_create(&itc_itemids);
 
 	for (int i = 0; i < items->values_num; i++)
 	{
@@ -4900,15 +4148,11 @@ static void	lld_process_lost_items(zbx_vector_lld_item_full_ptr_t *items, const 
 				ZBX_LLD_OBJECT_STATUS_ENABLED);
 		discovery = lld_add_discovery(&discoveries, item->itemid, item->name);
 
-
 		if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED))
 		{
 			lld_process_discovered_object(discovery, item->discovery_status, item->ts_delete,
 					item->lastcheck, now);
 			lld_enable_discovered_object(discovery, object_status, item->disable_source, item->ts_disable);
-
-			zbx_vector_uint64_append(&itc_itemids, item->itemid);
-
 			continue;
 		}
 
@@ -4921,175 +4165,12 @@ static void	lld_process_lost_items(zbx_vector_lld_item_full_ptr_t *items, const 
 				item->ts_disable);
 	}
 
-	update_item_template_cache(&itc_itemids);
-
 	lld_flush_discoveries(&discoveries, "itemid", "items", "item_discovery", now, get_item_status_value,
 			zbx_db_delete_items, zbx_audit_item_create_entry, zbx_audit_item_update_json_update_status);
 
 	zbx_hashset_destroy(&discoveries);
-	zbx_vector_uint64_destroy(&itc_itemids);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
-}
-
-static void	lld_override_data_dump(const zbx_lld_override_data_t *data)
-{
-
-	zabbix_log(LOG_LEVEL_TRACE, "    conditions:");
-	for (int i = 0; i < data->conditions.rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = data->conditions.rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "      lld_override_conditionid:" ZBX_FS_UI64
-				" operator:%s macro:%s value:%s",
-				row->rowid, row->cols[0], row->cols[1], row->cols[2]);
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "    operations:");
-	for (int i = 0; i < data->operations.rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = data->operations.rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "      lld_override_operationid:" ZBX_FS_UI64
-				" operationobject:%s operator:%s value:%s discover:%s history:%s inventory_mode:%s"
-				" delay:%s severity:%s status:%s trends:%s",
-				row->rowid, row->cols[0], row->cols[1], row->cols[2],
-				ZBX_NULL2STR(row->cols[3]), ZBX_NULL2STR(row->cols[4]),
-				ZBX_NULL2STR(row->cols[5]), ZBX_NULL2STR(row->cols[6]),
-				ZBX_NULL2STR(row->cols[7]), ZBX_NULL2STR(row->cols[8]),
-				ZBX_NULL2STR(row->cols[9]));
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "    optags:");
-	for (int i = 0; i < data->optags.rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = data->optags.rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "      lld_override_optagid:" ZBX_FS_UI64
-				" lld_override_operationid:%s tag:%s value:%s",
-				row->rowid, row->cols[2], row->cols[0], row->cols[1]);
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "    optemplates:");
-	for (int i = 0; i < data->optemplates.rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = data->optemplates.rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "      lld_override_optemplateid:" ZBX_FS_UI64
-				" lld_override_operationid:%s templateid:%s",
-				row->rowid, row->cols[1], row->cols[0]);
-	}
-}
-
-void	lld_override_dump(zbx_sync_rowset_t *rowset)
-{
-	zabbix_log(LOG_LEVEL_TRACE, "  overrides:");
-	for (int i = 0; i < rowset->rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = rowset->rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "    lld_overrideid:" ZBX_FS_UI64
-				" name:%s step:%s stop:%s evaltype:%s formula:%s",
-				row->rowid, row->cols[0], row->cols[1], row->cols[2], row->cols[3], row->cols[4]);
-
-		lld_override_data_dump(row->data);
-	}
-}
-
-static void	lld_item_prototype_dump(zbx_lld_item_prototype_t *item_prototype)
-{
-	zabbix_log(LOG_LEVEL_TRACE, "itemid:"ZBX_FS_UI64, item_prototype->itemid);
-	zabbix_log(LOG_LEVEL_TRACE, "  key:%s name:%s", item_prototype->key, item_prototype->name);
-	zabbix_log(LOG_LEVEL_TRACE, "  type:%u delay:%s status:%u trapper_hosts:%s allow_traps:%u",
-			item_prototype->type, item_prototype->delay, item_prototype->status,
-			item_prototype->trapper_hosts, item_prototype->allow_traps);
-	zabbix_log(LOG_LEVEL_TRACE, "  params:%s ipmi_sensor:%s snmp_oid:%s",
-			item_prototype->params, item_prototype->ipmi_sensor, item_prototype->snmp_oid);
-	zabbix_log(LOG_LEVEL_TRACE, "  authtype:%u username:%s password:%s", item_prototype->authtype,
-			item_prototype->username, item_prototype->password);
-	zabbix_log(LOG_LEVEL_TRACE, "  publickey:%s privatekey:%s",
-			item_prototype->publickey, item_prototype->privatekey);
-	zabbix_log(LOG_LEVEL_TRACE, "  description:%s", item_prototype->description);
-	zabbix_log(LOG_LEVEL_TRACE, "  interfaceid:" ZBX_FS_UI64 " master_itemid:" ZBX_FS_UI64,
-			item_prototype->interfaceid, item_prototype->master_itemid);
-	zabbix_log(LOG_LEVEL_TRACE, "  jmx_endpoint:%s timeout:%s",
-			item_prototype->jmx_endpoint, item_prototype->timeout);
-	zabbix_log(LOG_LEVEL_TRACE, "  url:%s query_fields:%s posts:%s",
-			item_prototype->url, item_prototype->query_fields, item_prototype->posts);
-	zabbix_log(LOG_LEVEL_TRACE, "  status_codes:%s http_proxy:%s headers:%s",
-			item_prototype->status_codes, item_prototype->http_proxy, item_prototype->headers);
-	zabbix_log(LOG_LEVEL_TRACE, "  ssl_cert_file:%s ssl_key_file:%s ssl_key_password:%s",
-			item_prototype->ssl_cert_file, item_prototype->ssl_key_file,
-			item_prototype->ssl_key_password);
-	zabbix_log(LOG_LEVEL_TRACE, "  follow_redirects:%u post_type:%u",
-			item_prototype->follow_redirects, item_prototype->post_type);
-	zabbix_log(LOG_LEVEL_TRACE, "  retrieve_mode:%u request_method:%u output_format:%u",
-			item_prototype->retrieve_mode, item_prototype->request_method, item_prototype->output_format);
-	zabbix_log(LOG_LEVEL_TRACE, "  verify_peer:%u verify_host:%u",
-			item_prototype->verify_peer, item_prototype->verify_host);
-	zabbix_log(LOG_LEVEL_TRACE, "  discover:%u", item_prototype->discover);
-	zabbix_log(LOG_LEVEL_TRACE, "  query:%s", item_prototype->query);
-	zabbix_log(LOG_LEVEL_TRACE, "  time_shift:%s lookback_limit:%s granularity:%s", item_prototype->time_shift,
-			item_prototype->lookback_limit, item_prototype->granularity);
-
-	if (0 != (item_prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
-	{
-		zabbix_log(LOG_LEVEL_TRACE, "  evaltype:%d formula:%s", item_prototype->evaltype,
-				item_prototype->formula);
-		zabbix_log(LOG_LEVEL_TRACE, "  lifetime:%s lifetime_type:%d",
-				item_prototype->lifetime, item_prototype->lifetime_type);
-		zabbix_log(LOG_LEVEL_TRACE, "  enabled_lifetime:%s enabled_lifetime_type:%d",
-				item_prototype->enabled_lifetime, item_prototype->enabled_lifetime_type);
-	}
-	else
-	{
-		zabbix_log(LOG_LEVEL_TRACE, "  units:%s history:%s trends:%s",
-				item_prototype->units, item_prototype->history, item_prototype->trends);
-		zabbix_log(LOG_LEVEL_TRACE, "  value_type:%u valuemapid:" ZBX_FS_UI64,
-				item_prototype->value_type, item_prototype->valuemapid);
-		zabbix_log(LOG_LEVEL_TRACE, "  logtimefmt:%s", item_prototype->logtimefmt);
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "  preprocessing:");
-	for (int i = 0; i < item_prototype->preproc_ops.values_num; i++)
-	{
-		zbx_lld_item_preproc_t	*preproc_op = item_prototype->preproc_ops.values[i];
-		char			*params;
-
-		params = zbx_string_replace(preproc_op->params, "\n", "\\n");
-		zabbix_log(LOG_LEVEL_TRACE, "    item_preprocid:" ZBX_FS_UI64 " step:%d type:%d params:%s",
-				preproc_op->item_preprocid, preproc_op->step, preproc_op->type, params);
-		zbx_free(params);
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "  parameters:");
-	for (int i = 0; i < item_prototype->item_params.values_num; i++)
-	{
-		zbx_item_param_t	*param = item_prototype->item_params.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "    item_parameterid:" ZBX_FS_UI64 " name:%s value:%s",
-				param->item_parameterid, param->name, param->value);
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "  macro_paths:");
-	for (int i = 0; i < item_prototype->macro_paths.rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = item_prototype->macro_paths.rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "    lld_macro_pathid:" ZBX_FS_UI64 " lld_macro:%s path:%s",
-				row->rowid, row->cols[0], row->cols[1]);
-	}
-
-	zabbix_log(LOG_LEVEL_TRACE, "  filters:");
-	for (int i = 0; i < item_prototype->filters.rows.values_num; i++)
-	{
-		zbx_sync_row_t	*row = item_prototype->filters.rows.values[i];
-
-		zabbix_log(LOG_LEVEL_TRACE, "    item_conditionid:" ZBX_FS_UI64 " operator:%s macro:%s value:%s",
-				row->rowid, row->cols[0], row->cols[1], row->cols[2]);
-	}
-
-	lld_override_dump(&item_prototype->overrides);
 }
 
 /******************************************************************************
@@ -5101,10 +4182,9 @@ static void	lld_item_prototype_dump(zbx_lld_item_prototype_t *item_prototype)
  *               FAIL    - items cannot be added/updated                      *
  *                                                                            *
  ******************************************************************************/
-int	lld_update_items(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, zbx_vector_lld_row_ptr_t *lld_rows, char **error,
-		const zbx_lld_lifetime_t *lifetime, const zbx_lld_lifetime_t *enabled_lifetime, int lastcheck,
-		int dflags, zbx_hashset_t *rule_index, const zbx_vector_uint64_t *ruleids, int auditlog_enabled,
-		int auditlog_mode)
+int	lld_update_items(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, zbx_vector_lld_row_ptr_t *lld_rows,
+		const zbx_vector_lld_macro_path_ptr_t *lld_macro_paths, char **error,
+		const zbx_lld_lifetime_t *lifetime, const zbx_lld_lifetime_t *enabled_lifetime, int lastcheck)
 {
 	zbx_vector_lld_item_prototype_ptr_t	item_prototypes;
 	zbx_hashset_t				items_index;
@@ -5115,75 +4195,54 @@ int	lld_update_items(zbx_uint64_t hostid, zbx_uint64_t lld_ruleid, zbx_vector_ll
 
 	zbx_vector_lld_item_prototype_ptr_create(&item_prototypes);
 
-	lld_item_prototypes_get(lld_ruleid, &item_prototypes, dflags);
+	lld_item_prototypes_get(lld_ruleid, &item_prototypes);
 
 	if (0 == item_prototypes.values_num)
 		goto out;
-
-	if (SUCCEED == ZBX_CHECK_LOG_LEVEL(LOG_LEVEL_TRACE))
-	{
-		for (int i = 0; i < item_prototypes.values_num; i++)
-			lld_item_prototype_dump(item_prototypes.values[i]);
-	}
 
 	zbx_vector_lld_item_full_ptr_create(&items);
 	zbx_hashset_create(&items_index, item_prototypes.values_num * lld_rows->values_num, lld_item_index_hash_func,
 			lld_item_index_compare_func);
 	zbx_db_begin();
-	lld_items_get(&item_prototypes, ruleids, &items);
+	lld_items_get(&item_prototypes, &items);
 	zbx_db_commit();
 
-	lld_items_make(&item_prototypes, lld_rows, &items, &items_index, lastcheck, error);
+	lld_items_make(&item_prototypes, lld_rows, lld_macro_paths, &items, &items_index, lastcheck, error);
+	lld_items_preproc_make(&item_prototypes, lld_macro_paths, &items);
+	lld_items_param_make(&item_prototypes, lld_macro_paths, &items, error);
+	lld_items_tags_make(&item_prototypes, lld_macro_paths, &items, error);
 
-	lld_items_preproc_make(&item_prototypes, &items);
-	lld_items_param_make(&item_prototypes, &items, error);
-	lld_items_tags_make(&items, error);
 	lld_link_dependent_items(&items, &items_index);
-
-	lld_rule_macro_paths_make(&items);
-	lld_rule_filters_make(&items, error);
-	lld_rule_overrides_make(&items, error);
 
 	lld_items_validate(hostid, &items, error);
 
-	zbx_audit_init(auditlog_enabled, auditlog_mode, ZBX_AUDIT_LLD_CONTEXT);
-
 	zbx_db_begin();
+	lld_update_dependent_items_and_validate(&items, &item_prototypes, &items_index, error);
 
-	if (SUCCEED == lld_items_save(hostid, &item_prototypes, &items, &items_index, &host_record_is_locked,
-			rule_index) &&
+	if (SUCCEED == lld_items_save(hostid, &item_prototypes, &items, &items_index, &host_record_is_locked) &&
 			SUCCEED == lld_items_param_save(hostid, &items, &host_record_is_locked) &&
 			SUCCEED == lld_items_preproc_save(hostid, &items, &host_record_is_locked) &&
-			SUCCEED == lld_items_tags_save(hostid, &items, &host_record_is_locked) &&
-			SUCCEED == lld_rule_macro_paths_save(hostid, &items, &host_record_is_locked) &&
-			SUCCEED == lld_rule_filters_save(hostid, &items, &host_record_is_locked) &&
-			SUCCEED == lld_items_overrides_save(hostid, &items, &host_record_is_locked))
+			SUCCEED == lld_items_tags_save(hostid, &items, &host_record_is_locked))
 	{
 		if (ZBX_DB_OK != zbx_db_commit())
 		{
 			ret = FAIL;
-			zbx_audit_flush(ZBX_AUDIT_LLD_CONTEXT);
 			goto clean;
 		}
 	}
 	else
 	{
 		zbx_db_rollback();
-		zbx_audit_flush(ZBX_AUDIT_LLD_CONTEXT);
 		goto clean;
 	}
 
 	lld_item_links_populate(&item_prototypes, lld_rows, &items_index);
+
 	lld_process_lost_items(&items, lifetime, enabled_lifetime, lastcheck);
-
-	zbx_audit_flush(ZBX_AUDIT_LLD_CONTEXT);
-
-	lld_rule_discover_prototypes(hostid, lld_rows, &item_prototypes, &items, error, lastcheck, &items_index,
-			auditlog_enabled, auditlog_mode);
 clean:
 	zbx_hashset_destroy(&items_index);
 
-	zbx_vector_lld_item_full_ptr_clear_ext(&items, lld_item_full_free);
+	zbx_vector_lld_item_full_ptr_clear_ext(&items, lld_item_free);
 	zbx_vector_lld_item_full_ptr_destroy(&items);
 
 	zbx_vector_lld_item_prototype_ptr_clear_ext(&item_prototypes, lld_item_prototype_free);

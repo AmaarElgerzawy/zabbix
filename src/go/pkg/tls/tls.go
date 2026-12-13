@@ -1138,7 +1138,6 @@ func (c *tlsConn) verifyIssuerSubject(cfg *Config) (err error) {
 			return c.Error()
 		}
 	}
-
 	return
 }
 
@@ -1273,6 +1272,7 @@ func NewClient(nc net.Conn, cfg *Config, timeout time.Duration, shiftDeadline bo
 		c.conn.Close()
 		return
 	}
+
 	if cfg.Connect == ConnCert {
 		err = c.verifyIssuerSubject(cfg)
 		if err != nil {

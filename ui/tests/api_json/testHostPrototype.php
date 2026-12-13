@@ -542,58 +542,6 @@ class testHostPrototype extends CAPITest {
 				],
 				'expected_error' => null
 			],
-			'snmp interface with invalid max_repetitions value' => [
-				'request' => [
-					[
-						'ruleid' => 400660,
-						'groupLinks' => [[
-							'groupid' => 50014
-						]],
-						'host' => 'new {#HOST} snmp3',
-						'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-						'interfaces' => [
-							[
-								'type' => INTERFACE_TYPE_SNMP,
-								'useip' => INTERFACE_USE_IP,
-								'ip' => '127.0.0.0',
-								'port' => '1234',
-								'main' => 1,
-								'details' => [
-									'version' => SNMP_V3,
-									'max_repetitions' => '{MACRO}'
-								]
-							]
-						]
-					]
-				],
-				'expected_error' => "Invalid parameter \"/1/interfaces/1/details/max_repetitions\": an integer is expected."
-			],
-			'snmp interface with invalid retries value' => [
-				'request' => [
-					[
-						'ruleid' => 400660,
-						'groupLinks' => [[
-							'groupid' => 50014
-						]],
-						'host' => 'new {#HOST} snmp3',
-						'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-						'interfaces' => [
-							[
-								'type' => INTERFACE_TYPE_SNMP,
-								'useip' => INTERFACE_USE_IP,
-								'ip' => '127.0.0.0',
-								'port' => '1234',
-								'main' => 1,
-								'details' => [
-									'version' => SNMP_V3,
-									'retries' => '{MACRO}'
-								]
-							]
-						]
-					]
-				],
-				'expected_error' => "Invalid parameter \"/1/interfaces/1/details/retries\": an integer is expected."
-			],
 			'non-snmp interface with filled details' => [
 				'request' => [
 					[
@@ -706,10 +654,10 @@ class testHostPrototype extends CAPITest {
 					);
 				}
 
-				$db_result = DBSelect('SELECT lldruleid FROM host_discovery WHERE hostid='.zbx_dbstr($id));
+				$db_result = DBSelect('SELECT parent_itemid FROM host_discovery WHERE hostid='.zbx_dbstr($id));
 				$db_row = DBFetch($db_result);
 
-				$this->assertEquals($request[$key]['ruleid'], $db_row['lldruleid'],
+				$this->assertEquals($request[$key]['ruleid'], $db_row['parent_itemid'],
 					'Failed check for link with discovery rule'
 				);
 
@@ -1191,120 +1139,6 @@ class testHostPrototype extends CAPITest {
 					]
 				],
 				'expected_error' => null
-			],
-			'SNMP interface with user macros for max_repetitions and retries' => [
-				'create_interfaces' => [
-					'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-					'interfaces' => [
-						[
-							'type' => INTERFACE_TYPE_SNMP,
-							'useip' => INTERFACE_USE_IP,
-							'ip' => '127.0.0.1',
-							'port' => '1234',
-							'main' => 1,
-							'details' => [
-								'version' => SNMP_V3,
-								'securitylevel' => ITEM_SNMPV3_SECURITYLEVEL_AUTHNOPRIV,
-								'max_repetitions' => '{$MACRO}',
-								'retries' => '{$MACRO}'
-							]
-						]
-					]
-				],
-				'update_interfaces' => [
-					'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-					'interfaces' => [
-						[
-							'type' => INTERFACE_TYPE_SNMP,
-							'useip' => INTERFACE_USE_IP,
-							'ip' => '127.0.0.1',
-							'port' => '1234',
-							'main' => 1,
-							'details' => [
-								'version' => SNMP_V3,
-								'max_repetitions' => '{$MACRO2}',
-								'retries' => '{$MACRO2}'
-							]
-						]
-					]
-				],
-				'expected_error' => null
-			],
-			'SNMP interface with LLD macros for max_repetitions and retries' => [
-				'create_interfaces' => [
-					'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-					'interfaces' => [
-						[
-							'type' => INTERFACE_TYPE_SNMP,
-							'useip' => INTERFACE_USE_IP,
-							'ip' => '127.0.0.1',
-							'port' => '1234',
-							'main' => 1,
-							'details' => [
-								'version' => SNMP_V3,
-								'securitylevel' => ITEM_SNMPV3_SECURITYLEVEL_AUTHNOPRIV,
-								'max_repetitions' => '{#MACRO}',
-								'retries' => '{#MACRO}'
-							]
-						]
-					]
-				],
-				'update_interfaces' => [
-					'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-					'interfaces' => [
-						[
-							'type' => INTERFACE_TYPE_SNMP,
-							'useip' => INTERFACE_USE_IP,
-							'ip' => '127.0.0.1',
-							'port' => '1234',
-							'main' => 1,
-							'details' => [
-								'version' => SNMP_V3,
-								'max_repetitions' => '{#MACRO2}',
-								'retries' => '{#MACRO2}'
-							]
-						]
-					]
-				],
-				'expected_error' => null
-			],
-			'SNMP interface with numeric value for max_repetitions and retries' => [
-				'create_interfaces' => [
-					'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-					'interfaces' => [
-						[
-							'type' => INTERFACE_TYPE_SNMP,
-							'useip' => INTERFACE_USE_IP,
-							'ip' => '127.0.0.1',
-							'port' => '1234',
-							'main' => 1,
-							'details' => [
-								'version' => SNMP_V3,
-								'securitylevel' => ITEM_SNMPV3_SECURITYLEVEL_AUTHNOPRIV,
-								'max_repetitions' => '1',
-								'retries' => '0'
-							]
-						]
-					]
-				],
-				'update_interfaces' => [
-					'custom_interfaces' => HOST_PROT_INTERFACES_CUSTOM,
-					'interfaces' => [
-						[
-							'type' => INTERFACE_TYPE_SNMP,
-							'useip' => INTERFACE_USE_IP,
-							'ip' => '127.0.0.1',
-							'port' => '1234',
-							'main' => 1,
-							'details' => [
-								'version' => SNMP_V3,
-								'max_repetitions' => '3',
-								'retries' => '1'
-							]
-						]
-					]
-				],
-				'expected_error' => null
 			]
 		];
 	}
@@ -1338,8 +1172,7 @@ class testHostPrototype extends CAPITest {
 		if ($details_interfaceids) {
 			$options = [
 				'output' => ['interfaceid', 'version', 'bulk', 'community', 'securityname', 'securitylevel',
-					'authpassphrase', 'privpassphrase', 'authprotocol', 'privprotocol', 'contextname',
-					'max_repetitions', 'retries'
+					'authpassphrase', 'privpassphrase', 'authprotocol', 'privprotocol', 'contextname', 'max_repetitions'
 				],
 				'interfaceids' => $details_interfaceids
 			];

@@ -19,7 +19,6 @@ namespace Widgets\PieChart\Actions;
 use API,
 	CAggFunctionData,
 	CArrayHelper,
-	CColorPicker,
 	CControllerDashboardWidgetView,
 	CControllerResponseData,
 	CItemHelper,
@@ -228,9 +227,6 @@ class WidgetView extends CControllerDashboardWidgetView {
 			],
 			'selectHosts' => ['name'],
 			'webitems' => true,
-			'evaltype' => $data_set['item_tags_evaltype'],
-			'tags' => $data_set['item_tags'] ?: null,
-			'inheritedTags' => true,
 			'filter' => [
 				'value_type' => [ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_FLOAT]
 			],
@@ -290,9 +286,6 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'output' => ['itemid', 'hostid', 'history', 'trends', 'units', 'value_type'],
 			'selectHosts' => ['name'],
 			'webitems' => true,
-			'evaltype' => $data_set['item_tags_evaltype'],
-			'tags' => $data_set['item_tags'] ?: null,
-			'inheritedTags' => true,
 			'hostids' => $hostids,
 			'filter' => [
 				'value_type' => [ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_FLOAT]
@@ -330,11 +323,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		unset($data_set['hosts'], $data_set['items']);
 
 		if ($data_set['dataset_aggregation'] == AGGREGATE_NONE) {
-			$colors = array_key_exists('color', $data_set)
-				? CColorPicker::getColorVariations($data_set['color'], count($items))
-				: CColorPicker::getPaletteColors($data_set['color_palette'], count($items));
-
-			unset($data_set['color_palette']);
+			$colors = getColorVariations('#'.$data_set['color'], count($items));
 
 			foreach ($items as $item) {
 				$data_set['color'] = array_shift($colors);
@@ -342,16 +331,14 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 		}
 		else {
-			$data_set['color'] = array_key_exists('color', $data_set)
-				? '#'.$data_set['color']
-				: CColorPicker::getPaletteColors($data_set['color_palette'], 1)[0];
-
-			unset($data_set['color_palette']);
+			$data_set['color'] = '#'.$data_set['color'];
 
 			foreach ($items as $item) {
 				$metrics[] = $item + ['options' => $data_set];
 			}
 		}
+
+		unset($data_set['color']);
 
 		return $metrics;
 	}

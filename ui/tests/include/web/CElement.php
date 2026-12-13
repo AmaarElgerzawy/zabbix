@@ -260,29 +260,11 @@ class CElement extends CBaseElement implements IWaitable {
 	 * @inheritdoc
 	 */
 	public function getText() {
-		try {
-			if (!$this->isVisible()) {
-				return $this->getAllText();
-			}
-		}
-		catch (StaleElementReferenceException $exception) {
-			$this->reload();
-
-			if (!$this->isVisible()) {
-				return $this->getAllText();
-			}
+		if (!$this->isVisible()) {
+			return CElementQuery::getDriver()->executeScript('return arguments[0].textContent;', [$this]);
 		}
 
 		return parent::getText();
-	}
-
-	/**
-	 * Get text of element including text of non-visible parts of the element.
-	 *
-	 * @return string
-	 */
-	public function getAllText() {
-		return CElementQuery::getDriver()->executeScript('return arguments[0].textContent;', [$this]);
 	}
 
 	/**
@@ -696,16 +678,8 @@ class CElement extends CBaseElement implements IWaitable {
 			return $this->asDropdown($options);
 		}
 
-		if ($tag === 'z-color-picker') {
-			return $this->asColorPicker($options);
-		}
-
 		if ($tag === 'table') {
 			return $this->asTable($options);
-		}
-
-		if ($tag === 'z-textarea-flexible') {
-			return $this->asTextareaFlexible($options);
 		}
 
 		if ($tag === 'input') {
@@ -718,40 +692,37 @@ class CElement extends CBaseElement implements IWaitable {
 			}
 		}
 
-		$attribute = $this->getAttribute('class');
-		if ($attribute) {
-			$class = explode(' ', $attribute);
-			if (in_array('multiselect-control', $class) || in_array('multiselect', $class)) {
-				return $this->asMultiselect($options);
-			}
+		$class = explode(' ', $this->getAttribute('class'));
+		if (in_array('multiselect-control', $class) || in_array('multiselect', $class)) {
+			return $this->asMultiselect($options);
+		}
 
-			if (in_array('radio-list-control', $class)) {
-				return $this->asSegmentedRadio($options);
-			}
+		if (in_array('radio-list-control', $class)) {
+			return $this->asSegmentedRadio($options);
+		}
 
-			if (in_array('checkbox-list', $class)) {
-				return $this->asCheckboxList($options);
-			}
+		if (in_array('checkbox-list', $class)) {
+			return $this->asCheckboxList($options);
+		}
 
-			if (in_array('range-control', $class) || in_array('date-selector', $class)) {
-				return $this->asCompositeInput($options);
-			}
+		if (in_array('range-control', $class) || in_array('calendar-control', $class)) {
+			return $this->asCompositeInput($options);
+		}
 
-			if (in_array('multilineinput-control', $class)) {
-				return $this->asMultiline($options);
-			}
+		if (in_array('color-picker', $class)) {
+			return $this->asColorPicker($options);
+		}
 
-			if (in_array('macro-input-group', $class)) {
-				return $this->asInputGroup($options);
-			}
+		if (in_array('multilineinput-control', $class)) {
+			return $this->asMultiline($options);
+		}
 
-			if (in_array('fields-group', $class)) {
-				return $this->asElement($options);
-			}
+		if (in_array('macro-input-group', $class)) {
+			return $this->asInputGroup($options);
+		}
 
-			if (in_array('datatable', $class)) {
-				return $this->asDatatableGroup($options);
-			}
+		if (in_array('fields-group', $class)) {
+			return $this->asElement($options);
 		}
 
 		CTest::zbxAddWarning('No specific element was detected');
@@ -840,26 +811,10 @@ class CElement extends CBaseElement implements IWaitable {
 	}
 
 	/**
-	 * Scroll the element to the visible position. In datatables element can be covered by the datatable-options button
-	 * or the horizontal scrollbar, and still be considered visible by Selenium. Therefore, it is possible to scroll by
-	 * the $additional_scroll amount of pixels to make sure the element is really visible.
-	 *
-	 * @param int $additional_scroll  number of px that is required to scroll after element has been scrolled into view.
-	 *
-	 * @return $this
+	 * Scroll the element to the visible position.
 	 */
-	public function scrollIntoView($additional_scroll = null) {
-		CElementQuery::getDriver()->executeScript('arguments[0].scrollIntoView({behavior:\'instant\',block:\'end\',inline:\'nearest\'});',
-				[$this]
-		);
-
-		if ($additional_scroll) {
-			CElementQuery::getDriver()->executeScript('document.querySelector(".wrapper").scrollBy(0, '.$additional_scroll.');',
-					[$this]
-			);
-		}
-
-		return $this;
+	public function scrollIntoView() {
+		CElementQuery::getDriver()->executeScript('arguments[0].scrollIntoView({behavior:\'instant\',block:\'end\',inline:\'nearest\'});', [$this]);
 	}
 
 	/**

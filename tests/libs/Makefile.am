@@ -8,10 +8,7 @@ SUBDIRS = \
 	zbxxml \
 	zbxparam \
 	zbxcfg \
-	zbxcachevalue \
-	zbxcacheconfig \
-	zbxcalc \
-	zbxdb \
+	zbxdbcache \
 	zbxdbhigh \
 	zbxhistory \
 	zbxicmpping \
@@ -26,15 +23,11 @@ SUBDIRS = \
 	zbxprometheus \
 	zbxcomms \
 	zbxregexp \
-	zbxdbwrap \
+	zbxexpression \
 	zbxtagfilter \
 	zbxtrends \
 	zbxtime \
 	zbxeval \
 	zbxfile \
 	zbxodbc \
-	zbxhttp \
-	zbxip \
-	zbxproxybuffer \
-	zbxhttppoller \
-	zbxtelemetry
+	zbxhttp

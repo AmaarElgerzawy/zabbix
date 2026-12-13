@@ -39,38 +39,20 @@ class CColorPickerElement extends CElement {
 	/**
 	 * Overwrite input value.
 	 *
-	 * @param string|int|null $color	color code or palette number as a 'palette:number' pattern
+	 * @inheritdoc
 	 *
-	 * @return $this
+	 * @param string $color		color code
 	 */
 	public function overwrite($color) {
 		$overlay = $this->open();
-		$name = (str_starts_with($color, 'palette')) ? 'Palette' : 'Solid color';
 
 		if ($color === self::USE_DEFAULT) {
 			$overlay->query('button:Use default')->one()->click()->waitUntilNotVisible();
 			return $this;
 		}
 		else {
-			if ($overlay->query('xpath:.//li['.CXPathHelper::fromClass('color-picker-tab-selected').']/label')
-					->waitUntilPresent()->one()->getText() !== $name) {
-				$tab_selector = ('xpath:.//label[text()='.CXPathHelper::escapeQuotes($name).']');
-				$overlay->query($tab_selector)->waitUntilPresent()->one()->click();
-				$overlay->query($tab_selector.'/..')->waitUntilClassesPresent('color-picker-tab-selected');
-			}
-
-			if ($name === 'Palette') {
-				$palette_number = substr($color, strlen('palette:'));
-				$overlay->query('xpath:.//input[@id="color-picker-palette-input-'.$palette_number.'"]')->one()->click();
-			}
-			else {
-				$overlay->query('class:color-picker-input')->waitUntilVisible()->one()->overwrite($color);
-
-				if (preg_match('/^[a-fA-F0-9]+$/', $color) === 1 && strlen($color) === 6) {
-					CElementQuery::getPage()->pressKey(WebDriverKeys::ENTER);
-					$overlay->waitUntilNotVisible();
-				}
-			}
+			$overlay->query('xpath:.//div[@class="color-picker-input"]/input')->one()->overwrite($color);
+			$overlay->query('class:btn-overlay-close')->one()->click()->waitUntilNotVisible();
 		}
 
 		return $this;
@@ -80,8 +62,7 @@ class CColorPickerElement extends CElement {
 	 * @inheritdoc
 	 */
 	public function isEnabled($enabled = true) {
-		return parent::isEnabled($enabled) && $this->getInput()->isEnabled($enabled)
-				&& $this->query('xpath:./button')->one()->isEnabled($enabled);
+		return $this->getInput()->isEnabled($enabled);
 	}
 
 	/**
@@ -89,17 +70,6 @@ class CColorPickerElement extends CElement {
 	 */
 	public function getValue() {
 		return $this->getInput()->getValue();
-	}
-
-	/**
-	 * @inheritdoc
-	 */
-	public function checkValue($expected, $raise_exception = true) {
-		if (is_string($expected) && str_starts_with($expected, 'palette:')) {
-			$expected = substr($expected, strlen('palette:'));
-		}
-
-		return parent::checkValue($expected, $raise_exception);
 	}
 
 	/**
@@ -121,9 +91,9 @@ class CColorPickerElement extends CElement {
 		$button = $this->query('xpath:./button['.CXPathHelper::fromClass('color-picker-preview').']')->one();
 
 		/*
-		 * The color picker closes itself on any scroll event. WebDriver scrolls the button into view when clicking it,
-		 * and that scroll can dismiss the just-opened dialog. Scroll the button into view first to minimise the click
-		 * scroll; if the dialog still gets dismissed, click again (button is in view, so it does not scroll).
+		 * The color picker closes itself on any scroll event. WebDriver scrolls the button into view when clicking
+		 * it, and that scroll can dismiss the just-opened dialog. Scroll the button into view first to minimise the
+		 * click scroll; if the dialog still gets dismissed, click again (button is in view, so it does not scroll).
 		 */
 		$button->scrollIntoView();
 		$button->click();
@@ -141,11 +111,12 @@ class CColorPickerElement extends CElement {
 	}
 
 	/**
-	 * Press Escape key to close color picker.
+	 * Close color pick overlay dialog.
+	 *
+	 * @return $this
 	 */
-	public static function close() {
-		CElementQuery::getPage()->pressKey(WebDriverKeys::ESCAPE);
-		(new CElementQuery('id:color_picker'))->waitUntilNotVisible();
+	public function close() {
+		$this->query('class:btn-overlay-close')->one()->click()->waitUntilNotVisible();
 	}
 
 	/**
@@ -155,22 +126,5 @@ class CColorPickerElement extends CElement {
 	 */
 	public function fill($color) {
 		$this->overwrite($color);
-	}
-
-	/**
-	 * Check if color-picker dialog can be submitted.
-	 *
-	 * @param boolean	$submitable		should dialog submission be disabled or not
-	 *
-	 * @return boolean
-	 */
-	public static function isSubmitable($submitable = true) {
-		$dialog = (new CElementQuery('id:color_picker'))->one();
-		$clickable = $dialog->query('button:Apply')->one()->isClickable();
-
-		CElementQuery::getPage()->pressKey(WebDriverKeys::ENTER);
-		$displayed = $dialog->isDisplayed();
-
-		return ($clickable === $submitable && $displayed === !$submitable);
 	}
 }

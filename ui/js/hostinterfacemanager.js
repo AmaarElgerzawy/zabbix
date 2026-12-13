@@ -23,6 +23,8 @@ class HostInterfaceManager {
 	static SNMP_V2C = 2;
 	static SNMP_V3 = 3;
 	static SNMP_BULK_ENABLED = 1;
+	static SNMP_MAX_REPETITIONS = 10;
+	static SNMP_COMMUNITY = '{$SNMP_COMMUNITY}';
 	static INTERFACE_SECONDARY = 0;
 	static INTERFACE_PRIMARY = 1;
 	static INTERFACE_USE_IP = 1;
@@ -45,10 +47,9 @@ class HostInterfaceManager {
 	static ZBX_STYLE_LIST_ACCORDION_ITEM = 'list-accordion-item';
 	static ZBX_STYLE_LIST_ACCORDION_ITEM_OPENED = 'list-accordion-item-opened';
 
-	constructor(data, host_interface_row_tmpl, host_interface_row_snmp_tmpl) {
+	constructor(data, host_interface_row_tmpl) {
 		// Constants.
 		this.TEMPLATE = new Template(host_interface_row_tmpl);
-		this.TEMPLATE_SNMP = new Template(host_interface_row_snmp_tmpl);
 		this.DEFAULT_PORTS = {
 			agent: 10050,
 			snmp: 161,
@@ -120,7 +121,9 @@ class HostInterfaceManager {
 
 	setSnmpFields(elem, iface) {
 		if (iface.type != HostInterfaceManager.INTERFACE_TYPE_SNMP) {
-			return;
+			return elem
+				.querySelector('.' + HostInterfaceManager.ZBX_STYLE_HOST_INTERFACE_CELL_DETAILS)
+				.remove();
 		}
 
 		elem
@@ -153,17 +156,13 @@ class HostInterfaceManager {
 			{
 				[HostInterfaceManager.SNMP_V1]: [
 					`snmp_community_label_${iface.interfaceid}`,
-					`snmp_community_field_${iface.interfaceid}`,
-					`snmp_retries_label_${iface.interfaceid}`,
-					`snmp_retries_field_${iface.interfaceid}`
+					`snmp_community_field_${iface.interfaceid}`
 				],
 				[HostInterfaceManager.SNMP_V2C]: [
 					`snmp_community_label_${iface.interfaceid}`,
 					`snmp_community_field_${iface.interfaceid}`,
 					`snmp_repetition_count_label_${iface.interfaceid}`,
-					`snmp_repetition_count_field_${iface.interfaceid}`,
-					`snmp_retries_label_${iface.interfaceid}`,
-					`snmp_retries_field_${iface.interfaceid}`
+					`snmp_repetition_count_field_${iface.interfaceid}`
 				],
 				[HostInterfaceManager.SNMP_V3]: [
 					`snmpv3_contextname_label_${iface.interfaceid}`,
@@ -181,9 +180,7 @@ class HostInterfaceManager {
 					`snmpv3_privpassphrase_label_${iface.interfaceid}`,
 					`snmpv3_privpassphrase_field_${iface.interfaceid}`,
 					`snmp_repetition_count_label_${iface.interfaceid}`,
-					`snmp_repetition_count_field_${iface.interfaceid}`,
-					`snmp_retries_label_${iface.interfaceid}`,
-					`snmp_retries_field_${iface.interfaceid}`
+					`snmp_repetition_count_field_${iface.interfaceid}`
 				]
 			}
 		);
@@ -236,9 +233,8 @@ class HostInterfaceManager {
 			main: '0',
 			details: {
 				version: HostInterfaceManager.SNMP_V2C,
-				community: '{$SNMP_COMMUNITY}',
-				max_repetitions: 10,
-				retries: 5,
+				community: HostInterfaceManager.SNMP_COMMUNITY,
+				max_repetitions: HostInterfaceManager.SNMP_MAX_REPETITIONS,
 				bulk: HostInterfaceManager.SNMP_BULK_ENABLED,
 				securitylevel: HostInterfaceManager.ITEM_SNMPV3_SECURITYLEVEL_NOAUTHNOPRIV,
 				authprotocol: HostInterfaceManager.ITEM_SNMPV3_AUTHPROTOCOL_MD5,
@@ -277,13 +273,22 @@ class HostInterfaceManager {
 		const disabled = (typeof iface.items !== 'undefined' && iface.items > 0);
 
 		iface.type_name = this.INTERFACE_NAMES[iface.type];
-		const template = iface.type == HostInterfaceManager.INTERFACE_TYPE_SNMP ? this.TEMPLATE_SNMP : this.TEMPLATE;
+
+		if (iface.type == HostInterfaceManager.INTERFACE_TYPE_SNMP) {
+			iface.details.community = typeof iface.details.community === 'undefined'
+				? HostInterfaceManager.SNMP_COMMUNITY
+				: iface.details.community;
+
+			iface.details.max_repetitions = typeof iface.details.max_repetitions === 'undefined'
+				? HostInterfaceManager.SNMP_MAX_REPETITIONS
+				: iface.details.max_repetitions;
+		}
 
 		/*
 		 * New line break css selector :empty. Trim used to avoid this.
 		 * Template added with new line. Because template <script> tag it contain for code readability.
 		 */
-		container.insertAdjacentHTML('beforeend', template.evaluate({iface: iface}).trim());
+		container.insertAdjacentHTML('beforeend', this.TEMPLATE.evaluate({iface: iface}).trim());
 
 		const elem = document.getElementById(`interface_row_${iface.interfaceid}`);
 
@@ -387,11 +392,6 @@ class HostInterfaceManager {
 					document
 						.getElementById(`interface_main_${type_interfaces.main}`)
 						.checked = true;
-
-					document.getElementById('main_interface_' + type).value = type_interfaces.main;
-				}
-				else {
-					document.getElementById('main_interface_' + type).value = 0;
 				}
 			}
 		}
@@ -407,8 +407,6 @@ class HostInterfaceManager {
 		if (id != old) {
 			this.data[id].main = HostInterfaceManager.INTERFACE_PRIMARY;
 			this.data[old].main = HostInterfaceManager.INTERFACE_SECONDARY;
-
-			document.getElementById('main_interface_' + type).value = id;
 		}
 
 		return true;
@@ -487,7 +485,7 @@ class HostInterfaceManager {
 
 	makeReadonly() {
 		[...document.querySelectorAll('.' + HostInterfaceManager.ZBX_STYLE_HOST_INTERFACE_ROW)].forEach((row) => {
-			[...row.querySelectorAll('input, z-select, z-textarea-flexible')].map((element) => {
+			[...row.querySelectorAll('input, z-select')].map((element) => {
 				element.readOnly = true;
 			});
 

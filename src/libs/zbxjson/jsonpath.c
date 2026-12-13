@@ -14,15 +14,14 @@
 
 #include "jsonpath.h"
 
-#include "json.h"
-
 #include "zbxregexp.h"
 #include "zbxvariant.h"
 #include "zbxnum.h"
+#include "zbxexpr.h"
+#include "json.h"
+#include "json_parser.h"
 #include "jsonobj.h"
 #include "zbxalgo.h"
-#include "zbxstr.h"
-
 #define ZBX_VECTOR_ARRAY_RESERVE	3
 
 ZBX_PTR_VECTOR_IMPL(jsonpath_token_ptr, zbx_jsonpath_token_t *)
@@ -37,9 +36,9 @@ zbx_jsonpath_token_def_t;
 
 typedef struct
 {
-	const zbx_jsonobj_t	*obj;
-	char			*path;
-	zbx_hashset_t		index;
+	zbx_jsonobj_t	*obj;
+	char		*path;
+	zbx_hashset_t	index;
 }
 zbx_jsonobj_index_t;
 
@@ -53,14 +52,14 @@ struct zbx_jsonpath_index
 	pthread_mutex_t			lock;
 };
 
-static zbx_hashset_t	*jsonpath_index_get(zbx_jsonpath_index_t *index, const zbx_jsonobj_t *obj,
+static zbx_hashset_t	*jsonpath_index_get(zbx_jsonpath_index_t *index, zbx_jsonobj_t *obj,
 		zbx_jsonpath_token_t *token);
 
 #endif
 
-static int	jsonpath_query_object(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *obj, int path_depth);
-static int	jsonpath_query_array(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *array, int path_depth);
-static int	jsonpath_str_copy_value(char **str, size_t *str_alloc, size_t *str_offset, const zbx_jsonobj_t *obj);
+static int	jsonpath_query_object(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *obj, int path_depth);
+static int	jsonpath_query_array(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *array, int path_depth);
+static int	jsonpath_str_copy_value(char **str, size_t *str_alloc, size_t *str_offset, zbx_jsonobj_t *obj);
 static void	jsonpath_ctx_clear(zbx_jsonpath_context_t *ctx);
 
 /* define token groups and precedence */
@@ -109,12 +108,13 @@ static int	jsonpath_token_group(int type)
  *                                                                            *
  ******************************************************************************/
 static void	zbx_vector_jsonobj_ref_add_object(zbx_vector_jsonobj_ref_t *refs, const char *name,
-		const zbx_jsonobj_t *value)
+		zbx_jsonobj_t *value)
 {
 	zbx_jsonobj_ref_t	ref;
 
 	ref.name = zbx_strdup(NULL, name);
-	ref.internal = NULL;
+	ref.external = 1;
+
 	ref.value = value;
 	zbx_vector_jsonobj_ref_reserve(refs, ZBX_VECTOR_ARRAY_RESERVE);
 	zbx_vector_jsonobj_ref_append(refs, ref);
@@ -138,10 +138,11 @@ static void	zbx_vector_jsonobj_ref_add_string(zbx_vector_jsonobj_ref_t *refs, co
 	zbx_jsonobj_ref_t	ref;
 
 	ref.name = zbx_strdup(NULL, name);
-	ref.internal = (zbx_jsonobj_t *)zbx_malloc(NULL, sizeof(zbx_jsonobj_t));
-	jsonobj_init(ref.internal, ZBX_JSON_TYPE_UNKNOWN);
-	jsonobj_set_string(ref.internal, zbx_strdup(NULL, str));
-	ref.value = ref.internal;
+	ref.external = 0;
+
+	ref.value = (zbx_jsonobj_t *)zbx_malloc(NULL, sizeof(zbx_jsonobj_t));
+	jsonobj_init(ref.value, ZBX_JSON_TYPE_STRING);
+	jsonobj_set_string(ref.value, zbx_strdup(NULL, str));
 
 	zbx_vector_jsonobj_ref_reserve(refs, ZBX_VECTOR_ARRAY_RESERVE);
 	zbx_vector_jsonobj_ref_append(refs, ref);
@@ -160,7 +161,7 @@ static void	zbx_vector_jsonobj_ref_add_string(zbx_vector_jsonobj_ref_t *refs, co
  ******************************************************************************/
 static void	zbx_vector_jsonobj_ref_add(zbx_vector_jsonobj_ref_t *refs, zbx_jsonobj_ref_t *ref)
 {
-	if (ref->value != ref->internal)
+	if (0 != ref->external)
 		zbx_vector_jsonobj_ref_add_object(refs, ref->name, ref->value);
 	else
 		zbx_vector_jsonobj_ref_add_string(refs, ref->name, ref->value->data.string);
@@ -183,7 +184,7 @@ static void	zbx_vector_jsonobj_ref_copy(zbx_vector_jsonobj_ref_t *dst, const zbx
 
 	for (i = 0; i < src->values_num; i++)
 	{
-		if (src->values[i].value != src->values[i].internal)
+		if (0 != src->values[i].external)
 			zbx_vector_jsonobj_ref_add_object(dst, src->values[i].name, src->values[i].value);
 		else
 			zbx_vector_jsonobj_ref_add_string(dst, src->values[i].name, src->values[i].value->data.string);
@@ -1614,7 +1615,7 @@ static int	jsonpath_parse_name_reference(const char *start, zbx_jsonpath_t *json
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_query_contents(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *obj, int path_depth)
+static int	jsonpath_query_contents(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *obj, int path_depth)
 {
 	int	ret;
 
@@ -1646,7 +1647,7 @@ static int	jsonpath_query_contents(zbx_jsonpath_context_t *ctx, const zbx_jsonob
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_query_next_segment(zbx_jsonpath_context_t *ctx, const char *name, const zbx_jsonobj_t *obj,
+static int	jsonpath_query_next_segment(zbx_jsonpath_context_t *ctx, const char *name, zbx_jsonobj_t *obj,
 		int path_depth)
 {
 	/* check if jsonpath end has been reached, so we have found matching data */
@@ -1713,7 +1714,7 @@ static int	jsonpath_match_name(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t 
  *                         extract                                            *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_extract_value(const zbx_jsonobj_t *obj, zbx_jsonpath_t *path, zbx_variant_t *value)
+static int	jsonpath_extract_value(zbx_jsonobj_t *obj, zbx_jsonpath_t *path, zbx_variant_t *value)
 {
 	int				ret = FAIL;
 	zbx_jsonpath_context_t		ctx;
@@ -1950,7 +1951,7 @@ static int	jsonpath_prepare_numeric_arg(zbx_variant_t *var)
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_match_expression(zbx_jsonpath_context_t *ctx, const char *name, const zbx_jsonobj_t *obj,
+static int	jsonpath_match_expression(zbx_jsonpath_context_t *ctx, const char *name, zbx_jsonobj_t *obj,
 		int path_depth)
 {
 	zbx_vector_var_t	stack;
@@ -2223,12 +2224,12 @@ static int	jsonpath_match_indexed_expression(zbx_jsonpath_context_t *ctx, zbx_ha
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_query_object(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *obj, int path_depth)
+static int	jsonpath_query_object(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *obj, int path_depth)
 {
 	const zbx_jsonpath_segment_t	*segment;
 	int				ret = SUCCEED;
-	zbx_hashset_const_iter_t	iter;
-	const zbx_jsonobj_el_t		*el;
+	zbx_hashset_iter_t		iter;
+	zbx_jsonobj_el_t		*el;
 
 	segment = &ctx->path->segments[path_depth];
 
@@ -2248,8 +2249,8 @@ static int	jsonpath_query_object(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_
 
 	}
 #endif
-	zbx_hashset_const_iter_reset(&obj->data.object, &iter);
-	while (NULL != (el = (const zbx_jsonobj_el_t *)zbx_hashset_const_iter_next(&iter)) && SUCCEED == ret &&
+	zbx_hashset_iter_reset(&obj->data.object, &iter);
+	while (NULL != (el = (zbx_jsonobj_el_t *)zbx_hashset_iter_next(&iter)) && SUCCEED == ret &&
 			0 == ctx->found)
 	{
 		switch (segment->type)
@@ -2283,7 +2284,7 @@ static int	jsonpath_query_object(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_match_index(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *parent, int path_depth)
+static int	jsonpath_match_index(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *parent, int path_depth)
 {
 	const zbx_jsonpath_segment_t	*segment = &ctx->path->segments[path_depth];
 	const zbx_jsonpath_list_node_t	*node;
@@ -2330,7 +2331,7 @@ static int	jsonpath_match_index(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_match_range(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *parent, int path_depth)
+static int	jsonpath_match_range(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *parent, int path_depth)
 {
 	int				i, start_index, end_index, values_num;
 	const zbx_jsonpath_segment_t	*segment = &ctx->path->segments[path_depth];
@@ -2375,7 +2376,7 @@ static int	jsonpath_match_range(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t
  *               FAIL    - otherwise                                          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_query_array(zbx_jsonpath_context_t *ctx, const zbx_jsonobj_t *array, int path_depth)
+static int	jsonpath_query_array(zbx_jsonpath_context_t *ctx, zbx_jsonobj_t *array, int path_depth)
 {
 	int			ret = SUCCEED, i;
 	zbx_jsonpath_segment_t	*segment;
@@ -2474,7 +2475,7 @@ static int	jsonpath_get_numeric_value(const zbx_jsonobj_t *obj, double *value)
  *               FAIL    - the pointer was not pointing at numeric value      *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_str_copy_value(char **str, size_t *str_alloc, size_t *str_offset, const zbx_jsonobj_t *obj)
+static int	jsonpath_str_copy_value(char **str, size_t *str_alloc, size_t *str_offset, zbx_jsonobj_t *obj)
 {
 	switch (obj->type)
 	{
@@ -2687,11 +2688,9 @@ static int	jsonpath_apply_functions(zbx_jsonpath_context_t *ctx, int path_depth,
  *               FAIL    - invalid result data (internal json error)          *
  *                                                                            *
  ******************************************************************************/
-static int	jsonpath_format_query_result_str(const zbx_vector_jsonobj_ref_t *objects, int definite_path,
-		void *output)
+static int	jsonpath_format_query_result(const zbx_vector_jsonobj_ref_t *objects, int definite_path, char **output)
 {
-	char	**output_str = (char **)output;
-	size_t	output_offset = 0, output_alloc = 0;
+	size_t	output_offset = 0, output_alloc;
 	int	i;
 	char	delim;
 
@@ -2699,51 +2698,24 @@ static int	jsonpath_format_query_result_str(const zbx_vector_jsonobj_ref_t *obje
 		return SUCCEED;
 
 	if (1 == definite_path)
-		return jsonpath_str_copy_value(output_str, &output_alloc, &output_offset, objects->values[0].value);
+		return jsonpath_str_copy_value(output, &output_alloc, &output_offset, objects->values[0].value);
 
 	/* reserve 32 bytes per returned object plus array start/end [] and terminating zero */
 	output_alloc = (size_t)objects->values_num * 32 + 3;
-	*output_str = (char *)zbx_malloc(NULL, output_alloc);
+	*output = (char *)zbx_malloc(NULL, output_alloc);
 
 	delim = '[';
 
 	for (i = 0; i < objects->values_num; i++)
 	{
-		zbx_chrcpy_alloc(output_str, &output_alloc, &output_offset, delim);
-		zbx_jsonobj_to_string(output_str, &output_alloc, &output_offset, objects->values[i].value);
+		zbx_chrcpy_alloc(output, &output_alloc, &output_offset, delim);
+		zbx_jsonobj_to_string(output, &output_alloc, &output_offset, objects->values[i].value);
 		delim = ',';
 	}
 
-	zbx_chrcpy_alloc(output_str, &output_alloc, &output_offset, ']');
+	zbx_chrcpy_alloc(output, &output_alloc, &output_offset, ']');
 
 	return SUCCEED;
-}
-
-static int	jsonpath_format_query_result_vector_str(const zbx_vector_jsonobj_ref_t *objects, int definite_path,
-		void *output)
-{
-	zbx_vector_str_t	*output_vec = (zbx_vector_str_t *)output;
-
-	ZBX_UNUSED(definite_path);
-
-	zbx_vector_str_reserve(output_vec, objects->values_num);
-
-	for (int i = 0; i < objects->values_num; i++)
-	{
-		char	*str = NULL;
-		size_t	str_alloc = 0, str_offset = 0;
-
-		if (SUCCEED != jsonpath_str_copy_value(&str, &str_alloc, &str_offset, objects->values[i].value))
-			goto fail;
-
-		zbx_vector_str_append(output_vec, str);
-	}
-
-	return SUCCEED;
-fail:
-	zbx_vector_str_clear_ext(output_vec, zbx_str_free);
-
-	return FAIL;
 }
 
 void	zbx_jsonpath_clear(zbx_jsonpath_t *jsonpath)
@@ -2898,18 +2870,32 @@ static void	jsonpath_ctx_clear(zbx_jsonpath_context_t *ctx)
 	zbx_vector_jsonobj_ref_destroy(&ctx->objects);
 }
 
-typedef int	(*jsonpath_format_query_result_func_t)(const zbx_vector_jsonobj_ref_t *objects, int definite_path,
-		void *output);
-
-static int	jsonobj_query_ext_precompiled(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index,
-		zbx_jsonpath_t *jsonpath, jsonpath_format_query_result_func_t query_result_format_func, void *output)
+/******************************************************************************
+ *                                                                            *
+ * Purpose: perform jsonpath query on the specified json object               *
+ *                                                                            *
+ * Parameters: obj    - [IN] json object                                      *
+ *             index  - [IN] jsonpath index (optional)                        *
+ *             path   - [IN] jsonpath                                         *
+ *             output - [OUT] output value                                    *
+ *                                                                            *
+ * Return value: SUCCEED - the query was performed successfully (empty result *
+ *                         being counted as successful query)                 *
+ *               FAIL    - otherwise                                          *
+ *                                                                            *
+ ******************************************************************************/
+int	zbx_jsonobj_query_ext(zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path, char **output)
 {
 	zbx_jsonpath_context_t	ctx;
+	zbx_jsonpath_t		jsonpath;
 	int			ret = SUCCEED;
+
+	if (FAIL == zbx_jsonpath_compile(path, &jsonpath))
+		return FAIL;
 
 	ctx.found = 0;
 	ctx.root = obj;
-	ctx.path = jsonpath;
+	ctx.path = &jsonpath;
 	zbx_vector_jsonobj_ref_create(&ctx.objects);
 	ctx.index = index;
 
@@ -2928,91 +2914,33 @@ static int	jsonobj_query_ext_precompiled(const zbx_jsonobj_t *obj, zbx_jsonpath_
 	if (SUCCEED == ret)
 	{
 		zbx_vector_jsonobj_ref_t	out;
-		int				definite_path = jsonpath->definite, path_depth;
+		int				definite_path = jsonpath.definite, path_depth;
 
 		zbx_vector_jsonobj_ref_create(&out);
 
-		path_depth = jsonpath->segments_num;
-		while (0 < path_depth && ZBX_JSONPATH_SEGMENT_FUNCTION == jsonpath->segments[path_depth - 1].type)
+		path_depth = jsonpath.segments_num;
+		while (0 < path_depth && ZBX_JSONPATH_SEGMENT_FUNCTION == jsonpath.segments[path_depth - 1].type)
 			path_depth--;
 
-		if (path_depth < jsonpath->segments_num)
+		if (path_depth < jsonpath.segments_num)
 		{
 			if (SUCCEED == (ret = jsonpath_apply_functions(&ctx, path_depth, &definite_path, &out)))
-				ret = query_result_format_func(&out, definite_path, output);
+				ret = jsonpath_format_query_result(&out, definite_path, output);
 		}
 		else
-			ret = query_result_format_func(&ctx.objects, definite_path, output);
+			ret = jsonpath_format_query_result(&ctx.objects, definite_path, output);
 
 		jsonobj_clear_ref_vector(&out);
 		zbx_vector_jsonobj_ref_destroy(&out);
 	}
 
 	jsonpath_ctx_clear(&ctx);
-
-	return ret;
-}
-
-static int	jsonobj_query_ext(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path,
-		jsonpath_format_query_result_func_t query_result_format_func, void *output)
-{
-	int		ret;
-	zbx_jsonpath_t	jsonpath;
-
-	if (FAIL == zbx_jsonpath_compile(path, &jsonpath))
-		return FAIL;
-
-	ret = jsonobj_query_ext_precompiled(obj, index, &jsonpath, query_result_format_func, output);
-
 	zbx_jsonpath_clear(&jsonpath);
 
 	return ret;
 }
 
-int	zbx_jsonobj_query_ext_vector_str(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path,
-		zbx_vector_str_t *output)
-{
-	return jsonobj_query_ext(obj, index, path, jsonpath_format_query_result_vector_str, (void *)output);
-}
-
-int	zbx_jsonobj_query_vector_str(const zbx_jsonobj_t *obj, const char *path, zbx_vector_str_t *output)
-{
-	return zbx_jsonobj_query_ext_vector_str(obj, NULL, path, output);
-}
-
-int	zbx_jsonobj_query_ext_precompiled_vector_str(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index,
-		zbx_jsonpath_t *jsonpath, zbx_vector_str_t *output)
-{
-	return jsonobj_query_ext_precompiled(obj, index, jsonpath, jsonpath_format_query_result_vector_str,
-			(void *)output);
-}
-
-int	zbx_jsonobj_query_precompiled_vector_str(const zbx_jsonobj_t *obj, zbx_jsonpath_t *jsonpath,
-		zbx_vector_str_t *output)
-{
-	return zbx_jsonobj_query_ext_precompiled_vector_str(obj, NULL, jsonpath, output);
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: perform jsonpath query on the specified json object               *
- *                                                                            *
- * Parameters: obj    - [IN] json object                                      *
- *             index  - [IN] jsonpath index (optional)                        *
- *             path   - [IN] jsonpath                                         *
- *             output - [OUT] output value                                    *
- *                                                                            *
- * Return value: SUCCEED - the query was performed successfully (empty result *
- *                         being counted as successful query)                 *
- *               FAIL    - otherwise                                          *
- *                                                                            *
- ******************************************************************************/
-int	zbx_jsonobj_query_ext(const zbx_jsonobj_t *obj, zbx_jsonpath_index_t *index, const char *path, char **output)
-{
-	return jsonobj_query_ext(obj, index, path, jsonpath_format_query_result_str, (void *)output);
-}
-
-int	zbx_jsonobj_query(const zbx_jsonobj_t *obj, const char *path, char **output)
+int	zbx_jsonobj_query(zbx_jsonobj_t *obj, const char *path, char **output)
 {
 	return zbx_jsonobj_query_ext(obj, NULL, path, output);
 }
@@ -3052,10 +2980,10 @@ static void	jsonobj_index_el_clear(void *v)
 	{
 		zbx_free(el->objects.values[i].name);
 
-		if (NULL != el->objects.values[i].internal)
+		if (0 != el->objects.values[i].external)
 		{
-			zbx_jsonobj_clear(el->objects.values[i].internal);
-			zbx_free(el->objects.values[i].internal);
+			zbx_jsonobj_clear(el->objects.values[i].value);
+			zbx_free(el->objects.values[i].value);
 		}
 	}
 
@@ -3072,8 +3000,8 @@ static void	jsonobj_index_el_clear(void *v)
  *             value   - [IN] the object matched by index path                *
  *                                                                            *
  ******************************************************************************/
-static void	jsonobj_index_add_element(zbx_hashset_t *index, const char *name, const zbx_jsonobj_t *obj,
-		const zbx_jsonobj_t *value)
+static void	jsonobj_index_add_element(zbx_hashset_t *index, const char *name, zbx_jsonobj_t *obj,
+		zbx_jsonobj_t *value)
 {
 #if defined(__hpux)
 	/* fix for compiling with HP-UX bundled cc compiler */
@@ -3096,7 +3024,8 @@ static void	jsonobj_index_add_element(zbx_hashset_t *index, const char *name, co
 
 	ref.name = zbx_strdup(NULL, name);
 	ref.value = obj;
-	ref.internal = NULL;
+	ref.external = 0;
+
 	zbx_vector_jsonobj_ref_reserve(&el->objects, ZBX_VECTOR_ARRAY_RESERVE);
 	zbx_vector_jsonobj_ref_append(&el->objects, ref);
 }
@@ -3107,7 +3036,7 @@ static void	jsonobj_index_add_element(zbx_hashset_t *index, const char *name, co
  * Purpose: add new json object index to jsopath index                        *
  *                                                                            *
  ******************************************************************************/
-static zbx_hashset_t	*jsonpath_index_add(zbx_jsonpath_index_t *index, const zbx_jsonobj_t *obj,
+static zbx_hashset_t	*jsonpath_index_add(zbx_jsonpath_index_t *index, zbx_jsonobj_t *obj,
 		zbx_jsonpath_token_t *token)
 {
 	zbx_jsonobj_index_t	*obj_index;
@@ -3127,11 +3056,11 @@ static zbx_hashset_t	*jsonpath_index_add(zbx_jsonpath_index_t *index, const zbx_
 
 	if (ZBX_JSON_TYPE_OBJECT == obj->type)
 	{
-		zbx_hashset_const_iter_t	iter;
-		const zbx_jsonobj_el_t		*el;
+		zbx_hashset_iter_t	iter;
+		zbx_jsonobj_el_t	*el;
 
-		zbx_hashset_const_iter_reset(&obj->data.object, &iter);
-		while (NULL != (el = (const zbx_jsonobj_el_t *)zbx_hashset_const_iter_next(&iter)))
+		zbx_hashset_iter_reset(&obj->data.object, &iter);
+		while (NULL != (el = (zbx_jsonobj_el_t *)zbx_hashset_iter_next(&iter)))
 		{
 			ctx.found = 0;
 			if (SUCCEED == jsonpath_query_contents(&ctx, &el->value, 0) && 1 == ctx.objects.values_num)
@@ -3183,7 +3112,7 @@ static zbx_hashset_t	*jsonpath_index_add(zbx_jsonpath_index_t *index, const zbx_
  *           new index will be created.                                       *
  *                                                                            *
  ******************************************************************************/
-static zbx_hashset_t	*jsonpath_index_get(zbx_jsonpath_index_t *index, const zbx_jsonobj_t *obj,
+static zbx_hashset_t	*jsonpath_index_get(zbx_jsonpath_index_t *index, zbx_jsonobj_t *obj,
 		zbx_jsonpath_token_t *token)
 {
 	int		i;

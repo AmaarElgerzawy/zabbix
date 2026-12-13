@@ -29,10 +29,8 @@ $fields = [
 	'profileIdx' =>		[T_ZBX_STR,			O_OPT, null,	null,				null],
 	'profileIdx2' =>	[T_ZBX_STR,			O_OPT, null,	null,				null],
 	'name' =>			[T_ZBX_STR,			O_OPT, null,	null,				null],
-	'width' =>			[T_ZBX_INT,			O_OPT, P_NZERO,
-		BETWEEN(CGraphDraw::GRAPH_WIDTH_MIN, CGraphDraw::GRAPH_WIDTH_MAX),		null],
-	'height' =>			[T_ZBX_INT,			O_OPT, P_NZERO,
-		BETWEEN(CGraphDraw::GRAPH_HEIGHT_MIN, CGraphDraw::GRAPH_HEIGHT_MAX),	null],
+	'width' =>			[T_ZBX_INT,			O_OPT, null,	BETWEEN(CPieGraphDraw::GRAPH_WIDTH_MIN, 65535),		null],
+	'height' =>			[T_ZBX_INT,			O_OPT, null,	BETWEEN(CPieGraphDraw::GRAPH_HEIGHT_MIN, 65535),	null],
 	'graphtype' =>		[T_ZBX_INT,			O_OPT, null,	IN('2,3'),			null],
 	'graph3d' =>		[T_ZBX_INT,			O_OPT, P_NZERO,	IN('0,1'),			null],
 	'legend' =>			[T_ZBX_INT,			O_OPT, null,	IN('0,1'),			null],
@@ -125,7 +123,9 @@ $graph->setHeight(getRequest('height', 300));
 $resolve_macros = (bool) getRequest('resolve_macros', 0);
 
 foreach ($items as $item) {
-	$graph->addItem($item['itemid'], $resolve_macros, $item['calc_fnc'], $item['color'], $item['type']);
+	if ($db_items[$item['itemid']]['value_type'] != ITEM_VALUE_TYPE_BINARY) {
+		$graph->addItem($item['itemid'], $resolve_macros, $item['calc_fnc'], $item['color'], $item['type']);
+	}
 }
 $graph->draw();
 

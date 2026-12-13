@@ -26,12 +26,6 @@ abstract class CItemGeneral extends CApiService {
 		'delete' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN]
 	];
 
-	public const DISCOVERY_DATA_OUTPUT_FIELDS = ['parent_itemid', 'key_', 'status', 'ts_delete', 'ts_disable',
-		'disable_source'
-	];
-
-	protected const INHERITED_TAG_OUTPUT_FIELDS = ['tag', 'value', 'object', 'objectid'];
-
 	public const INTERFACE_TYPES_BY_PRIORITY = [
 		INTERFACE_TYPE_AGENT,
 		INTERFACE_TYPE_SNMP,
@@ -97,22 +91,6 @@ abstract class CItemGeneral extends CApiService {
 	 */
 	protected const CHUNK_SIZE = 1000;
 
-	private static function isItem(): bool {
-		return static::class === 'CItem';
-	}
-
-	private static function isItemPrototype(): bool {
-		return static::class === 'CItemPrototype';
-	}
-
-	protected static function isDiscoveryRule(): bool {
-		return static::class === 'CDiscoveryRule';
-	}
-
-	protected static function isDiscoveryRulePrototype(): bool {
-		return static::class === 'CDiscoveryRulePrototype';
-	}
-
 	/**
 	 * @abstract
 	 *
@@ -121,64 +99,6 @@ abstract class CItemGeneral extends CApiService {
 	 * @return array
 	 */
 	abstract public function get($options = []);
-
-	protected static function addRelatedTags(array $options, array &$items): void {
-		if ($options['selectTags'] === null) {
-			return;
-		}
-
-		foreach ($items as &$item) {
-			$item['tags'] = [];
-		}
-		unset($item);
-
-		$sql_options = [
-			'output' => array_merge(['itemtagid', 'itemid'], $options['selectTags']),
-			'filter' => ['itemid' => array_keys($items)]
-		];
-		$resource = DBselect(DB::makeSql('item_tag', $sql_options));
-
-		while ($row = DBfetch($resource)) {
-			$items[$row['itemid']]['tags'][] = array_diff_key($row, array_flip(['itemtagid', 'itemid']));
-		}
-	}
-
-	protected static function addRelatedInheritedTags(array $options, array &$items): void {
-		if ($options['selectInheritedTags'] === null) {
-			return;
-		}
-
-		foreach ($items as &$item) {
-			$item['inheritedTags'] = [];
-		}
-		unset($item);
-
-		$output = ['itc.itemid'];
-
-		foreach ($options['selectInheritedTags'] as $field) {
-			$output[] = match ($field) {
-				'tag', 'value' => 'ht.'.$field,
-				'object' =>
-					'CASE WHEN h.status='.HOST_STATUS_TEMPLATE.
-					' THEN '.ZBX_TAG_OBJECT_TEMPLATE.
-					' ELSE '.ZBX_TAG_OBJECT_HOST.
-					' END AS object',
-				'objectid' => 'itc.link_hostid AS objectid'
-			};
-		}
-
-		$resource = DBselect(
-			'SELECT '.implode(',', $output).
-			' FROM item_template_cache itc'.
-			' JOIN host_tag ht ON itc.link_hostid=ht.hostid'.
-			(in_array('object', $options['selectInheritedTags']) ? ' JOIN hosts h ON itc.link_hostid=h.hostid' : '').
-			' WHERE '.dbConditionId('itc.itemid', array_keys($items))
-		);
-
-		while ($row = DBfetch($resource)) {
-			$items[$row['itemid']]['inheritedTags'][] = array_diff_key($row, array_flip(['itemid']));
-		}
-	}
 
 	/**
 	 * @param array      $field_names
@@ -211,13 +131,9 @@ abstract class CItemGeneral extends CApiService {
 					$item += array_intersect_key($db_item, array_flip(['publickey', 'privatekey']));
 				}
 
-				if ($item['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-					$item += array_intersect_key($db_item, array_flip(['granularity', 'lookback_limit']));
-				}
-
 				$api_input_rules['fields'] += $item_type::getUpdateValidationRulesInherited($db_item);
 			}
-			elseif (in_array($db_item['flags'], [ZBX_FLAG_DISCOVERY_CREATED, ZBX_FLAG_DISCOVERY_RULE_CREATED])) {
+			elseif ($db_item['flags'] == ZBX_FLAG_DISCOVERY_CREATED) {
 				$api_input_rules['fields'] += $item_type::getUpdateValidationRulesDiscovered();
 			}
 			else {
@@ -273,7 +189,7 @@ abstract class CItemGeneral extends CApiService {
 				$delay_types = [ITEM_TYPE_ZABBIX, ITEM_TYPE_SIMPLE, ITEM_TYPE_INTERNAL, ITEM_TYPE_ZABBIX_ACTIVE,
 					ITEM_TYPE_EXTERNAL, ITEM_TYPE_DB_MONITOR, ITEM_TYPE_IPMI, ITEM_TYPE_SSH, ITEM_TYPE_TELNET,
 					ITEM_TYPE_CALCULATED, ITEM_TYPE_JMX, ITEM_TYPE_HTTPAGENT, ITEM_TYPE_SNMP, ITEM_TYPE_SCRIPT,
-					ITEM_TYPE_BROWSER, ITEM_TYPE_TELEMETRY_QUERY
+					ITEM_TYPE_BROWSER
 				];
 
 				if (in_array($item['type'], $delay_types)) {
@@ -314,13 +230,9 @@ abstract class CItemGeneral extends CApiService {
 					$item += array_intersect_key($db_item, array_flip(['snmp_oid']));
 				}
 
-				if ($item['type'] == ITEM_TYPE_SSH && $item['authtype'] == ITEM_AUTHTYPE_PUBLICKEY
+				if ($item['type'] === ITEM_TYPE_SSH && $item['authtype'] == ITEM_AUTHTYPE_PUBLICKEY
 						&& $db_item['authtype'] != ITEM_AUTHTYPE_PUBLICKEY) {
 					$item += array_intersect_key($db_item, array_flip(['publickey', 'privatekey']));
-				}
-
-				if ($item['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-					$item += array_intersect_key($db_item, array_flip(['granularity', 'lookback_limit']));
 				}
 
 				$api_input_rules['fields'] += $item_type::getUpdateValidationRules($db_item);
@@ -349,14 +261,6 @@ abstract class CItemGeneral extends CApiService {
 							_('both username and password should be either present or empty')
 						));
 					}
-				}
-			}
-
-			if ($item['type'] == ITEM_TYPE_TRAPPER || $item['type'] == ITEM_TYPE_HTTPAGENT && $item['allow_traps'] == HTTPCHECK_ALLOW_TRAPS_ON) {
-				if ($db_item !== null && $db_item['type'] != ITEM_TYPE_TRAPPER && ($db_item['type'] != ITEM_TYPE_HTTPAGENT || $db_item['allow_traps'] != HTTPCHECK_ALLOW_TRAPS_ON)) {
-					$item['trapper_hosts'] = !array_key_exists('trapper_hosts', $item)
-						? ZBX_DEFAULT_TRAPPER_HOSTS
-						: $item['trapper_hosts'];
 				}
 			}
 
@@ -393,36 +297,6 @@ abstract class CItemGeneral extends CApiService {
 				}
 
 				$item['headers'] = $fields;
-			}
-
-			if ($item['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-				/** @var CItemTypeTelemetryQuery $item_type */
-				$path = '/'.($i + 1);
-
-				if (array_key_exists('granularity', $item)
-						&& !$item_type::validateGranularity($item, $path, $error)) {
-					self::exception(ZBX_API_ERROR_PARAMETERS, $error);
-				}
-
-				if (array_key_exists('query', $item)) {
-					$db_item_flags = $db_item === null ? [] : ['flags' => $db_item['flags']];
-
-					if (!$item_type::validateColumns($item, $path, $error)
-							|| !$item_type::validateAggregatedColumns($item, $path, $error)
-							|| !$item_type::validateFilter($item + $db_item_flags, $path, $error)
-							|| !$item_type::validateColumnsAggregatedColumnsUnique($item, $path, $error)) {
-						self::exception(ZBX_API_ERROR_PARAMETERS, $error);
-					}
-
-					$item['query'] = $item_type::convertFilterFormulaToExpression($item['query']);
-
-					if (strlen($item_type::prepareQueryFieldForDb($item['query']))
-							> DB::getFieldLength('items', 'query')) {
-						self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
-							$path.'/query', _('value is too long')
-						));
-					}
-				}
 			}
 		}
 		unset($item);
@@ -655,21 +529,15 @@ abstract class CItemGeneral extends CApiService {
 					);
 					break;
 
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
-					$error = _s('Invalid parameter "%1$s": %2$s.', '/'.($item_indexes[$duplicates[0]['uuid']] + 1),
-						_('item prototype with the same UUID already exists')
-					);
-					break;
-
 				case ZBX_FLAG_DISCOVERY_RULE:
 					$error = _s('Invalid parameter "%1$s": %2$s.', '/'.($item_indexes[$duplicates[0]['uuid']] + 1),
 						_('LLD rule with the same UUID already exists')
 					);
 					break;
 
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
+				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
 					$error = _s('Invalid parameter "%1$s": %2$s.', '/'.($item_indexes[$duplicates[0]['uuid']] + 1),
-						_('LLD rule prototype with the same UUID already exists')
+						_('item prototype with the same UUID already exists')
 					);
 					break;
 			}
@@ -687,7 +555,7 @@ abstract class CItemGeneral extends CApiService {
 	protected static function getTemplateLinks(array $items, ?array $hostids): array {
 		if ($hostids !== null) {
 			$db_hosts = DB::select('hosts', [
-				'output' => ['hostid', 'status', 'flags'],
+				'output' => ['hostid', 'status'],
 				'hostids' => $hostids,
 				'preservekeys' => true
 			]);
@@ -712,7 +580,7 @@ abstract class CItemGeneral extends CApiService {
 			}
 
 			$result = DBselect(
-				'SELECT ht.templateid,ht.hostid,h.status,h.flags'.
+				'SELECT ht.templateid,ht.hostid,h.status'.
 				' FROM hosts_templates ht,hosts h'.
 				' WHERE ht.hostid=h.hostid'.
 					' AND '.dbConditionId('ht.templateid', array_keys($templateids)).
@@ -724,8 +592,7 @@ abstract class CItemGeneral extends CApiService {
 			while ($row = DBfetch($result)) {
 				$tpl_links[$row['templateid']][$row['hostid']] = [
 					'hostid' => $row['hostid'],
-					'status' => $row['status'],
-					'flags' => $row['flags']
+					'status' => $row['status']
 				];
 			}
 		}
@@ -817,12 +684,6 @@ abstract class CItemGeneral extends CApiService {
 								? _('Cannot inherit LLD rules with key "%1$s" of both "%2$s" and "%3$s" templates, because the key must be unique on host "%4$s".')
 								: _('Cannot inherit LLD rules with key "%1$s" of both "%2$s" and "%3$s" templates, because the key must be unique on template "%4$s".');
 							break;
-
-						case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
-							$error = $target_is_host
-								? _('Cannot inherit LLD rule prototypes with key "%1$s" of both "%2$s" and "%3$s" templates, because the key must be unique on host "%4$s".')
-								: _('Cannot inherit LLD rule prototypes with key "%1$s" of both "%2$s" and "%3$s" templates, because the key must be unique on template "%4$s".');
-							break;
 					}
 
 					self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $key,
@@ -899,75 +760,12 @@ abstract class CItemGeneral extends CApiService {
 	}
 
 	/**
-	 * Validate the effective granularity and lookback limit values of inherited telemetry query items, item prototypes,
-	 * LLD rules, and LLD rule prototypes.
-	 *
-	 * An inherited entity can override these fields. As a result, a template update that is valid on its own may become
-	 * invalid when combined with a value already stored on a child item.
-	 *
-	 * @param array $items
-	 * @param array $db_items
+	 * @param array $item
+	 * @param array $upd_db_item
 	 *
 	 * @throws APIException
 	 */
-	protected static function validateInheritedTelemetryQueryItems(array $items, array $db_items): void {
-		foreach ($items as $item) {
-			if ($item['type'] != ITEM_TYPE_TELEMETRY_QUERY
-					|| (!array_key_exists('granularity', $item) && !array_key_exists('lookback_limit', $item))) {
-				continue;
-			}
-
-			$item += $db_items[$item['itemid']];
-
-			if (CItemTypeTelemetryQuery::validateGranularity($item, '')) {
-				continue;
-			}
-
-			if (self::isItemPrototype()) {
-				$error = $item['host_status'] == HOST_STATUS_TEMPLATE
-					? _('Cannot update inherited item prototype with key "%1$s" on template "%2$s" because granularity cannot be greater than lookback limit.')
-					: _('Cannot update inherited item prototype with key "%1$s" on host "%2$s" because granularity cannot be greater than lookback limit.');
-			}
-			elseif (self::isDiscoveryRulePrototype()) {
-				$error = $item['host_status'] == HOST_STATUS_TEMPLATE
-					? _('Cannot update inherited discovery rule prototype with key "%1$s" on template "%2$s" because granularity cannot be greater than lookback limit.')
-					: _('Cannot update inherited discovery rule prototype with key "%1$s" on host "%2$s" because granularity cannot be greater than lookback limit.');
-			}
-			elseif (self::isItem()) {
-				$error = $item['host_status'] == HOST_STATUS_TEMPLATE
-					? _('Cannot update inherited item with key "%1$s" on template "%2$s" because granularity cannot be greater than lookback limit.')
-					: _('Cannot update inherited item with key "%1$s" on host "%2$s" because granularity cannot be greater than lookback limit.');
-			}
-			elseif (self::isDiscoveryRule()) {
-				$error = $item['host_status'] == HOST_STATUS_TEMPLATE
-					? _('Cannot update inherited discovery rule with key "%1$s" on template "%2$s" because granularity cannot be greater than lookback limit.')
-					: _('Cannot update inherited discovery rule with key "%1$s" on host "%2$s" because granularity cannot be greater than lookback limit.');
-			}
-
-			$hosts = DB::select('hosts', [
-				'output' => ['host'],
-				'hostids' => $item['hostid']
-			]);
-
-			self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $item['key_'], $hosts[0]['host']));
-		}
-	}
-
 	protected static function showObjectMismatchError(array $item, array $upd_db_item): void {
-		if ($upd_db_item['flags'] != $item['flags']) {
-			self::showObjectMismatchErrorByFlags($item, $upd_db_item);
-		}
-
-		if ($upd_db_item['templateid'] != 0) {
-			self::showObjectMismatchErrorByTemplateid($item, $upd_db_item);
-		}
-
-		if (self::isItemPrototype() || self::isDiscoveryRulePrototype()) {
-			self::showObjectMismatchErrorByRuleid($item, $upd_db_item);
-		}
-	}
-
-	private static function showObjectMismatchErrorByFlags(array $item, array $upd_db_item): void {
 		$target_is_host = in_array($upd_db_item['host_status'], [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED]);
 
 		$hosts = DB::select('hosts', [
@@ -976,132 +774,85 @@ abstract class CItemGeneral extends CApiService {
 			'preservekeys' => true
 		]);
 
-		if ($item['flags'] == ZBX_FLAG_DISCOVERY_NORMAL) {
-			switch ($upd_db_item['flags']) {
-				case ZBX_FLAG_DISCOVERY_CREATED:
-					$error = _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because a discovered item with the same key already exists.');
-					break;
+		$error = '';
 
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key already exists.')
-						: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key already exists.');
-					break;
+		switch ($item['flags']) {
+			case ZBX_FLAG_DISCOVERY_NORMAL:
+				switch ($upd_db_item['flags']) {
+					case ZBX_FLAG_DISCOVERY_RULE:
+						$error = $target_is_host
+							? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key already exists.')
+							: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key already exists.');
+						break 2;
 
-				case ZBX_FLAG_DISCOVERY_RULE:
-				case ZBX_FLAG_DISCOVERY_RULE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key already exists.')
-						: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key already exists.');
-					break;
+					case ZBX_FLAG_DISCOVERY_PROTOTYPE:
+						$error = $target_is_host
+							? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key already exists.')
+							: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key already exists.');
+						break 2;
 
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule prototype with the same key already exists.')
-						: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule prototype with the same key already exists.');
-					break;
-			}
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
-			switch ($upd_db_item['flags']) {
-				case ZBX_FLAG_DISCOVERY_NORMAL:
-				case ZBX_FLAG_DISCOVERY_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key already exists.')
-						: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key already exists.');
-					break;
+					case ZBX_FLAG_DISCOVERY_CREATED:
+						$error = $target_is_host
+							? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because a discovered item with the same key already exists.')
+							: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because a discovered item with the same key already exists.');
+						break 2;
+				}
+				break;
 
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED:
-					$error = _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because a discovered item prototype with the same key already exists.');
-					break;
+			case ZBX_FLAG_DISCOVERY_RULE:
+				switch ($upd_db_item['flags']) {
+					case ZBX_FLAG_DISCOVERY_NORMAL:
+						$error = $target_is_host
+							? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key already exists.')
+							: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key already exists.');
+						break 2;
 
-				case ZBX_FLAG_DISCOVERY_RULE:
-				case ZBX_FLAG_DISCOVERY_RULE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key already exists.')
-						: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key already exists.');
-					break;
+					case ZBX_FLAG_DISCOVERY_PROTOTYPE:
+						$error = $target_is_host
+							? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key already exists.')
+							: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key already exists.');
+						break 2;
 
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule prototype with the same key already exists.')
-						: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule prototype with the same key already exists.');
-					break;
-			}
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_RULE) {
-			switch ($upd_db_item['flags']) {
-				case ZBX_FLAG_DISCOVERY_NORMAL:
-				case ZBX_FLAG_DISCOVERY_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key already exists.')
-						: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key already exists.');
-					break;
+					case ZBX_FLAG_DISCOVERY_CREATED:
+						$error = $target_is_host
+							? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because a discovered item with the same key already exists.')
+							: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because a discovered item with the same key already exists.');
+						break 2;
+				}
+				break;
 
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key already exists.')
-						: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key already exists.');
-					break;
+			case ZBX_FLAG_DISCOVERY_PROTOTYPE:
+				switch ($upd_db_item['flags']) {
+					case ZBX_FLAG_DISCOVERY_NORMAL:
+						$error = $target_is_host
+							? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key already exists.')
+							: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key already exists.');
+						break 2;
 
-				case ZBX_FLAG_DISCOVERY_RULE_CREATED:
-					$error = _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because a discovered LLD rule with the same key already exists.');
-					break;
+					case ZBX_FLAG_DISCOVERY_RULE:
+						$error = $target_is_host
+							? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key already exists.')
+							: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key already exists.');
+						break 2;
 
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule prototype with the same key already exists.')
-						: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule prototype with the same key already exists.');
-					break;
-			}
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE) {
-			switch ($upd_db_item['flags']) {
-				case ZBX_FLAG_DISCOVERY_NORMAL:
-				case ZBX_FLAG_DISCOVERY_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key already exists.')
-						: _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key already exists.');
-					break;
-
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key already exists.')
-						: _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key already exists.');
-					break;
-
-				case ZBX_FLAG_DISCOVERY_RULE:
-				case ZBX_FLAG_DISCOVERY_RULE_CREATED:
-					$error = $target_is_host
-						? _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key already exists.')
-						: _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key already exists.');
-					break;
-
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED:
-					$error = _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to host "%3$s", because a discovered LLD rule prototype with the same key already exists.');
-					break;
-			}
+					case ZBX_FLAG_DISCOVERY_CREATED:
+						$error = $target_is_host
+							? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because a discovered item with the same key already exists.')
+							: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because a discovered item with the same key already exists.');
+						break 2;
+				}
+				break;
 		}
 
-		self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $upd_db_item['key_'], $hosts[$item['hostid']]['host'],
-			$hosts[$upd_db_item['hostid']]['host']
-		));
-	}
+		if ($error) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $upd_db_item['key_'],
+				$hosts[$item['hostid']]['host'], $hosts[$upd_db_item['hostid']]['host']
+			));
+		}
 
-	private static function showObjectMismatchErrorByTemplateid(array $item, array $upd_db_item): void {
-		$target_is_host = in_array($upd_db_item['host_status'], [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED]);
-
-		$hosts = DB::select('hosts', [
-			'output' => ['host'],
-			'hostids' => [$item['hostid'], $upd_db_item['hostid']],
-			'preservekeys' => true
-		]);
+		if ($upd_db_item['templateid'] == 0) {
+			return;
+		}
 
 		$template = DBfetch(DBselect(
 			'SELECT h.host'.
@@ -1110,61 +861,28 @@ abstract class CItemGeneral extends CApiService {
 				' AND '.dbConditionId('i.itemid', [$upd_db_item['templateid']])
 		));
 
-		if ($item['flags'] == ZBX_FLAG_DISCOVERY_NORMAL) {
-			$error = $target_is_host
-				? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key is already inherited from template "%4$s".')
-				: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key is already inherited from template "%4$s".');
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
-			$error = $target_is_host
-				? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key is already inherited from template "%4$s".')
-				: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key is already inherited from template "%4$s".');
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_RULE) {
-			$error = $target_is_host
-				? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key is already inherited from template "%4$s".')
-				: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key is already inherited from template "%4$s".');
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE) {
-			$error = $target_is_host
-				? _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule prototype with the same key is already inherited from template "%4$s".')
-				: _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule prototype with the same key is already inherited from template "%4$s".');
+		switch ($item['flags']) {
+			case ZBX_FLAG_DISCOVERY_NORMAL:
+				$error = $target_is_host
+					? _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because an item with the same key is already inherited from template "%4$s".')
+					: _('Cannot inherit item with key "%1$s" of template "%2$s" to template "%3$s", because an item with the same key is already inherited from template "%4$s".');
+				break;
+
+			case ZBX_FLAG_DISCOVERY_RULE:
+				$error = $target_is_host
+					? _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because an LLD rule with the same key is already inherited from template "%4$s".')
+					: _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to template "%3$s", because an LLD rule with the same key is already inherited from template "%4$s".');
+				break;
+
+			case ZBX_FLAG_DISCOVERY_PROTOTYPE:
+				$error = $target_is_host
+					? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because an item prototype with the same key is already inherited from template "%4$s".')
+					: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to template "%3$s", because an item prototype with the same key is already inherited from template "%4$s".');
+				break;
 		}
 
 		self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $upd_db_item['key_'], $hosts[$item['hostid']]['host'],
 			$hosts[$upd_db_item['hostid']]['host'], $template['host']
-		));
-	}
-
-	private static function showObjectMismatchErrorByRuleid(array $item, array $upd_db_item): void {
-		$target_is_host = in_array($upd_db_item['host_status'], [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED]);
-
-		$hosts = DB::select('hosts', [
-			'output' => ['host'],
-			'hostids' => [$item['hostid'], $upd_db_item['hostid']],
-			'preservekeys' => true
-		]);
-
-		$lld_rules = DB::select('items', [
-			'output' => ['name'],
-			'itemids' => [$item['ruleid'], $upd_db_item['ruleid']],
-			'preservekeys' => true
-		]);
-
-		if ($item['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
-			$error = $target_is_host
-				? _('Cannot inherit item prototype with key "%1$s" of template "%2$s" and LLD rule "%3$s" to host "%4$s", because an item prototype with the same key already belongs to LLD rule "%5$s".')
-				: _('Cannot inherit item prototype with key "%1$s" of template "%2$s" and LLD rule "%3$s" to template "%4$s", because an item prototype with the same key already belongs to LLD rule "%5$s".');
-		}
-		elseif ($item['flags'] == ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE) {
-			$error = $target_is_host
-				? _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" and LLD rule "%3$s" to host "%4$s", because an LLD rule prototype with the same key already belongs to LLD rule "%5$s".')
-				: _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" and LLD rule "%3$s" to template "%4$s", because an LLD rule prototype with the same key already belongs to LLD rule "%5$s".');
-		}
-
-		self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $upd_db_item['key_'], $hosts[$item['hostid']]['host'],
-			$lld_rules[$item['ruleid']]['name'], $hosts[$upd_db_item['hostid']]['host'],
-			$lld_rules[$upd_db_item['ruleid']]['name']
 		));
 	}
 
@@ -1507,16 +1225,12 @@ abstract class CItemGeneral extends CApiService {
 				$error = _('Cannot inherit item with key "%1$s" of template "%2$s" to host "%3$s", because a host interface of type "%4$s" is required.');
 				break;
 
-			case ZBX_FLAG_DISCOVERY_PROTOTYPE:
-				$error = _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because a host interface of type "%4$s" is required.');
-				break;
-
 			case ZBX_FLAG_DISCOVERY_RULE:
 				$error = _('Cannot inherit LLD rule with key "%1$s" of template "%2$s" to host "%3$s", because a host interface of type "%4$s" is required.');
 				break;
 
-			case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
-				$error = _('Cannot inherit LLD rule prototype with key "%1$s" of template "%2$s" to host "%3$s", because a host interface of type "%4$s" is required.');
+			case ZBX_FLAG_DISCOVERY_PROTOTYPE:
+				$error = _('Cannot inherit item prototype with key "%1$s" of template "%2$s" to host "%3$s", because a host interface of type "%4$s" is required.');
 				break;
 		}
 
@@ -1613,13 +1327,7 @@ abstract class CItemGeneral extends CApiService {
 
 			// SSH item type specific fields.
 			'publickey' => DB::getDefault('items', 'publickey'),
-			'privatekey' => DB::getDefault('items', 'privatekey'),
-
-			// Telemetry query
-			'time_shift' => DB::getDefault('items', 'time_shift'),
-			'lookback_limit' => DB::getDefault('items', 'lookback_limit'),
-			'granularity' => DB::getDefault('items', 'granularity'),
-			'query' => []
+			'privatekey' => DB::getDefault('items', 'privatekey')
 		];
 
 		$value_type_field_defaults = [
@@ -2060,24 +1768,15 @@ abstract class CItemGeneral extends CApiService {
 					break;
 
 				case ZBX_FLAG_DISCOVERY_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED:
 					$error = $target_is_template
 						? _('An item prototype with key "%1$s" already exists on the template "%2$s".')
 						: _('An item prototype with key "%1$s" already exists on the host "%2$s".');
 					break;
 
 				case ZBX_FLAG_DISCOVERY_RULE:
-				case ZBX_FLAG_DISCOVERY_RULE_CREATED:
 					$error = $target_is_template
 						? _('An LLD rule with key "%1$s" already exists on the template "%2$s".')
 						: _('An LLD rule with key "%1$s" already exists on the host "%2$s".');
-					break;
-
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE:
-				case ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED:
-					$error = $target_is_template
-						? _('An LLD rule prototype with key "%1$s" already exists on the template "%2$s".')
-						: _('An LLD rule prototype with key "%1$s" already exists on the host "%2$s".');
 					break;
 			}
 
@@ -2316,113 +2015,6 @@ abstract class CItemGeneral extends CApiService {
 		return $result;
 	}
 
-	protected static function addRelatedDiscoveryRules(array $options, array &$result): void {
-		if ($options['selectDiscoveryRule'] === null) {
-			return;
-		}
-
-		foreach ($result as &$item) {
-			$item['discoveryRule'] = [];
-		}
-		unset($item);
-
-		$resource = (self::isDiscoveryRule() || self::isItem())
-			? DBselect(
-				'SELECT id.itemid,id2.lldruleid'.
-				' FROM item_discovery id'.
-				' JOIN item_discovery id2 ON id.parent_itemid=id2.itemid'.
-				' WHERE '.dbConditionId('id.itemid', array_keys($result))
-			)
-			: DBselect(
-				'SELECT id.lldruleid,id.itemid'.
-				' FROM item_discovery id'.
-				' JOIN items i ON id.lldruleid=i.itemid'.
-				' WHERE '.dbConditionId('id.itemid', array_keys($result)).
-					' AND '.dbConditionId('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED])
-			);
-
-		$itemids = [];
-
-		while ($row = DBfetch($resource)) {
-			$itemids[$row['lldruleid']][] = $row['itemid'];
-		}
-
-		$parent_lld_rules = API::DiscoveryRule()->get([
-			'output' => $options['selectDiscoveryRule'],
-			'itemids' => array_keys($itemids),
-			'nopermissions' => true,
-			'preservekeys' => true
-		]);
-
-		foreach ($parent_lld_rules as $lldruleid => $parent_lld_rule) {
-			foreach ($itemids[$lldruleid] as $itemid) {
-				$result[$itemid]['discoveryRule'] = $parent_lld_rule;
-			}
-		}
-	}
-
-	protected static function addRelatedDiscoveryRulePrototypes(array $options, array &$result): void {
-		if ($options['selectDiscoveryRulePrototype'] === null) {
-			return;
-		}
-
-		foreach ($result as &$item) {
-			$item['discoveryRulePrototype'] = [];
-		}
-		unset($item);
-
-		$resource = DBselect(
-			'SELECT id.lldruleid,id.itemid'.
-			' FROM item_discovery id'.
-			' JOIN items i ON id.lldruleid=i.itemid'.
-			' WHERE '.dbConditionId('id.itemid', array_keys($result)).
-				' AND '.dbConditionId('i.flags',
-					[ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED]
-				)
-		);
-
-		$itemids = [];
-
-		while ($row = DBfetch($resource)) {
-			$itemids[$row['lldruleid']][] = $row['itemid'];
-		}
-
-		$parent_lld_rules = API::DiscoveryRulePrototype()->get([
-			'output' => $options['selectDiscoveryRulePrototype'],
-			'itemids' => array_keys($itemids),
-			'nopermissions' => true,
-			'preservekeys' => true
-		]);
-
-		foreach ($parent_lld_rules as $lldruleid => $parent_lld_rule) {
-			foreach ($itemids[$lldruleid] as $itemid) {
-				$result[$itemid]['discoveryRulePrototype'] = $parent_lld_rule;
-			}
-		}
-	}
-
-	protected static function addRelatedDiscoveryData(array $options, array &$result): void {
-		if ($options['selectDiscoveryData'] === null) {
-			return;
-		}
-
-		foreach ($result as &$item) {
-			$item['discoveryData'] = [];
-		}
-		unset($item);
-
-		$_options = [
-			'output' => array_merge(['itemid'], $options['selectDiscoveryData']),
-			'filter' => ['itemid' => array_keys($result)]
-		];
-		$resource = DBselect(DB::makeSql('item_discovery', $_options));
-
-		while ($discovery_data = DBfetch($resource)) {
-			$result[$discovery_data['itemid']]['discoveryData'] =
-				array_diff_key($discovery_data, array_flip(['itemid']));
-		}
-	}
-
 	/**
 	 * Check that dependent items of given items are valid.
 	 *
@@ -2444,10 +2036,9 @@ abstract class CItemGeneral extends CApiService {
 						$check = true;
 					}
 					else {
-						$error =
-							in_array($item['flags'], [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE])
-								? _('an item/item prototype ID is expected')
-								: _('an item ID is expected');
+						$error = $item['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE
+							? _('an item/item prototype ID is expected')
+							: _('an item ID is expected');
 
 						self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
 							'/'.($i + 1).'/master_itemid', $error
@@ -2466,10 +2057,9 @@ abstract class CItemGeneral extends CApiService {
 							}
 						}
 						else {
-							$error =
-								in_array($item['flags'], [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE])
-									? _('an item/item prototype ID is expected')
-									: _('an item ID is expected');
+							$error = $item['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE
+								? _('an item/item prototype ID is expected')
+								: _('an item ID is expected');
 
 							self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.',
 								'/'.($i + 1).'/master_itemid', $error
@@ -2497,8 +2087,42 @@ abstract class CItemGeneral extends CApiService {
 
 		$dep_item_links = self::getDependentItemLinks($items, $del_links);
 
-		if (!$inherited && $db_items && (self::isItem() || self::isItemPrototype())) {
+		if (!$inherited && $db_items) {
 			self::checkCircularDependencies($items, $dep_item_links);
+		}
+
+		$root_itemids = [];
+
+		foreach ($dep_item_links as $itemid => $master_itemid) {
+			if ($master_itemid == 0) {
+				$root_itemids[] = $itemid;
+			}
+		}
+
+		$master_item_links = self::getMasterItemLinks($items, $root_itemids, $del_links);
+
+		foreach ($root_itemids as $root_itemid) {
+			if (self::maxDependencyLevelExceeded($master_item_links, $root_itemid, $links_path)) {
+				[$flags, $key, $master_flags, $master_key, $is_template, $host] =
+					self::getProblemCausedItemData($links_path, $items);
+
+				$error = self::getDependentItemError($flags, $master_flags, $is_template);
+
+				self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $key, $master_key, $host,
+					_('allowed count of dependency levels would be exceeded')
+				));
+			}
+
+			if (self::maxDependentItemCountExceeded($master_item_links, $root_itemid, $links_path)) {
+				[$flags, $key, $master_flags, $master_key, $is_template, $host] =
+					self::getProblemCausedItemData($links_path, $items);
+
+				$error = self::getDependentItemError($flags, $master_flags, $is_template);
+
+				self::exception(ZBX_API_ERROR_PARAMETERS, sprintf($error, $key, $master_key, $host,
+					_('allowed count of dependent items would be exceeded')
+				));
+			}
 		}
 	}
 
@@ -2514,9 +2138,9 @@ abstract class CItemGeneral extends CApiService {
 		$master_itemids = array_unique(array_column($items, 'master_itemid'));
 		$flags = $items[key($items)]['flags'];
 
-		if (in_array($flags, [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE])) {
+		if ($flags == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 			$db_master_items = DBfetchArrayAssoc(DBselect(
-				'SELECT i.itemid,i.hostid,i.master_itemid,i.flags,id.lldruleid AS ruleid'.
+				'SELECT i.itemid,i.hostid,i.master_itemid,i.flags,id.parent_itemid AS ruleid'.
 				' FROM items i'.
 				' LEFT JOIN item_discovery id ON i.itemid=id.itemid'.
 				' WHERE '.dbConditionId('i.itemid', $master_itemids).
@@ -2536,7 +2160,7 @@ abstract class CItemGeneral extends CApiService {
 
 		foreach ($items as $i => $item) {
 			if (!array_key_exists($item['master_itemid'], $db_master_items)) {
-				$error = in_array($flags, [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE])
+				$error = $flags == ZBX_FLAG_DISCOVERY_PROTOTYPE
 					? _('an item/item prototype ID is expected')
 					: _('an item ID is expected');
 
@@ -2548,7 +2172,7 @@ abstract class CItemGeneral extends CApiService {
 			$db_master_item = $db_master_items[$item['master_itemid']];
 
 			if (bccomp($db_master_item['hostid'], $item['hostid']) != 0) {
-				$error = in_array($flags, [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE])
+				$error = $flags == ZBX_FLAG_DISCOVERY_PROTOTYPE
 					? _('cannot be an item/item prototype ID from another host or template')
 					: _('cannot be an item ID from another host or template');
 
@@ -2557,8 +2181,7 @@ abstract class CItemGeneral extends CApiService {
 				));
 			}
 
-			if (in_array($flags, [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE])
-					&& $db_master_item['ruleid'] != 0) {
+			if ($flags == ZBX_FLAG_DISCOVERY_PROTOTYPE && $db_master_item['ruleid'] != 0) {
 				$item_ruleid = array_key_exists('itemid', $item)
 					? $db_items[$item['itemid']]['ruleid']
 					: $item['ruleid'];
@@ -2622,6 +2245,10 @@ abstract class CItemGeneral extends CApiService {
 	 */
 	private static function checkCircularDependencies(array $items, array $dep_item_links): void {
 		foreach ($items as $i => $item) {
+			if ($item['flags'] == ZBX_FLAG_DISCOVERY_RULE) {
+				continue;
+			}
+
 			$master_itemid = $item['master_itemid'];
 
 			while ($master_itemid != 0) {
@@ -2634,6 +2261,236 @@ abstract class CItemGeneral extends CApiService {
 				$master_itemid = $dep_item_links[$master_itemid];
 			}
 		}
+	}
+
+	/**
+	 * Get master item links starting from the given master items and till the lowest level master items.
+	 *
+	 * @param  array $items
+	 * @param  array $master_itemids
+	 * @param  array $del_links
+	 *
+	 * @return array  Array of the links where each key contain the ID of master item and value contain the array of
+	 *                appropriate dependent item IDs.
+	 */
+	private static function getMasterItemLinks(array $items, array $master_itemids, array $del_links): array {
+		$ins_links = [];
+		$upd_item_links = [];
+
+		foreach ($items as $item) {
+			if (array_key_exists('itemid', $item)) {
+				$upd_item_links[$item['master_itemid']][] = $item['itemid'];
+			}
+			else {
+				$ins_links[$item['master_itemid']][] = 0;
+			}
+		}
+
+		$links = [];
+
+		do {
+			$options = [
+				'output' => ['master_itemid', 'itemid'],
+				'filter' => [
+					'master_itemid' => $master_itemids
+				]
+			];
+			$db_items = DBselect(DB::makeSql('items', $options));
+
+			$_master_itemids = [];
+
+			while ($db_item = DBfetch($db_items)) {
+				if (array_key_exists($db_item['itemid'], $del_links)
+						&& bccomp($db_item['master_itemid'], $del_links[$db_item['itemid']]) == 0) {
+					continue;
+				}
+
+				$links[$db_item['master_itemid']][] = $db_item['itemid'];
+				$_master_itemids[] = $db_item['itemid'];
+			}
+
+			foreach ($master_itemids as $master_itemid) {
+				if (array_key_exists($master_itemid, $upd_item_links)) {
+					foreach ($upd_item_links[$master_itemid] as $itemid) {
+						$_master_itemids[] = $itemid;
+						$links[$master_itemid][] = $itemid;
+					}
+				}
+			}
+
+			$master_itemids = $_master_itemids;
+		} while ($master_itemids);
+
+		foreach ($ins_links as $master_itemid => $ins_items) {
+			$links[$master_itemid] = array_key_exists($master_itemid, $links)
+				? array_merge($links[$master_itemid], $ins_items)
+				: $ins_items;
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Check whether maximum number of dependency levels is exceeded.
+	 *
+	 * @param array      $master_item_links
+	 * @param string     $master_itemid
+	 * @param array|null $links_path
+	 * @param int        $level
+	 *
+	 * @return bool
+	 */
+	private static function maxDependencyLevelExceeded(array $master_item_links, string $master_itemid,
+			?array &$links_path = null, int $level = 0): bool {
+		if (!array_key_exists($master_itemid, $master_item_links)) {
+			return false;
+		}
+
+		if ($links_path === null) {
+			$links_path = [];
+		}
+
+		$links_path[] = $master_itemid;
+		$level++;
+
+		if ($level > ZBX_DEPENDENT_ITEM_MAX_LEVELS) {
+			return true;
+		}
+
+		foreach ($master_item_links[$master_itemid] as $itemid) {
+			$_links_path = $links_path;
+
+			if (self::maxDependencyLevelExceeded($master_item_links, $itemid, $_links_path, $level)) {
+				$links_path = $_links_path;
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+
+	/**
+	 * Check whether maximum count of dependent items is exceeded.
+	 *
+	 * @param array      $master_item_links
+	 * @param string     $master_itemid
+	 * @param array|null $links_path
+	 * @param int        $count
+	 *
+	 * @return bool
+	 */
+	private static function maxDependentItemCountExceeded(array $master_item_links, string $master_itemid,
+			?array &$links_path = null, int &$count = 0): bool {
+		if (!array_key_exists($master_itemid, $master_item_links)) {
+			return false;
+		}
+
+		if ($links_path === null) {
+			$links_path = [];
+		}
+
+		$links_path[] = $master_itemid;
+		$count += count($master_item_links[$master_itemid]);
+
+		if ($count > ZBX_DEPENDENT_ITEM_MAX_COUNT) {
+			return true;
+		}
+
+		foreach ($master_item_links[$master_itemid] as $itemid) {
+			$_links_path = $links_path;
+
+			if (self::maxDependentItemCountExceeded($master_item_links, $itemid, $_links_path, $count)) {
+				$links_path = $_links_path;
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Get data for a dependent item that causes a problem, based on the given path where the problem was detected.
+	 *
+	 * @param array $links_path
+	 * @param array $items
+	 *
+	 * @return array
+	 */
+	private static function getProblemCausedItemData(array $links_path, array $items): array {
+		foreach ($items as $item) {
+			if (in_array($item['master_itemid'], $links_path)) {
+				break;
+			}
+		}
+
+		$master_item_data = DBfetch(DBselect(
+			'SELECT i.flags,i.key_,h.host'.
+			' FROM items i,hosts h'.
+			' WHERE i.hostid=h.hostid'.
+				' AND '.dbConditionId('i.itemid', [$item['master_itemid']])
+		));
+
+		$flags = $item['flags'];
+		$key = $item['key_'];
+		$master_flags = $master_item_data['flags'];
+		$master_key = $master_item_data['key_'];
+		$is_template = $item['host_status'] == HOST_STATUS_TEMPLATE;
+		$host = $master_item_data['host'];
+
+		return [$flags, $key, $master_flags, $master_key, $is_template, $host];
+	}
+
+	/**
+	 * Get the error message about problem with dependent item according to given data.
+	 *
+	 * @param int  $flags
+	 * @param int  $master_flags
+	 * @param bool $is_template
+	 *
+	 * @return string
+	 */
+	private static function getDependentItemError(int $flags, int $master_flags, bool $is_template): string {
+		if ($flags == ZBX_FLAG_DISCOVERY_NORMAL) {
+			return $is_template
+				? _('Cannot set dependency for item with key "%1$s" on the master item with key "%2$s" on the template "%3$s": %4$s.')
+				: _('Cannot set dependency for item with key "%1$s" on the master item with key "%2$s" on the host "%3$s": %4$s.');
+		}
+		elseif ($flags == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
+			if ($master_flags == ZBX_FLAG_DISCOVERY_NORMAL) {
+				return $is_template
+					? _('Cannot set dependency for item prototype with key "%1$s" on the master item with key "%2$s" on the template "%3$s": %4$s.')
+					: _('Cannot set dependency for item prototype with key "%1$s" on the master item with key "%2$s" on the host "%3$s": %4$s.');
+			}
+			else {
+				return $is_template
+					? _('Cannot set dependency for item prototype with key "%1$s" on the master item prototype with key "%2$s" on the template "%3$s": %4$s.')
+					: _('Cannot set dependency for item prototype with key "%1$s" on the master item prototype with key "%2$s" on the host "%3$s": %4$s.');
+			}
+		}
+		elseif ($flags == ZBX_FLAG_DISCOVERY_RULE) {
+			return $is_template
+				? _('Cannot set dependency for LLD rule with key "%1$s" on the master item with key "%2$s" on the template "%3$s": %4$s.')
+				: _('Cannot set dependency for LLD rule with key "%1$s" on the master item with key "%2$s" on the host "%3$s": %4$s.');
+		}
+	}
+
+	/**
+	 * Remove NCLOB value type fields from resulting query SELECT part if DISTINCT will be used.
+	 *
+	 * @param string $table_name     Table name.
+	 * @param string $table_alias    Table alias value.
+	 * @param array  $options        Array of query options.
+	 * @param array  $sql_parts      Array of query parts already initialized from $options.
+	 *
+	 * @return array    The resulting SQL parts array.
+	 */
+	protected function applyQueryOutputOptions($table_name, $table_alias, array $options, array $sql_parts) {
+		$this->unsetNclobFieldsFromOutput($options, $sql_parts);
+
+		return parent::applyQueryOutputOptions($table_name, $table_alias, $options, $sql_parts);
 	}
 
 	/**
@@ -2816,7 +2673,7 @@ abstract class CItemGeneral extends CApiService {
 
 		do {
 			$options = [
-				'output' => ['itemid', 'name', 'flags'],
+				'output' => ['itemid', 'name'],
 				'filter' => ['templateid' => $templateids]
 			];
 			$result = DBselect(DB::makeSql('items', $options));
@@ -2936,10 +2793,6 @@ abstract class CItemGeneral extends CApiService {
 		if (array_key_exists('headers', $item)) {
 			$item['headers'] = self::prepareHeadersForApi($item['headers'], $sortorder);
 		}
-
-		if (array_key_exists('query', $item)) {
-			$item['query'] = CItemTypeTelemetryQuery::prepareQueryFieldForApi($item['query']);
-		}
 	}
 
 	private static function prepareQueryFieldsForApi(string $query_fields, bool $sortorder): array {
@@ -2987,27 +2840,6 @@ abstract class CItemGeneral extends CApiService {
 		unset($item);
 	}
 
-	/**
-	 * @param array $items
-	 *
-	 * @return array
-	 */
-	protected static function getLldLinks(array $items): array {
-		$options = [
-			'output' => ['templateid', 'hostid', 'itemid'],
-			'filter' => ['templateid' => array_unique(array_column($items, 'ruleid'))]
-		];
-		$result = DBselect(DB::makeSql('items', $options));
-
-		$lld_links = [];
-
-		while ($row = DBfetch($result)) {
-			$lld_links[$row['templateid']][$row['hostid']] = $row['itemid'];
-		}
-
-		return $lld_links;
-	}
-
 	private static function prepareItemForDb(array &$item): void {
 		if (array_key_exists('query_fields', $item)) {
 			$item['query_fields'] = self::prepareQueryFieldsForDb($item['query_fields']);
@@ -3015,12 +2847,6 @@ abstract class CItemGeneral extends CApiService {
 
 		if (array_key_exists('headers', $item)) {
 			$item['headers'] = self::prepareHeadersForDb($item['headers']);
-		}
-
-		if (array_key_exists('query', $item)) {
-			$item['query'] = $item['query']
-				? CItemTypeTelemetryQuery::prepareQueryFieldForDb($item['query'])
-				: DB::getDefault('items', 'query');
 		}
 	}
 
@@ -3040,126 +2866,5 @@ abstract class CItemGeneral extends CApiService {
 		unset($header);
 
 		return $headers ? implode("\r\n", $headers) : '';
-	}
-
-	public static function addInsTemplateCaches(array &$items): void {
-		$item_templates = [];
-		$item_template_links = [];
-		$item_indexes = [];
-
-		foreach ($items as $i => &$item) {
-			$item['ins_template_cache'] = [$item['hostid']];
-
-			$item_indexes[$item['itemid']] = $i;
-
-			if ($item['templateid'] != 0) {
-				$item_templates[$item['templateid']][$item['itemid']] = null;
-				$item_template_links[$item['templateid']][$item['itemid']] = [];
-			}
-		}
-		unset($item);
-
-		if ($item_templates) {
-			self::loadAncestorLinks($item_templates, $vertices);
-			self::addItemTemplateLinks($item_template_links, $item_templates, $vertices);
-
-			foreach ($item_template_links as $template_links) {
-				foreach ($template_links as $itemid => $links) {
-					$i = $item_indexes[$itemid];
-
-					$items[$i]['ins_template_cache'] =
-						array_merge($items[$i]['ins_template_cache'], array_keys($links));
-				}
-			}
-		}
-	}
-
-	public static function addDelTemplateCaches(array &$items, array $db_items): void {
-		$item_templates = [];
-		$item_template_links = [];
-		$item_indexes = [];
-
-		foreach ($items as $i => &$item) {
-			$item['del_template_cache'] = [];
-
-			$item_indexes[$item['itemid']] = $i;
-
-			$item_templates[$db_items[$item['itemid']]['templateid']][$item['itemid']] = null;
-			$item_template_links[$db_items[$item['itemid']]['templateid']][$item['itemid']] = [];
-		}
-		unset($item);
-
-		self::loadAncestorLinks($item_templates, $vertices);
-		self::addItemTemplateLinks($item_template_links, $item_templates, $vertices);
-
-		foreach ($item_template_links as $template_links) {
-			foreach ($template_links as $itemid => $links) {
-				$i = $item_indexes[$itemid];
-
-				$items[$i]['del_template_cache'] =
-					array_merge($items[$i]['del_template_cache'], array_keys($links));
-			}
-		}
-	}
-
-	protected static function loadAncestorLinks(array &$item_templates, ?array &$vertices = null): void {
-		$parent_itemids = $item_templates;
-
-		if ($vertices === null) {
-			$vertices = [];
-		}
-
-		do {
-			$options = [
-				'output' => ['itemid', 'hostid', 'templateid'],
-				'filter' => ['itemid' => array_keys($parent_itemids)]
-			];
-			$resource = DBselect(DB::makeSql('items', $options));
-
-			$parent_itemids = [];
-
-			while ($row = DBfetch($resource)) {
-				foreach ($item_templates[$row['itemid']] as &$templateid) {
-					$templateid = $row['hostid'];
-				}
-
-				if ($row['templateid'] != 0) {
-					$item_templates[$row['templateid']][$row['itemid']] = null;
-
-					$parent_itemids[$row['templateid']] = true;
-				}
-				else {
-					$vertices[$row['itemid']] = [];
-				}
-			}
-		} while ($parent_itemids);
-	}
-
-	protected static function addItemTemplateLinks(array &$item_template_links, array $item_templates,
-			array $vertices): void {
-		do {
-			$_vertices = [];
-
-			foreach ($vertices as $parent_itemid => $vertex_links) {
-				if (!array_key_exists($parent_itemid, $item_templates)) {
-					continue;
-				}
-
-				foreach ($item_templates[$parent_itemid] as $itemid => $templateid) {
-					if (!array_key_exists($itemid, $_vertices)) {
-						$_vertices[$itemid] = [];
-					}
-
-					$_vertices[$itemid] += [$templateid => true] + $vertex_links;
-
-					if (array_key_exists($parent_itemid, $item_template_links)
-							&& array_key_exists($itemid, $item_template_links[$parent_itemid])) {
-						$item_template_links[$parent_itemid][$itemid] = $_vertices[$itemid];
-					}
-				}
-			}
-
-			$vertices = $_vertices;
-		} while ($vertices);
 	}
 }

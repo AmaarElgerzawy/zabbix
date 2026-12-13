@@ -13,13 +13,12 @@
 **/
 
 #include "trapper_item_test.h"
+#include "zbxexpression.h"
 
-#include "zbxdb.h"
 #include "zbxtrapper.h"
 #include "zbxcacheconfig.h"
 #include "zbxdbhigh.h"
 #include "zbxdbschema.h"
-#include "zbxdbwrap.h"
 #include "zbxeval.h"
 #include "zbxjson.h"
 #include "zbxstr.h"
@@ -33,9 +32,6 @@
 #include "zbxnum.h"
 #include "zbxsysinfo.h"
 #include "zbx_item_constants.h"
-#include "zbx_host_constants.h"
-#include "zbxalgo.h"
-#include "zbxexpr.h"
 
 static void	dump_item(const zbx_dc_item_t *item)
 {
@@ -47,7 +43,7 @@ static void	dump_item(const zbx_dc_item_t *item)
 		zbx_log_handle(LOG_LEVEL_TRACE, "  value_type: %u", item->value_type);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  snmpv3_securitylevel: %u", item->snmpv3_securitylevel);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  authtype: %u", item->authtype);
-		zbx_log_handle(LOG_LEVEL_TRACE, "  flags: %x", item->flags);
+		zbx_log_handle(LOG_LEVEL_TRACE, "  flags: %u", item->flags);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  snmpv3_authprotocol: %u", item->snmpv3_authprotocol);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  snmpv3_privprotocol: %u", item->snmpv3_privprotocol);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  follow_redirects: %u", item->follow_redirects);
@@ -80,10 +76,6 @@ static void	dump_item(const zbx_dc_item_t *item)
 		zbx_log_handle(LOG_LEVEL_TRACE, "  ssl_cert_file:'%s'", item->ssl_cert_file);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  ssl_key_file:'%s'", item->ssl_key_file);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  ssl_key_password:'%s'", item->ssl_key_password);
-		zbx_log_handle(LOG_LEVEL_TRACE, "  query:'%s'", item->query);
-		zbx_log_handle(LOG_LEVEL_TRACE, "  time_shift: %d", item->time_shift);
-		zbx_log_handle(LOG_LEVEL_TRACE, "  lookback_limit: %d", item->lookback_limit);
-		zbx_log_handle(LOG_LEVEL_TRACE, "  granularity: %d", item->granularity);
 		zbx_log_handle(LOG_LEVEL_TRACE, "interfaceid: " ZBX_FS_UI64, item->interface.interfaceid);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  useip: %u", item->interface.useip);
 		zbx_log_handle(LOG_LEVEL_TRACE, "  address:'%s'", ZBX_NULL2STR(item->interface.addr));
@@ -139,157 +131,15 @@ static void	db_uchar_from_json(const struct zbx_json_parse *jp, const char *name
 		ZBX_STR2UCHAR(*string, zbx_db_get_field(table, fieldname)->default_value);
 }
 
-static int	process_zero_pollers_items(zbx_dc_item_t *item, zbx_get_config_forks_f get_config_forks, char **info)
+static void	db_int_from_json(const struct zbx_json_parse *jp, const char *name, const zbx_db_table_t *table,
+		const char *fieldname, int *num)
 {
-	unsigned char	proc_type, snmp_oid_type = 0;
+	char	tmp[ZBX_MAX_UINT64_LEN + 1];
 
-	switch (item->type)
-	{
-		case ITEM_TYPE_DB_MONITOR:
-#ifndef HAVE_UNIXODBC
-			*info = zbx_strdup(NULL, "Support for ODBC was not compiled in.");
-			return FAIL;
-#else
-			break;
-#endif
-		case ITEM_TYPE_IPMI:
-#ifndef HAVE_OPENIPMI
-			*info = zbx_strdup(NULL, "Support for IPMI was not compiled in.");
-			return FAIL;
-#else
-			break;
-#endif
-		case ITEM_TYPE_SSH:
-#if !defined(HAVE_SSH) && !defined(HAVE_SSH2)
-			*info = zbx_strdup(NULL, "Support for SSH was not compiled in.");
-			return FAIL;
-#else
-			break;
-#endif
-		case ITEM_TYPE_SNMP:
-#ifndef HAVE_NETSNMP
-			*info = zbx_strdup(NULL, "Support for SNMP was not compiled in.");
-			return FAIL;
-#else
-			break;
-#endif
-		case ITEM_TYPE_HTTPAGENT:
-		case ITEM_TYPE_BROWSER:
-#ifndef HAVE_LIBCURL
-			*info = zbx_strdup(NULL, "Support for libCURL was not compiled in.");
-			return FAIL;
-#else
-			break;
-#endif
-	}
-
-	if (ITEM_TYPE_SNMP == item->type)
-	{
-#		define ZBX_SNMP_OID_TYPE_WALK	3
-#		define ZBX_SNMP_OID_TYPE_GET	4
-
-		if (0 == strncmp(item->snmp_oid, "walk[", ZBX_CONST_STRLEN("walk[")))
-			snmp_oid_type = ZBX_SNMP_OID_TYPE_WALK;
-		else if (0 == strncmp(item->snmp_oid, "get[", ZBX_CONST_STRLEN("get[")))
-			snmp_oid_type = ZBX_SNMP_OID_TYPE_GET;
-
-#		undef ZBX_SNMP_OID_TYPE_WALK
-#		undef ZBX_SNMP_OID_TYPE_GET
-	}
-
-	if (ZBX_NO_POLLER != zbx_poller_by_item(item->type, item->key, snmp_oid_type, get_config_forks, &proc_type) ||
-			ZBX_PROCESS_TYPE_UNKNOWN == proc_type)
-	{
-		return SUCCEED;
-	}
-
-	*info = zbx_dsprintf(NULL, "\"%s\" is disabled in configuration", get_process_type_string(proc_type));
-
-	return FAIL;
-}
-
-static int	fill_test_item_host(zbx_dc_item_t *item, const struct zbx_json_parse *jp_host, char **info)
-{
-	int				ret = FAIL;
-	char				tmp[MAX_STRING_LEN + 1];
-	AGENT_REQUEST			request;
-	const char			*param1;
-	static const zbx_db_table_t	*table_hosts;
-
-	if (SUCCEED == zbx_json_value_by_name(jp_host, ZBX_PROTO_TAG_HOSTID, tmp, sizeof(tmp), NULL))
-		ZBX_STR2UINT64(item->host.hostid, tmp);
+	if (SUCCEED == zbx_json_value_by_name(jp, name, tmp, sizeof(tmp), NULL))
+		*num = atoi(tmp);
 	else
-		item->host.hostid = 0;
-
-	zbx_init_agent_request(&request);
-
-	if (ITEM_TYPE_INTERNAL == item->type)
-	{
-		if (SUCCEED != zbx_parse_item_key(item->key, &request))
-		{
-			*info = zbx_strdup(NULL, "Invalid item key format.");
-			goto out;
-		}
-
-		if (NULL == (param1 = get_rparam(&request, 0)))
-		{
-			*info = zbx_strdup(NULL, "Invalid number of parameters.");
-			goto out;
-		}
-
-		if (0 == strcmp(param1, "proxy") || (0 == strcmp(param1, "proxy group")))
-		{
-			if (FAIL == zbx_dc_get_host_by_hostid(&item->host, item->host.hostid))
-			{
-				*info = zbx_strdup(NULL, "Can be tested only on host.");
-				goto out;
-			}
-		}
-	}
-
-	ret = SUCCEED;
-
-	if (NULL == table_hosts)
-		table_hosts = zbx_db_get_table("hosts");
-
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_HOST, table_hosts, "host", item->host.host, sizeof(item->host.host));
-
-	db_uchar_from_json(jp_host, ZBX_PROTO_TAG_MAINTENANCE_STATUS, table_hosts, "maintenance_status",
-			&item->host.maintenance_status);
-	db_uchar_from_json(jp_host, ZBX_PROTO_TAG_MAINTENANCE_TYPE, table_hosts, "maintenance_type",
-			&item->host.maintenance_type);
-
-	if (SUCCEED == zbx_json_value_by_name(jp_host, ZBX_PROTO_TAG_IPMI_AUTHTYPE, tmp, sizeof(tmp), NULL))
-	{
-		item->host.ipmi_authtype = (signed char)atoi(tmp);
-	}
-	else
-	{
-		item->host.ipmi_authtype = (signed char)atoi(
-				zbx_db_get_field(table_hosts, "ipmi_authtype")->default_value);
-	}
-
-	db_uchar_from_json(jp_host, ZBX_PROTO_TAG_IPMI_PRIVILEGE, table_hosts, "ipmi_privilege",
-			&item->host.ipmi_privilege);
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_IPMI_USERNAME, table_hosts, "ipmi_username",
-			item->host.ipmi_username, sizeof(item->host.ipmi_username));
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_IPMI_PASSWORD, table_hosts, "ipmi_password",
-			item->host.ipmi_password, sizeof(item->host.ipmi_password));
-	db_uchar_from_json(jp_host, ZBX_PROTO_TAG_TLS_CONNECT, table_hosts, "tls_connect", &item->host.tls_connect);
-#if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_TLS_ISSUER, table_hosts, "tls_issuer", item->host.tls_issuer,
-			sizeof(item->host.tls_issuer));
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_TLS_SUBJECT, table_hosts, "tls_subject", item->host.tls_subject,
-			sizeof(item->host.tls_subject));
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_TLS_PSK_IDENTITY, table_hosts, "tls_psk_identity",
-			item->host.tls_psk_identity, sizeof(item->host.tls_psk_identity));
-	db_string_from_json(jp_host, ZBX_PROTO_TAG_TLS_PSK, table_hosts, "tls_psk", item->host.tls_psk,
-			sizeof(item->host.tls_psk));
-#endif
-out:
-	zbx_free_agent_request(&request);
-
-	return ret;
+		*num = atoi(zbx_db_get_field(table, fieldname)->default_value);
 }
 
 int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t proxyid, char **info,
@@ -297,11 +147,11 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 		const char *progname, zbx_get_config_forks_f get_config_forks,  const char *config_java_gateway,
 		int config_java_gateway_port, const char *config_externalscripts,
 		zbx_get_value_internal_ext_f get_value_internal_ext_cb, const char *config_ssh_key_location,
-		const char *config_webdriver_url, const zbx_apm_db_config_t *apm_db_config)
+		const char *config_webdriver_url)
 {
 	char				tmp[MAX_STRING_LEN + 1], **pvalue;
 	zbx_dc_item_t			item;
-	static const zbx_db_table_t	*table_items, *table_interface, *table_interface_snmp;
+	static const zbx_db_table_t	*table_items, *table_interface, *table_interface_snmp, *table_hosts;
 	struct zbx_json_parse		jp_item, jp_host, jp_steps, jp_interface, jp_details, jp_script_params;
 	AGENT_RESULT			result;
 	int				errcode, ret = FAIL;
@@ -310,7 +160,7 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 
 	memset(&item, 0, sizeof(item));
 
-	/* item JSON object presence is checked in the calling function */
+	// item JSON object presence is checked in the calling function
 	if (FAIL == zbx_json_brackets_by_name(jp_data, ZBX_PROTO_TAG_ITEM, &jp_item))
 	{
 		char	*jp_data_contents = NULL;
@@ -387,7 +237,6 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 		case ITEM_TYPE_SCRIPT:
 		case ITEM_TYPE_BROWSER:
 		case ITEM_TYPE_HTTPAGENT:
-		case ITEM_TYPE_TELEMETRY_QUERY:
 			db_string_from_json(&jp_item, ZBX_PROTO_TAG_TIMEOUT, table_items, "timeout", item.timeout_orig,
 					sizeof(item.timeout_orig));
 			break;
@@ -408,15 +257,6 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 	item.ssl_key_file = db_string_from_json_dyn(&jp_item, ZBX_PROTO_TAG_SSL_KEY_FILE, table_items, "ssl_key_file");
 	item.ssl_key_password = db_string_from_json_dyn(&jp_item, ZBX_PROTO_TAG_SSL_KEY_PASSWORD, table_items,
 			"ssl_key_password");
-
-	item.query = db_string_from_json_dyn(&jp_item, ZBX_PROTO_TAG_QUERY, table_items, "query");
-
-	db_string_from_json(&jp_item, ZBX_PROTO_TAG_TIME_SHIFT, table_items, "time_shift", item.time_shift_orig,
-			sizeof(item.time_shift_orig));
-	db_string_from_json(&jp_item, ZBX_PROTO_TAG_LOOKBACK_LIMIT, table_items, "lookback_limit",
-			item.lookback_limit_orig, sizeof(item.lookback_limit_orig));
-	db_string_from_json(&jp_item, ZBX_PROTO_TAG_GRANULARITY, table_items, "granularity", item.granularity_orig,
-			sizeof(item.granularity_orig));
 
 	zbx_vector_ptr_pair_create(&item.script_params);
 	if ((ITEM_TYPE_SCRIPT == item.type || ITEM_TYPE_BROWSER == item.type) &&
@@ -494,11 +334,8 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 	item.snmpv3_privpassphrase = db_string_from_json_dyn(&jp_details, ZBX_PROTO_TAG_PRIVPASSPHRASE,
 			table_interface_snmp, "privpassphrase");
 
-	db_string_from_json(&jp_details, ZBX_PROTO_TAG_MAX_REPS, table_interface_snmp, "max_repetitions",
-			item.snmp_max_repetitions_orig, sizeof(item.snmp_max_repetitions_orig));
-
-	db_string_from_json(&jp_details, ZBX_PROTO_TAG_RETRIES, table_interface_snmp, "retries",
-			item.snmp_retries_orig, sizeof(item.snmp_retries_orig));
+	db_int_from_json(&jp_details, ZBX_PROTO_TAG_MAX_REPS, table_interface_snmp, "max_repetitions",
+			&item.snmp_max_repetitions);
 
 	db_uchar_from_json(&jp_details, ZBX_PROTO_TAG_AUTHPROTOCOL, table_interface_snmp, "authprotocol",
 			&item.snmpv3_authprotocol);
@@ -508,15 +345,50 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 	item.snmpv3_contextname = db_string_from_json_dyn(&jp_details, ZBX_PROTO_TAG_CONTEXTNAME, table_interface_snmp,
 			"contextname");
 
-	if (FAIL == fill_test_item_host(&item, &jp_host, info))
-		goto out;
+	if (NULL == table_hosts)
+		table_hosts = zbx_db_get_table("hosts");
 
-	if (FAIL == process_zero_pollers_items(&item, get_config_forks, info))
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_HOST, table_hosts, "host", item.host.host, sizeof(item.host.host));
+
+	if (SUCCEED == zbx_json_value_by_name(&jp_host, ZBX_PROTO_TAG_HOSTID, tmp, sizeof(tmp), NULL))
+		ZBX_STR2UINT64(item.host.hostid, tmp);
+	else
+		item.host.hostid = 0;
+
+	db_uchar_from_json(&jp_host, ZBX_PROTO_TAG_MAINTENANCE_STATUS, table_hosts, "maintenance_status",
+			&item.host.maintenance_status);
+	db_uchar_from_json(&jp_host, ZBX_PROTO_TAG_MAINTENANCE_TYPE, table_hosts, "maintenance_type",
+			&item.host.maintenance_type);
+
+	if (SUCCEED == zbx_json_value_by_name(&jp_host, ZBX_PROTO_TAG_IPMI_AUTHTYPE, tmp, sizeof(tmp), NULL))
 	{
-		if (SUCCEED == ZBX_CHECK_LOG_LEVEL(LOG_LEVEL_TRACE))
-			dump_item(&item);
+		item.host.ipmi_authtype = (signed char)atoi(tmp);
 	}
-	else if (ITEM_TYPE_IPMI == item.type)
+	else
+	{
+		item.host.ipmi_authtype =
+				(signed char)atoi(zbx_db_get_field(table_hosts, "ipmi_authtype")->default_value);
+	}
+
+	db_uchar_from_json(&jp_host, ZBX_PROTO_TAG_IPMI_PRIVILEGE, table_hosts, "ipmi_privilege",
+			&item.host.ipmi_privilege);
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_IPMI_USERNAME, table_hosts, "ipmi_username",
+			item.host.ipmi_username, sizeof(item.host.ipmi_username));
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_IPMI_PASSWORD, table_hosts, "ipmi_password",
+			item.host.ipmi_password, sizeof(item.host.ipmi_password));
+	db_uchar_from_json(&jp_host, ZBX_PROTO_TAG_TLS_CONNECT, table_hosts, "tls_connect", &item.host.tls_connect);
+#if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_TLS_ISSUER, table_hosts, "tls_issuer", item.host.tls_issuer,
+			sizeof(item.host.tls_issuer));
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_TLS_SUBJECT, table_hosts, "tls_subject", item.host.tls_subject,
+			sizeof(item.host.tls_subject));
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_TLS_PSK_IDENTITY, table_hosts, "tls_psk_identity",
+			item.host.tls_psk_identity, sizeof(item.host.tls_psk_identity));
+	db_string_from_json(&jp_host, ZBX_PROTO_TAG_TLS_PSK, table_hosts, "tls_psk", item.host.tls_psk,
+			sizeof(item.host.tls_psk));
+#endif
+
+	if (ITEM_TYPE_IPMI == item.type)
 	{
 		zbx_init_agent_result(&result);
 
@@ -524,10 +396,29 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 		{
 			*info = zbx_dsprintf(NULL, "Invalid port number [%s]", item.interface.port_orig);
 		}
-#ifdef HAVE_OPENIPMI
 		else
-			ret = zbx_ipmi_test_item(&item, info);
+		{
+#ifdef HAVE_OPENIPMI
+			if (0 == get_config_forks(ZBX_PROCESS_TYPE_IPMIPOLLER))
+			{
+				*info = zbx_strdup(NULL, "Cannot perform IPMI request: configuration parameter"
+						" \"StartIPMIPollers\" is 0.");
+			}
+			else
+				ret = zbx_ipmi_test_item(&item, info);
+#else
+			ZBX_UNUSED(get_config_forks);
+			*info = zbx_strdup(NULL, "Support for IPMI was not compiled in.");
 #endif
+		}
+
+		if (SUCCEED == ZBX_CHECK_LOG_LEVEL(LOG_LEVEL_TRACE))
+			dump_item(&item);
+	}
+	else if (ITEM_TYPE_CALCULATED == item.type && 0 == get_config_forks(ZBX_PROCESS_TYPE_HISTORYPOLLER))
+	{
+		*info = zbx_strdup(NULL, "Cannot perform Calculate Item request: configuration parameter"
+				" \"StartHistoryPollers\" is 0.");
 
 		if (SUCCEED == ZBX_CHECK_LOG_LEVEL(LOG_LEVEL_TRACE))
 			dump_item(&item);
@@ -562,7 +453,7 @@ int	zbx_trapper_item_test_run(const struct zbx_json_parse *jp_data, zbx_uint64_t
 		zbx_check_items(&item, &errcode, 1, &result, &add_results, ZBX_NO_POLLER, config_comms,
 				config_startup_time, program_type, progname, get_config_forks, config_java_gateway,
 				config_java_gateway_port, config_externalscripts, get_value_internal_ext_cb,
-				config_ssh_key_location, config_webdriver_url, apm_db_config);
+				config_ssh_key_location, config_webdriver_url);
 #ifdef HAVE_NETSNMP
 		if (ITEM_TYPE_SNMP == item.type)
 			zbx_clear_cache_snmp(ZBX_PROCESS_TYPE_TRAPPER, FAIL);
@@ -616,7 +507,6 @@ out:
 	zbx_free(item.snmpv3_authpassphrase);
 	zbx_free(item.snmpv3_privpassphrase);
 	zbx_free(item.snmpv3_contextname);
-	zbx_free(item.query);
 	for (int i = 0; i < item.script_params.values_num; i++)
 	{
 		zbx_free(item.script_params.values[i].first);
@@ -666,18 +556,15 @@ static int	trapper_item_test(const struct zbx_json_parse *jp, const zbx_config_c
 		int config_startup_time, unsigned char program_type, const char *progname,
 		zbx_get_config_forks_f get_config_forks, const char *config_java_gateway, int config_java_gateway_port,
 		const char *config_externalscripts, zbx_get_value_internal_ext_f get_value_internal_ext_cb,
-		const char *config_ssh_key_location, const char *config_webdriver_url,
-		const zbx_apm_db_config_t *config_apm_db_config, struct zbx_json *json,
+		const char *config_ssh_key_location, const char *config_webdriver_url, struct zbx_json *json,
 		char **error)
 {
 	zbx_user_t		user;
-	zbx_dc_host_t		host;
 	struct zbx_json_parse	jp_data, jp_item, jp_host, jp_options, jp_steps;
 	char			tmp[MAX_ID_LEN + 1], *info = NULL, *value = NULL, buffer[MAX_STRING_LEN], *key = NULL;
 	zbx_uint64_t		proxyid = 0;
-	int			ret = FAIL, state = 0, value_found, monitoring_allowed;
+	int			ret = FAIL, state = 0, value_found;
 	size_t			value_size = 0, key_size = 0;
-	zbx_apm_db_config_t	apm_db_config;
 
 	zbx_user_init(&user);
 
@@ -739,67 +626,13 @@ static int	trapper_item_test(const struct zbx_json_parse *jp, const zbx_config_c
 	else
 		goto preproc_test;
 
-	if (SUCCEED == zbx_json_value_by_name(&jp_host, ZBX_PROTO_TAG_HOSTID, tmp, sizeof(tmp), NULL))
-	{
-		ZBX_STR2UINT64(host.hostid, tmp);
-
-		if (FAIL == zbx_dc_get_host_by_hostid(&host, host.hostid) ||
-				PERM_READ_WRITE != zbx_get_host_permission(&user, host.hostid))
-		{
-			*error = zbx_strdup(NULL, "Failed to validate host permissions.");
-			goto out;
-		}
-	}
-	else
-		host.hostid = 0;
-
 	if (SUCCEED == zbx_json_value_by_name(&jp_host, ZBX_PROTO_TAG_PROXYID, tmp, sizeof(tmp), NULL))
 		ZBX_STR2UINT64(proxyid, tmp);
-
-	if (0 == proxyid)
-		monitoring_allowed = zbx_db_server_allowed_for_monitoring(&user);
-	else
-		monitoring_allowed = zbx_db_proxy_allowed_for_monitoring(&user, proxyid);
-
-	if (FAIL == monitoring_allowed && 0 != host.hostid)
-	{
-		if (0 == proxyid)
-		{
-			if (HOST_MONITORED_BY_SERVER == host.monitored_by)
-				monitoring_allowed = SUCCEED;
-		}
-		else if (HOST_MONITORED_BY_SERVER != host.monitored_by)
-		{
-			if (HOST_MONITORED_BY_PROXY_GROUP == host.monitored_by)
-			{
-				if (FAIL == zbx_dc_get_host_proxyid_by_name(host.host, &host.proxyid))
-					host.proxyid = 0;
-			}
-
-			if (host.proxyid == proxyid)
-				monitoring_allowed = SUCCEED;
-		}
-	}
-
-	if (FAIL == monitoring_allowed)
-	{
-		if (0 == proxyid)
-			*error = zbx_strdup(NULL, "Server monitoring permission denied.");
-		else
-			*error = zbx_strdup(NULL, "Proxy monitoring permission denied.");
-
-		goto out;
-	}
-
-	(void)zbx_dc_config_get_apm_db_config(&apm_db_config, config_apm_db_config, config_comms->config_source_ip,
-			config_comms->config_ssl_ca_location, NULL);
 
 	ret = zbx_trapper_item_test_run(&jp_data, proxyid, &info, config_comms, config_startup_time, program_type,
 			progname, get_config_forks, config_java_gateway, config_java_gateway_port,
 			config_externalscripts, get_value_internal_ext_cb, config_ssh_key_location,
-			config_webdriver_url, &apm_db_config);
-
-	zbx_apm_db_config_clear(&apm_db_config);
+			config_webdriver_url);
 
 	if (FAIL == ret)
 		state = ITEM_STATE_NOTSUPPORTED;
@@ -853,8 +686,7 @@ void	zbx_trapper_item_test(zbx_socket_t *sock, const struct zbx_json_parse *jp,
 		const char *progname, zbx_get_config_forks_f get_config_forks, const char *config_java_gateway,
 		int config_java_gateway_port, const char *config_externalscripts,
 		zbx_get_value_internal_ext_f get_value_internal_ext_cb, const char *config_ssh_key_location,
-		const char *config_webdriver_url, const zbx_config_tls_t *config_tls,
-		const char *config_frontend_allowed_ip, const zbx_apm_db_config_t *config_apm_db_config)
+		const char *config_webdriver_url)
 {
 	struct zbx_json	json;
 	int		ret;
@@ -862,15 +694,11 @@ void	zbx_trapper_item_test(zbx_socket_t *sock, const struct zbx_json_parse *jp,
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	if (SUCCEED != zbx_check_frontend_conn_accept(sock, config_tls, config_frontend_allowed_ip))
-		goto out;
-
 	zbx_json_init(&json, 1024);
 
 	if (SUCCEED == (ret = trapper_item_test(jp, config_comms, config_startup_time, program_type, progname,
 			get_config_forks, config_java_gateway, config_java_gateway_port, config_externalscripts,
-			get_value_internal_ext_cb, config_ssh_key_location, config_webdriver_url,
-			config_apm_db_config, &json, &error)))
+			get_value_internal_ext_cb, config_ssh_key_location, config_webdriver_url, &json, &error)))
 	{
 		if (SUCCEED != zbx_tcp_send_bytes_to(sock, json.buffer, json.buffer_size, config_comms->config_timeout))
 			zabbix_log(LOG_LEVEL_TRACE, "%s() failed sending item.test response", __func__);
@@ -884,6 +712,5 @@ void	zbx_trapper_item_test(zbx_socket_t *sock, const struct zbx_json_parse *jp,
 	}
 
 	zbx_json_free(&json);
-out:
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }

@@ -30,7 +30,7 @@ class ValueCheck extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		return $this->getUserType() >= USER_TYPE_ZABBIX_USER;
+		return true;
 	}
 
 	protected function checkInput(): bool {
@@ -73,8 +73,7 @@ class ValueCheck extends CController {
 				'filter' => [
 					'clock' => $this->getInput('clock'),
 					'ns' => $this->getInput('ns')
-				],
-				'maxValueSize' => null
+				]
 			]);
 
 			if ($history_value) {

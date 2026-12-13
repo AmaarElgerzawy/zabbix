@@ -19,16 +19,15 @@ class CControllerModuleEdit extends CController {
 	private array $module = [];
 
 	protected function init(): void {
-		$this->setInputValidationMethod(self::INPUT_VALIDATION_FORM);
 		$this->disableCsrfValidation();
 	}
 
 	protected function checkInput(): bool {
-		$rules = ['object', 'fields' => [
-			'moduleid' => ['db module.moduleid', 'required']
-		]];
+		$fields = [
+			'moduleid' => 'required|db module.moduleid'
+		];
 
-		$ret = $this->validateInput($rules, true);
+		$ret = $this->validateInput($fields);
 
 		if (!$ret) {
 			$this->setResponse(
@@ -44,10 +43,7 @@ class CControllerModuleEdit extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		global $ZBX_FEATURE_FLAGS;
-
-		if (!$ZBX_FEATURE_FLAGS['modules_config_enabled']
-				|| !$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL)) {
+		if (!$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL)) {
 			return false;
 		}
 
@@ -89,10 +85,7 @@ class CControllerModuleEdit extends CController {
 				'status' => $this->module['status'],
 				'user' => [
 					'debug_mode' => $this->getDebugMode()
-				],
-				'js_validation_rules' => (new CFormValidator(
-					CControllerModuleUpdate::getValidationRules()
-				))->getRules()
+				]
 			];
 
 			$response = new CControllerResponseData($data);

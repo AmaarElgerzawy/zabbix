@@ -16,8 +16,6 @@
 #include "zbxasyncpoller.h"
 #include "zbxcommon.h"
 #include "zbxcomms.h"
-#include "zbxtime.h"
-#include "zbxresolver.h"
 
 #ifdef HAVE_LIBEVENT
 #include "zbxip.h"
@@ -29,26 +27,26 @@ ZBX_VECTOR_IMPL(address, zbx_address_t)
 
 typedef struct
 {
-	void					*data;
-	zbx_async_task_process_task_cb_t	async_task_process_task_cb;
-	zbx_async_task_process_result_cb_t	async_task_process_result_cb;
-	struct event				*tx_event;
-	struct event				*rx_event;
-	struct event				*timeout_event;
-	int					timeout;
-	char					*error;
-	struct evdns_base			*dnsbase;
-	struct evutil_addrinfo			*ai;
-	zbx_vector_address_t			addresses;
-	char					*reverse_dns;
+	void				*data;
+	zbx_async_task_process_cb_t	process_cb;
+	zbx_async_task_clear_cb_t	free_cb;
+	struct event			*tx_event;
+	struct event			*rx_event;
+	struct event			*timeout_event;
+	int				timeout;
+	char				*error;
+	struct evdns_base		*dnsbase;
+	struct evutil_addrinfo		*ai;
+	zbx_vector_address_t		addresses;
+	char				*reverse_dns;
 }
 zbx_async_task_t;
 
 static void	async_reverse_dns_event(int err, char type, int count, int ttl, void *addresses, void *arg);
 
-static void	async_task_process_result_and_remove(zbx_async_task_t *task)
+static void	async_task_remove(zbx_async_task_t *task)
 {
-	task->async_task_process_result_cb(task->data);
+	task->free_cb(task->data);
 
 	if (NULL != task->rx_event)
 		event_free(task->rx_event);
@@ -93,13 +91,13 @@ static void	async_event(evutil_socket_t fd, short what, void *arg)
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	ret = task->async_task_process_task_cb(what, task->data, &fd, &task->addresses, task->reverse_dns, task->error,
+	ret = task->process_cb(what, task->data, &fd, &task->addresses, task->reverse_dns, task->error,
 			task->timeout_event);
 
 	switch (ret)
 	{
 		case ZBX_ASYNC_TASK_STOP:
-			async_task_process_result_and_remove(task);
+			async_task_remove(task);
 			break;
 		case ZBX_ASYNC_TASK_RESOLVE_REVERSE:
 			event_free(task->timeout_event);
@@ -263,7 +261,7 @@ static void	async_dns_event(int err, struct evutil_addrinfo *ai, void *arg)
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
-void	zbx_async_dns_update_host_addresses(struct evdns_base *dnsbase, zbx_ares_channel_t *channel)
+void	zbx_async_dns_update_host_addresses(struct evdns_base *dnsbase, zbx_channel_t *channel)
 {
 	static time_t	time_r = 0, time_h = 0;
 	static double	mtime = 0;
@@ -307,17 +305,16 @@ void	zbx_async_dns_update_host_addresses(struct evdns_base *dnsbase, zbx_ares_ch
 	}
 }
 
-void	zbx_async_poller_add_task(struct event_base *ev, zbx_ares_channel_t *channel, struct evdns_base *dnsbase,
-	const char *addr, void *data, int timeout, zbx_async_task_process_task_cb_t async_task_process_task_func,
-	zbx_async_task_process_result_cb_t async_task_process_result_func)
+void	zbx_async_poller_add_task(struct event_base *ev, zbx_channel_t *channel, struct evdns_base *dnsbase,
+	const char *addr, void *data, int timeout, zbx_async_task_process_cb_t process_cb,
+	zbx_async_task_clear_cb_t clear_cb)
 {
-#define ZBX_VECTOR_ARRAY_RESERVE	3
 	zbx_async_task_t	*task;
 
 	task = (zbx_async_task_t *)zbx_malloc(NULL, sizeof(zbx_async_task_t));
 	task->data = data;
-	task->async_task_process_task_cb = async_task_process_task_func;
-	task->async_task_process_result_cb = async_task_process_result_func;
+	task->process_cb = process_cb;
+	task->free_cb = clear_cb;
 	task->timeout_event = evtimer_new(ev, async_event, (void *)task);
 	task->timeout = timeout;
 
@@ -329,7 +326,6 @@ void	zbx_async_poller_add_task(struct event_base *ev, zbx_ares_channel_t *channe
 	task->reverse_dns = NULL;
 
 	zbx_vector_address_create(&task->addresses);
-	zbx_vector_address_reserve(&task->addresses, ZBX_VECTOR_ARRAY_RESERVE);
 
 	if (NULL != channel)
 	{
@@ -370,7 +366,6 @@ void	zbx_async_poller_add_task(struct event_base *ev, zbx_ares_channel_t *channe
 	evutil_hints.ai_socktype = SOCK_STREAM;
 
 	evdns_getaddrinfo(dnsbase, addr, NULL, &evutil_hints, async_dns_event, task);
-#undef ZBX_VECTOR_ARRAY_RESERVE
 }
 
 zbx_async_task_state_t	zbx_async_poller_get_task_state_for_event(short event)

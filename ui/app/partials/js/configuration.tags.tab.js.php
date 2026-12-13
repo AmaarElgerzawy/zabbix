@@ -18,13 +18,14 @@
  * @var CPartial $this
  * @var array    $data
  */
-
-(new CTemplateTag('tag-row-tmpl', renderTagTableRow('#{rowNum}', ['tag' => '', 'value' => ''], [
-	'add_post_js' => false,
-	'with_automatic' => array_key_exists('with_automatic', $data) && $data['with_automatic'],
-	'has_inline_validation' => $data['has_inline_validation']
-])))->show()
 ?>
+
+<script type="text/x-jquery-tmpl" id="tag-row-tmpl">
+	<?= renderTagTableRow('#{rowNum}', ['tag' => '', 'value' => ''], [
+		'add_post_js' => false,
+		'with_automatic' => array_key_exists('with_automatic', $data) && $data['with_automatic']
+	]) ?>
+</script>
 
 <script type="text/javascript">
 	jQuery(function() {
@@ -39,17 +40,17 @@
 		const bindTagsTableEvents = ($panel) => {
 			const $table = $panel.find('.tags-table');
 
-			$table.dynamicRows({template: '#tag-row-tmpl', allow_empty: true});
+			$table
+				.dynamicRows({template: '#tag-row-tmpl', allow_empty: true})
+				.on('afteradd.dynamicRows', () => {
+					$('.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', $table).textareaFlexible();
+				})
+				.find('.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>')
+				.textareaFlexible();
 			$table.on('click', '.element-table-disable', (e) => {
-				const row = e.target.closest('.form_row');
+				const type_input = e.target.closest('.form_row').querySelector('input[name$="[type]"]');
 
-				const type_input = row.querySelector('input[name$="[type]"]');
 				type_input.value &= ~<?= ZBX_PROPERTY_OWN ?>;
-				type_input.setAttribute('data-skip-from-submit', '');
-
-				for (const element of row.querySelectorAll('textarea, input[name$="[automatic]"]')) {
-					element.setAttribute('data-skip-from-submit', '');
-				}
 			});
 		}
 		const tags_tab = $('#<?= $data['tags_tab_id'] ?>[aria-hidden="false"]');

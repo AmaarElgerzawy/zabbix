@@ -48,9 +48,7 @@ class testFormPreprocessingItem extends testFormPreprocessing {
 						['type' => 'Prometheus pattern', 'parameter_1' => '{#METRICNAME}==1']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			],
 			[
@@ -68,9 +66,7 @@ class testFormPreprocessingItem extends testFormPreprocessing {
 							'parameter_3' => '{#LABELNAME}'
 						]
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_2' => 'Label: Invalid Prometheus label.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/3": invalid Prometheus label.'
 				]
 			],
 			[
@@ -84,9 +80,7 @@ class testFormPreprocessingItem extends testFormPreprocessing {
 						['type' => 'Prometheus to JSON', 'parameter_1' => '{#METRICNAME}==1']
 
 					],
-					'inline_errors' => [
-						'id:preprocessing_0_params_0' => 'Pattern: Invalid Prometheus pattern.'
-					]
+					'error' => 'Invalid parameter "/1/preprocessing/1/params/1": invalid Prometheus pattern.'
 				]
 			]
 		]);
@@ -214,7 +208,7 @@ class testFormPreprocessingItem extends testFormPreprocessing {
 
 		// Check default values.
 		$fields = [
-			'dropdown' => 'name:preprocessing[0][params_1]',
+			'dropdown' => 'name:preprocessing[0][params][1]',
 			'value' => 'id:preprocessing_0_params_2'
 		];
 

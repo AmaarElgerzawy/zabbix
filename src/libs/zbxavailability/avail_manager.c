@@ -15,7 +15,6 @@
 #include "zbxavailability.h"
 #include "zbx_availability_constants.h"
 
-#include "zbxtimekeeper.h"
 #include "zbxlog.h"
 #include "zbxself.h"
 #include "zbxipcservice.h"
@@ -24,6 +23,7 @@
 #include "zbxtime.h"
 #include "zbxalgo.h"
 #include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxthreads.h"
 #include "zbxrtc.h"
 #include "zbx_rtc_constants.h"
@@ -436,7 +436,7 @@ ZBX_THREAD_ENTRY(zbx_availability_manager_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot start availability manager service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	zbx_rtc_subscribe_service(ZBX_PROCESS_TYPE_AVAILMAN, 0, NULL, 0, SEC_PER_MIN, ZBX_IPC_SERVICE_AVAILABILITY);
@@ -588,7 +588,7 @@ ZBX_THREAD_ENTRY(zbx_availability_manager_thread, args)
 
 	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(process_type), process_num);
 
-	zbx_exit(EXIT_SUCCESS);
+	exit(EXIT_SUCCESS);
 #undef STAT_INTERVAL
 #undef AVAILABILITY_MANAGER_DELAY
 #undef AVAILABILITY_MANAGER_FLUSH_DELAY_SEC

@@ -527,7 +527,7 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'Availability report',
-					'url' => 'zabbix.php?action=availabilityreport.list&filter_rst=1',
+					'url' => 'report2.php?filter_rst=1',
 					'checked_multiselects' => [self::HOSTS_MULTISELECT]
 				]
 			],
@@ -561,9 +561,9 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 
 		// Main objects are hosts and templates, but sub-objects are items, triggers, graphs, etc.
 		if (array_key_exists('sub_object', $data)) {
-			$this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady()
+			$this->query('class:list-table')->asTable()->waitUntilPresent()->one()
 					->findRow('Name', ($data['object'] === 'Hosts') ? self::EMPTY_HOST : self::EMPTY_TEMPLATE)
-					->getColumn($data['sub_object'])->query('tag:a')->waitUntilClickable()->one()->scrollIntoView(50)->click();
+					->getColumn($data['sub_object'])->query('tag:a')->waitUntilClickable()->one()->click();
 			$this->page->waitUntilReady();
 		}
 
@@ -611,9 +611,8 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'discovery rule',
-					'url' => 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids%5B0%5D=',
-					'overlay_form' => true,
-					'form' => 'id:lldrule-form',
+					'url' => 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D=',
+					'form' => 'id:host-discovery-form',
 					'fields' => [
 						'Type' => 'Dependent item'
 					]
@@ -632,9 +631,8 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'graph',
-					'url' => 'zabbix.php?action=graph.list&context=host&filter_set=1&filter_hostids%5B0%5D=',
-					'form' => 'id:graph-form',
-					'overlay_form' => true
+					'url' => 'graphs.php?filter_set=1&context=host&filter_hostids%5B0%5D=',
+					'form' => 'name:graphForm'
 				]
 			],
 			// #4.
@@ -662,18 +660,16 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'graph prototype',
-					'url' => 'zabbix.php?action=graph.prototype.list&context=host&parent_discoveryid=',
-					'form' => 'id:graph-prototype-form',
-					'overlay_form' => true
+					'url' => 'graphs.php?context=host&parent_discoveryid=',
+					'form' => 'name:graphForm'
 				]
 			],
 			// #7.
 			[
 				[
 					'object' => 'host prototype',
-					'url' => 'zabbix.php?action=host.prototype.list&context=host&parent_discoveryid=',
-					'form' => 'id:host-prototype-form',
-					'overlay_form' => true
+					'url' => 'host_prototypes.php?context=host&parent_discoveryid=',
+					'form' => 'id:host-prototype-form'
 				]
 			],
 			// Template objects.
@@ -693,9 +689,8 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'discovery rule',
-					'url' => 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids%5B0%5D=',
-					'overlay_form' => true,
-					'form' => 'id:lldrule-form',
+					'url' => 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D=',
+					'form' => 'id:host-discovery-form',
 					'fields' => [
 						'Type' => 'Dependent item'
 					]
@@ -715,9 +710,8 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'graph',
-					'url' => 'zabbix.php?action=graph.list&context=template&filter_set=1&filter_hostids%5B%5D=',
-					'form' => 'id:graph-form',
-					'overlay_form' => true
+					'url' => 'graphs.php?filter_set=1&context=template&filter_hostids%5B0%5D=',
+					'form' => 'name:graphForm'
 				]
 			],
 			// #12.
@@ -746,18 +740,16 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 			[
 				[
 					'object' => 'graph prototype',
-					'url' => 'zabbix.php?action=graph.prototype.list&context=template&parent_discoveryid=',
-					'form' => 'id:graph-prototype-form',
-					'overlay_form' => true
+					'url' => 'graphs.php?context=template&parent_discoveryid=',
+					'form' => 'name:graphForm'
 				]
 			],
 			// #15.
 			[
 				[
 					'object' => 'host prototype',
-					'url' => 'zabbix.php?action=host.prototype.list&context=template&parent_discoveryid=',
-					'form' => 'id:host-prototype-form',
-					'overlay_form' => true
+					'url' => 'host_prototypes.php?context=template&parent_discoveryid=',
+					'form' => 'id:host-prototype-form'
 				]
 			]
 		];
@@ -822,7 +814,7 @@ class testMultiselectsWithoutData extends testMultiselectDialogs {
 				break;
 
 			case 'host prototype':
-				$form = $this->query($data['form'])->asForm()->one();
+				$form = $this->query($data['form'])->asForm(['normalized' => true])->one();
 				$this->checkMultiselectDialogs($form, [self::TEMPLATES_MULTISELECT]);
 				break;
 		}

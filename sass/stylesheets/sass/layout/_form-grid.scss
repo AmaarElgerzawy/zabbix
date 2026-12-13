@@ -109,32 +109,18 @@
 	.collapsible,
 	.fields-group {
 		> label {
-			box-sizing: border-box;
 			align-self: start;
 			line-height: 24px;
 			text-align: right;
 			word-wrap: break-word;
 
-			@extend %overflow-ellipsis;
-
 			&.fields-group-label {
 				margin-top: 6px;
 			}
 
+			.btn-icon,
 			.icon {
 				margin-left: 5px;
-			}
-
-			&:has(.btn-icon:not([hidden]):not([style*="display: none"])) {
-				position: relative;
-				right: -2px;
-				padding-right: 23px;
-
-				.btn-icon {
-					position: absolute;
-					top: 4px;
-					right: 2px;
-				}
 			}
 
 			&:not([for]) {
@@ -151,7 +137,6 @@
 		grid-column: 2 / -1;
 		padding: 5px;
 		border: 1px solid $form-fields-group-border-color;
-		border-radius: var(--surface-border-radius);
 	}
 
 	> .form-field,
@@ -181,11 +166,6 @@
 
 	&.form-grid-actions {
 		margin-top: 10px;
-	}
-
-	.field-inline {
-		display: flex;
-		align-items: baseline;
 	}
 
 	.form-field {
@@ -262,11 +242,6 @@
 			}
 		}
 
-		.dynamic-row-control > td {
-			padding-bottom: 0;
-			line-height: 1.4;
-		}
-
 		.btn-icon,
 		.icon {
 			@extend %button-size-medium;
@@ -301,18 +276,10 @@
 				padding-right: 0;
 			}
 		}
-
-		.error-container-row {
-			td {
-				padding-top: 0;
-			}
-		}
 	}
 
 	.table-forms-separator {
 		display: inline-flex;
-		flex-direction: column;
-		align-items: start;
 	}
 
 	.btn-split {
@@ -337,14 +304,5 @@
 			top: 1px;
 			vertical-align: text-bottom;
 		}
-	}
-
-	&.form-subgrid {
-		grid-template-columns: subgrid;
-		grid-column: 1 / -1;
-	}
-
-	[hidden] {
-		display: none !important;
 	}
 }

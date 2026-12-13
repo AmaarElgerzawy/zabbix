@@ -22,27 +22,33 @@ class dbConditionIdTest extends CTest {
 		return [
 			[
 				['field', [0]],
+				"(field IS NULL OR field=0)",
 				"(field IS NULL OR field=0)"
 			],
 			[
 				['field', [0, 1]],
+				"(field IS NULL OR field IN (0,1))",
 				"(field IS NULL OR field IN (0,1))"
 			],
 			[
 				['field', [1, 0]],
+				"(field IS NULL OR field IN (0,1))",
 				"(field IS NULL OR field IN (0,1))"
 			],
 			[
 				['field', [0, 1, 2, 3]],
+				"(field IS NULL OR field IN (0,1,2,3))",
 				"(field IS NULL OR field IN (0,1,2,3))"
 			],
 			[
 				['field', [0, 1, 2, 3, 5, 6, 7, 8, 9, 10]],
-				"(field IS NULL OR field IN (0,1,2,3,5,6,7,8,9,10))"
+				"(field IS NULL OR field IN (0,1,2,3,5,6,7,8,9,10))",
+				"(field IS NULL OR field BETWEEN 5 AND 10 OR field IN (0,1,2,3))"
 			],
 			[
 				['field', [0, 1, 2, 3, 5, 6, 7, 8, 9, 10], true],
-				"field IS NOT NULL AND field NOT IN (0,1,2,3,5,6,7,8,9,10)"
+				"field IS NOT NULL AND field NOT IN (0,1,2,3,5,6,7,8,9,10)",
+				"field IS NOT NULL AND NOT field BETWEEN 5 AND 10 AND field NOT IN (0,1,2,3)"
 			]
 		];
 	}
@@ -50,9 +56,31 @@ class dbConditionIdTest extends CTest {
 	/**
 	 * @dataProvider provider
 	 */
-	public function test(array $params, string $expected): void {
+	public function test(array $params, string $expected_non_oracle, string $expected_oracle): void {
+		global $DB;
+
 		$result = dbConditionId(...$params);
 
-		$this->assertSame($expected, $result);
+		$this->assertSame($DB['TYPE'] === ZBX_DB_ORACLE ? $expected_oracle : $expected_non_oracle, $result);
+	}
+
+	/**
+	 * @dataProvider provider
+	 */
+	public function testOracle(array $params, string $expected_non_oracle, string $expected_oracle): void {
+		global $DB;
+
+		if ($DB['TYPE'] === ZBX_DB_ORACLE) {
+			$this->markTestSkipped();
+		}
+
+		$_DB = $DB;
+		$DB['TYPE'] = ZBX_DB_ORACLE;
+
+		$result = dbConditionId(...$params);
+
+		$this->assertSame($expected_oracle, $result);
+
+		$DB = $_DB;
 	}
 }

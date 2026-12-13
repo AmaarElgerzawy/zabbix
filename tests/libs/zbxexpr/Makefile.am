@@ -1,5 +1,4 @@
 include ../Makefile.include
-include ../../mocks/valuecache/symbol-wraps.mk
 
 BINARIES_tests = \
 	zbx_function_find \
@@ -13,48 +12,16 @@ BINARIES_tests = \
 	is_double_suffix \
 	zbx_user_macro_parse \
 	zbx_get_report_nextcheck \
-	macro_fmttime \
-	macro_func \
-	macro_tr \
 	zbx_function_param_parse_ext \
-	zbx_substitute_macros \
-	zbx_substitute_macros1 \
 	zbx_function_param_quote \
-	zbx_make_hostname \
-	zbx_check_hostname \
-	zbx_check_prototype_hostname \
-	zbx_parse_host_key \
-	zbx_uint64match_condition \
-	zbx_get_function_type \
-	zbx_is_discovery_macro \
-	zbx_function_validate_parameters \
-	zbx_check_time_period \
-	zbx_get_agent_item_nextcheck \
-	zbx_url_encode_decode \
-	zbx_custom_interval_is_scheduling \
-	zbx_user_macro_quote_context_dyn \
-	zbx_substitute_item_key_params \
-	zbx_substitute_snmp_oid_params \
 	zbx_user_macro_parse_dyn
 
+if SERVER
+BINARIES_tests += macro_func \
+	macro_tr
 if HAVE_PCRE2
 BINARIES_tests += macro_regrepl
 endif
-
-if SERVER
-BINARIES_tests += \
-	zbx_substitute_macros_um \
-	zbx_calculate_macro_function
-
-CONFIGCACHE_WRAP_FUNCS = \
-	-Wl,--wrap=__zbx_shmem_malloc \
-	-Wl,--wrap=__zbx_shmem_realloc \
-	-Wl,--wrap=__zbx_shmem_free
-
-CONFIGCACHE_LIBS = \
-	$(SERVER_GROUPED_LIBS) \
-	$(MOCK_DATA_DEPS) \
-	$(MOCK_TEST_DEPS)
 endif
 
 noinst_PROGRAMS = $(BINARIES_tests)
@@ -239,6 +206,7 @@ zbx_function_param_parse_ext_LDFLAGS = @SERVER_LDFLAGS@
 zbx_function_param_parse_ext_CFLAGS = $(EXPR_COMPILER_FLAGS)
 
 
+if SERVER
 macro_tr_SOURCES = \
 	macro_tr.c \
 	$(COMMON_SRC_FILES)
@@ -278,67 +246,6 @@ macro_func_LDADD += @SERVER_LIBS@
 macro_func_LDFLAGS = @SERVER_LDFLAGS@
 
 macro_func_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-
-macro_fmttime_SOURCES = \
-	macro_fmttime.c \
-	$(COMMON_SRC_FILES)
-
-macro_fmttime_LDADD = \
-	$(EXPR_LIBS)
-
-macro_fmttime_LDADD += @SERVER_LIBS@
-
-macro_fmttime_LDFLAGS = @SERVER_LDFLAGS@ -Wl,--wrap=time
-
-macro_fmttime_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-
-zbx_substitute_macros_SOURCES = \
-	zbx_substitute_macros.c \
-	$(COMMON_SRC_FILES)
-
-zbx_substitute_macros_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_substitute_macros_LDADD += @SERVER_LIBS@
-
-zbx_substitute_macros_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_substitute_macros_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-zbx_substitute_macros1_SOURCES = \
-	zbx_substitute_macros1.c \
-	$(COMMON_SRC_FILES)
-
-zbx_substitute_macros1_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_substitute_macros1_LDADD += @SERVER_LIBS@
-
-zbx_substitute_macros1_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_substitute_macros1_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-if SERVER
-
-zbx_substitute_macros_um_SOURCES = \
-	zbx_substitute_macros_um.c \
-	../zbxcacheconfig/um_cache_mock.c \
-	$(COMMON_SRC_FILES)
-
-zbx_substitute_macros_um_LDADD = \
-	$(EXPR_LIBS) \
-	$(CONFIGCACHE_LIBS)
-
-zbx_substitute_macros_um_LDADD += @SERVER_LIBS@
-
-zbx_substitute_macros_um_LDFLAGS = @SERVER_LDFLAGS@ $(CONFIGCACHE_WRAP_FUNCS)
-
-zbx_substitute_macros_um_CFLAGS = \
-	-I@top_srcdir@/src/libs \
-	$(EXPR_COMPILER_FLAGS)
-
 endif
 
 zbx_function_param_quote_SOURCES = \
@@ -354,232 +261,6 @@ zbx_function_param_quote_LDFLAGS = @SERVER_LDFLAGS@
 
 zbx_function_param_quote_CFLAGS = $(EXPR_COMPILER_FLAGS)
 
-#zbx_make_hostname
-
-zbx_make_hostname_SOURCES = \
-	zbx_make_hostname.c \
-	$(COMMON_SRC_FILES)
-
-zbx_make_hostname_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_make_hostname_LDADD += @SERVER_LIBS@
-
-zbx_make_hostname_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_make_hostname_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_check_hostname
-
-zbx_check_hostname_SOURCES = \
-	zbx_check_hostname.c \
-	$(COMMON_SRC_FILES)
-
-zbx_check_hostname_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_check_hostname_LDADD += @SERVER_LIBS@
-
-zbx_check_hostname_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_check_hostname_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_check_prototype_hostname
-
-zbx_check_prototype_hostname_SOURCES = \
-	zbx_check_prototype_hostname.c \
-	$(COMMON_SRC_FILES)
-
-zbx_check_prototype_hostname_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_check_prototype_hostname_LDADD += @SERVER_LIBS@
-
-zbx_check_prototype_hostname_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_check_prototype_hostname_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_parse_host_key
-
-zbx_parse_host_key_SOURCES = \
-	zbx_parse_host_key.c \
-	$(COMMON_SRC_FILES)
-
-zbx_parse_host_key_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_parse_host_key_LDADD += @SERVER_LIBS@
-
-zbx_parse_host_key_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_parse_host_key_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_uint64match_condition
-
-zbx_uint64match_condition_SOURCES = \
-	zbx_uint64match_condition.c \
-	$(COMMON_SRC_FILES)
-
-zbx_uint64match_condition_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_uint64match_condition_LDADD += @SERVER_LIBS@
-
-zbx_uint64match_condition_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_uint64match_condition_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_get_function_type
-
-zbx_get_function_type_SOURCES = \
-	zbx_get_function_type.c \
-	$(COMMON_SRC_FILES)
-
-zbx_get_function_type_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_get_function_type_LDADD += @SERVER_LIBS@
-
-zbx_get_function_type_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_get_function_type_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_is_discovery_macro
-
-zbx_is_discovery_macro_SOURCES = \
-	zbx_is_discovery_macro.c \
-	$(COMMON_SRC_FILES)
-
-zbx_is_discovery_macro_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_is_discovery_macro_LDADD += @SERVER_LIBS@
-
-zbx_is_discovery_macro_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_is_discovery_macro_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_function_validate_parameters
-
-zbx_function_validate_parameters_SOURCES = \
-	zbx_function_validate_parameters.c \
-	$(COMMON_SRC_FILES)
-
-zbx_function_validate_parameters_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_function_validate_parameters_LDADD += @SERVER_LIBS@
-
-zbx_function_validate_parameters_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_function_validate_parameters_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_check_time_period
-
-zbx_check_time_period_SOURCES = \
-	zbx_check_time_period.c \
-	zbx_expr_common.c \
-	$(COMMON_SRC_FILES)
-
-zbx_check_time_period_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_check_time_period_LDADD += @SERVER_LIBS@
-
-zbx_check_time_period_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_check_time_period_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_get_agent_item_nextcheck
-
-zbx_get_agent_item_nextcheck_SOURCES = \
-	zbx_get_agent_item_nextcheck.c \
-	zbx_expr_common.c \
-	$(COMMON_SRC_FILES)
-
-zbx_get_agent_item_nextcheck_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_get_agent_item_nextcheck_LDADD += @SERVER_LIBS@
-
-zbx_get_agent_item_nextcheck_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_get_agent_item_nextcheck_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_url_encode_decode
-
-zbx_url_encode_decode_SOURCES = \
-	zbx_url_encode_decode.c \
-	$(COMMON_SRC_FILES)
-
-zbx_url_encode_decode_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_url_encode_decode_LDADD += @SERVER_LIBS@
-
-zbx_url_encode_decode_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_url_encode_decode_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_custom_interval_is_scheduling
-
-zbx_custom_interval_is_scheduling_SOURCES = \
-	zbx_custom_interval_is_scheduling.c \
-	$(COMMON_SRC_FILES)
-
-zbx_custom_interval_is_scheduling_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_custom_interval_is_scheduling_LDADD += @SERVER_LIBS@
-
-zbx_custom_interval_is_scheduling_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_custom_interval_is_scheduling_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-#zbx_user_macro_quote_context_dyn
-
-zbx_user_macro_quote_context_dyn_SOURCES = \
-	zbx_user_macro_quote_context_dyn.c \
-	$(COMMON_SRC_FILES)
-
-zbx_user_macro_quote_context_dyn_LDADD = \
-	$(EXPR_LIBS)
-
-zbx_user_macro_quote_context_dyn_LDADD += @SERVER_LIBS@
-
-zbx_user_macro_quote_context_dyn_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_user_macro_quote_context_dyn_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-zbx_substitute_item_key_params_SOURCES = \
-	zbx_substitute_item_key_params.c \
-	$(COMMON_SRC_FILES)
-
-zbx_substitute_item_key_params_LDADD = \
-	$(EXPR_LIBS) \
-	$(top_srcdir)/src/libs/zbxparam/libzbxparam.a
-
-zbx_substitute_item_key_params_LDADD += @SERVER_LIBS@
-
-zbx_substitute_item_key_params_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_substitute_item_key_params_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-zbx_substitute_snmp_oid_params_SOURCES = \
-	zbx_substitute_snmp_oid_params.c \
-	$(COMMON_SRC_FILES)
-
-zbx_substitute_snmp_oid_params_LDADD = \
-	$(EXPR_LIBS) \
-	$(top_srcdir)/src/libs/zbxparam/libzbxparam.a
-
-zbx_substitute_snmp_oid_params_LDADD += @SERVER_LIBS@
-
-zbx_substitute_snmp_oid_params_LDFLAGS = @SERVER_LDFLAGS@
-
-zbx_substitute_snmp_oid_params_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-
 zbx_user_macro_parse_dyn_SOURCES = \
 	zbx_user_macro_parse_dyn.c \
 	$(COMMON_SRC_FILES)
@@ -592,26 +273,3 @@ zbx_user_macro_parse_dyn_LDADD += @SERVER_LIBS@
 zbx_user_macro_parse_dyn_LDFLAGS = @SERVER_LDFLAGS@
 
 zbx_user_macro_parse_dyn_CFLAGS = $(EXPR_COMPILER_FLAGS)
-
-
-if SERVER
-zbx_calculate_macro_function_SOURCES = \
-	zbx_calculate_macro_function.c \
-	$(COMMON_SRC_FILES)
-
-zbx_calculate_macro_function_LDADD = \
-	$(top_srcdir)/tests/mocks/valuecache/libvaluecachemock.a
-
-zbx_calculate_macro_function_LDADD += \
-	$(EXPR_LIBS) \
-	$(CONFIGCACHE_LIBS)
-
-zbx_calculate_macro_function_LDADD += @SERVER_LIBS@
-
-zbx_calculate_macro_function_LDFLAGS = @SERVER_LDFLAGS@ $(VALUECACHE_WRAP_FUNCS) $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS)
-
-zbx_calculate_macro_function_CFLAGS = $(EXPR_COMPILER_FLAGS) $(TLS_CFLAGS) \
-	-I@top_srcdir@/src/libs/zbxcacheconfig \
-	-I@top_srcdir@/src/libs/zbxcachehistory \
-	-I@top_srcdir@/src/libs/zbxcachevalue
-endif

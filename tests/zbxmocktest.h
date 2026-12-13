@@ -24,8 +24,6 @@
 #include <cmocka.h>
 #include "zbxtypes.h"
 
-#define TIME_IS_32INT
-
 /* hint to a compiler that cmocka _fail returns immediately, so it does not raise 'uninitialized variable' warnings */
 #if defined(__GNUC__) || defined(__clang__)
 #	define ZBX_NO_RETURN	__attribute__((noreturn))
@@ -46,7 +44,5 @@ void	set_zbx_config_value_cache_size(zbx_uint64_t cache_size);
 void	zbx_mock_test_entry(void **state);
 
 void	zbx_mock_log_impl(int level, const char *fmt, va_list args);
-int	zbx_mock_get_log_level_impl(void);
-void	zbx_mock_set_log_level(int level);
 
 #endif	/* ZABBIX_MOCK_TEST_H */

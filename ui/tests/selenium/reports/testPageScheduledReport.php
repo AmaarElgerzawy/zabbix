@@ -449,7 +449,7 @@ class testPageScheduledReport extends CWebTest {
 		$table = $this->query('class:list-table')->asTable()->one();
 		$header = $table->query('xpath:.//a[text()="Name"]')->one();
 
-		// In the HTML structure the names have several spaces, they need to be removed.
+		// in the HTML structure the names have several spaces, they need to be removed.
 		$names = preg_replace('/\s+/', ' ',$this->getAllReportNames());
 
 		foreach(['asc', 'desc'] as $sorting) {
@@ -496,15 +496,12 @@ class testPageScheduledReport extends CWebTest {
 		$this->page->login()->open('zabbix.php?action=scheduledreport.list');
 		$this->page->waitUntilReady();
 
+		$table = $this->getTable();
 		$this->selectTableRows(CTestArrayHelper::get($data, 'Name', []));
 		$this->query('button:Delete')->one()->waitUntilClickable()->click();
 		$this->page->acceptAlert();
 		$this->page->waitUntilReady();
-
-		$message = is_string(CTestArrayHelper::get($data, 'Name'))
-			? 'Scheduled report deleted'
-			: 'Scheduled reports deleted';
-		$this->assertMessage(TEST_GOOD, $message);
+		$table->waitUntilReloaded();
 		$this->assertEquals('0 selected', $this->query('id:selected_count')->one()->getText());
 
 		if (array_key_exists('delete_all', $data)) {

@@ -178,8 +178,8 @@ class CopyWidgetsDashboards {
 								]
 							],
 							[
-								'name' => 'Test copy Top items',
-								'type' => 'topitems',
+								'name' => 'Test copy Data overview',
+								'type' => 'dataover',
 								'x' => 54,
 								'y' => 4,
 								'width' => 18,
@@ -189,16 +189,16 @@ class CopyWidgetsDashboards {
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'rf_rate',
-										'value' => 0
+										'value' => '0'
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'problems',
-										'value' => 0
+										'name' => 'show_suppressed',
+										'value' => 1
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'layout',
+										'name' => 'style',
 										'value' => 1
 									],
 									[
@@ -215,11 +215,6 @@ class CopyWidgetsDashboards {
 										'type' => ZBX_WIDGET_FIELD_TYPE_HOST,
 										'name' => 'hostids',
 										'value' => self::ZABBIX_SERVER_HOSTID
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.items.0',
-										'value' => 'Test_item'
 									]
 								]
 							],
@@ -776,7 +771,7 @@ class CopyWidgetsDashboards {
 									],
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'layout',
+										'name' => 'style',
 										'value' => 1
 									],
 									[
@@ -1287,7 +1282,7 @@ class CopyWidgetsDashboards {
 										'value' => '600'
 									],
 									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE,
+										'type' => 7,
 										'name' => 'graphid',
 										'value' => 600000
 									],
@@ -1309,7 +1304,7 @@ class CopyWidgetsDashboards {
 								'fields' => [
 									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name' => 'itemid.0',
+										'name' => 'itemid',
 										'value' => 42230
 									],
 									[
@@ -1401,62 +1396,6 @@ class CopyWidgetsDashboards {
 										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
 										'name' => 'override_hostid._reference',
 										'value' => 'DASHBOARD._hostid'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show.0',
-										'value' => 1
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show.1',
-										'value' => 2
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show.2',
-										'value' => 3
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show.3',
-										'value' => 4
-									],
-									// Sparkline fields.
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'show.4',
-										'value' => 5
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sparkline.width',
-										'value' => 2
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sparkline.fill',
-										'value' => 4
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'sparkline.color',
-										'value' => 'FF0000'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'sparkline.time_period.from',
-										'value' => 'now-1d'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'sparkline.time_period.to',
-										'value' => 'now-12h'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sparkline.history',
-										'value' => 2
 									]
 								]
 							],
@@ -1646,11 +1585,6 @@ class CopyWidgetsDashboards {
 										'value' => 3
 									],
 									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.3.item',
-										'value' => '3_item'
-									],
-									[
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'columns.2.aggregate_function',
 										'value' => 0
@@ -1669,52 +1603,6 @@ class CopyWidgetsDashboards {
 										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
 										'name' => 'column',
 										'value' => 0
-									],
-									// Sparkline fields.
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.3.name',
-										'value' => 'Text name'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.3.data',
-										'value' => 1
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.3.display',
-										'value' => 6
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.3.sparkline.width',
-										'value' => 5
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'columns.3.sparkline.fill',
-										'value' => 7
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.3.sparkline.color',
-										'value' => 'FF0000'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.3.sparkline.time_period.from',
-										'value' => 'now-2h'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.3.sparkline.time_period.to',
-										'value' => 'now-30m'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => ' columns.3.sparkline.history',
-										'value' => 1
 									]
 								]
 							],
@@ -2458,57 +2346,6 @@ class CopyWidgetsDashboards {
 										'value' => 'ENJSC'
 									]
 								]
-							],
-							[
-								'type' => 'hostcard',
-								'name' => 'Host card widget',
-								'x' => 18,
-								'y' => 17,
-								'width' => 20,
-								'height' => 5,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_HOST,
-										'name' => 'hostid.0',
-										'value' => self::ZABBIX_SERVER_HOSTID
-									]
-								]
-							],
-							[
-								'type'=> 'itemcard',
-								'name'=> 'Item card widget',
-								'x'=> 38,
-								'y'=> 17,
-								'width'=> 20,
-								'height'=> 5,
-								'view_mode' => '0',
-								'fields'=> [
-									[
-										'type'=> ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name'=> 'itemid.0',
-										'value'=> $template_itemid
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.0',
-										'value'=> 2
-									],
-									[
-										'type'=> '0',
-										'name'=> 'sections.1',
-										'value'=> 4
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.2',
-										'value'=> 6
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.3',
-										'value'=> 7
-									]
-								]
 							]
 						]
 					],
@@ -2639,7 +2476,7 @@ class CopyWidgetsDashboards {
 								'height' => 2,
 								'fields' => [
 									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE,
+										'type' => 7,
 										'name' => 'graphid',
 										'value' => $graph_prototypeid
 									],
@@ -2659,8 +2496,8 @@ class CopyWidgetsDashboards {
 								'height' => 4,
 								'fields' => [
 									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name' => 'itemid.0',
+										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
+										'name' => 'itemid',
 										'value' => $template_itemid
 									]
 								]
@@ -3255,61 +3092,10 @@ class CopyWidgetsDashboards {
 								]
 							],
 							[
-								'type' => 'hostcard',
-								'name' => 'Host card widget',
-								'x' => 25,
-								'y' => 12,
-								'width' => 15,
-								'height' => 5,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_HOST,
-										'name' => 'hostid.0',
-										'value' => self::ZABBIX_SERVER_HOSTID
-									]
-								]
-							],
-							[
-								'type'=> 'itemcard',
-								'name'=> 'Item card widget',
-								'x'=> 44,
-								'y'=> 8,
-								'width'=> 12,
-								'height'=> 5,
-								'view_mode' => '0',
-								'fields'=> [
-									[
-										'type'=> ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name'=> 'itemid.0',
-										'value'=> $template_itemid
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.0',
-										'value'=> 2
-									],
-									[
-										'type'=> '0',
-										'name'=> 'sections.1',
-										'value'=> 4
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.2',
-										'value'=> 6
-									],
-									[
-										'type'=> 0,
-										'name'=> 'sections.3',
-										'value'=> 7
-									]
-								]
-							],
-							[
-								'type' => 'web',
 								'name' => 'Web monitoring widget',
-								'x' => 52,
-								'y' => 14,
+								'type' => 'web',
+								'x' => 44,
+								'y' => 8,
 								'width' => 12,
 								'height' => 4,
 								'view_mode' => 0,

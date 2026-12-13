@@ -74,9 +74,7 @@ require_once __DIR__.'/dashboardWidgets/testDashboardGraphWidget.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardGraphWidgetSelectedHosts.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardHoneycombWidget.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardHostAvailabilityWidget.php';
-require_once __DIR__.'/dashboardWidgets/testDashboardHostCardWidget.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardHostNavigatorWidget.php';
-require_once __DIR__.'/dashboardWidgets/testDashboardItemCardWidget.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardItemHistoryWidget.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardItemNavigatorWidget.php';
 require_once __DIR__.'/dashboardWidgets/testDashboardItemValueWidget.php';
@@ -119,14 +117,17 @@ require_once __DIR__.'/graphs/testPageMonitoringHostsGraph.php';
 // Host and template groups.
 require_once __DIR__.'/hostAndTemplateGroups/testFormHostGroup.php';
 require_once __DIR__.'/hostAndTemplateGroups/testFormHostGroupSearchPage.php';
+require_once __DIR__.'/hostAndTemplateGroups/testFormHostGroupStandalone.php';
 require_once __DIR__.'/hostAndTemplateGroups/testFormTemplateGroup.php';
 require_once __DIR__.'/hostAndTemplateGroups/testFormTemplateGroupSearchPage.php';
+require_once __DIR__.'/hostAndTemplateGroups/testFormTemplateGroupStandalone.php';
 require_once __DIR__.'/hostAndTemplateGroups/testPageHostGroups.php';
 require_once __DIR__.'/hostAndTemplateGroups/testPageTemplateGroups.php';
 
 // Hosts.
 require_once __DIR__.'/hosts/testFormHostFromConfiguration.php';
 require_once __DIR__.'/hosts/testFormHostFromMonitoring.php';
+require_once __DIR__.'/hosts/testFormHostFromStandalone.php';
 require_once __DIR__.'/hosts/testFormHostLinkTemplates.php';
 require_once __DIR__.'/hosts/testFormHostPrototype.php';
 require_once __DIR__.'/hosts/testInheritanceHostPrototype.php';
@@ -169,7 +170,6 @@ require_once __DIR__.'/lld/testFormTestLowLevelDiscovery.php';
 require_once __DIR__.'/lld/testInheritanceDiscoveryRule.php';
 require_once __DIR__.'/lld/testLowLevelDiscoveryDisabledObjects.php';
 require_once __DIR__.'/lld/testPageLowLevelDiscovery.php';
-require_once __DIR__.'/lld/testPageLowLevelDiscoveryPrototypes.php';
 
 // Macros.
 require_once __DIR__.'/macros/testFormMacrosAdministrationGeneral.php';
@@ -231,7 +231,7 @@ require_once __DIR__.'/problems/testPageProblems.php';
 require_once __DIR__.'/proxies/testFormAdministrationProxies.php';
 require_once __DIR__.'/proxies/testPageAdministrationProxies.php';
 
-// Proxy groups.
+// Proxy Groups.
 require_once __DIR__.'/proxyGroups/testFormAdministrationProxyGroups.php';
 require_once __DIR__.'/proxyGroups/testPageAdministrationProxyGroups.php';
 
@@ -425,9 +425,7 @@ class SeleniumTests {
 		$suite->addTestSuite('testDashboardGraphWidgetSelectedHosts');
 		$suite->addTestSuite('testDashboardHoneycombWidget');
 		$suite->addTestSuite('testDashboardHostAvailabilityWidget');
-		$suite->addTestSuite('testDashboardHostCardWidget');
 		$suite->addTestSuite('testDashboardHostNavigatorWidget');
-		$suite->addTestSuite('testDashboardItemCardWidget');
 		$suite->addTestSuite('testDashboardItemHistoryWidget');
 		$suite->addTestSuite('testDashboardItemNavigatorWidget');
 		$suite->addTestSuite('testDashboardItemValueWidget');
@@ -470,14 +468,17 @@ class SeleniumTests {
 		// Groups.
 		$suite->addTestSuite('testFormHostGroup');
 		$suite->addTestSuite('testFormHostGroupSearchPage');
+		$suite->addTestSuite('testFormHostGroupStandalone');
 		$suite->addTestSuite('testFormTemplateGroup');
 		$suite->addTestSuite('testFormTemplateGroupSearchPage');
+		$suite->addTestSuite('testFormTemplateGroupStandalone');
 		$suite->addTestSuite('testPageHostGroups');
 		$suite->addTestSuite('testPageTemplateGroups');
 
 		// Hosts.
 		$suite->addTestSuite('testFormHostFromConfiguration');
 		$suite->addTestSuite('testFormHostFromMonitoring');
+		$suite->addTestSuite('testFormHostFromStandalone');
 		$suite->addTestSuite('testFormHostLinkTemplates');
 		$suite->addTestSuite('testFormHostPrototype');
 		$suite->addTestSuite('testInheritanceHostPrototype');
@@ -520,7 +521,6 @@ class SeleniumTests {
 		$suite->addTestSuite('testInheritanceDiscoveryRule');
 		$suite->addTestSuite('testLowLevelDiscoveryDisabledObjects');
 		$suite->addTestSuite('testPageLowLevelDiscovery');
-		$suite->addTestSuite('testPageLowLevelDiscoveryPrototypes');
 
 		// Macros.
 		$suite->addTestSuite('testFormMacrosAdministrationGeneral');

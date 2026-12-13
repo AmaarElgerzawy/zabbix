@@ -45,7 +45,7 @@ class testFormAdministrationGeneral extends CWebTest {
 	 * @param boolean    $trigger_disp   If it is Trigger displaying options form
 	 */
 	public function executeSimpleUpdate($trigger_disp = false) {
-		$settings = CDBHelper::getRow('SELECT * FROM settings ORDER by name');
+		$config = CDBHelper::getRow('SELECT * FROM config ORDER BY configid');
 		$this->page->login()->open($this->config_link);
 		$form = $this->query($this->form_selector)->waitUntilVisible()->asForm()->one();
 		$values = $form->getFields()->asValues();
@@ -57,7 +57,7 @@ class testFormAdministrationGeneral extends CWebTest {
 		$this->page->waitUntilReady();
 		$form->invalidate();
 		// Check that DBdata is not changed.
-		$this->assertEquals($settings, CDBHelper::getRow('SELECT * FROM settings ORDER BY name'));
+		$this->assertEquals($config, CDBHelper::getRow('SELECT * FROM config ORDER BY configid'));
 		// Check that Frontend form is not changed.
 		$this->assertEquals($values, $form->getFields()->asValues());
 		// Check that Frontend colors are not changed.
@@ -76,7 +76,7 @@ class testFormAdministrationGeneral extends CWebTest {
 		$form = $this->query($this->form_selector)->waitUntilVisible()->asForm()->one();
 		// Reset form in case of some previous scenario.
 		$this->resetConfiguration($form, $this->default_values, 'Reset defaults', $other);
-		$default_settings = CDBHelper::getRow('SELECT * FROM settings');
+		$default_config = CDBHelper::getRow('SELECT * FROM config');
 
 		// Reset form after customly filled data and check that values are reset to default or reset is cancelled.
 		foreach (['Cancel', 'Reset defaults'] as $action) {
@@ -84,15 +84,15 @@ class testFormAdministrationGeneral extends CWebTest {
 			$form->fill($this->custom_values);
 			$form->submit();
 			$this->assertMessage(TEST_GOOD, 'Configuration updated');
-			$custom_settings = CDBHelper::getRow('SELECT * FROM settings');
+			$custom_config = CDBHelper::getRow('SELECT * FROM config');
 			// Check custom data in form.
 			$this->page->refresh()->waitUntilReady();
 			$form->invalidate();
 			$form->checkValue($this->custom_values);
 			$this->resetConfiguration($form, $this->default_values, $action, $other, $this->custom_values);
 
-			$settings = ($action === 'Reset defaults') ? $default_settings : $custom_settings;
-			$this->assertEquals($settings, CDBHelper::getRow('SELECT * FROM settings'));
+			$config = ($action === 'Reset defaults') ? $default_config : $custom_config;
+			$this->assertEquals($config, CDBHelper::getRow('SELECT * FROM config'));
 		}
 	}
 
@@ -154,10 +154,12 @@ class testFormAdministrationGeneral extends CWebTest {
 		$expected = CTestArrayHelper::get($data, 'expected', TEST_GOOD);
 
 		if ($expected === TEST_GOOD) {
+			$message = 'Configuration updated';
 			$values = $data['fields'];
 			$db = CTestArrayHelper::get($data, 'db', []);
 		}
 		else {
+			$message = 'Cannot update configuration';
 			$values = $this->default_values;
 			$db = $this->db_default_values;
 		}
@@ -169,38 +171,19 @@ class testFormAdministrationGeneral extends CWebTest {
 		$this->resetConfiguration($form, $this->default_values, 'Reset defaults', $other);
 
 		if ($expected === TEST_BAD && $timeouts) {
-			$old_hash = CDBHelper::getHash('SELECT * FROM settings');
+			$old_hash = CDBHelper::getHash('SELECT * FROM config');
 		}
 
 		// Fill form with new data.
 		if (CTestArrayHelper::get($data, 'fields.Default time zone')) {
 			$data['fields']['Default time zone'] = CDateTimeHelper::getTimeZoneFormat($data['fields']['Default time zone']);
 		}
-		$form->fill($data['fields']);
 
+		$form->fill($data['fields']);
 		$form->submit();
 		$this->page->waitUntilReady();
 
-		// TODO: Uncomment if-else and remove switch after DEV-4632 is fixed.
-		// if ($expected) === TEST_BAD) {
-		// 	$this->assertInlineError($form, $data['inline_errors']);
-		// }
-		// else {
-		// 	$this->assertMessage(TEST_GOOD, 'Configuration updated');
-		// }
-		switch ($expected) {
-			case TEST_GOOD:
-				$this->assertMessage(TEST_GOOD, 'Configuration updated');
-				break;
-			case TEST_BAD:
-				if (array_key_exists('inline_errors', $data)) {
-					$this->assertInlineError($form, $data['inline_errors']);
-				}
-				else {
-					$this->assertMessage(TEST_BAD, 'Cannot update configuration', CTestArrayHelper::get($data, 'details'));
-				}
-				break;
-		}
+		$this->assertMessage($expected, $message, CTestArrayHelper::get($data, 'details'));
 
 		// Check saved configuration in frontend.
 		$this->page->refresh();
@@ -222,15 +205,15 @@ class testFormAdministrationGeneral extends CWebTest {
 		$form->checkValue($values);
 
 		// Check saved configuration in database.
-		$expected_settings = CTestDBSettingsHelper::getParameters(array_keys($db));
+		$config = CDBHelper::getRow('SELECT * FROM config');
 
 		foreach ($db as $key => $value) {
-			$this->assertArrayHasKey($key, $expected_settings);
-			$this->assertEquals($value, $expected_settings[$key]);
+			$this->assertArrayHasKey($key, $config);
+			$this->assertEquals($value, $config[$key]);
 		}
 
 		if ($expected === TEST_BAD && $timeouts) {
-			$this->assertEquals($old_hash, CDBHelper::getHash('SELECT * FROM settings'));
+			$this->assertEquals($old_hash, CDBHelper::getHash('SELECT * FROM config'));
 		}
 	}
 }

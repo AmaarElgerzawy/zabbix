@@ -17,9 +17,6 @@ require_once dirname(__FILE__).'/../include/CIntegrationTest.php';
 
 /**
  * Test suite for testing -T, --test-config option of Server, Proxy, Agent, Agent2 and Web Service.
- *
- * @onBefore prepareTestEnv
- * @onAfter cleanupTestEnv
  */
 class testConfigTestOption extends CIntegrationTest {
 	private static $components = [
@@ -31,17 +28,6 @@ class testConfigTestOption extends CIntegrationTest {
 
 	// override CIntegrationTest::startComponent(), we want to prepare the configuration but not start the component
 	protected function startComponent($component, $waitLogLineOverride = '', $skip_pid = false) {}
-
-
-	public static function prepareTestEnv(): void {
-		putenv('TestDebugLevel=5');
-		putenv('TestStringVar=test_string_value');
-	}
-
-	public static function cleanupTestEnv(): void {
-		putenv('TestDebugLevel');
-		putenv('TestStringVar');
-	}
 
 	/**
 	 * This function will perform the actual test of specified component.
@@ -74,14 +60,10 @@ class testConfigTestOption extends CIntegrationTest {
 	 *
 	 * @return array
 	 */
-	public function validConfigurationProvider($useConfigVars) {
+	public function validConfigurationProvider() {
 		$config = [];
 		foreach (self::$components as $component) {
-			if ($useConfigVars) {
-				$config[$component] = ['DebugLevel' => '${TestDebugLevel}'];
-			} else {
-				$config[$component] = ['DebugLevel' => 5];
-			}
+			$config[$component] = ['DebugLevel' => 5];
 		}
 		return $config;
 	}
@@ -91,29 +73,20 @@ class testConfigTestOption extends CIntegrationTest {
 	 *
 	 * @return array
 	 */
-	public function invalidConfigurationProvider($useConfigVars) {
+	public function invalidConfigurationProvider() {
 		$config = [];
-
 		foreach (self::$components as $component) {
-			if ($useConfigVars) {
-				$config[$component] = ['DebugLevel' => '${TestStringVar}']; // wrong type
-			} else {
-				$config[$component] = ['DebugLeve' => 5];
-			}
+			$config[$component] = ['DebugLeve' => 5];
 		}
 		return $config;
 	}
 
 	/**
 	 * Test each component with valid configuration. Must exit with 0 exit code.
-	 *
-	 * @testWith [false]
-	 *           [true]
 	 */
-	public function testConfigTestOption_checkingValidServerConfig($useConfigVars) {
+	public function testConfigTestOption_checkingValidServerConfig() {
 		foreach (self::$components as $component) {
-			self::prepareComponentConfiguration($component,
-					self::validConfigurationProvider($useConfigVars));
+			self::prepareComponentConfiguration($component, self::validConfigurationProvider());
 
 			foreach (['-T', '--test-config'] as $options) {
 				self::testComponent($component, $options, 0, true);
@@ -123,14 +96,10 @@ class testConfigTestOption extends CIntegrationTest {
 
 	/**
 	 * Test each component with invalid configuration. Must exit with non-zero exit code.
-	 *
-	 * @testWith [false]
-	 *           [true]
 	 */
-	public function testConfigTestOption_checkingInvalidServerConfig($useConfigVars) {
+	public function testConfigTestOption_checkingInvalidServerConfig() {
 		foreach (self::$components as $component) {
-			self::prepareComponentConfiguration($component,
-					self::invalidConfigurationProvider($useConfigVars));
+			self::prepareComponentConfiguration($component, self::invalidConfigurationProvider());
 
 			foreach (['-T', '--test-config'] as $options) {
 				self::testComponent($component, $options, 0, false);
@@ -140,14 +109,10 @@ class testConfigTestOption extends CIntegrationTest {
 
 	/**
 	 * Test each component with invalid command-line parameters. Must exit with non-zero exit code.
-	 *
-	 * @testWith [false]
-	 *           [true]
 	 */
-	public function testConfigTestOption_checkingInvalidOptions($useConfigVars) {
+	public function testConfigTestOption_checkingInvalidOptions() {
 		foreach (self::$components as $component) {
-			self::prepareComponentConfiguration($component,
-					self::validConfigurationProvider($useConfigVars));
+			self::prepareComponentConfiguration($component, self::validConfigurationProvider());
 
 			foreach (['-T -R log_level_decrease'] as $options) {
 				self::testComponent($component, $options, 0, false);

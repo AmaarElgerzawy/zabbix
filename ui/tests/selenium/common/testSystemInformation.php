@@ -29,7 +29,7 @@ class testSystemInformation extends CWebTest {
 		];
 	}
 
-	const FAILOVER_DELAY = 60;
+	const FAILOVER_DELAY = 20;
 
 	public static $active_lastaccess;
 	public static $update_timestamp;
@@ -139,7 +139,7 @@ class testSystemInformation extends CWebTest {
 
 	// Change failover delay not to wait too long for server to update its status.
 	public static function changeFailoverDelay() {
-		DBexecute('UPDATE settings SET value_str='.self::FAILOVER_DELAY.' WHERE name=\'ha_failover_delay\'');
+		DBexecute('UPDATE config SET ha_failover_delay='.self::FAILOVER_DELAY);
 	}
 
 	/**
@@ -159,7 +159,7 @@ class testSystemInformation extends CWebTest {
 		$current_time = time();
 
 		if (!$dashboardid) {
-			$nodes_table = $this->query('xpath://table[@class="list-table sticky-header rounded-surface sticky-footer"]')->asTable()->one();
+			$nodes_table = $this->query('xpath://table[@class="list-table sticky-header sticky-footer"]')->asTable()->one();
 			$server_address = $this->query('xpath://th[text()="Zabbix server is running"]/../td[2]')->one();
 		}
 		else {
@@ -235,18 +235,14 @@ class testSystemInformation extends CWebTest {
 
 		// Remove zabbix version due to unstable screenshot which depends on column width with different version length.
 		CElementQuery::getDriver()->executeScript("arguments[0].textContent = '';",
-				[$this->query('xpath://table[@class="list-table sticky-header rounded-surface"]/tbody/tr[3]/td[1]')->one()]
+				[$this->query('xpath://table[@class="list-table sticky-header"]/tbody/tr[3]/td[1]')->one()]
 		);
 
 		// Check and hide the text of messages, because they contain ip addresses of the current host.
-		$error_text = "Connection to Zabbix server \"".$DB['SERVER'].":0\" refused. Possible reasons:\n".
-				"1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override".
-				" in the \"zabbix.conf.php\";\n".
-				"2. Security environment (for example, SELinux) is blocking the connection;\n".
-				"3. Zabbix server daemon not running;\n".
-				"4. Firewall is blocking TCP connection.\n".
-				"Connection refused";
-
+		$error_text = "Connection to Zabbix server \"".$DB['SERVER'].":0\" failed. Possible reasons:\n".
+				"1. Incorrect \"NodeAddress\" or \"ListenPort\" in the \"zabbix_server.conf\" or server IP/DNS override in the \"zabbix.conf.php\";\n".
+				"2. Incorrect DNS server configuration.\n".
+				"Failed to parse address \"".$DB['SERVER']."\"";
 		$messages = CMessageElement::find()->all();
 		foreach ($messages as $message) {
 			$this->assertTrue($message->hasLine($error_text));
@@ -265,7 +261,7 @@ class testSystemInformation extends CWebTest {
 		if ($dashboardid !== null) {
 			CDashboardElement::find()->waitUntilReady();
 		}
-		$table = $this->query('xpath://table[@class="list-table sticky-header rounded-surface"]')->asTable()->waitUntilVisible()->one();
+		$table = $this->query('xpath://table[@class="list-table sticky-header"]')->asTable()->waitUntilVisible()->one();
 
 		// Check that before failover delay passes frontend thinks that Zabbix server is running.
 		$this->assertEquals('Yes', $table->findRow('Parameter', 'Zabbix server is running')->getColumn('Value')->getText());

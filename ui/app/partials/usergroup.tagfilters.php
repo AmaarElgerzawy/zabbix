@@ -22,9 +22,7 @@
 $tag_filter_table = (new CTable())
 	->setId('tag-filter-table')
 	->setAttribute('style', 'width: 100%;')
-	->setHeader([_('Host groups'), _('Tags'), _('Actions')])
-	->setAttribute('data-field-type', 'set')
-	->setAttribute('data-field-name', 'tag_filters');
+	->setHeader([_('Host groups'), _('Tags'), _('Action')]);
 
 foreach ($data['tag_filters'] as $key => $tag_filter) {
 	$action = [

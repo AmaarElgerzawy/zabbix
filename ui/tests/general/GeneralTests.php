@@ -18,7 +18,6 @@ require_once dirname(__FILE__).'/APITest.php';
 require_once dirname(__FILE__).'/function_DBconnect.php';
 require_once dirname(__FILE__).'/function_DBclose.php';
 require_once dirname(__FILE__).'/function_DBselect.php';
-require_once dirname(__FILE__).'/function_generateUuidV7.php';
 require_once dirname(__FILE__).'/zbx_dbcast_2bigintTest.php';
 require_once dirname(__FILE__).'/makeSqlTest.php';
 require_once dirname(__FILE__).'/dbConditionIntTest.php';
@@ -26,7 +25,6 @@ require_once dirname(__FILE__).'/dbConditionIdTest.php';
 require_once dirname(__FILE__).'/dbConditionStringTest.php';
 require_once dirname(__FILE__).'/testHistoryManager.php';
 require_once dirname(__FILE__).'/urlParamTest.php';
-require_once dirname(__FILE__).'/CApiTagHelperTest.php';
 
 use PHPUnit\Framework\TestSuite;
 
@@ -39,7 +37,6 @@ class GeneralTests {
 		$suite->addTestSuite('function_DBconnect');
 		$suite->addTestSuite('function_DBclose');
 		$suite->addTestSuite('function_DBselect');
-		$suite->addTestSuite('function_generateUuidV7');
 		$suite->addTestSuite('zbx_dbcast_2bigintTest');
 		$suite->addTestSuite('makeSqlTest');
 		$suite->addTestSuite('dbConditionIntTest');
@@ -47,7 +44,6 @@ class GeneralTests {
 		$suite->addTestSuite('dbConditionStringTest');
 		$suite->addTestSuite('testHistoryManager');
 		$suite->addTestSuite('urlParamTest');
-		$suite->addTestSuite('CApiTagHelperTest');
 
 		return $suite;
 	}

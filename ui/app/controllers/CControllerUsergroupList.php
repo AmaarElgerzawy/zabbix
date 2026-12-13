@@ -78,42 +78,19 @@ class CControllerUsergroupList extends CController {
 			'filter' => $filter,
 			'profileIdx' => 'web.usergroup.filter',
 			'active_tab' => CProfile::get('web.usergroup.filter.active', 1),
+			'usergroups' => API::UserGroup()->get([
+				'output' => ['usrgrpid', 'name', 'debug_mode', 'gui_access', 'users_status'],
+				'selectUsers' => ['userid', 'username', 'name', 'surname', 'gui_access', 'users_status'],
+				'search' => ['name' => ($filter['name'] !== '') ? $filter['name'] : null],
+				'filter' => ['users_status' => ($filter['user_status'] != -1) ? $filter['user_status'] : null],
+				'sortfield' => $sort_field,
+				'limit' => $limit
+			]),
 			'allowed_ui_users' => $this->checkAccess(CRoleHelper::UI_ADMINISTRATION_USERS)
 		];
 
-		$data['usergroups'] = API::UserGroup()->get([
-			'output' => ['usrgrpid', 'name', 'debug_mode', 'gui_access', 'users_status'],
-			'search' => ['name' => ($filter['name'] !== '') ? $filter['name'] : null],
-			'filter' => ['users_status' => ($filter['user_status'] != -1) ? $filter['user_status'] : null],
-			'sortfield' => $sort_field,
-			'limit' => $limit,
-			'preservekeys' => true
-		]);
-
-		if ($data['usergroups']) {
-			$users = API::User()->get([
-				'output' => ['userid', 'username', 'name', 'surname'],
-				'usrgrpids' => array_keys($data['usergroups']),
-				'selectUsrgrps' => ['usrgrpid'],
-				'getAccess' => true
-			]);
-
-			foreach ($data['usergroups'] as $usrgrpid => $foo) {
-				$data['usergroups'][$usrgrpid]['users'] = [];
-			}
-
-			foreach ($users as $user) {
-				foreach ($user['usrgrps'] as $usrgrp) {
-					if (array_key_exists($usrgrp['usrgrpid'], $data['usergroups'])) {
-						$data['usergroups'][$usrgrp['usrgrpid']]['users'][$user['userid']] = array_intersect_key($user,
-							array_flip(['userid', 'username', 'name', 'surname', 'gui_access', 'users_status'])
-						);
-					}
-				}
-			}
-
-			CArrayHelper::sort($data['usergroups'], [['field' => $sort_field, 'order' => $sort_order]]);
-		}
+		// data sort and pager
+		CArrayHelper::sort($data['usergroups'], [['field' => $sort_field, 'order' => $sort_order]]);
 
 		$page_num = getRequest('page', 1);
 		CPagerHelper::savePage('usergroup.list', $page_num);
@@ -122,7 +99,6 @@ class CControllerUsergroupList extends CController {
 		);
 
 		foreach ($data['usergroups'] as &$usergroup) {
-			$usergroup['can_update_group'] = !array_key_exists(CWebUser::$data['userid'], $usergroup['users']);
 			CArrayHelper::sort($usergroup['users'], ['username']);
 
 			$usergroup['user_cnt'] = count($usergroup['users']);

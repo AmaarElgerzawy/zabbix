@@ -70,8 +70,12 @@ function parse_schema($path) {
 						break;
 					case 't_text':
 					case 't_longtext':
+						$type = 'DB::FIELD_TYPE_NCLOB';
+						$length = false;
+						break;
+					case 't_shorttext':
 						$type = 'DB::FIELD_TYPE_TEXT';
-						$length = 65535;
+						$length = false;
 						break;
 					case 't_image':
 						$type = 'DB::FIELD_TYPE_BLOB';
@@ -84,10 +88,6 @@ function parse_schema($path) {
 					case 't_cuid':
 						$type = 'DB::FIELD_TYPE_CUID';
 						$length = 25;
-						break;
-					case 't_json':
-						$type = 'DB::FIELD_TYPE_JSON';
-						$length = 128*1048576;
 						break;
 				}
 

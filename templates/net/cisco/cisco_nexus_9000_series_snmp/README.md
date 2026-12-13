@@ -8,7 +8,7 @@ This template is designed to monitor `Cisco Nexus 9000 Series Switches`.
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -17,7 +17,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -32,7 +32,7 @@ This template has been tested on:
 |{$ICMP_RESPONSE_TIME_WARN}|<p>Threshold of the average ICMP response time in seconds.</p>|`0.15`|
 |{$IF.ERRORS.WARN}|<p>Threshold for the warning level of the interface error packet rate.</p>|`2`|
 |{$IF.UTIL.MAX}|<p>Maximum threshold of interface bandwidth utilization in %. Can be used with the interface name as context.</p>|`90`|
-|{$IFCONTROL}|<p>Macro for the operational state of the interface for the link down trigger. Can be used with the interface name as context.</p>|`1`|
+|{$IFCONTROL}|<p>Macro for operational state of the interface for link down trigger. Can be used with interface name as context.</p>|`1`|
 |{$MEMORY.UTIL.MAX}|<p>Threshold for maximum memory utilization in %.</p>|`90`|
 |{$NET.IF.IFADMINSTATUS.MATCHES}|<p>This macro is used to include network interfaces by their administrative status.</p>|`^.*`|
 |{$NET.IF.IFADMINSTATUS.NOT_MATCHES}|<p>If the administrative status is down (2), then an interface is excluded.</p>|`^2$`|

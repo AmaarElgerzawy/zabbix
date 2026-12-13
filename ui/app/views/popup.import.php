@@ -38,9 +38,7 @@ $titles = [
 	'httptests' => _('Web scenarios'),
 	'maps' => _('Maps'),
 	'images' => _('Images'),
-	'mediaTypes' => _('Media types'),
-	'dashboards' => _('Dashboards'),
-	'global_regexes' => _('Regular expressions')
+	'mediaTypes' => _('Media types')
 ];
 
 switch ($data['rules_preset']) {
@@ -55,12 +53,6 @@ switch ($data['rules_preset']) {
 		break;
 	case 'mediatype':
 		$doc_url = CDocHelper::POPUP_MEDIA_IMPORT;
-		break;
-	case 'dashboard':
-		$doc_url = CDocHelper::POPUP_DASHBOARD_IMPORT;
-		break;
-	case 'regex':
-		$doc_url = CDocHelper::POPUP_REGEXP_IMPORT;
 		break;
 	}
 
@@ -172,7 +164,8 @@ $form = (new CForm('post', null, 'multipart/form-data'))
 	->setId('import-form')
 	->addVar('import', 1)
 	->addVar('rules_preset', $data['rules_preset'])
-	->addItem($form_grid);
+	->addItem($form_grid)
+	->addItem((new CScriptTag('popup_import.init();'))->setOnDocumentReady());
 
 $output = [
 	'header' => $data['title'],
@@ -181,15 +174,14 @@ $output = [
 	'buttons' => [
 		[
 			'title' => _('Import'),
-			'class' => 'js-import',
-			'isSubmit' => true
+			'class' => '',
+			'keepOpen' => true,
+			'isSubmit' => true,
+			'action' => 'popup_import.submitPopup();'
 		]
 	],
 	'script_inline' => getPagePostJs().
-		$this->readJsFile('popup.import.js.php').
-		'popup_import.init('.json_encode([
-			'submit_compare' => $data['submit_compare']
-		]).');'
+		$this->readJsFile('popup.import.js.php')
 ];
 
 if ($data['user']['debug_mode'] == GROUP_DEBUG_MODE_ENABLED) {

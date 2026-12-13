@@ -19,7 +19,9 @@
  * @var array $data
  */
 
-$this->includeJsFile('reports.scheduledreport.list.js.php');
+if ($data['uncheck']) {
+	uncheckTableRows('scheduledreport');
+}
 
 $html_page = (new CHtmlPage())
 	->setTitle(_('Scheduled reports'))
@@ -28,9 +30,9 @@ $html_page = (new CHtmlPage())
 		(new CTag('nav', true,
 			(new CList())
 				->addItem(
-					(new CSimpleButton(_('Create report')))
-						->addClass('js-create-scheduledreport')
-						->setEnabled($data['allowed_edit'])
+					(new CRedirectButton(_('Create report'),
+						(new CUrl('zabbix.php'))->setArgument('action', 'scheduledreport.edit')
+					))->setEnabled($data['allowed_edit'])
 				)
 		))->setAttribute('aria-label', _('Content controls'))
 	)
@@ -43,6 +45,7 @@ $html_page = (new CHtmlPage())
 			(new CFormList())->addRow(_('Name'),
 				(new CTextBox('filter_name', $data['filter']['name']))
 					->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+					->setAttribute('autofocus', 'autofocus')
 			),
 			(new CFormList())->addRow(_('Show'),
 				(new CRadioButtonList('filter_show', (int) $data['filter']['show']))
@@ -62,8 +65,8 @@ $html_page = (new CHtmlPage())
 	);
 
 $form = (new CForm())
-	->setId('scheduledreport-list-form')
-	->setName('scheduledreport-list-form');
+	->setId('scheduledreport-form')
+	->setName('scheduledreport-form');
 
 $csrf_token = CCsrfTokenHelper::get('scheduledreport');
 
@@ -77,39 +80,30 @@ $form->addItem([
 			'paging' => $data['paging']
 		]),
 		new CActionButtonList('action', 'reportids', [
-			'scheduledreport.massenable' => [
-				'content' => (new CSimpleButton(_('Enable')))
-					->addClass(ZBX_STYLE_BTN_ALT)
-					->addClass('js-massenable-scheduledreport')
-					->addClass('js-no-chkbxrange')
-					->setAttribute('data-disabled', !$data['allowed_edit'])
-					->setEnabled($data['allowed_edit'])
+			'scheduledreport.enable' => [
+				'name' => _('Enable'),
+				'confirm_singular' => _('Enable selected scheduled report?'),
+				'confirm_plural' => _('Enable selected scheduled reports?'),
+				'disabled' => !$data['allowed_edit'],
+				'csrf_token' => $csrf_token
 			],
-			'scheduledreport.massdisable' => [
-				'content' => (new CSimpleButton(_('Disable')))
-					->addClass(ZBX_STYLE_BTN_ALT)
-					->addClass('js-massdisable-scheduledreport')
-					->addClass('js-no-chkbxrange')
-					->setAttribute('data-disabled', !$data['allowed_edit'])
-					->setEnabled($data['allowed_edit'])
+			'scheduledreport.disable' => [
+				'name' => _('Disable'),
+				'confirm_singular' => _('Disable selected scheduled report?'),
+				'confirm_plural' => _('Disable selected scheduled reports?'),
+				'disabled' => !$data['allowed_edit'],
+				'csrf_token' => $csrf_token
 			],
-			'scheduledreport.massdelete' => [
-				'content' => (new CSimpleButton(_('Delete')))
-					->addClass(ZBX_STYLE_BTN_ALT)
-					->addClass('js-massdelete-scheduledreport')
-					->addClass('js-no-chkbxrange')
-					->setAttribute('data-disabled', !$data['allowed_edit'])
-					->setEnabled($data['allowed_edit'])
+			'scheduledreport.delete' => [
+				'name' => _('Delete'),
+				'confirm_singular' => _('Delete selected scheduled report?'),
+				'confirm_plural' => _('Delete selected scheduled reports?'),
+				'disabled' => !$data['allowed_edit'],
+				'csrf_token' => $csrf_token
 			]
 		], 'scheduledreport')
 	]);
 
 $html_page
 	->addItem($form)
-	->show();
-
-(new CScriptTag('
-	view.init();
-'))
-	->setOnDocumentReady()
 	->show();

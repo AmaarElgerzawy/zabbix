@@ -15,11 +15,10 @@
 #ifndef ZABBIX_CHECKS_SNMP_H
 #define ZABBIX_CHECKS_SNMP_H
 
-#include "zbxcommon.h"
+#include "zbxcacheconfig.h"
+#include "zbxasyncpoller.h"
 
 #ifdef HAVE_NETSNMP
-
-#include "zbxcacheconfig.h"
 
 #define ZBX_SNMP_STR_HEX	1
 #define ZBX_SNMP_STR_STRING	2
@@ -28,11 +27,24 @@
 #define ZBX_SNMP_STR_ASCII	5
 #define ZBX_SNMP_STR_UNDEFINED	255
 
+#define ZBX_SNMP_DEFAULT_NUMBER_OF_RETRIES 5
+
+typedef struct zbx_snmp_context	zbx_snmp_context_t;
+
 void	get_values_snmp(zbx_dc_item_t *items, AGENT_RESULT *results, int *errcodes, int num,
 		unsigned char poller_type, const char *config_source_ip, const int config_timeout,
 		const char *progname);
 
+int	zbx_async_check_snmp(zbx_dc_item_t *item, AGENT_RESULT *result, zbx_async_task_clear_cb_t clear_cb,
+		void *arg, void *arg_action, struct event_base *base, zbx_channel_t *channel,
+		struct evdns_base *dnsbase, const char *config_source_ip,
+		zbx_async_resolve_reverse_dns_t resolve_reverse_dns, int retries);
+zbx_dc_item_context_t	*zbx_async_check_snmp_get_item_context(zbx_snmp_context_t *snmp_context);
+char	*zbx_async_check_snmp_get_reverse_dns(zbx_snmp_context_t *snmp_context);
+void	*zbx_async_check_snmp_get_arg(zbx_snmp_context_t *snmp_context);
+void	zbx_async_check_snmp_clean(zbx_snmp_context_t *snmp_context);
 
+void	zbx_set_snmp_bulkwalk_options(const char *progname);
 void	zbx_unset_snmp_bulkwalk_options(void);
 void	zbx_init_snmp_engineid_cache(void);
 int	zbx_clear_snmp_engineid_cache(void);

@@ -21,51 +21,41 @@
 
 window.mediatype_test_edit_popup = new class {
 
-	#overlay;
-	#dialogue;
-	#footer;
-	#form;
-	#form_element;
+	init() {
+		this.overlay = overlays_stack.getById('mediatype_test_edit');
+		this.dialogue = this.overlay.$dialogue[0];
+		this.form = this.overlay.$dialogue.$body[0].querySelector('form');
 
-	init({rules}) {
-		this.#overlay = overlays_stack.getById('mediatype_test_edit');
-		this.#dialogue = this.#overlay.$dialogue[0];
-		this.#footer = this.#overlay.$dialogue.$footer[0];
-		this.#form_element = this.#overlay.$dialogue.$body[0].querySelector('form');
-		this.#form = new CForm(this.#form_element, rules);
-
-		this.#initEvents();
+		if (this.form.querySelector('#mediatypetest_log')) {
+			this.form.querySelector('#mediatypetest_log').addEventListener('click', (event) =>
+				this.#openLogPopup(event.target)
+			);
+		}
 	}
 
-	#initEvents() {
-		this.#form_element.querySelector('#mediatypetest_log')?.addEventListener('click', (event) =>
-			this.#openLogPopup(event.target)
-		);
+	submit() {
+		const fields = getFormFields(this.form);
+		const curl = new Curl('zabbix.php');
 
-		this.#footer.querySelector('.js-submit').addEventListener('click', () => this.#submit());
-	}
+		curl.setArgument('action', 'mediatype.test.send');
+		curl.setArgument(CSRF_TOKEN_NAME, <?= json_encode(CCsrfTokenHelper::get('mediatype')) ?>);
 
-	#submit() {
-		this.#removePopupMessages();
-		const fields = this.#form.getAllValues();
+		this.form.querySelector('#mediatypetest_log')?.classList.add('<?= ZBX_STYLE_DISABLED ?>');
 
-		this.#form_element.querySelector('#mediatypetest_log')?.classList.add('<?= ZBX_STYLE_DISABLED ?>');
+		// Trim fields.
+		for (let key in fields) {
+			if (['sendto', 'subject', 'message'].includes(key)) {
+				fields[key] = fields[key].trim();
+			}
+		}
 
-		this.#overlay.setLoading();
+		this.overlay.setLoading();
 
-		this.#form.validateSubmit(fields)
-			.then((result) => {
-				if (!result) {
-					this.#overlay.unsetLoading();
-					return;
-				}
+		this.#post(curl.getUrl(), fields, (response) => {
+			const message_box = makeMessageBox('good', response.success.messages, response.success.title);
 
-				this.#post(zabbixUrl({action: 'mediatype.test.send'}), fields, (response) => {
-					const message_box = makeMessageBox('good', response.success.messages, response.success.title);
-
-					this.#form_element.parentNode.insertBefore(message_box[0], this.#form_element);
-				});
-			});
+			message_box.insertBefore(this.form);
+		});
 	}
 
 	/**
@@ -97,32 +87,29 @@ window.mediatype_test_edit_popup = new class {
 		}
 
 		const overlay = overlayDialogue({
-			title: <?= json_encode(_('Media type test log')) ?>,
-			content,
-			class: 'modal-popup modal-popup-generic debug-modal',
-			footer,
-			buttons: [
+			'title': <?= json_encode(_('Media type test log')) ?>,
+			'content': content,
+			'class': 'modal-popup modal-popup-generic debug-modal position-middle',
+			'footer': footer,
+			'buttons': [
 				{
-					title: <?= json_encode(_('Ok')) ?>,
-					cancel: true,
-					focused: true,
-					action: function () {}
+					'title': <?= json_encode(_('Ok')) ?>,
+					'cancel': true,
+					'focused': true,
+					'action': function () {}
 				}
 			]
-		}, {
-			position: Overlay.prototype.POSITION_CENTER,
-			trigger_element
-		});
+		}, trigger_element);
 
 		// Display the close button after the screen reader announces the dialog title.
-		overlay.$dialogue.$head.$close_button.show();
+		overlay.$dialogue.$close_btn.show();
 	}
 
 	/**
 	 * Sends a POST request to the specified URL with the provided data and executes the success_callback function.
 	 *
-	 * @param {string}   url			   The URL to send the POST request to.
-	 * @param {object}   data			   The data to send with the POST request.
+	 * @param {string}   url               The URL to send the POST request to.
+	 * @param {object}   data              The data to send with the POST request.
 	 * @param {callback} success_callback  The function to execute when a successful response is received.
 	 */
 	#post(url, data, success_callback) {
@@ -133,65 +120,60 @@ window.mediatype_test_edit_popup = new class {
 		})
 			.then((response) => response.json())
 			.then((response) => {
+				for (const element of this.form.parentNode.children) {
+					if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
+						element.parentNode.removeChild(element);
+					}
+				}
+
 				if ('debug' in response) {
-					this.#form_element.querySelector('#mediatypetest_log').classList.remove('disabled');
+					this.form.querySelector('#mediatypetest_log').classList.remove('disabled');
 					sessionStorage.setItem('mediatypetest', JSON.stringify(response.debug));
 				}
 
 				if ('response' in response) {
 					// Set 'webhook_response_value' input field value
-					const response_value_element = this.#form.findFieldByName('webhook_response_value').getField();
+					const response_value_element = this.form.querySelector('#webhook_response_value');
 
-					if (response_value_element !== null) {
+					if (response_value_element) {
 						response_value_element.value = response.response.value;
 					}
 
 					// Set 'webhook_response_type' text element value
-					const response_type_element = this.#form_element.querySelector('#webhook_response_type');
+					const response_type_element = this.form.querySelector('#webhook_response_type');
 
-					if (response_type_element !== null) {
+					if (response_type_element) {
 						response_type_element.textContent = response.response.type;
 					}
 				}
 
 				if ('error' in response) {
-					throw {error: response.error};
+					throw { error: response.error };
 				}
 
-				if ('form_errors' in response) {
-					this.#form.setErrors(response.form_errors, true, true);
-					this.#form.renderErrors();
-
-					return;
-				}
-
-				success_callback(response);
+				return response;
 			})
-			.catch((exception) => this.#ajaxExceptionHandler(exception))
-			.finally(() => this.#overlay.unsetLoading());
-	}
+			.then(success_callback)
+			.catch((exception) => {
+				for (const element of this.form.parentNode.children) {
+					if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
+						element.parentNode.removeChild(element);
+					}
+				}
 
-	#removePopupMessages() {
-		for (const el of this.#form_element.parentNode.children) {
-			if (el.matches('.msg-good, .msg-bad, .msg-warning')) {
-				el.parentNode.removeChild(el);
-			}
-		}
-	}
+				let title, messages;
 
-	#ajaxExceptionHandler(exception) {
-		let title, messages;
+				if (typeof exception === 'object' && 'error' in exception) {
+					title = exception.error.title;
+					messages = exception.error.messages;
+				}
+				else {
+					messages = [<?= json_encode(_('Unexpected server error.')) ?>];
+				}
 
-		if (typeof exception === 'object' && 'error' in exception) {
-			title = exception.error.title;
-			messages = exception.error.messages;
-		}
-		else {
-			messages = [<?= json_encode(_('Unexpected server error.')) ?>];
-		}
-
-		const message_box = makeMessageBox('bad', messages, title)[0];
-
-		this.#form_element.parentNode.insertBefore(message_box, this.#form_element);
+				const message_box = makeMessageBox('bad', messages, title)[0];
+				this.form.parentNode.insertBefore(message_box, this.form);
+			})
+			.finally(() => this.overlay.unsetLoading());
 	}
 }

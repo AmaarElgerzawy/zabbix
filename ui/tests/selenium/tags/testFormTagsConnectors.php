@@ -118,9 +118,7 @@ class testFormTagsConnectors extends testFormTags {
 							'value' => 'value1'
 						]
 					],
-					'inline_error' => [
-						'id:tags_0_tag' => 'This field cannot be empty.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -141,9 +139,7 @@ class testFormTagsConnectors extends testFormTags {
 							'value' => 'value'
 						]
 					],
-					'inline_error' => [
-						'id:tags_1_tag' => 'Tag filter name, operator and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, operator, value)=(tag, 0, value) already exists.'
 				]
 			],
 			[
@@ -203,9 +199,7 @@ class testFormTagsConnectors extends testFormTags {
 							'value' => 'value1'
 						]
 					],
-					'inline_error' => [
-						'id:tags_0_tag' => 'This field cannot be empty.'
-					]
+					'error_details'=>'Invalid parameter "/1/tags/1/tag": cannot be empty.'
 				]
 			],
 			[
@@ -220,9 +214,8 @@ class testFormTagsConnectors extends testFormTags {
 							'value' => 'connector update'
 						]
 					],
-					'inline_error' => [
-						'id:tags_1_tag' => 'Tag filter name, operator and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/2": value (tag, operator, value)=(connector action,'.
+						' 2, connector update) already exists.'
 				]
 			],
 			[
@@ -237,9 +230,8 @@ class testFormTagsConnectors extends testFormTags {
 							'value' => ''
 						]
 					],
-					'inline_error' => [
-						'id:tags_2_tag' => 'Tag filter name, operator and value combination is not unique.'
-					]
+					'error_details' => 'Invalid parameter "/1/tags/3": value (tag, operator, value)'.
+						'=(connector tag without value, 0, ) already exists.'
 				]
 			],
 			[

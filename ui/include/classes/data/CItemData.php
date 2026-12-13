@@ -35,7 +35,6 @@ final class CItemData {
 			'net.dns[<ip>,name,<type>,<timeout>,<count>,<protocol>]',
 			'net.if.collisions[if]',
 			'net.if.discovery',
-			'net.if.get[<regexp>]',
 			'net.if.in[if,<mode>]',
 			'net.if.list',
 			'net.if.out[if,<mode>]',
@@ -90,7 +89,6 @@ final class CItemData {
 			'system.uptime',
 			'system.users.num',
 			'vfs.dev.discovery',
-			'vfs.dev.get[<mode>,<regex>]',
 			'vfs.dev.read[<device>,<type>,<mode>]',
 			'vfs.dev.write[<device>,<type>,<mode>]',
 			'vfs.dir.count[dir,<regex_incl>,<regex_excl>,<types_incl>,<types_excl>,<max_depth>,<min_size>,<max_size>,<min_age>,<max_age>,<regex_excl_dir>]',
@@ -108,14 +106,14 @@ final class CItemData {
 			'vfs.file.size[file,<mode>]',
 			'vfs.file.time[file,<mode>]',
 			'vfs.fs.discovery',
-			'vfs.fs.get[<mode>,<mountpoint>]',
+			'vfs.fs.get',
 			'vfs.fs.inode[fs,<mode>]',
 			'vfs.fs.size[fs,<mode>]',
 			'vm.memory.size[<mode>]',
 			'vm.vmemory.size[<type>]',
-			'web.page.get[host,<path>,<port>,<redirect_limit>]',
-			'web.page.perf[host,<path>,<port>,<redirect_limit>]',
-			'web.page.regexp[host,<path>,<port>,regexp,<length>,<output>,<redirect_limit>]',
+			'web.page.get[host,<path>,<port>]',
+			'web.page.perf[host,<path>,<port>]',
+			'web.page.regexp[host,<path>,<port>,regexp,<length>,<output>]',
 			'wmi.get[namespace,query]',
 			'wmi.getall[namespace,query]',
 			'zabbix.stats[<ip>,<port>,queue,<from>,<to>]',
@@ -143,7 +141,6 @@ final class CItemData {
 			'net.dns[<ip>,name,<type>,<timeout>,<count>,<protocol>]',
 			'net.if.collisions[if]',
 			'net.if.discovery',
-			'net.if.get[<regexp>]',
 			'net.if.in[if,<mode>]',
 			'net.if.list',
 			'net.if.out[if,<mode>]',
@@ -198,7 +195,6 @@ final class CItemData {
 			'system.uptime',
 			'system.users.num',
 			'vfs.dev.discovery',
-			'vfs.dev.get[<mode>,<regex>]',
 			'vfs.dev.read[<device>,<type>,<mode>]',
 			'vfs.dev.write[<device>,<type>,<mode>]',
 			'vfs.dir.count[dir,<regex_incl>,<regex_excl>,<types_incl>,<types_excl>,<max_depth>,<min_size>,<max_size>,<min_age>,<max_age>,<regex_excl_dir>]',
@@ -216,14 +212,14 @@ final class CItemData {
 			'vfs.file.size[file,<mode>]',
 			'vfs.file.time[file,<mode>]',
 			'vfs.fs.discovery',
-			'vfs.fs.get[<mode>,<mountpoint>]',
+			'vfs.fs.get',
 			'vfs.fs.inode[fs,<mode>]',
 			'vfs.fs.size[fs,<mode>]',
 			'vm.memory.size[<mode>]',
 			'vm.vmemory.size[<type>]',
-			'web.page.get[host,<path>,<port>,<redirect_limit>]',
-			'web.page.perf[host,<path>,<port>,<redirect_limit>]',
-			'web.page.regexp[host,<path>,<port>,regexp,<length>,<output>,<redirect_limit>]',
+			'web.page.get[host,<path>,<port>]',
+			'web.page.perf[host,<path>,<port>]',
+			'web.page.regexp[host,<path>,<port>,regexp,<length>,<output>]',
 			'wmi.get[namespace,query]',
 			'zabbix.stats[<ip>,<port>,queue,<from>,<to>]',
 			'zabbix.stats[<ip>,<port>]'
@@ -232,7 +228,6 @@ final class CItemData {
 			'icmpping[<target>,<packets>,<interval>,<size>,<timeout>,<options>]',
 			'icmppingloss[<target>,<packets>,<interval>,<size>,<timeout>,<options>]',
 			'icmppingsec[<target>,<packets>,<interval>,<size>,<timeout>,<mode>,<options>]',
-			'icmppingretry[<target>,<retries>,<backoff>,<size>,<timeout>,<options>]',
 			'net.tcp.service.perf[service,<ip>,<port>]',
 			'net.tcp.service[service,<ip>,<port>]',
 			'net.udp.service.perf[service,<ip>,<port>]',
@@ -322,7 +317,6 @@ final class CItemData {
 			'vmware.vm.discovery[url]',
 			'vmware.vm.guest.memory.size.swapped[url,uuid]',
 			'vmware.vm.guest.osuptime[url,uuid]',
-			'vmware.vm.hv.maintenance[url,uuid]',
 			'vmware.vm.hv.name[url,uuid]',
 			'vmware.vm.memory.size.ballooned[url,uuid]',
 			'vmware.vm.memory.size.compressed[url,uuid]',
@@ -364,10 +358,8 @@ final class CItemData {
 			'snmptrap[<regex>]'
 		],
 		ITEM_TYPE_INTERNAL => [
-			'zabbix[apm,<type>]',
 			'zabbix[boottime]',
 			'zabbix[connector_queue]',
-			'zabbix[db,pool]',
 			'zabbix[discovery_queue]',
 			'zabbix[host,,items]',
 			'zabbix[host,,items_unsupported]',
@@ -582,11 +574,6 @@ final class CItemData {
 					'filter_delay'
 				],
 				ITEM_TYPE_TELNET => [
-					'js-filter-delay-label',
-					'js-filter-delay-field',
-					'filter_delay'
-				],
-				ITEM_TYPE_TELEMETRY_QUERY => [
 					'js-filter-delay-label',
 					'js-filter-delay-field',
 					'filter_delay'
@@ -921,38 +908,6 @@ final class CItemData {
 					'js-item-timeout-field',
 					['id' => 'key', 'defaultValue' => ''],
 					['id' => 'value_type', 'defaultValue' => '']
-				],
-				ITEM_TYPE_NESTED => [
-					['id' => 'key', 'defaultValue' => '']
-				],
-				ITEM_TYPE_TELEMETRY_QUERY => [
-					'js-item-signal-type-label',
-					'js-item-signal-type-field',
-					'js-item-metric-point-type-label',
-					'js-item-metric-point-type-field',
-					'js-item-columns-label',
-					'js-item-columns-field',
-					'js-item-aggregated-columns-label',
-					'js-item-aggregated-columns-field',
-					'js-item-evaltype-label',
-					'js-item-evaltype-field',
-					'js-item-conditions-label',
-					'js-item-conditions-field',
-					'js-item-time-shift-label',
-					'js-item-time-shift-field',
-					'js-item-lookback-limit-label',
-					'js-item-lookback-limit-field',
-					'js-item-granularity-label',
-					'js-item-granularity-field',
-					'js-item-delay-label',
-					'js-item-delay-field',
-					'delay',
-					'js-item-flex-intervals-label',
-					'js-item-flex-intervals-field',
-					'js-item-timeout-label',
-					'js-item-timeout-field',
-					['id' => 'key', 'defaultValue' => ''],
-					['id' => 'value_type', 'defaultValue' => '']
 				]
 			],
 			// Ids to toggle when the field 'authtype' is changed.
@@ -969,9 +924,9 @@ final class CItemData {
 					'js-item-public-key-label',
 					'js-item-public-key-field',
 					'publickey',
-					'js-item-passphrase-label',
-					'js-item-passphrase-field',
-					'passphrase'
+					$data['is_discovery_rule'] ? 'js-item-password-label' : 'js-item-passphrase-label',
+					$data['is_discovery_rule'] ? 'js-item-password-field' : 'js-item-passphrase-field',
+					$data['is_discovery_rule'] ? 'password' : 'passphrase'
 				]
 			],
 			'for_http_auth_type' => [
@@ -1155,13 +1110,6 @@ final class CItemData {
 					ITEM_TYPE_SIMPLE => 'config/items/itemtypes/simple_checks#icmppingsec'
 				]
 			],
-			'icmppingretry[<target>,<retries>,<backoff>,<size>,<timeout>,<options>]' => [
-				'description' => _('Checks if host is accessible by ICMP ping with retries. 0 - ICMP ping fails. 1 - ICMP ping successful.'),
-				'value_type' => ITEM_VALUE_TYPE_UINT64,
-				'documentation_link' => [
-					ITEM_TYPE_SIMPLE => 'config/items/itemtypes/simple_checks#icmppingretry'
-				]
-			],
 			'ipmi.get' => [
 				'description' => _('IPMI sensor IDs and other sensor-related parameters. Returns JSON.'),
 				'value_type' => ITEM_VALUE_TYPE_TEXT,
@@ -1295,14 +1243,6 @@ final class CItemData {
 				'documentation_link' => [
 					ITEM_TYPE_ZABBIX => 'config/items/itemtypes/zabbix_agent#net.if.discovery',
 					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#net.if.discovery'
-				]
-			],
-			'net.if.get[<regexp>]' => [
-				'description' => _('List of network interfaces with detailed information. Returns JSON'),
-				'value_type' => ITEM_VALUE_TYPE_TEXT,
-				'documentation_link' => [
-					ITEM_TYPE_ZABBIX => 'config/items/itemtypes/zabbix_agent#net.if.get',
-					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#net.if.get'
 				]
 			],
 			'net.if.in[if,<mode>]' => [
@@ -1755,14 +1695,6 @@ final class CItemData {
 					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#vfs.dev.discovery'
 				]
 			],
-			'vfs.dev.get[<mode>,<regex>]' => [
-				'description' => _('List of block devices with detailed information. Returns JSON'),
-				'value_type' => ITEM_VALUE_TYPE_TEXT,
-				'documentation_link' => [
-					ITEM_TYPE_ZABBIX => 'config/items/itemtypes/zabbix_agent#vfs.dev.get',
-					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#vfs.dev.get'
-				]
-			],
 			'vfs.dev.read[<device>,<type>,<mode>]' => [
 				'description' => _('Disk read statistics. Returns integer with type in sectors, operations, bytes; float with type in sps, ops, bps'),
 				'value_type' => null,
@@ -1899,8 +1831,8 @@ final class CItemData {
 					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#vfs.fs.discovery'
 				]
 			],
-			'vfs.fs.get[<mode>,<mountpoint>]' => [
-				'description' => _('List of mounted filesystems, their types, disk space and inode statistics. Returns JSON. Mode: full(default), short; mountpoint: exact match.'),
+			'vfs.fs.get' => [
+				'description' => _('List of mounted filesystems, their types, disk space and inode statistics. Returns JSON'),
 				'value_type' => ITEM_VALUE_TYPE_TEXT,
 				'documentation_link' => [
 					ITEM_TYPE_ZABBIX => 'config/items/itemtypes/zabbix_agent#vfs.fs.get',
@@ -2283,7 +2215,7 @@ final class CItemData {
 				]
 			],
 			'vmware.hv.maintenance[url,uuid]' => [
-				'description' => _('VMware hypervisor maintenance status, "url" - VMware service URL, "uuid" - VMware hypervisor global unique identifier. Returns 0 - not in maintenance; 1 - in maintenance'),
+				'description' => _('VVMware hypervisor maintenance status, "url" - VMware service URL, "uuid" - VMware hypervisor global unique identifier. Returns 0 - not in maintenance; 1 - in maintenance'),
 				'value_type' => ITEM_VALUE_TYPE_UINT64,
 				'documentation_link' => [
 					ITEM_TYPE_SIMPLE => 'vm_monitoring/vmware_keys#vmware.hv.maintenance'
@@ -2525,13 +2457,6 @@ final class CItemData {
 				'value_type' => ITEM_VALUE_TYPE_UINT64,
 				'documentation_link' => [
 					ITEM_TYPE_SIMPLE => 'vm_monitoring/vmware_keys#vmware.vm.guest.osuptime'
-				]
-			],
-			'vmware.vm.hv.maintenance[url,uuid]' => [
-				'description' => _('VMware virtual machine hypervisor maintenance status, "url" - VMware service URL, "uuid" - VMware virtual machine global unique identifier. Returns 0 - not in maintenance; 1 - in maintenance'),
-				'value_type' => ITEM_VALUE_TYPE_UINT64,
-				'documentation_link' => [
-					ITEM_TYPE_SIMPLE => 'vm_monitoring/vmware_keys#vmware.vm.hv.maintenance'
 				]
 			],
 			'vmware.vm.hv.name[url,uuid]' => [
@@ -2779,7 +2704,7 @@ final class CItemData {
 					ITEM_TYPE_SIMPLE => 'vm_monitoring/vmware_keys#vmware.vm.vfs.fs.size'
 				]
 			],
-			'web.page.get[host,<path>,<port>,<redirect_limit>]' => [
+			'web.page.get[host,<path>,<port>]' => [
 				'description' => _('Get content of web page. Returns web page source as text'),
 				'value_type' => ITEM_VALUE_TYPE_TEXT,
 				'documentation_link' => [
@@ -2787,7 +2712,7 @@ final class CItemData {
 					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#web.page.get'
 				]
 			],
-			'web.page.perf[host,<path>,<port>,<redirect_limit>]' => [
+			'web.page.perf[host,<path>,<port>]' => [
 				'description' => _('Loading time of full web page (in seconds). Returns float'),
 				'value_type' => ITEM_VALUE_TYPE_FLOAT,
 				'documentation_link' => [
@@ -2795,7 +2720,7 @@ final class CItemData {
 					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#web.page.perf'
 				]
 			],
-			'web.page.regexp[host,<path>,<port>,regexp,<length>,<output>,<redirect_limit>]' => [
+			'web.page.regexp[host,<path>,<port>,regexp,<length>,<output>]' => [
 				'description' => _('Find string on a web page. Returns the matched string, or as specified by the optional output parameter'),
 				'value_type' => ITEM_VALUE_TYPE_STR,
 				'documentation_link' => [
@@ -2834,13 +2759,6 @@ final class CItemData {
 					ITEM_TYPE_ZABBIX_ACTIVE => 'config/items/itemtypes/zabbix_agent#zabbix.stats'
 				]
 			],
-			'zabbix[apm,<type>]' => [
-				'description' => _('APM statistics for <type>. Returns JSON.'),
-				'value_type' => ITEM_VALUE_TYPE_TEXT,
-				'documentation_link' => [
-					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#apm'
-				]
-			],
 			'zabbix[boottime]' => [
 				'description' => _('Startup time of Zabbix server, Unix timestamp.'),
 				'value_type' => ITEM_VALUE_TYPE_UINT64,
@@ -2853,13 +2771,6 @@ final class CItemData {
 				'value_type' => ITEM_VALUE_TYPE_UINT64,
 				'documentation_link' => [
 					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#connector.queue'
-				]
-			],
-			'zabbix[db,pool]' => [
-				'description' => _('Returns a JSON object containing database connection pool configuration and statistics.'),
-				'value_type' => ITEM_VALUE_TYPE_TEXT,
-				'documentation_link' => [
-					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#db.pool'
 				]
 			],
 			'zabbix[discovery_queue]' => [
@@ -3052,7 +2963,7 @@ final class CItemData {
 				]
 			],
 			'zabbix[tcache, cache, <parameter>]' => [
-				'description' => _('Trend function cache statistics. Valid parameters are: all, hits, phits, misses, pmisses, items, pitems, paccessed and requests.'),
+				'description' => _('Trend function cache statistics. Valid parameters are: all, hits, phits, misses, pmisses, items, pitems and requests.'),
 				'value_type' => null,
 				'documentation_link' => [
 					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#tcache'

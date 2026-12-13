@@ -41,16 +41,6 @@ class testPageTriggers extends CLegacyWebTest {
 		];
 	}
 
-	public static function prepareTriggerData() {
-		CDataHelper::call('trigger.create', [
-			[
-				'description' => 'Multiple   spaces   in trigger name',
-				'expression' => 'last(/Host for triggers filtering/trap)<>0',
-				'priority' => TRIGGER_SEVERITY_WARNING
-			]
-		]);
-	}
-
 	public $hostid = 99050;
 
 	private $selector = 'xpath://form[@name="trigger_form"]/table[contains(@class, "list-table")]';
@@ -61,6 +51,16 @@ class testPageTriggers extends CLegacyWebTest {
 			' FROM hosts'.
 			' WHERE host LIKE \'%-layout-test%\''
 		);
+	}
+
+	public static function prepareTriggerData() {
+		CDataHelper::call('trigger.create', [
+			[
+				'description' => 'Multiple   spaces   in trigger name',
+				'expression' => 'last(/Host for triggers filtering/trap)<>0',
+				'priority' => TRIGGER_SEVERITY_WARNING
+			]
+		]);
 	}
 
 	/**
@@ -458,11 +458,10 @@ class testPageTriggers extends CLegacyWebTest {
 	 * @dataProvider getTagsFilterData
 	 */
 	public function testPageTriggers_TagsFilter($data) {
-		$this->page->login()->open('zabbix.php?action=trigger.list&filter_set=1&filter_hostids[0]='.
-				$this->hostid.'&context=host')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=trigger.list&filter_set=1&filter_hostids[0]='.$this->hostid.'&context=host');
 		$form = $this->query('name:zbx_filter')->waitUntilPresent()->asForm()->one();
-		$table = $this->getTable();
 		$form->fill(['id:filter_evaltype' => $data['tag_options']['type']]);
+		$table = $this->getTable();
 		$this->setTags($data['tag_options']['tags']);
 		$form->submit();
 		$table->waitUntilReloaded();
@@ -502,9 +501,9 @@ class testPageTriggers extends CLegacyWebTest {
 						'Severity' => ['Not classified', 'Information', 'Warning', 'Average', 'High', 'Disaster']
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]'],
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
 						'Multiple spaces in trigger name',
 						'Trigger disabled with tags'
 					]
@@ -517,7 +516,7 @@ class testPageTriggers extends CLegacyWebTest {
 						'Severity' => ['Average', 'Disaster']
 					],
 					'result' => [
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
 						'Trigger disabled with tags'
 					]
 				]
@@ -529,8 +528,8 @@ class testPageTriggers extends CLegacyWebTest {
 						'Inherited' => 'No'
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]'],
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
 						'Multiple spaces in trigger name',
 						'Trigger disabled with tags'
 					]
@@ -543,18 +542,7 @@ class testPageTriggers extends CLegacyWebTest {
 						'Discovered' => 'Yes'
 					],
 					'result' => [
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]']
-					]
-				]
-			],
-			// Multiple spaces in Name field.
-			[
-				[
-					'filter_options' => [
-						'Name' => '   '
-					],
-					'result' => [
-						['text' => 'Multiple spaces in trigger name', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -565,8 +553,8 @@ class testPageTriggers extends CLegacyWebTest {
 						'With dependencies' => 'Yes'
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -577,8 +565,19 @@ class testPageTriggers extends CLegacyWebTest {
 						'Name' => 'One'
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
+					]
+				]
+			],
+			// Multiple spaces in Name field.
+			[
+				[
+					'filter_options' => [
+						'Name' => '   '
+					],
+					'result' => [
+						['text' => 'Multiple spaces in trigger name', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -589,9 +588,9 @@ class testPageTriggers extends CLegacyWebTest {
 						'State' => 'Normal'
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Multiple spaces in trigger name', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Multiple spaces in trigger name', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -602,10 +601,10 @@ class testPageTriggers extends CLegacyWebTest {
 						'Status' => 'Enabled'
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Multiple spaces in trigger name', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Multiple spaces in trigger name', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -626,8 +625,8 @@ class testPageTriggers extends CLegacyWebTest {
 						'Value' => 'Ok'
 					],
 					'result' => [
-						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]'],
-						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]'],
+						['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
+						['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]'],
 						'Multiple spaces in trigger name',
 						'Trigger disabled with tags'
 					]
@@ -639,7 +638,7 @@ class testPageTriggers extends CLegacyWebTest {
 						'Value' => 'Problem'
 					],
 					'result' => [
-						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -664,7 +663,7 @@ class testPageTriggers extends CLegacyWebTest {
 						]
 					],
 					'result' => [
-						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]']
+						['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 					]
 				]
 			],
@@ -751,15 +750,15 @@ class testPageTriggers extends CLegacyWebTest {
 					'result' => [
 						[
 							'Host' => 'Host for triggers filtering',
-							'Name' => ['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]']
+							'Name' => ['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 						],
 						[
 							'Host' => 'Host for triggers filtering',
-							'Name' => ['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]']
+							'Name' => ['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 						],
 						[
 							'Host' => 'Host for triggers filtering',
-							'Name' => ['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]']
+							'Name' => ['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 						],
 						[
 							'Host' => 'Host for triggers filtering',
@@ -843,11 +842,11 @@ class testPageTriggers extends CLegacyWebTest {
 					'result' => [
 						[
 							'Host' => 'Host for triggers filtering',
-							'Name' => ['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="wordwrap"]']
+							'Name' => ['text' => 'Dependent trigger ONE', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 						],
 						[
 							'Host' => 'Host for triggers filtering',
-							'Name' => ['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="wordwrap"]']
+							'Name' => ['text' => 'Discovered trigger one', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 						],
 						[
 							'Host' => 'Host for trigger tags filtering',
@@ -863,7 +862,7 @@ class testPageTriggers extends CLegacyWebTest {
 						],
 						[
 							'Host' => 'Host for triggers filtering',
-							'Name' => ['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="wordwrap"]']
+							'Name' => ['text' => 'Inheritance trigger with tags', 'selector' => 'xpath:./a[@class="js-trigger-edit wordwrap"]']
 						],
 						[
 							'Host' => 'Host for triggers filtering',
@@ -905,7 +904,7 @@ class testPageTriggers extends CLegacyWebTest {
 
 		$form->fill($data['filter_options']);
 		$form->submit();
-		$table = $this->getTable();
+		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
 
 		// Trigger create button disabled and breadcrumbs not exist.

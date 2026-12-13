@@ -56,6 +56,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 		];
 
 		if (!$this->fields_values['override_hostid'] && $this->isTemplateDashboard()) {
+			$data['error'] = _('No data.');
+
 			$this->setResponse(new CControllerResponseData($data));
 
 			return;
@@ -122,6 +124,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 		}
 
 		if (!$columns) {
+			$data['error'] = _('No data.');
+
 			$this->setResponse(new CControllerResponseData($data));
 
 			return;
@@ -264,7 +268,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 					break;
 			}
 
-			$options = [
+			$db_items_values = API::History()->get([
 				'output' => $output,
 				'history' => $value_type,
 				'itemids' => $itemids,
@@ -273,14 +277,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'sortfield' => ['clock', 'ns'],
 				'sortorder' => ZBX_SORT_DOWN,
 				'limit' => $this->fields_values['show_lines'] * count($itemids)
-			];
-
-			if ($value_type == ITEM_VALUE_TYPE_BINARY || $value_type == ITEM_VALUE_TYPE_JSON) {
-				// Extra byte to trim values that exceeds length limit.
-				$options['maxValueSize'] = 64 * ZBX_KIBIBYTE + 1;
-			}
-
-			$db_items_values = API::History()->get($options);
+			]);
 
 			foreach ($db_items_values as $db_item_value) {
 				$result[CWidgetFieldColumnsList::HISTORY_DATA_HISTORY][$db_item_value['itemid']][] = $db_item_value
@@ -296,6 +293,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'itemids' => $itemids,
 				'time_from' => $time_from,
 				'time_till' => $time_to,
+				'sortfield' => 'clock',
+				'sortorder' => ZBX_SORT_DOWN,
 				'limit' => $this->fields_values['show_lines'] * count($itemids)
 			]);
 

@@ -36,11 +36,10 @@ func TestOraConn_Query(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 
 	opt := dbconn.Options{
-		KeepAlive:            100 * time.Second,
-		ConnectTimeout:       100 * time.Second,
-		CallTimeout:          100 * time.Second,
-		CustomQueriesEnabled: false,
-		CustomQueriesPath:    "",
+		KeepAlive:         100 * time.Second,
+		ConnectTimeout:    100 * time.Second,
+		CallTimeout:       100 * time.Second,
+		CustomQueriesPath: "",
 	}
 
 	connMgr := dbconn.NewConnManager(&mock.MockLogger{}, &opt)
@@ -159,11 +158,10 @@ func TestOraConn_QueryByName(t *testing.T) { //nolint:tparallel,gocyclo,cyclop
 	t.Parallel()
 
 	opt := dbconn.Options{
-		KeepAlive:            100 * time.Second,
-		ConnectTimeout:       100 * time.Second,
-		CallTimeout:          100 * time.Second,
-		CustomQueriesEnabled: true,
-		CustomQueriesPath:    t.TempDir(),
+		KeepAlive:         100 * time.Second,
+		ConnectTimeout:    100 * time.Second,
+		CallTimeout:       100 * time.Second,
+		CustomQueriesPath: t.TempDir(),
 	}
 
 	err := seedWithSQL(opt.CustomQueriesPath)
@@ -251,11 +249,10 @@ func TestOraConn_QueryRow(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 
 	opt := dbconn.Options{
-		KeepAlive:            100 * time.Second,
-		ConnectTimeout:       100 * time.Second,
-		CallTimeout:          100 * time.Second,
-		CustomQueriesEnabled: false,
-		CustomQueriesPath:    "",
+		KeepAlive:         100 * time.Second,
+		ConnectTimeout:    100 * time.Second,
+		CallTimeout:       100 * time.Second,
+		CustomQueriesPath: "",
 	}
 
 	connMgr := dbconn.NewConnManager(&mock.MockLogger{}, &opt)
@@ -341,11 +338,10 @@ func TestOraConn_QueryRowByName(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 
 	opt := dbconn.Options{
-		KeepAlive:            100 * time.Second,
-		ConnectTimeout:       100 * time.Second,
-		CallTimeout:          100 * time.Second,
-		CustomQueriesEnabled: true,
-		CustomQueriesPath:    t.TempDir(),
+		KeepAlive:         100 * time.Second,
+		ConnectTimeout:    100 * time.Second,
+		CallTimeout:       100 * time.Second,
+		CustomQueriesPath: t.TempDir(),
 	}
 
 	err := seedWithSQL(opt.CustomQueriesPath)

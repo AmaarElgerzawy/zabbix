@@ -19,49 +19,12 @@
 #include "zbxexpr.h"
 #include "zbxeval.h"
 #include "zbxalgo.h"
+#include "zbxdbhigh.h"
 #include "zbxtypes.h"
 #include "zbxregexp.h"
 #include "zbx_host_constants.h"
 #include "zbxstr.h"
-#include "zbxdb.h"
-#include "zbxdbhigh.h"
-#include "zbxnum.h"
 #include "dbupgrade_common.h"
-
-const zbx_db_table_t	table_proxy = {
-	"proxy", "proxyid", 0,
-	{
-		{"proxyid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-		{"name", "", NULL, NULL, 128, ZBX_TYPE_CHAR, ZBX_NOTNULL | ZBX_PROXY, 0},
-		{"operating_mode", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-		{"description", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0},
-		{"tls_connect", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-		{"tls_accept", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-		{"tls_issuer", "", NULL, NULL, 1024, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"tls_subject", "", NULL, NULL, 1024, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"tls_psk_identity", "", NULL, NULL, 128, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"tls_psk", "", NULL, NULL, 512, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"allowed_addresses", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"address", "127.0.0.1", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"port", "10051", NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"custom_timeouts", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-		{"timeout_zabbix_agent", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_simple_check", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_snmp_agent", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_external_check", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_db_monitor", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_http_agent", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_ssh_agent", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_telnet_agent", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"timeout_script", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{"local_address", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL | ZBX_PROXY, 0},
-		{"local_port", "10051", NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL | ZBX_PROXY, 0},
-		{"proxy_groupid", NULL, "proxy_group", "proxy_groupid", 0, ZBX_TYPE_ID, 0, 0},
-		{"timeout_browser", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-		{0}
-	},
-	"name"
-};
 
 /*
  * 7.0 development database patches
@@ -133,7 +96,10 @@ static int	DBpatch_6050008(void)
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
 
-#if defined(HAVE_POSTGRESQL)
+#if defined(HAVE_ORACLE)
+	if (SUCCEED == zbx_db_check_oracle_colum_type("history", "value", ZBX_TYPE_FLOAT))
+		return SUCCEED;
+#elif defined(HAVE_POSTGRESQL)
 	if (SUCCEED == DBcheck_field_type("history", &field))
 		return SUCCEED;
 #endif
@@ -153,7 +119,10 @@ static int	DBpatch_6050009(void)
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
 
-#if defined(HAVE_POSTGRESQL)
+#if defined(HAVE_ORACLE)
+	if (SUCCEED == zbx_db_check_oracle_colum_type("trends", "value_min", ZBX_TYPE_FLOAT))
+		return SUCCEED;
+#elif defined(HAVE_POSTGRESQL)
 	if (SUCCEED == DBcheck_field_type("trends", &field))
 		return SUCCEED;
 #endif
@@ -168,7 +137,10 @@ static int	DBpatch_6050010(void)
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
 
-#if defined(HAVE_POSTGRESQL)
+#if defined(HAVE_ORACLE)
+	if (SUCCEED == zbx_db_check_oracle_colum_type("trends", "value_avg", ZBX_TYPE_FLOAT))
+		return SUCCEED;
+#elif defined(HAVE_POSTGRESQL)
 	if (SUCCEED == DBcheck_field_type("trends", &field))
 		return SUCCEED;
 #endif
@@ -187,10 +159,13 @@ static int	DBpatch_6050011(void)
 	const zbx_db_field_t	field = {"value_max", "0.0000", NULL, NULL, 0, ZBX_TYPE_FLOAT, ZBX_NOTNULL, 0};
 	int			ret;
 
-#if defined(HAVE_POSTGRESQL)
+#if defined(HAVE_ORACLE)
+	if (SUCCEED == zbx_db_check_oracle_colum_type("trends", "value_max", ZBX_TYPE_FLOAT))
+		return SUCCEED;
+#elif defined(HAVE_POSTGRESQL)
 	if (SUCCEED == DBcheck_field_type("trends", &field))
 		return SUCCEED;
-#endif
+#endif /* defined(HAVE_ORACLE) */
 
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
@@ -446,7 +421,7 @@ static int	DBpatch_6050034(void)
 				{"proxyid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
 				{"name", "", NULL, NULL, 128, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 				{"operating_mode", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-				{"description", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0},
+				{"description", "", NULL, NULL, 0, ZBX_TYPE_SHORTTEXT, ZBX_NOTNULL, 0},
 				{"tls_connect", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 				{"tls_accept", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 				{"tls_issuer", "", NULL, NULL, 1024, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
@@ -506,9 +481,9 @@ static int	DBpatch_6050039(void)
 			" where h.status in (%i,%i)",
 			DEPRECATED_STATUS_PROXY_PASSIVE, DEPRECATED_STATUS_PROXY_ACTIVE);
 
-	zbx_db_insert_prepare_table(&db_insert_proxies, &table_proxy, "proxyid", "name", "operating_mode",
-			"description", "tls_connect", "tls_accept", "tls_issuer", "tls_subject", "tls_psk_identity",
-			"tls_psk", "allowed_addresses", "address", "port", (char *)NULL);
+	zbx_db_insert_prepare(&db_insert_proxies, "proxy", "proxyid", "name", "operating_mode", "description",
+			"tls_connect", "tls_accept", "tls_issuer", "tls_subject", "tls_psk_identity", "tls_psk",
+			"allowed_addresses", "address", "port", (char *)NULL);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -982,7 +957,7 @@ static int	DBpatch_6050087(void)
 
 static int	DBpatch_6050090(void)
 {
-	const zbx_db_field_t	old_field = {"info", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0};
+	const zbx_db_field_t	old_field = {"info", "", NULL, NULL, 0, ZBX_TYPE_SHORTTEXT, ZBX_NOTNULL, 0};
 	const zbx_db_field_t	field = {"info", "", NULL, NULL, 0, ZBX_TYPE_LONGTEXT, ZBX_NOTNULL, 0};
 
 	return DBmodify_field_type("task_remote_command_result", &field, &old_field);
@@ -1488,6 +1463,8 @@ static int	DBpatch_6050133(void)
 		goto out;
 	}
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	result = zbx_db_select("select widget_fieldid,name from widget_field where name like '%%.%%.%%'");
 
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -1532,8 +1509,10 @@ static int	DBpatch_6050133(void)
 	}
 	zbx_db_free_result(result);
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
-		goto out;
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+		zbx_db_execute("%s", sql);
 
 	ret = SUCCEED;
 out:
@@ -1826,6 +1805,8 @@ static int	DBpatch_6050149(void)
 	zbx_eval_init(&ctx);
 	zbx_vector_uint32_create(&del_idx);
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	/* ITEM_TYPE_CALCULATED = 15 */
 	result = zbx_db_select("select itemid,params from items where type=15 and params like '%%%s%%'", LAST_FOREACH);
 
@@ -1893,9 +1874,11 @@ static int	DBpatch_6050149(void)
 	}
 	zbx_db_free_result(result);
 
-	if (SUCCEED == ret)
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (SUCCEED == ret && 16 < sql_offset)
 	{
-		if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
 			ret = FAIL;
 	}
 
@@ -2039,6 +2022,8 @@ static int	DBpatch_6050165(void)
 	char		*sql = NULL, *buf = NULL, *like_condition;
 	size_t		sql_alloc = 0, sql_offset = 0, buf_alloc;
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	/* functions table contains history functions used in trigger expressions */
 	like_condition = zbx_db_dyn_escape_like_pattern(BACKSLASH_MATCH_PATTERN);
 	if (NULL == (result = zbx_db_select("select f.functionid,f.parameter,f.name,h.name,t.templateid,"
@@ -2140,12 +2125,13 @@ static int	DBpatch_6050165(void)
 	}
 
 	zbx_db_free_result(result);
-	if (SUCCEED == ret)
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (SUCCEED == ret && 16 < sql_offset)
 	{
-		if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
 			ret = FAIL;
 	}
-
 clean:
 	zbx_free(like_condition);
 	zbx_free(buf);
@@ -2228,6 +2214,8 @@ static int	DBpatch_6050166(void)
 	char			*sql = NULL, *error = NULL, *like_condition;
 	size_t			sql_alloc = 0, sql_offset = 0;
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	like_condition = zbx_db_dyn_escape_like_pattern(BACKSLASH_MATCH_PATTERN);
 
 	if (NULL == (result = zbx_db_select("select itemid,params from items "
@@ -2260,12 +2248,13 @@ static int	DBpatch_6050166(void)
 	}
 
 	zbx_db_free_result(result);
-	if (SUCCEED == ret)
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (SUCCEED == ret && 16 < sql_offset)
 	{
-		if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
 			ret = FAIL;
 	}
-
 clean:
 	zbx_free(like_condition);
 	zbx_free(error);
@@ -2344,6 +2333,8 @@ static int	fix_expression_macro_escaping(const char *table, const char *id_col, 
 	char			*sql = NULL, *like_condition;
 	size_t			sql_alloc = 0, sql_offset = 0;
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	like_condition = zbx_db_dyn_escape_like_pattern(BACKSLASH_MATCH_PATTERN);
 
 	if (NULL == (result = zbx_db_select("select %s,%s from %s where %s like '%%%s%%'",
@@ -2416,13 +2407,13 @@ static int	fix_expression_macro_escaping(const char *table, const char *id_col, 
 	}
 
 	zbx_db_free_result(result);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
 
-	if (SUCCEED == ret)
+	if (SUCCEED == ret && 16 < sql_offset)
 	{
-		if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
 			ret = FAIL;
 	}
-
 clean:
 	zbx_free(like_condition);
 	zbx_free(sql);
@@ -2662,6 +2653,8 @@ static int	DBpatch_6050176_update(zbx_vector_wiget_field_t *time_from, zbx_vecto
 	size_t	sql_alloc = 0, sql_offset = 0;
 	int	i, ret = SUCCEED;
 
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	for (i = 0; i < time_from->values_num; i++)
 	{
 		zbx_wiget_field_t	*val = time_from->values[i];
@@ -2690,8 +2683,13 @@ static int	DBpatch_6050176_update(zbx_vector_wiget_field_t *time_from, zbx_vecto
 		zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
 	}
 
-	if (ZBX_DB_OK > zbx_db_flush_overflowed_sql(sql, sql_offset))
-		ret = FAIL;
+	if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
+			ret = FAIL;
+	}
 
 	zbx_free(sql);
 
@@ -3510,7 +3508,7 @@ static int	DBpatch_6050257(void)
 			{
 				{"proxy_groupid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
 				{"name", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-				{"description", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0},
+				{"description", "", NULL, NULL, 0, ZBX_TYPE_SHORTTEXT, ZBX_NOTNULL, 0},
 				{"failover_delay", "1m", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 				{"min_online", "1", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 				{0}
@@ -3715,7 +3713,7 @@ static int	DBpatch_6050284(void)
 
 static int	DBpatch_6050285(void)
 {
-	const zbx_db_field_t	field = {"software_update_check_data", "", NULL, NULL, 0, ZBX_TYPE_TEXT,
+	const zbx_db_field_t	field = {"software_update_check_data", "", NULL, NULL, 0, ZBX_TYPE_SHORTTEXT,
 			ZBX_NOTNULL, 0};
 
 	return DBadd_field("config", &field);

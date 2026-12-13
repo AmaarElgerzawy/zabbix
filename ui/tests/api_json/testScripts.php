@@ -494,7 +494,7 @@ class testScripts extends CAPITest {
 		}
 		catch (Exception $e) {
 			CDataHelper::call('host.delete', self::$data['hostids']);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -553,8 +553,8 @@ class testScripts extends CAPITest {
 		}
 		catch (Exception $e) {
 			CDataHelper::call('host.delete', self::$data['hostids']);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -579,8 +579,8 @@ class testScripts extends CAPITest {
 		catch (Exception $e) {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -605,8 +605,8 @@ class testScripts extends CAPITest {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -696,8 +696,8 @@ class testScripts extends CAPITest {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -705,16 +705,15 @@ class testScripts extends CAPITest {
 
 		self::$data['usrgrpids'] = array_combine(array_keys($usergroups_data), $usergroups['usrgrpids']);
 
+		// Create user roles with defaults.
 		$roles_data = [
 			'admin' => [
 				'name' => 'API test role admin',
-				'type' => USER_TYPE_ZABBIX_ADMIN,
-				'rules' => ['api.access' => ZBX_ROLE_RULE_ENABLED]
+				'type' => USER_TYPE_ZABBIX_ADMIN
 			],
 			'user' => [
 				'name' => 'API test role user',
-				'type' => USER_TYPE_ZABBIX_USER,
-				'rules' => ['api.access' => ZBX_ROLE_RULE_ENABLED]
+				'type' => USER_TYPE_ZABBIX_USER
 			]
 		];
 
@@ -728,8 +727,8 @@ class testScripts extends CAPITest {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -776,8 +775,8 @@ class testScripts extends CAPITest {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -1315,8 +1314,8 @@ class testScripts extends CAPITest {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -1383,8 +1382,8 @@ class testScripts extends CAPITest {
 			CDataHelper::call('host.delete', self::$data['hostids']);
 			DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 			DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-			DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-			DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+			DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+			DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 			CDataHelper::call('hostgroup.delete', self::$data['groupids']);
 
 			$this->assertTrue(false, $e->getMessage());
@@ -1601,7 +1600,7 @@ class testScripts extends CAPITest {
 					'scope' => ZBX_SCRIPT_SCOPE_HOST,
 					'url' => 'htp:/d'
 				],
-				'expected_error' => 'Invalid parameter "/1/url": unacceptable URL scheme.'
+				'expected_error' => 'Invalid parameter "/1/url": unacceptable URL.'
 			],
 			'Test script.create invalid URL (broken manual input macro)' => [
 				'script' => [
@@ -2051,7 +2050,7 @@ class testScripts extends CAPITest {
 					'command' => 'reboot server',
 					'port' => 'abc'
 				],
-				'expected_error' => 'Invalid parameter "/1/port": a port number is expected.'
+				'expected_error' => 'Invalid parameter "/1/port": an integer is expected.'
 			],
 			'Test script.create invalid port' => [
 				'script' => [
@@ -2061,7 +2060,7 @@ class testScripts extends CAPITest {
 					'command' => 'reboot server',
 					'port' => 999999
 				],
-				'expected_error' => 'Invalid parameter "/1/port": a port number is expected.'
+				'expected_error' => 'Invalid parameter "/1/port": value must be one of 0-65535.'
 			],
 
 			// Check script auth type.
@@ -4623,8 +4622,7 @@ class testScripts extends CAPITest {
 			'Test script.get search URL' => [
 				'request' => [
 					'output' => ['name', 'url'],
-					'search' => ['url' => 'http://zabbix'],
-					'sortfield' => 'scriptid'
+					'search' => ['url' => 'http://zabbix']
 				],
 				'expected_results' => [
 					[
@@ -5323,21 +5321,21 @@ class testScripts extends CAPITest {
 					'scriptid' => 'update_ssh_pwd',
 					'port' => 'abc'
 				],
-				'expected_error' => 'Invalid parameter "/1/port": a port number is expected.'
+				'expected_error' => 'Invalid parameter "/1/port": an integer is expected.'
 			],
 			'Test script.update invalid port (not macro)' => [
 				'script' => [
 					'scriptid' => 'update_ssh_pwd',
 					'port' => '{$NOT_MACRO'
 				],
-				'expected_error' => 'Invalid parameter "/1/port": a port number is expected.'
+				'expected_error' => 'Invalid parameter "/1/port": an integer is expected.'
 			],
 			'Test script.update invalid port' => [
 				'script' => [
 					'scriptid' => 'update_ssh_pwd',
 					'port' => 999999
 				],
-				'expected_error' => 'Invalid parameter "/1/port": a port number is expected.'
+				'expected_error' => 'Invalid parameter "/1/port": value must be one of 0-65535.'
 			],
 			'Test script.update unexpected port field for custom script type (string)' => [
 				'script' => [
@@ -8442,7 +8440,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8473,7 +8471,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8504,7 +8502,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8535,7 +8533,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8566,7 +8564,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8597,7 +8595,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '1.1.1.1',
 							'{HOST.IP}' => '1.1.1.1',
 							'{HOST.DNS}' => '',
-							'{HOST.PORT}' => '11111',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8628,7 +8626,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => 'dns_name',
 							'{HOST.IP}' => '',
 							'{HOST.DNS}' => 'dns_name',
-							'{HOST.PORT}' => '22222',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8659,7 +8657,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8690,7 +8688,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8931,7 +8929,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8962,7 +8960,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -8993,7 +8991,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9024,7 +9022,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9055,7 +9053,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '1.1.1.1',
 							'{HOST.IP}' => '1.1.1.1',
 							'{HOST.DNS}' => '',
-							'{HOST.PORT}' => '11111',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9086,7 +9084,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => 'dns_name',
 							'{HOST.IP}' => '',
 							'{HOST.DNS}' => 'dns_name',
-							'{HOST.PORT}' => '22222',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9117,7 +9115,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9148,7 +9146,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9386,7 +9384,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9417,7 +9415,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9448,7 +9446,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9479,7 +9477,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9510,7 +9508,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '1.1.1.1',
 							'{HOST.IP}' => '1.1.1.1',
 							'{HOST.DNS}' => '',
-							'{HOST.PORT}' => '11111',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9541,7 +9539,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => 'dns_name',
 							'{HOST.IP}' => '',
 							'{HOST.DNS}' => 'dns_name',
-							'{HOST.PORT}' => '22222',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9572,7 +9570,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9603,7 +9601,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9681,7 +9679,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9760,7 +9758,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9840,7 +9838,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9955,7 +9953,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -9986,7 +9984,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => '{HOST.NAME1}',
 							'{HOST.NAME2}' => '{HOST.NAME2}',
 							'{EVENT.ID}' => '{EVENT.ID}',
@@ -10469,7 +10467,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -10508,7 +10506,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_r_single_d',
@@ -10547,7 +10545,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, deny',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_d_single_d',
@@ -10586,7 +10584,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => 'API test host - plain, read',
 							'{EVENT.ID}' => 'plain_rw_r_dual_d',
@@ -10625,7 +10623,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_rw_single_1_h',
@@ -10664,7 +10662,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => 'API test host - macros 2, read',
 							'{EVENT.ID}' => 'macros_rw_r_dual_1_2_h',
@@ -10703,7 +10701,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => 'API test host - macros 3, read-write',
 							'{EVENT.ID}' => 'macros_rw_dual_1_3_h',
@@ -10742,7 +10740,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '1.1.1.1',
 							'{HOST.IP}' => '1.1.1.1',
 							'{HOST.DNS}' => '',
-							'{HOST.PORT}' => '11111',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - interface (read-write) 1',
 							'{HOST.NAME2}' => 'API test host - interface (read-write) 2',
 							'{EVENT.ID}' => 'interface_rw_dual_a',
@@ -10781,7 +10779,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - inventory (read-write) 1',
 							'{HOST.NAME2}' => 'API test host - inventory (read-write) 2',
 							'{EVENT.ID}' => 'inventory_rw_dual_a',
@@ -10820,7 +10818,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - cause, deny',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_d_cause',
@@ -10859,7 +10857,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - symptom, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_rw_symptom',
@@ -11152,7 +11150,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -11191,7 +11189,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_r_single_d',
@@ -11230,7 +11228,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => 'API test host - plain, read',
 							'{EVENT.ID}' => 'plain_rw_r_dual_d',
@@ -11269,7 +11267,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_rw_single_1_h',
@@ -11308,7 +11306,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => 'API test host - macros 2, read',
 							'{EVENT.ID}' => 'macros_rw_r_dual_1_2_h',
@@ -11347,7 +11345,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => 'API test host - macros 3, read-write',
 							'{EVENT.ID}' => 'macros_rw_dual_1_3_h',
@@ -11386,7 +11384,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '1.1.1.1',
 							'{HOST.IP}' => '1.1.1.1',
 							'{HOST.DNS}' => '',
-							'{HOST.PORT}' => '11111',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - interface (read-write) 1',
 							'{HOST.NAME2}' => 'API test host - interface (read-write) 2',
 							'{EVENT.ID}' => 'interface_rw_dual_a',
@@ -11425,7 +11423,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - inventory (read-write) 1',
 							'{HOST.NAME2}' => 'API test host - inventory (read-write) 2',
 							'{EVENT.ID}' => 'inventory_rw_dual_a',
@@ -11465,7 +11463,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - symptom, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_rw_symptom',
@@ -11756,7 +11754,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -11795,7 +11793,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_r_single_d',
@@ -11834,7 +11832,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => 'API test host - plain, read',
 							'{EVENT.ID}' => 'plain_rw_r_dual_d',
@@ -11873,7 +11871,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_rw_single_1_h',
@@ -11912,7 +11910,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => 'API test host - macros 2, read',
 							'{EVENT.ID}' => 'macros_rw_r_dual_1_2_h',
@@ -11951,7 +11949,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - macros 1, read-write',
 							'{HOST.NAME2}' => 'API test host - macros 3, read-write',
 							'{EVENT.ID}' => 'macros_rw_dual_1_3_h',
@@ -11990,7 +11988,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '1.1.1.1',
 							'{HOST.IP}' => '1.1.1.1',
 							'{HOST.DNS}' => '',
-							'{HOST.PORT}' => '11111',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - interface (read-write) 1',
 							'{HOST.NAME2}' => 'API test host - interface (read-write) 2',
 							'{EVENT.ID}' => 'interface_rw_dual_a',
@@ -12029,7 +12027,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - inventory (read-write) 1',
 							'{HOST.NAME2}' => 'API test host - inventory (read-write) 2',
 							'{EVENT.ID}' => 'inventory_rw_dual_a',
@@ -12069,7 +12067,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - symptom, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'macros_rw_symptom',
@@ -12156,7 +12154,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -12248,7 +12246,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -12287,7 +12285,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => 'API test host - plain, read',
 							'{EVENT.ID}' => 'plain_rw_r_dual_d',
@@ -12375,7 +12373,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -12500,7 +12498,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => '*UNKNOWN*',
 							'{EVENT.ID}' => 'plain_rw_single_d',
@@ -12539,7 +12537,7 @@ class testScripts extends CAPITest {
 							'{HOST.CONN}' => '*UNKNOWN*',
 							'{HOST.IP}' => '*UNKNOWN*',
 							'{HOST.DNS}' => '*UNKNOWN*',
-							'{HOST.PORT}' => '*UNKNOWN*',
+							'{HOST.PORT}' => '{HOST.PORT}',
 							'{HOST.NAME1}' => 'API test host - plain, read-write',
 							'{HOST.NAME2}' => 'API test host - plain, read',
 							'{EVENT.ID}' => 'plain_rw_r_dual_d',
@@ -12773,8 +12771,8 @@ class testScripts extends CAPITest {
 		 */
 		DB::delete('event_symptom', ['eventid' => array_values(self::$data['eventids'])]);
 		DB::delete('events', ['eventid' => array_values(self::$data['eventids'])]);
-		DB::delete('housekeeper', ['object' => 1, 'objectid' => array_values(self::$data['triggerids'])]);
-		DB::delete('housekeeper', ['object' => 0, 'objectid' => array_values(self::$data['itemids'])]);
+		DB::delete('housekeeper', ['field' => 'triggerid', 'value' => array_values(self::$data['triggerids'])]);
+		DB::delete('housekeeper', ['field' => 'itemid', 'value' => array_values(self::$data['itemids'])]);
 
 		// Delete hosts groups.
 		CDataHelper::call('hostgroup.delete', self::$data['groupids']);

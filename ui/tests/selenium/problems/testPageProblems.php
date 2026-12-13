@@ -16,7 +16,6 @@
 
 require_once __DIR__.'/../../include/CWebTest.php';
 require_once __DIR__.'/../behaviors/CTableBehavior.php';
-require_once __DIR__.'/../behaviors/CDatatableBehavior.php';
 require_once __DIR__.'/../behaviors/CTagBehavior.php';
 
 /**
@@ -29,14 +28,13 @@ require_once __DIR__.'/../behaviors/CTagBehavior.php';
 class testPageProblems extends CWebTest {
 
 	/**
-	 * Attach TagBehavior, CDatatableBehavior and TableBehavior to the test.
+	 * Attach TagBehavior and TableBehavior to the test.
 	 *
 	 * @return array
 	 */
 	public function getBehaviors() {
 		return [
 			CTableBehavior::class,
-			CDatatableBehavior::class,
 			[
 				'class' => CTagBehavior::class,
 				'tag_selector' => 'id:filter-tags_0'
@@ -206,18 +204,6 @@ class testPageProblems extends CWebTest {
 				'message' => 'Closed problem'
 			]);
 		}
-
-		$this->setDatatableStartingLayout();
-	}
-
-	// Update problems datatable layout
-	protected function setDatatableStartingLayout() {
-		$layout = '{"columns":[{"id":"time","width":"171px"},{"id":"severity","width":"94px"},{"id":"recovery","width":"99px"},'.
-				'{"id":"status","width":"74px"},{"id":"info","width":"50px"},{"id":"host","resized":true,"width":"160px"},'.
-				'{"id":"problem","width":"160px"},{"id":"duration","width":"77px"},{"id":"update","width":"59px"},'.
-				'{"id":"actions","width":"60px"},{"id":"opdata"},{"id":"tags","resized":true,"width":"180px"},'.
-				'{"id":"tagvalue"}],"options":{"compact_view":0,"highlight_row":0}}';
-		$this->updateDatatableLayout($layout, 'web.monitoring.problem.datatable');
 	}
 
 	public function testPageProblems_Layout() {
@@ -236,45 +222,17 @@ class testPageProblems extends CWebTest {
 
 		$filter_form = $filter_tab->getForm();
 		$this->assertEquals(['Show', 'Host groups', 'Hosts', 'Triggers', 'Problem', 'Severity', 'Age less than',
-				'Host inventory', 'Tags', 'Show symptoms', 'Show suppressed problems', 'Acknowledgement status'],
-				$filter_form->getLabels()->asText()
+				'Show symptoms', 'Show suppressed problems', 'Acknowledgement status', 'Host inventory',
+				'Tags', 'Show tags', 'Tag display priority', 'Show operational data', 'Compact view',
+				'Show details'], $filter_form->getLabels()->asText()
 		);
 
-		// Check the layout configuration options that are present in datatable headers.
-		$header_settings = [
-			'Time' => [
-				'Show timeline' => [
-					'value' => true
-				]
-			],
-			'Problem' => [
-				'Show operational data' => [
-					'value' => false
-				],
-				'Show trigger expression' => [
-					'value' => false
-				]
-			],
-			'Tags' => [
-				'Number of tags' => [
-					'value' => 3,
-					'labels' => [1, 2, 3]
-				],
-				'Tag name display' => [
-					'value' => 'Full',
-					'labels' => ['Full', 'Shortened', 'None']
-				],
-				'Tag display priority' => [
-					'value' => '',
-					'maxlenght' => 250
-				],
-				'duplicate' => true
-			]
-		];
-		$this->checkHeaderSettingsLayout($header_settings);
-
-		// Check presence of "By me" label.
-		$this->assertTrue($filter_form->query('xpath:.//label[text()="By me"]')->one()->isVisible());
+		// Check complicated labels.
+		foreach (['By me', 'Tag name', 'Show timeline', 'Highlight whole row'] as $label) {
+			$this->assertTrue($filter_form->query('xpath:.//label[text()='.CXPathHelper::escapeQuotes($label).']')
+					->one()->isVisible()
+			);
+		}
 
 		$this->assertEquals([], $filter_form->getRequiredLabels());
 
@@ -301,7 +259,15 @@ class testPageProblems extends CWebTest {
 			'id:evaltype_0' => ['value' => 'And/Or'],
 			'name:tags[0][tag]' => ['value' => '', 'placeholder' => 'tag', 'maxlength' => 255],
 			'id:tags_00_operator' => ['value' => 'Contains'],
-			'id:tags_00_value' => ['value' => '', 'placeholder' => 'value', 'maxlength' => 255]
+			'id:tags_00_value' => ['value' => '', 'placeholder' => 'value', 'maxlength' => 255],
+			'Show tags' => ['value' => 3],
+			'id:tag_name_format_0' => ['value' => 'Full'],
+			'Tag display priority' => ['value' => '', 'placeholder' => 'comma-separated list', 'maxlength' => 255],
+			'Show operational data' => ['value' => 'None'],
+			'Compact view' => ['value' => false],
+			'Show details' => ['value' => false],
+			'Show timeline' => ['value' => true],
+			'Highlight whole row' => ['value' => false, 'enabled' => true]
 		];
 
 		foreach ($fields_values as $label => $attributes) {
@@ -330,7 +296,10 @@ class testPageProblems extends CWebTest {
 		$segmented_radios = [
 			'Show' => ['Recent problems', 'Problems', 'History'],
 			'Acknowledgement status' => ['All', 'Unacknowledged', 'Acknowledged'],
-			'Tags' => ['And/Or', 'Or']
+			'Tags' => ['And/Or', 'Or'],
+			'Show tags' => ['None', 1, 2, 3],
+			'id:tag_name_format_0' => ['Full', 'Shortened', 'None'],
+			'Show operational data' => ['None', 'Separately', 'With problem name']
 		];
 
 		foreach ($segmented_radios as $field => $labels) {
@@ -425,238 +394,111 @@ class testPageProblems extends CWebTest {
 			$this->assertTrue($filter_form->getField('id:acknowledged_by_me_0')->isEnabled($status));
 		}
 
+		// Tags fields editability.
+		foreach (['None' => false, 1 => true, 2 => true, 3 => true] as $label => $status) {
+			$filter_form->fill(['Show tags' => $label]);
+
+			foreach (['id:tag_name_format_0', 'Tag display priority'] as $field) {
+				$this->assertTrue($filter_form->getField($field)->isEnabled($status));
+			}
+		}
+
+		// Show operational data and checkboxes dependency.
+		foreach ([true, false] as $state) {
+			$filter_form->fill(['Compact view' => $state]);
+
+			foreach (['Show operational data', 'Show details', 'Show timeline'] as $field) {
+				$this->assertTrue($filter_form->getField($field)->isEnabled(!$state));
+			}
+			$this->assertTrue($filter_form->getField('Highlight whole row')->isEnabled());
+		}
+
 		$this->assertEquals(3, $filter_tab->query('button', ['Save as', 'Apply', 'Reset'])
 				->all()->filter(CElementFilter::CLICKABLE)->count()
 		);
 
 		// Check Problems table layout.
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('class:list-table')->asTable()->one();
 		$this->assertEquals(['Time', 'Severity', 'Host', 'Problem'], $table->getSortableHeaders()->asText());
 
 		$this->query('button:Reset')->waitUntilClickable()->one()->click();
-		$table->waitUntilReady()->invalidate();
+		$table->waitUntilReloaded();
 
-		// Check how displayed datatable headers change based on the selected value in "Show" field.
 		$dependant_headers = [
 			[
+				'label' => 'Show',
 				'value' => 'Recent problems',
-				'headers' => ['', 'Time', 'Severity', 'Recovery time', 'Status', 'Info', 'Host', 'Problem', 'Duration',
-					'Update', 'Actions', 'Tags'
-				]
+				'headers' => ['Recovery time', 'Status', 'Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
 			],
 			[
+				'label' => 'Show',
 				'value' => 'History',
-				'headers' => ['', 'Time', 'Severity', 'Recovery time', 'Status', 'Info', 'Host', 'Problem', 'Duration',
-					'Update', 'Actions', 'Tags'
-				]
+				'headers' => ['Recovery time', 'Status', 'Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
 			],
 			[
+				'label' => 'Show',
 				'value' => 'Problems',
-				'headers' => ['', 'Time', 'Severity', 'Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show tags',
+				'value' => 'None',
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions']
+			],
+			[
+				'label' => 'Show tags',
+				'value' => 1,
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show tags',
+				'value' => 2,
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show tags',
+				'value' => 3,
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show operational data',
+				'value' => 'None',
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show operational data',
+				'value' => 'Separately',
+				'headers' => ['Info', 'Host', 'Problem', 'Operational data', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show operational data',
+				'value' => 'With problem name',
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show timeline',
+				'value' => false,
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
+			],
+			[
+				'label' => 'Show timeline',
+				'value' => true,
+				'headers' => ['Info', 'Host', 'Problem', 'Duration', 'Update', 'Actions', 'Tags']
 			]
 		];
 
 		foreach ($dependant_headers as $field) {
-			$headers = $table->getHeaders();
-			$filter_form->fill(['Show' => $field['value']]);
+			$filter_form->fill([$field['label'] => $field['value']]);
 			$filter_form->submit();
-			$headers->waitUntilStalled();
-			$table->waitUntilReady()->invalidate();
-			$this->assertEquals($field['headers'], $table->getHeadersText());
-		}
-
-		// Check how the data displayed in datatable changes based on the settings set in datatable headers.
-		$header_options = [
-			[
-				'column' => [
-					'Time' => [
-						'Show timeline' => true
-					]
-				],
-				'elements_present' => [
-					[
-						'row' => 'Two trigger expressions',
-						'column' => 'Time',
-						'locator' => 'class:timeline-axis'
-					],
-					[
-						'row' => 'Two trigger expressions',
-						'column' => 'Time',
-						'locator' => 'class:timeline-td'
-					]
-				]
-			],
-			[
-				'column' => [
-					'Time' => [
-						'Show timeline' => false
-					]
-				],
-				'elements_not_present' => [
-					[
-						'row' => 'Two trigger expressions',
-						'column' => 'Time',
-						'locator' => 'class:timeline-axis'
-					],
-					[
-						'row' => 'Two trigger expressions',
-						'column' => 'Time',
-						'locator' => 'class:timeline-td'
-					]
-				]
-			],
-			[
-				'column' => [
-					'Problem' => [
-						'Show operational data' => true,
-						'Show trigger expression' => true
-					]
-				],
-				'elements_present' => [
-					[
-						'row' => 'Two trigger expressions',
-						'column' => 'Problem',
-						'locator' => 'class:overflow-ellipsis'
-					],
-					[
-						'row' => 'Filled opdata with macros',
-						'column' => 'Problem',
-						'locator' => 'class:opdata'
-					]
-				]
-			],
-			[
-				'column' => [
-					'Problem' => [
-						'Show operational data' => false,
-						'Show trigger expression' => false
-					]
-				],
-				'elements_not_present' => [
-					[
-						'row' => 'Two trigger expressions',
-						'column' => 'Problem',
-						'locator' => 'class:overflow-ellipsis'
-					],
-					[
-						'row' => 'Filled opdata with macros',
-						'column' => 'Problem',
-						'locator' => 'class:opdata'
-					]
-				]
-			],
-			[
-				'column' => [
-					'Tags' => [
-						'Number of tags' => 1
-					]
-				],
-				'elements_present' => [
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][1]'
-					]
-				],
-				'elements_not_present' => [
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][2]'
-					],
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][3]'
-					]
-				]
-			],
-			[
-				'column' => [
-					'Tags' => [
-						'Number of tags' => 2
-					]
-				],
-				'elements_present' => [
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][1]'
-					],
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][2]'
-					]
-				],
-				'elements_not_present' => [
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][3]'
-					]
-				]
-			],
-			[
-				'column' => [
-					'Tags' => [
-						'Number of tags' => 3
-					]
-				],
-				'elements_present' => [
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][1]'
-					],
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][2]'
-					],
-					[
-						'row' => 'Test trigger to check tag filter on problem page',
-						'column' => 'Tags',
-						'locator' => 'xpath:.//span[@class="tag"][3]'
-					]
-				]
-			]
-		];
-
-		// Change datatable layout through header settings and check if corresponding elements are show shown in datatable.
-		foreach ($header_options as $options) {
-			$this->changeLayoutFromHeader($options['column']);
-			$table->waitUntilReady()->invalidate();
-
-			// Check that expected elements are shown in the specific datatable row and column.
-			foreach (['elements_present' => true, 'elements_not_present' => false] as $key => $expected_presence) {
-				if (array_key_exists($key, $options)) {
-					foreach ($options[$key] as $element) {
-						$expected_element = $table->findRow('Problem', $element['row'], true)->getColumn($element['column'])
-								->query($element['locator'])->one(false);
-						$this->assertEquals($expected_presence, $expected_element->isValid(), 'Element with locator '.
-								$element['locator'].' should '.($expected_presence ? '' : 'not ').'be present.'
-						);
-					}
-				}
-			}
-		}
-
-		// Check column list updates in datatable.
-		$rows_count = $table->getRows()->count();
-
-		foreach (['Tags' => false, 'Operational data' => true] as $column => $new_state) {
-			$this->updateColumnList([$column => $new_state]);
-			// Showing a new column reloads the table, so wait until rows are rendered before the next action.
-			$table->waitUntilRowsCount($rows_count);
-			$this->assertEquals($new_state, in_array($column, $table->getHeadersText()));
-			// Change the column back to its default state and verify that changes are applied.
-			$this->updateColumnList([$column => !$new_state]);
-			$this->assertEquals(!$new_state, in_array($column, $table->getHeadersText()));
+			$table->waitUntilReloaded();
+			$start_headers = ($field['label'] === 'Show timeline' && !$field['value'])
+				? ['', 'Time', 'Severity']
+				: ['', 'Time', '', '', 'Severity'];
+			$this->assertEquals(array_merge($start_headers, $field['headers']), $table->getHeadersText());
 		}
 
 		// Check that some unfiltered data is displayed in the table.
-		$this->assertDatatableStats(CDBHelper::getCount(
+		$this->assertTableStats(CDBHelper::getCount(
 				'SELECT null FROM problem'.
 				' WHERE cause_eventid IS NULL'.
 				' AND eventid'.
@@ -823,8 +665,8 @@ class testPageProblems extends CWebTest {
 			// #5 Or tag operator.
 			[
 				[
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+					'fields' => [
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'Or',
@@ -890,7 +732,7 @@ class testPageProblems extends CWebTest {
 							'Host' => 'ЗАББИКС Сервер',
 							'Problem' => 'Test trigger to check tag filter on problem page',
 							'Update' => 'Update',
-							'Tags' => "Database\nService: abc\nservice: abcdef"
+							'Tags' => "service: abcdef\nDatabase\nService: abc"
 						]
 					]
 				]
@@ -910,8 +752,8 @@ class testPageProblems extends CWebTest {
 			// #8 "And/Or" and operator Exists, one tag.
 			[
 				[
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+					'fields' => [
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
@@ -930,14 +772,14 @@ class testPageProblems extends CWebTest {
 			// #9 "Or" and operator Exists, one tag.
 			[
 				[
+					'fields' => [
+						'Show timeline' => false
+					],
 					'Tags' => [
 						'Type' => 'Or',
 						'tags' => [
 							['name' => 'Service', 'operator' => 'Exists']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Trigger for tag permissions Oracle'],
@@ -965,15 +807,15 @@ class testPageProblems extends CWebTest {
 			// #11 "Or" and operator Exists, two tags.
 			[
 				[
+					'fields' => [
+						'Show timeline' => false
+					],
 					'Tags' => [
 						'Type' => 'Or',
 						'tags' => [
 							['name' => 'Service', 'operator' => 'Exists'],
 							['name' => 'Database', 'operator' => 'Exists']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Trigger for tag permissions Oracle'],
@@ -987,10 +829,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => 'Zabbix servers'
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+						'Host groups' => 'Zabbix servers',
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
@@ -1010,16 +850,14 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => 'Zabbix servers'
+						'Host groups' => 'Zabbix servers',
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'Or',
 						'tags' => [
 							['name' => 'Alpha', 'operator' => 'Does not exist']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
@@ -1033,7 +871,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Host group for tag permissions', 'Zabbix servers']
+						'Host groups' => ['Host group for tag permissions', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
@@ -1041,9 +880,6 @@ class testPageProblems extends CWebTest {
 							['name' => 'Service', 'operator' => 'Does not exist'],
 							['name' => 'Database', 'operator' => 'Does not exist']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Fourth test trigger with tag priority'],
@@ -1057,7 +893,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Host group for tag permissions', 'Zabbix servers']
+						'Host groups' => ['Host group for tag permissions', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'Or',
@@ -1065,9 +902,6 @@ class testPageProblems extends CWebTest {
 							['name' => 'Service', 'operator' => 'Does not exist'],
 							['name' => 'Database', 'operator' => 'Does not exist']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Trigger for tag permissions Oracle'],
@@ -1083,14 +917,14 @@ class testPageProblems extends CWebTest {
 			// #16 "And/Or" and operator Does not equal.
 			[
 				[
+					'fields' => [
+						'Show timeline' => false
+					],
 					'Tags' => [
 						'Type' => 'And/Or',
 						'tags' => [
 							['name' => 'server', 'operator' => 'Does not equal', 'value' => 'selenium']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1147,7 +981,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers']
+						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
@@ -1155,9 +990,6 @@ class testPageProblems extends CWebTest {
 							['name' => 'server', 'operator' => 'Does not equal', 'value' => 'selenium'],
 							['name' => 'Beta', 'operator' => 'Does not equal', 'value' => 'b']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
@@ -1171,7 +1003,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers']
+						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'Or',
@@ -1179,9 +1012,6 @@ class testPageProblems extends CWebTest {
 							['name' => 'Service', 'operator' => 'Does not equal', 'value' => 'abc'],
 							['name' => 'Database', 'operator' => 'Does not equal']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
@@ -1198,16 +1028,14 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers']
+						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
 						'tags' => [
 							['name' => 'Alpha', 'operator' => 'Does not contain', 'value' => 'a']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
@@ -1223,16 +1051,14 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers']
+						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'Or',
 						'tags' => [
 							['name' => 'Alpha', 'operator' => 'Does not contain', 'value' => 'a']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
@@ -1247,7 +1073,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers']
+						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
@@ -1255,9 +1082,6 @@ class testPageProblems extends CWebTest {
 							['name' => 'Alpha', 'operator' => 'Does not contain', 'value' => 'a'] ,
 							['name' => 'Delta', 'operator' => 'Does not contain', 'value' => 'd']
 						]
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
@@ -1272,10 +1096,8 @@ class testPageProblems extends CWebTest {
 			[
 				[
 					'fields' => [
-						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers']
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+						'Host groups' => ['Group to check triggers filtering', 'Zabbix servers'],
+						'Show timeline' => false
 					],
 					'Tags' => [
 						'Type' => 'Or',
@@ -1309,22 +1131,12 @@ class testPageProblems extends CWebTest {
 						'Host inventory' => [
 							'action' => USER_ACTION_UPDATE, 'index' => 0,
 							'field' => 'Location latitude', 'value' => '56.97612'
-						]
-					],
-					'update_columns' => [
-						'Operational data' => true,
-						'Status' => false,
-						'Info' => false
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Number of tags' => 3,
-							'Tag name display' => 'Shortened',
-							'Tag display priority' => 'Tag4'
 						],
-						'Problem' => [
-							'Show trigger expression' => true
-						]
+						'Show tags' => 3,
+						'id:tag_name_format_0' => 'Shortened',
+						'Tag display priority' => 'Tag4',
+						'Show operational data' => 'Separately',
+						'Show details' => true
 					],
 					'Tags' => [
 						'Type' => 'And/Or',
@@ -1332,7 +1144,6 @@ class testPageProblems extends CWebTest {
 							['name' => 'Service', 'operator' => 'Contains', 'value' => 'abc']
 						]
 					],
-					'change_layout' => true,
 					'result' => [
 						[
 							'' => '',
@@ -1341,19 +1152,21 @@ class testPageProblems extends CWebTest {
 							'' => '',
 							'Severity' => 'Average',
 							'Recovery time' => '',
+							'Status' => 'PROBLEM',
+							'Info' => '',
 							'Host' => 'ЗАББИКС Сервер',
 							'Problem' => "Test trigger to check tag filter on problem page\navg(/Test host/proc.num,5m)>100",
 							'Operational data' => '*UNKNOWN*',
 							'Update' => 'Update',
 							'Actions' => '',
-							'Tags' => "Tag\nDat\nSer: abc"
+							'Tags' => "Tag\nSer: abc\nDat"
 						]
 					],
 					'check_tags' => [
 						'Tag' => 'Tag4',
-						'Dat' => 'Database',
 						'Ser: abc' => 'Service: abc',
-						'...' => "Tag4\nDatabase\nService: abc\nservice: abcdef\nTag5: 5"
+						'Dat' => 'Database',
+						'...' => "Database\nService: abc\nservice: abcdef\nTag4\nTag5: 5"
 					]
 				]
 			],
@@ -1362,13 +1175,9 @@ class testPageProblems extends CWebTest {
 				[
 					'fields' => [
 						'Problem' => 'Test trigger',
-						'Average' => true
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Number of tags' => 2,
-							'Tag name display' => 'Full'
-						]
+						'Average' => true,
+						'Show tags' => 2,
+						'id:tag_name_format_0' => 'Full'
 					],
 					'result' => [
 						[
@@ -1388,13 +1197,9 @@ class testPageProblems extends CWebTest {
 				[
 					'fields' => [
 						'Problem' => 'Test trigger',
-						'Average' => true
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Number of tags' => 1,
-							'Tag name display' => 'None'
-						]
+						'Average' => true,
+						'Show tags' => 1,
+						'id:tag_name_format_0' => 'None'
 					],
 					'result' => [
 						[
@@ -1408,16 +1213,28 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #27 Tags priority check 1.
+			// #27 Show tags = None. Tags column absence is being checked in _Layout.
 			[
 				[
 					'fields' => [
-						'Problem' => 'test trigger with tag priority'
+						'Problem' => 'Test trigger',
+						'Average' => true,
+						'Show tags' => 'None'
 					],
-					'header_settings' => [
-						'Tags' => [
-							'Tag display priority' => 'Kappa'
+					'result' => [
+						[
+							'Problem' => 'Test trigger to check tag filter on problem page'
 						]
+					]
+				]
+			],
+			// #28 Tags priority check 1.
+			[
+				[
+					'fields' => [
+						'Problem' => 'test trigger with tag priority',
+						'Show tags' => 3,
+						'Tag display priority' => 'Kappa'
 					],
 					'result' => [
 						[
@@ -1439,16 +1256,13 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #28 Tags priority check 2.
+			// #29 Tags priority check 2.
 			[
 				[
 					'fields' => [
-						'Problem' => 'test trigger with tag priority'
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Tag display priority' => 'Kappa, Beta'
-						]
+						'Problem' => 'test trigger with tag priority',
+						'Show tags' => 3,
+						'Tag display priority' => 'Kappa, Beta'
 					],
 					'result' => [
 						[
@@ -1470,16 +1284,13 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #29 Tags priority check 3.
+			// #30 Tags priority check 3.
 			[
 				[
 					'fields' => [
-						'Problem' => 'test trigger with tag priority'
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Tag display priority' => 'Gamma, Kappa, Beta'
-						]
+						'Problem' => 'test trigger with tag priority',
+						'Show tags' => 3,
+						'Tag display priority' => 'Gamma, Kappa, Beta'
 					],
 					'result' => [
 						[
@@ -1501,7 +1312,7 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #30 Test result with 2 tags, and then result after removing one tag.
+			// #31 Test result with 2 tags, and then result after removing one tag.
 			[
 				[
 					'Tags' => [
@@ -1520,7 +1331,7 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #31 Suppressed problem not shown.
+			// #32 Suppressed problem not shown.
 			[
 				[
 					'fields' => [
@@ -1530,7 +1341,7 @@ class testPageProblems extends CWebTest {
 					'result' => []
 				]
 			],
-			// #32 Suppressed problem is shown.
+			// #33 Suppressed problem is shown.
 			[
 				[
 					'fields' => [
@@ -1550,7 +1361,7 @@ class testPageProblems extends CWebTest {
 					'check_suppressed' => "Suppressed till: 12:17\nMaintenance: Maintenance for suppression test"
 				]
 			],
-			// #33 Show timeline.
+			// #34 Show timeline.
 			[
 				[
 					'fields' => [
@@ -1559,7 +1370,7 @@ class testPageProblems extends CWebTest {
 					],
 					'result' => [
 						['Problem' => 'Test trigger with tag'],
-						['Time' => 'October'],
+						['' => 'October'],
 						['Problem' => 'Fourth test trigger with tag priority'],
 						['Problem' => 'Third test trigger with tag priority'],
 						['Problem' => 'Second test trigger with tag priority'],
@@ -1568,15 +1379,13 @@ class testPageProblems extends CWebTest {
 					'table_timeline' => true
 				]
 			],
-			// #34 Age filter - 999.
+			// #35 Age filter - 999.
 			[
 				[
 					'fields' => [
 						'id:age_state_0' => true,
-						'name:age' => 999
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+						'name:age' => 999,
+						'Show timeline' => false
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1598,7 +1407,7 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #35 Age filter - 0.
+			// #36 Age filter - 0.
 			[
 				[
 					'fields' => [
@@ -1608,17 +1417,13 @@ class testPageProblems extends CWebTest {
 					'result' => []
 				]
 			],
-			// #36 Age filter - 1.
+			// #37 Age filter - 1.
 			[
 				[
 					'fields' => [
 						'id:age_state_0' => true,
-						'name:age' => 10
-					],
-					'header_settings' => [
-						'Time' => [
-							'Show timeline' => false
-						]
+						'name:age' => 10,
+						'Show timeline' => false
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1639,17 +1444,15 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #37 History.
+			// #38 History.
 			[
 				[
 					'fields' => [
-						'Show' => 'History'
+						'Show' => 'History',
+						'Show timeline' => false
 					],
 					'time_selector' => [
 						'link' => 'Last 1 day'
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1669,15 +1472,13 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #38 Problems.
+			// #39 Problems.
 			[
 				[
 					'fields' => [
 						'Show' => 'Problems',
-						'Not classified' => true
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+						'Not classified' => true,
+						'Show timeline' => false
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1687,15 +1488,13 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #39 Unacknowledged.
+			// #40 Unacknowledged.
 			[
 				[
 					'fields' => [
 						'Severity' => 'Warning',
-						'Acknowledgement status' => 'Unacknowledged'
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
+						'Acknowledgement status' => 'Unacknowledged',
+						'Show timeline' => false
 					],
 					'result' => [
 						['Problem' => 'trigger on host 2'],
@@ -1708,11 +1507,12 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #40 Acknowledged.
+			// #41 Acknowledged.
 			[
 				[
 					'fields' => [
-						'Acknowledgement status' => 'Acknowledged'
+						'Acknowledgement status' => 'Acknowledged',
+						'Show timeline' => false
 					],
 					'result' => [
 						['Problem' => '4_trigger_Average'],
@@ -1721,12 +1521,13 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #41 Acknowledged by me.
+			// #42 Acknowledged by me.
 			[
 				[
 					'fields' => [
 						'Acknowledgement status' => 'Acknowledged',
-						'id:acknowledged_by_me_0' => true
+						'id:acknowledged_by_me_0' => true,
+						'Show timeline' => false
 					],
 					'result' => [
 						['Problem' => '3_trigger_Average'],
@@ -1734,13 +1535,11 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #42 Compact view.
+			// #43 Compact view.
 			[
 				[
 					'fields' => [
-						'Problem' => '1_trigger_Disaster'
-					],
-					'update_columns' => [
+						'Problem' => '1_trigger_Disaster',
 						'Compact view' => true
 					],
 					'result' => [
@@ -1748,13 +1547,11 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #43 Highlight whole row.
+			// #44 Highlight whole row.
 			[
 				[
 					'fields' => [
-						'Problem' => '1_trigger_Average'
-					],
-					'update_columns' => [
+						'Problem' => '1_trigger_Average',
 						'Compact view' => true,
 						'Highlight whole row' => true
 					],
@@ -1763,12 +1560,13 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #44 Time selector 1 day.
+			// #45 Time selector 1 day.
 			[
 				[
 					'fields' => [
 						'Show' => 'History',
-						'Hosts' => 'Host for Problems Page'
+						'Hosts' => 'Host for Problems Page',
+						'Show timeline' => false
 					],
 					'time_selector' => [
 						'id:from' => 'now-1d',
@@ -1787,19 +1585,17 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #45 Time selector 2 weeks.
+			// #46 Time selector 2 weeks.
 			[
 				[
 					'fields' => [
 						'Show' => 'History',
-						'Hosts' => 'Host for Problems Page'
+						'Hosts' => 'Host for Problems Page',
+						'Show timeline' => false
 					],
 					'time_selector' => [
 						'id:from' => 'now-2w',
 						'id:to' => 'now'
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1815,18 +1611,16 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #46 Time selector Last 1 year.
+			// #47 Time selector Last 1 year.
 			[
 				[
 					'fields' => [
 						'Show' => 'History',
-						'Hosts' => 'Host for Problems Page'
+						'Hosts' => 'Host for Problems Page',
+						'Show timeline' => false
 					],
 					'time_selector' => [
 						'link' => 'Last 1 year'
-					],
-					'header_settings' => [
-						'Time' => ['Show timeline' => false]
 					],
 					'result' => [
 						['Problem' => 'Multiple spaces in problem name'],
@@ -1843,7 +1637,7 @@ class testPageProblems extends CWebTest {
 					]
 				]
 			],
-			// #47 Multiple spaces between words in "Problem" field name.
+			// #48 Multiple spaces between words in "Problem" field name.
 			[
 				[
 					'fields' => [
@@ -1870,66 +1664,30 @@ class testPageProblems extends CWebTest {
 
 	/**
 	 * @dataProvider getFilterData
-	 *
-	 * @onAfter removeSavedLayout
 	 */
 	public function testPageProblems_Filter($data) {
-
-		/**
-		 * For cases with trigger expression display, the Problem column needs to have certain width, otherwise, Selenium
-		 * method getText() will not return the closing bracket in the expression as it is a separate element (because it
-		 * is formatted as bald) and it is not visible due to small width of the column.
-		 */
-		if (array_key_exists('change_layout', $data)) {
-			$this->setDatatableStartingLayout();
-		}
-
-		$this->page->login()->open('zabbix.php?action=problem.view&filter_reset=1');
+		$this->page->login()->open('zabbix.php?action=problem.view&filter_reset=1&sort=clock&sortorder=ASC');
 		$form = CFilterElement::find()->one()->getForm();
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('class:list-table')->asTable()->waitUntilPresent()->one();
 
 		if (array_key_exists('Tags', $data)) {
 			$form->fill(['id:evaltype_0' => $data['Tags']['Type']]);
 			$this->setTags($data['Tags']['tags']);
 		}
 
-		// Apply the filter from datatable headers.
-		if (array_key_exists('header_settings', $data)) {
-			$this->changeLayoutFromHeader($data['header_settings']);
-			$table->waitUntilReady()->invalidate();
-		}
-
-		// If required, update the list of columns in problems datatable.
-		if (array_key_exists('update_columns', $data)) {
-			$this->updateColumnList($data['update_columns']);
-		}
-
 		if (array_key_exists('fields', $data)) {
 			$form->fill($data['fields']);
 		}
 
-		$headers = $table->getHeaders();
 		$form->submit();
+		$table->waitUntilReloaded();
 		$this->page->waitUntilReady();
-		$headers->waitUntilStalled();
-		$table->waitUntilReady()->invalidate();
-
-		// If required, update the list of columns in problems datatable.
-		if (array_key_exists('update_columns', $data)) {
-			foreach ($data['update_columns'] as $column => $presence) {
-				if (!in_array($column, ['Compact view', 'Highlight whole row'])) {
-					$this->assertEquals($presence, in_array($column, $table->getHeadersText()),
-							'Header '.$column.' '.(($presence) ? 'should' : 'should not'). ' be present.'
-					);
-				}
-			}
-		}
 
 		if (array_key_exists('time_selector', $data)) {
 			$this->query('xpath://a[contains(@class, "zi-clock")]')->waitUntilClickable()->one()->click();
 			$this->query('class:time-quick-range')->waitUntilVisible()->one();
 			$form = $this->query('class:filter-container')->asForm(['normalized' => true])->one();
-			$table->invalidate();
+			$table = $this->query('class:list-table')->asTable()->waitUntilPresent()->one();
 
 			if (CTestArrayHelper::get($data['time_selector'], 'link')) {
 				$form->query('link', $data['time_selector']['link'])->waitUntilClickable()->one()->click();
@@ -1939,11 +1697,11 @@ class testPageProblems extends CWebTest {
 			}
 
 			$this->query('button:Apply')->one()->click();
+			$this->page->waitUntilReady();
+			$table->waitUntilReloaded();
 		}
 
-		$this->page->waitUntilReady();
-		$table->waitUntilRowsCount(count($data['result']));
-		$this->assertDatatableData($data['result']);
+		$this->assertTableData($data['result']);
 
 		// Check "Compact view" and "Highlight whole row" filter checkboxes.
 		$compact_selector = 'xpath://table[contains(@class, "compact-view")]';
@@ -1962,12 +1720,12 @@ class testPageProblems extends CWebTest {
 		}
 
 		// If Show timeline = true, it adds one more row to the result table.
-		$this->assertDatatableStats(CTestArrayHelper::get($data, 'table_timeline')
+		$this->assertTableStats(CTestArrayHelper::get($data, 'table_timeline')
 			? count($data['result']) - 1
 			: count($data['result'])
 		);
 
-		$dialog_selector = 'xpath://div[contains(@class, "hintbox-static")]';
+		$dialog_selector = 'css:div.overlay-dialogue.wordbreak';
 		if (array_key_exists('check_trigger_description', $data)) {
 			foreach ($data['check_trigger_description'] as $i => $description) {
 				$cell = $table->getRow($i)->getColumn('Problem');
@@ -1995,9 +1753,9 @@ class testPageProblems extends CWebTest {
 				}
 				else {
 					$this->assertTrue($tick->exists());
-					$cell->query('tag:button')->waitUntilClickable()->one()->click();
+					$cell->query('tag:button')->waitUntilClickable()->one()->forceClick();
 					$action_dialog = $this->query($dialog_selector)->asOverlayDialog()->waitUntilReady()->one();
-					$this->assertTableData($action, $dialog_selector.'//table');
+					$this->assertTableData($action, $dialog_selector.' table');
 					$action_dialog->query('xpath:.//button[@title="Close"]')->waitUntilClickable()->one()->click();
 					$action_dialog->waitUntilNotPresent();
 				}
@@ -2036,12 +1794,10 @@ class testPageProblems extends CWebTest {
 
 		if (array_key_exists('removed_tag_result', $data)) {
 			$form->query('name:tags[0][remove]')->one()->click();
-			$headers = $table->getHeaders();
 			$form->submit();
-			$headers->waitUntilStalled();
-			$table->waitUntilReady()->invalidate();
-			$this->assertDatatableData($data['removed_tag_result']);
-			$this->assertDatatableStats(count($data['removed_tag_result']));
+			$table->waitUntilReloaded();
+			$this->assertTableData($data['removed_tag_result']);
+			$this->assertTableStats(count($data['removed_tag_result']));
 		}
 
 		if (array_key_exists('check_suppressed', $data)) {
@@ -2058,10 +1814,8 @@ class testPageProblems extends CWebTest {
 			'String in operational data' => [
 				[
 					'filter' => [
-						'Problem' => 'Trigger for String problem'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'Trigger for String problem',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2077,10 +1831,8 @@ class testPageProblems extends CWebTest {
 			'Number in operational data' => [
 				[
 					'filter' => [
-						'Problem' => 'Trigger for Age problem'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'Trigger for Age problem',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2097,10 +1849,8 @@ class testPageProblems extends CWebTest {
 					'custom data' => 'Operational data - (150),150, [*UNKNOWN*]',
 					'screen_name' => 'operational data separately',
 					'filter' => [
-						'Problem' => 'Filled opdata with macros'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'Filled opdata with macros',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2115,10 +1865,8 @@ class testPageProblems extends CWebTest {
 			'ASCII symbols in metric' => [
 				[
 					'filter' => [
-						'Problem' => 'Symbols in Item metric'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'Symbols in Item metric',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2134,10 +1882,8 @@ class testPageProblems extends CWebTest {
 			'XSS code in Item metric' => [
 				[
 					'filter' => [
-						'Problem' => 'XSS code in Item metric'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'XSS code in Item metric',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2153,10 +1899,8 @@ class testPageProblems extends CWebTest {
 			'SQL injection in Item metric' => [
 				[
 					'filter' => [
-						'Problem' => 'SQL Injection Item metric'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'SQL Injection Item metric',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2172,10 +1916,8 @@ class testPageProblems extends CWebTest {
 			'Two metrics in operational data pop-up window' => [
 				[
 					'filter' => [
-						'Problem' => 'Two trigger expressions'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'Two trigger expressions',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => [
 						[
@@ -2200,10 +1942,8 @@ class testPageProblems extends CWebTest {
 					'custom data' => 'Operational data - (150),150, [*UNKNOWN*]',
 					'screen_name' => 'operational data with problem name',
 					'filter' => [
-						'Problem' => 'Filled opdata with macros'
-					],
-					'header_settings' => [
-						'Problem' => ['Show operational data' => true]
+						'Problem' => 'Filled opdata with macros',
+						'Show operational data' => 'With problem name'
 					],
 					'popup rows' => [
 						[
@@ -2219,10 +1959,8 @@ class testPageProblems extends CWebTest {
 				[
 					'custom data' => 'No popup "],*,a[x=": "],*,a[x="/\|\'/æ㓴🍭🍭',
 					'filter' => [
-						'Problem' => 'No operational data popup'
-					],
-					'header_settings' => [
-						'Problem' => ['Show operational data' => true]
+						'Problem' => 'No operational data popup',
+						'Show operational data' => 'With problem name'
 					],
 					'popup rows' => []
 				]
@@ -2231,10 +1969,8 @@ class testPageProblems extends CWebTest {
 				[
 					'custom data' => '',
 					'filter' => [
-						'Problem' => 'Two trigger expressions'
-					],
-					'header_settings' => [
-						'Problem' => ['Show operational data' => true]
+						'Problem' => 'Two trigger expressions',
+						'Show operational data' => 'With problem name'
 					],
 					'popup rows' => []
 				]
@@ -2243,10 +1979,8 @@ class testPageProblems extends CWebTest {
 				[
 					'custom data' => 'No popup "],*,a[x=": "],*,a[x="/\|\'/æ㓴🍭🍭',
 					'filter' => [
-						'Problem' => 'No operational data popup'
-					],
-					'update_columns' => [
-						'Operational data' => true
+						'Problem' => 'No operational data popup',
+						'Show operational data' => 'Separately'
 					],
 					'popup rows' => []
 				]
@@ -2256,29 +1990,17 @@ class testPageProblems extends CWebTest {
 
 	/**
 	 * @dataProvider getFilterForOperationalData
-	 *
-	 * @onAfter removeSavedLayout
 	 */
 	public function testPageProblems_OperationalData($data) {
 		$this->page->login()->open(self::URL.'&sort=clock&sortorder=ASC');
 		$form = CFilterElement::find()->one()->getForm();
+		$table = $this->query('class:list-table')->asTable()->waitUntilPresent()->one();
 
 		$form->fill($data['filter'])->submit();
-		$this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table->waitUntilReloaded();
 
-		// Set operational data in Problem column.
-		if (array_key_exists('header_settings', $data)) {
-			$this->changeLayoutFromHeader($data['header_settings']);
-		}
-
-		// Add "Operational data" column to the list of columns in problems datatable.
-		if (array_key_exists('update_columns', $data)) {
-			$this->updateColumnList($data['update_columns']);
-		}
-
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
-		$column = (array_key_exists('header_settings', $data)) ? 'Problem' : 'Operational data';
-		$problem_name = (array_key_exists('header_settings', $data) && $data['custom data'] !== '')
+		$column = ($data['filter']['Show operational data'] === 'With problem name') ? 'Problem' : 'Operational data';
+		$problem_name = ($data['filter']['Show operational data'] === 'With problem name' && $data['custom data'] !== '')
 			? $data['filter']['Problem'].' ('.$data['custom data'].')'
 			: $data['filter']['Problem'];
 		$opdata_column = $table->findRow('Problem', $problem_name)->getColumn($column);
@@ -2291,7 +2013,7 @@ class testPageProblems extends CWebTest {
 
 		// Check operation data in table on page.
 		$data_in_column = CTestArrayHelper::get($data, 'custom data', implode(', ', $metrics));
-		if (array_key_exists('header_settings', $data)) {
+		if ($data['filter']['Show operational data'] === 'With problem name') {
 			$data_in_column = ($data_in_column === '')
 				? $data['filter']['Problem']
 				: $data['filter']['Problem'].' ('.$data_in_column.')';
@@ -2318,8 +2040,8 @@ class testPageProblems extends CWebTest {
 			$this->assertEquals(count($data['popup rows']), $popup_table->getRows()->count());
 
 			$row = $popup_table->getRow($i);
-			$row->assertValues([$popup_row['item'], date('Y-m-d H:i:s', self::$time),
-					$popup_row['metric'], $popup_row['button']]
+			$row->assertValues([$popup_row['item'], date('Y-m-d H:i:s', self::$time), $metric_in_column,
+					$popup_row['button']]
 			);
 
 			// Check correct graph or history link.
@@ -2332,36 +2054,41 @@ class testPageProblems extends CWebTest {
 
 	public function testPageProblems_ResetButton() {
 		$this->page->login()->open(self::URL);
+		$form = $this->query('name:zbx_filter')->asForm()->waitUntilVisible()->one();
+		$table = $this->query('class:list-table')->asTable()->one();
 
 		// Check table contents before filtering. Set false "Show timeline" because it makes table complicated.
-		$this->changeLayoutFromHeader(['Time' => ['Show timeline' => false]]);
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$form->fill(['Show timeline' => false]);
+		$form->submit();
+		$table->waitUntilReloaded();
 		$start_rows_count = $table->getRows()->count();
-		$this->assertDatatableStats($start_rows_count);
-		$start_contents = $this->getDatatableColumnData('Problem');
+		$this->assertTableStats($start_rows_count);
+		$start_contents = $this->getTableColumnData('Problem');
 
 		// Filter some problems.
-		$form = $this->query('name:zbx_filter')->asForm()->waitUntilVisible()->one();
+		$form->invalidate();
 		$form->fill(['Hosts' => '3_Host_to_check_Monitoring_Overview']);
 		$form->submit();
+		$table->waitUntilReloaded();
 
 		// Check that filtered count matches expected.
-		$table->waitUntilRowsCount(1);
-		$this->assertDatatableStats(1);
+		$this->assertEquals(1, $table->getRows()->count());
+		$this->assertTableStats(1);
 
 		// Checking that filtered Problem matches expected.
-		$this->assertDatatableDataColumn(['3_trigger_Average'], 'Problem');
+		$this->assertTableDataColumn(['3_trigger_Average'], 'Problem');
 
 		// After pressing reset button, check that previous problems are displayed again.
 		$this->query('button:Reset')->one()->click();
-		$table->waitUntilReady();
+		$table->waitUntilReloaded();
 
-		$table->waitUntilRowsCount($start_rows_count);
-		$this->assertDatatableStats($start_rows_count);
-		$this->assertEquals($start_contents, $this->getDatatableColumnData('Problem'));
-	}
+		$form->fill(['Show timeline' => false]);
+		$form->submit();
+		$table->waitUntilReloaded();
 
-	protected function removeSavedLayout() {
-		DBexecute('DELETE FROM profiles WHERE idx=\'web.monitoring.problem.datatable\'');
+		$reset_count = $table->getRows()->count();
+		$this->assertEquals($start_rows_count, $reset_count);
+		$this->assertTableStats($reset_count);
+		$this->assertEquals($start_contents, $this->getTableColumnData('Problem'));
 	}
 }

@@ -17,7 +17,7 @@ require_once __DIR__.'/../include/CWebTest.php';
 require_once __DIR__.'/behaviors/CMessageBehavior.php';
 
 /**
- * @backup users, settings
+ * @backup users, config
  *
  * @dataSource MonitoringOverview
  */
@@ -108,7 +108,7 @@ class testTimezone extends CWebTest {
 		$user_time = $this->getProblemTime('4_trigger_Average');
 		$this->assertEquals($system_time, $user_time);
 		$this->assertEquals($data['timezone_db'], CDBHelper::getValue('SELECT timezone FROM users WHERE username='.zbx_dbstr('test-timezone')));
-		$this->assertEquals('system', CDBHelper::getValue('SELECT value_str FROM settings WHERE name=\'default_timezone\''));
+		$this->assertEquals('system', CDBHelper::getValue('SELECT default_timezone FROM config WHERE configid='.zbx_dbstr('1')));
 		$this->page->logout();
 	}
 
@@ -211,7 +211,7 @@ class testTimezone extends CWebTest {
 		$this->assertEquals($system_time, $user_time);
 		$this->assertEquals($data['timezone_db'], CDBHelper::getValue('SELECT timezone FROM users WHERE username='.
 				zbx_dbstr($data['fields']['Username'])));
-		$this->assertEquals('system', CDBHelper::getValue('SELECT value_str FROM settings WHERE name=\'default_timezone\''));
+		$this->assertEquals('system', CDBHelper::getValue('SELECT default_timezone FROM config WHERE configid='.zbx_dbstr('1')));
 		$this->page->logout();
 	}
 
@@ -242,7 +242,7 @@ class testTimezone extends CWebTest {
 	 * @param string $problem   problem name from monitoring->problems
 	 */
 	private function getProblemTime($problem) {
-		$table = $this->query('id:datatable-problems')->asDatatable()->one()->waitUntilReady();
+		$table = $this->query('class:list-table')->asTable()->one();
 		$row = $table->findRow('Problem', $problem);
 		return date_create($row->getColumn('Time')->getText());
 	}

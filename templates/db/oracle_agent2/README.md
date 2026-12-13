@@ -13,7 +13,7 @@ Oracle Database 12c2 and newer.
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Tested versions
 
@@ -22,7 +22,7 @@ This template has been tested on:
 
 ## Configuration
 
-> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/8.0/manual/config/templates_out_of_the_box) section.
+> Zabbix should be configured according to the instructions in the [Templates out of the box](https://www.zabbix.com/documentation/7.0/manual/config/templates_out_of_the_box) section.
 
 ## Setup
 
@@ -39,9 +39,9 @@ Test availability:
 
 |Name|Description|Default|
 |----|-----------|-------|
-|{$ORACLE.USER}|<p>Oracle username.</p>||
-|{$ORACLE.PASSWORD}|<p>Oracle user's password.</p>||
-|{$ORACLE.CONNSTRING}|<p>Oracle URI or a session name.</p>||
+|{$ORACLE.USER}|<p>Oracle username.</p>|`zabbix`|
+|{$ORACLE.PASSWORD}|<p>Oracle user's password.</p>|`zabbix_password`|
+|{$ORACLE.CONNSTRING}|<p>Oracle URI or a session name.</p>|`tcp://localhost:1521`|
 |{$ORACLE.SERVICE}|<p>Oracle Service Name.</p>|`ORA`|
 |{$ORACLE.DBNAME.MATCHES}|<p>Used in database discovery. It can be overridden on the host or linked template level.</p>|`.*`|
 |{$ORACLE.DBNAME.NOT_MATCHES}|<p>Used in database discovery. It can be overridden on the host or linked template level.</p>|`PDB\$SEED`|

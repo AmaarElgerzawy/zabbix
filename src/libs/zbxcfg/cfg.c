@@ -17,9 +17,6 @@
 #include "zbxstr.h"
 #include "zbxip.h"
 #include "zbxfile.h"
-#include "zbxalgo.h"
-#include "zbxnum.h"
-#include "zbxregexp.h"
 
 #if defined(_WINDOWS) || defined(__MINGW32__)
 #	include "zbxwin32.h"
@@ -31,25 +28,18 @@
 #include <libgen.h>
 #endif
 
-static const char		*program_type_str = NULL;
-static const char		*main_cfg_file = NULL;
-static ZBX_THREAD_LOCAL int	process_num = 0;
+static const char	*program_type_str = NULL;
+static const char	*main_cfg_file = NULL;
 
 static int	__parse_cfg_file(const char *cfg_file, zbx_cfg_line_t *cfg, int level, int optional, int strict,
-		int noexit, zbx_vector_str_t *env_vars);
+		int noexit);
 
 ZBX_PTR_VECTOR_IMPL(addr_ptr, zbx_addr_t *)
-ZBX_VECTOR_IMPL(config_option, zbx_config_option_t)
 
 void	zbx_init_library_cfg(unsigned char program_type, const char *cfg_file)
 {
 	program_type_str = get_program_type_string(program_type);
 	main_cfg_file = cfg_file;
-}
-
-void	zbx_cfg_set_process_num(int num)
-{
-	process_num = num;
 }
 
 /******************************************************************************
@@ -213,13 +203,12 @@ trim:
  *                                                                            *
  * Purpose: parses directory with configuration files                         *
  *                                                                            *
- * Parameters: path     - [IN] full path to directory                         *
- *             pattern  - [IN] pattern that files in directory should match   *
- *             cfg      - [OUT] pointer to configuration parameter structure  *
- *             level    - [IN] level of included file                         *
- *             strict   - [IN] treat unknown parameters as error              *
- *             noexit   - [INT] on error return FAIL instead of EXIT_FAILURE  *
- *             env_vars - [IN/OUT] environment variables to be cleared        *
+ * Parameters: path    - [IN] full path to directory                          *
+ *             pattern - [IN] pattern that files in directory should match    *
+ *             cfg     - [OUT] pointer to configuration parameter structure   *
+ *             level   - [IN] level of included file                          *
+ *             strict  - [IN] treat unknown parameters as error               *
+ *             noexit  - [INT] on error return FAIL instead of EXIT_FAILURE   *
  *                                                                            *
  * Return value: SUCCEED - parsed successfully                                *
  *               FAIL - error processing directory                            *
@@ -227,7 +216,7 @@ trim:
  ******************************************************************************/
 #ifdef _WINDOWS
 static int	parse_cfg_dir(const char *path, const char *pattern, zbx_cfg_line_t *cfg, int level, int strict,
-		int noexit, zbx_vector_str_t *env_vars)
+		int noexit)
 {
 	WIN32_FIND_DATAW	find_file_data;
 	HANDLE			h_find;
@@ -258,7 +247,7 @@ static int	parse_cfg_dir(const char *path, const char *pattern, zbx_cfg_line_t *
 
 		zbx_free(file_name);
 
-		if (SUCCEED != __parse_cfg_file(file, cfg, level, ZBX_CFG_FILE_REQUIRED, strict, noexit, env_vars))
+		if (SUCCEED != __parse_cfg_file(file, cfg, level, ZBX_CFG_FILE_REQUIRED, strict, noexit))
 			goto close;
 	}
 
@@ -274,7 +263,7 @@ clean:
 }
 #else
 static int	parse_cfg_dir(const char *path, const char *pattern, zbx_cfg_line_t *cfg, int level, int strict,
-		int noexit, zbx_vector_str_t *env_vars)
+		int noexit)
 {
 	DIR		*dir;
 	struct dirent	*d;
@@ -298,7 +287,7 @@ static int	parse_cfg_dir(const char *path, const char *pattern, zbx_cfg_line_t *
 		if (NULL != pattern && SUCCEED != match_glob(d->d_name, pattern))
 			continue;
 
-		if (SUCCEED != __parse_cfg_file(file, cfg, level, ZBX_CFG_FILE_REQUIRED, strict, noexit, env_vars))
+		if (SUCCEED != __parse_cfg_file(file, cfg, level, ZBX_CFG_FILE_REQUIRED, strict, noexit))
 			goto close;
 	}
 
@@ -371,14 +360,12 @@ static char	*expand_include_path(char *raw_path)
  *             level    - [IN] level of included file                         *
  *             strict   - [IN] treat unknown parameters as error              *
  *             noexit   - [IN] on error return FAIL instead of EXIT_FAILURE   *
- *             env_vars - [IN/OUT] environment variables to be cleared        *
  *                                                                            *
  * Return value: SUCCEED - parsed successfully                                *
  *               FAIL - error processing object                               *
  *                                                                            *
  ******************************************************************************/
-static int	parse_cfg_object(const char *cfg_file, zbx_cfg_line_t *cfg, int level, int strict, int noexit,
-		zbx_vector_str_t *env_vars)
+static int	parse_cfg_object(const char *cfg_file, zbx_cfg_line_t *cfg, int level, int strict, int noexit)
 {
 	int		ret = FAIL;
 	char		*path = NULL, *pattern = NULL;
@@ -399,7 +386,7 @@ static int	parse_cfg_object(const char *cfg_file, zbx_cfg_line_t *cfg, int level
 	{
 		if (NULL == pattern)
 		{
-			ret = __parse_cfg_file(path, cfg, level, ZBX_CFG_FILE_REQUIRED, strict, noexit, env_vars);
+			ret = __parse_cfg_file(path, cfg, level, ZBX_CFG_FILE_REQUIRED, strict, noexit);
 			goto clean;
 		}
 
@@ -407,61 +394,12 @@ static int	parse_cfg_object(const char *cfg_file, zbx_cfg_line_t *cfg, int level
 		goto clean;
 	}
 
-	ret = parse_cfg_dir(path, pattern, cfg, level, strict, noexit, env_vars);
+	ret = parse_cfg_dir(path, pattern, cfg, level, strict, noexit);
 clean:
 	zbx_free(pattern);
 	zbx_free(path);
 
 	return ret;
-}
-
-static char	*envvar_name_get(const char *name)
-{
-	size_t	len = strlen(name) - 1;
-
-	if (3 > len || '$' != *name || '{' != name[1] || '}' != name[len] ||
-			(0 == isalpha(name[2]) && '_' != name[2]))
-	{
-		return NULL;
-	}
-
-	for (unsigned int i = 3; i < len; i++)
-	{
-		if (0 == isalnum(name[i]) && '_' != name[i])
-			return NULL;
-	}
-
-	return zbx_substr(name, 2, len - 1);
-}
-
-#if (defined(HAVE_GETENV) && defined(HAVE_UNSETENV)) || defined(_WINDOWS) || defined(__MINGW32__)
-static void	envvar_unset(const char *name)
-{
-#if defined(_WINDOWS) || defined(__MINGW32__)
-	char	*buf = zbx_dsprintf(NULL, "%s=", name);
-
-	_putenv(buf);
-	zbx_free(buf);
-#else
-	zbx_unsetenv(name);
-#endif
-}
-#endif
-
-static int	is_param_expected(zbx_cfg_line_t *cfg, const char *param)
-{
-	int	i;
-
-	for (i = 0; NULL != cfg[i].parameter; i++)
-	{
-		if (0 == strcmp(cfg[i].parameter, param))
-			break;
-	}
-
-	if (NULL == cfg[i].parameter)
-		return FAIL;
-
-	return SUCCEED;
 }
 
 /********************************************************************************
@@ -474,28 +412,24 @@ static int	is_param_expected(zbx_cfg_line_t *cfg, const char *param)
  *             optional - [IN] do not treat missing configuration file as error *
  *             strict   - [IN] treat unknown parameters as error                *
  *             noexit   - [IN] on error return FAIL instead of EXIT_FAILURE     *
- *             env_vars - [IN/OUT] environment variables to be cleared          *
  *                                                                              *
  * Return value: SUCCEED - parsed successfully                                  *
  *               FAIL - error processing config file                            *
  *                                                                              *
  ********************************************************************************/
 static int	__parse_cfg_file(const char *cfg_file, zbx_cfg_line_t *cfg, int level, int optional, int strict,
-		int noexit, zbx_vector_str_t *env_vars)
+		int noexit)
 {
 #define ZBX_MAX_INCLUDE_LEVEL	10
 
 #define ZBX_CFG_LTRIM_CHARS	"\t "
 #define ZBX_CFG_RTRIM_CHARS	ZBX_CFG_LTRIM_CHARS "\r\n"
 
-#define ZBX_CFG_LTRIM_CHARS_SKIP(src)	\
-	while ('\0' != *(src) && NULL != strchr(ZBX_CFG_LTRIM_CHARS, *(src))) (src)++
-
 	FILE		*file;
 	int		i, lineno, param_valid;
-	char		line[MAX_STRING_LEN + 3], *parameter, *value, *envvar_name, *envvar_value = NULL;
+	char		line[MAX_STRING_LEN + 3], *parameter, *value;
 	zbx_uint64_t	var;
-	size_t		len, alloc_len = 0, offset;
+	size_t		len;
 #ifdef _WINDOWS
 	wchar_t		*wcfg_file;
 #endif
@@ -542,57 +476,13 @@ static int	__parse_cfg_file(const char *cfg_file, zbx_cfg_line_t *cfg, int level
 			*value++ = '\0';
 
 			zbx_rtrim(parameter, ZBX_CFG_RTRIM_CHARS);
-			ZBX_CFG_LTRIM_CHARS_SKIP(value);
-
-			if (NULL != (envvar_name = envvar_name_get(value)))
-			{
-#if (defined(HAVE_GETENV) && defined(HAVE_UNSETENV)) || defined(_WINDOWS) || defined(__MINGW32__)
-				if (NULL == env_vars)
-				{
-					if (1 == process_num && (0 == strcmp(parameter, "Include") ||
-							SUCCEED == is_param_expected(cfg, parameter)))
-					{
-						zabbix_log(LOG_LEVEL_WARNING, "environment variables are not supported"
-								" during user parameters reloading, skipped parameter"
-								" \"%s\" with value \"%s\" at line %d in config file"
-								" \"%s\"", parameter, value, lineno, cfg_file);
-					}
-
-					zbx_free(envvar_name);
-					continue;
-				}
-
-				if (NULL == (value = getenv(envvar_name)))
-				{
-					zbx_free(envvar_name);
-					continue;
-				}
-
-				zbx_vector_str_append(env_vars, envvar_name);
-
-				if (SUCCEED != zbx_is_utf8(value))
-					goto envvar_non_utf8;
-
-				ZBX_CFG_LTRIM_CHARS_SKIP(value);
-
-				offset = 0;
-				zbx_strcpy_alloc(&envvar_value, &alloc_len, &offset, value);
-				value = envvar_value;
-
-				zbx_rtrim(value, ZBX_CFG_RTRIM_CHARS);
-
-				if (0 != strchr(value, '\n'))
-					goto envvar_multi_string;
-#else
-				goto envvar_not_supported;
-#endif
-			}
+			zbx_ltrim(value, ZBX_CFG_LTRIM_CHARS);
 
 			zabbix_log(LOG_LEVEL_DEBUG, "cfg: param: [%s] val [%s]", parameter, value);
 
 			if (0 == strcmp(parameter, "Include"))
 			{
-				if (FAIL == parse_cfg_object(value, cfg, level, strict, noexit, env_vars))
+				if (FAIL == parse_cfg_object(value, cfg, level, strict, noexit))
 				{
 					fclose(file);
 					goto error;
@@ -671,8 +561,6 @@ static int	__parse_cfg_file(const char *cfg_file, zbx_cfg_line_t *cfg, int level
 		fclose(file);
 	}
 
-	zbx_free(envvar_value);
-
 	if (1 != level)	/* skip mandatory parameters check for included files */
 		return SUCCEED;
 
@@ -717,23 +605,6 @@ non_key_value:
 	zbx_error("invalid entry \"%s\" (not following \"parameter=value\" notation) in config file \"%s\", line %d",
 			line, cfg_file, lineno);
 	goto error;
-envvar_non_utf8:
-	fclose(file);
-	zbx_error("non-UTF-8 character in environment variable \"%s\" value \"%s\" at line %d in config file \"%s\"",
-			envvar_name, value, lineno, cfg_file);
-	goto error;
-envvar_multi_string:
-	fclose(file);
-	zbx_error("multi-line string in environment variable \"%s\" value \"%s\" at line %d in config file \"%s\"",
-			envvar_name, value, lineno, cfg_file);
-	goto error;
-#if (!defined(HAVE_GETENV) || !defined(HAVE_UNSETENV)) && (!defined(_WINDOWS) || !defined(__MINGW32__))
-envvar_not_supported:
-	fclose(file);
-	zbx_error("environment variables support is not compiled in, \"%s\" detected at line %d in config file \"%s\"",
-			envvar_name, lineno, cfg_file);
-	goto error;
-#endif
 incorrect_config:
 	fclose(file);
 	zbx_error("wrong value of \"%s\" in config file \"%s\", line %d", cfg[i].parameter, cfg_file, lineno);
@@ -745,51 +616,19 @@ unknown_parameter:
 missing_mandatory:
 	zbx_error("missing mandatory parameter \"%s\" in config file \"%s\"", cfg[i].parameter, cfg_file);
 error:
-	zbx_free(envvar_value);
-
 	if (0 == noexit)
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 
 	return FAIL;
 #undef ZBX_MAX_INCLUDE_LEVEL
 
-#undef ZBX_CFG_LTRIM_CHARS_SKIP
 #undef ZBX_CFG_LTRIM_CHARS
 #undef ZBX_CFG_RTRIM_CHARS
 }
 
-int	zbx_parse_cfg_file(const char *cfg_file, zbx_cfg_line_t *cfg, int optional, int strict, int noexit, int noenv)
+int	zbx_parse_cfg_file(const char *cfg_file, zbx_cfg_line_t *cfg, int optional, int strict, int noexit)
 {
-	int			ret;
-	zbx_vector_str_t	env_vars;
-
-	if (ZBX_CFG_ENVVAR_IGNORE == noenv)
-		return __parse_cfg_file(cfg_file, cfg, 0, optional, strict, noexit, NULL);
-
-	zbx_vector_str_create(&env_vars);
-	ret = __parse_cfg_file(cfg_file, cfg, 0, optional, strict, noexit, &env_vars);
-
-#if (defined(HAVE_GETENV) && defined(HAVE_UNSETENV)) || defined(_WINDOWS) || defined(__MINGW32__)
-	if (SUCCEED == ret)
-	{
-		zbx_vector_str_t	env_vars_uniq;
-
-		zbx_vector_str_create(&env_vars_uniq);
-		zbx_vector_str_append_array(&env_vars_uniq, env_vars.values, env_vars.values_num);
-		zbx_vector_str_sort(&env_vars_uniq, ZBX_DEFAULT_STR_COMPARE_FUNC);
-		zbx_vector_str_uniq(&env_vars_uniq, ZBX_DEFAULT_STR_COMPARE_FUNC);
-
-		for (int i = 0; i < env_vars_uniq.values_num; i++)
-			envvar_unset(env_vars_uniq.values[i]);
-
-		zbx_vector_str_destroy(&env_vars_uniq);
-	}
-#endif
-
-	zbx_vector_str_clear_ext(&env_vars, zbx_str_free);
-	zbx_vector_str_destroy(&env_vars);
-
-	return ret;
+	return __parse_cfg_file(cfg_file, cfg, 0, optional, strict, noexit);
 }
 
 int	zbx_check_cfg_feature_int(const char *parameter, int value, const char *feature)
@@ -853,7 +692,7 @@ static int	addr_compare_func(const void *d1, const void *d2)
  *                                                                            *
  ******************************************************************************/
 int	zbx_set_data_destination_hosts(const char *str, unsigned short port, const char *name,
-		add_serveractive_host_f add_serveractive_host_cb, zbx_vector_str_t *hostnames, void *data, char **error)
+		add_serveractive_host_f cb, zbx_vector_str_t *hostnames, void *data, char **error)
 {
 	char			*r, *r_node;
 	zbx_vector_addr_ptr_t	addrs, cluster_addrs;
@@ -911,7 +750,7 @@ int	zbx_set_data_destination_hosts(const char *str, unsigned short port, const c
 		}
 		while (NULL != r_node);
 
-		add_serveractive_host_cb(&cluster_addrs, hostnames, data);
+		cb(&cluster_addrs, hostnames, data);
 
 		cluster_addrs.values_num = 0;
 
@@ -928,347 +767,4 @@ fail:
 	zbx_vector_addr_ptr_destroy(&addrs);
 
 	return ret;
-}
-
-static int	bridge_adapter_parse_url_hostport(const char *url, char **host, unsigned short *port, char **error)
-{
-	char	*parsed = NULL, *host_start, *port_start, *host_tmp = NULL, *host_validate = NULL;
-	size_t	host_alloc = 0, host_offset = 0;
-	unsigned short	host_port;
-	int	ret = FAIL;
-
-	if (SUCCEED != zbx_iregexp_sub(url,
-			"^(https?)://(\\[[^]]+\\]|[^:/?#]+)(?::([0-9]+))?/rpc$",
-			"\\1\n\\2\n\\3", &parsed) || NULL == parsed)
-	{
-		goto fail;
-	}
-
-	if (0 == zbx_strncasecmp(parsed, "http\n", ZBX_CONST_STRLEN("http\n")))
-	{
-		*port = 80;
-		host_start = parsed + ZBX_CONST_STRLEN("http\n");
-	}
-	else if (0 == zbx_strncasecmp(parsed, "https\n", ZBX_CONST_STRLEN("https\n")))
-	{
-		*port = 443;
-		host_start = parsed + ZBX_CONST_STRLEN("https\n");
-	}
-	else
-	{
-		THIS_SHOULD_NEVER_HAPPEN;
-		goto fail;
-	}
-
-	if (NULL == (port_start = strchr(host_start, '\n')))
-	{
-		THIS_SHOULD_NEVER_HAPPEN;
-		goto fail;
-	}
-
-	zbx_strncpy_alloc(host, &host_alloc, &host_offset, host_start, (size_t)(port_start - host_start));
-	port_start++;
-
-	host_tmp = zbx_strdup(NULL, *host);
-
-	if (SUCCEED != zbx_parse_serveractive_element(host_tmp, &host_validate, &host_port, 0))
-		goto fail;
-
-	if (FAIL == zbx_is_supported_ip(host_validate) &&
-			FAIL == zbx_is_rfc_extended_hostname(host_validate))
-		goto fail;
-
-	if ('\0' != *port_start && (SUCCEED != zbx_is_ushort(port_start, port) || 0 == *port))
-		goto fail;
-
-	ret = SUCCEED;
-	goto out;
-
-fail:
-	*error = zbx_dsprintf(NULL, "invalid \"BridgeAdapterURL\" configuration parameter: %s", url);
-
-out:
-	zbx_free(parsed);
-	zbx_free(host_tmp);
-	zbx_free(host_validate);
-
-	return ret;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: validates BridgeAdapterURL configuration parameter                *
- *                                                                            *
- * Parameters: url   - [IN] BridgeAdapterURL value, must not be NULL          *
- *             error - [OUT] error message, must not be NULL                  *
- *                                                                            *
- * Return value: SUCCEED - valid configuration parameter value                *
- *               FAIL    - invalid configuration parameter value              *
- *                                                                            *
- ******************************************************************************/
-int	zbx_cfg_validate_bridge_adapter_url(const char *url, char **error)
-{
-	char		*host = NULL;
-	unsigned short	port;
-	int		ret;
-
-	ret = bridge_adapter_parse_url_hostport(url, &host, &port, error);
-
-	zbx_free(host);
-
-	return ret;
-}
-
-/*******************************************************************************
- *                                                                             *
- * Purpose: create a config option with name and string value                  *
- *                                                                             *
- * Parameters: name  - [IN] option name                                        *
- *             value - [IN] option value                                       *
- *                                                                             *
- * Return value: The created option.                                           *
- *                                                                             *
- *******************************************************************************/
-zbx_config_option_t	zbx_config_option_str(const char *name, const char *value)
-{
-	zbx_config_option_t	option;
-
-	option.name = zbx_strdup(NULL, name);
-	option.value = zbx_strdup(NULL, value);
-
-	return option;
-}
-
-/*******************************************************************************
- *                                                                             *
- * Purpose: create a config option with name and integer value                 *
- *                                                                             *
- * Parameters: name  - [IN] option name                                        *
- *             value - [IN] option value                                       *
- *                                                                             *
- * Return value: The created option.                                           *
- *                                                                             *
- *******************************************************************************/
-zbx_config_option_t	zbx_config_option_int(const char *name, int value)
-{
-	zbx_config_option_t	option;
-
-	option.name = zbx_strdup(NULL, name);
-	option.value = zbx_dsprintf(NULL, "%d", value);
-
-	return option;
-}
-
-/*******************************************************************************
- *                                                                             *
- * Purpose: retrieve specified option value                                    *
- *                                                                             *
- * Parameters: options     - [IN] array of config options                      *
- *             options_num - [IN] number of options in the array               *
- *             name        - [IN] name of the option to retrieve               *
- *                                                                             *
- * Return value: The value of the specified option or NULL if not found        *
- *                                                                             *
- *******************************************************************************/
-const char	*zbx_config_option_value(const zbx_config_option_t *options, int options_num, const char *name)
-{
-	for (int i = 0; i < options_num; i++)
-	{
-		if (0 == strcmp(options[i].name, name))
-			return options[i].value;
-	}
-
-	return NULL;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: parse a parameter from the given text                             *
- *                                                                            *
- * Parameters: text - [IN] string to parse                                    *
- *                                                                            *
- * Return value: number of characters in the parsed parameter                 *
- *                                                                            *
- * Comments: Only alphanumeric, _, -, . characters are accepted               *
- *                                                                            *
- ******************************************************************************/
-ssize_t	zbx_config_option_parse_param(const char *text)
-{
-	const char	*ptr;
-
-	for (ptr = text; '\0' != *ptr; ptr++)
-	{
-		if (0 == isalnum((int)*ptr) && '_' != *ptr && '-' != *ptr && '.' != *ptr)
-			break;
-	}
-
-	return ptr - text;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: parse unquoted value from given text                              *
- *                                                                            *
- * Parameters: text - [IN] string to parse                                    *
- *                                                                            *
- * Return value: number of characters in the parsed value                     *
- *                                                                            *
- * Comments: parsing stops at control characters or delimiters (', ", space)  *
- *                                                                            *
- ******************************************************************************/
-static ssize_t	config_option_parse_value(const char *text)
-{
-	const char	*ptr;
-	const char	*delims = "'\" ,";
-
-	for (ptr = text; '\0' != *ptr; ptr++)
-	{
-		if (0 != iscntrl((int)*ptr) || NULL != strchr(delims, *ptr))
-			break;
-	}
-
-	return ptr - text;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: parse quoted value from given text                                *
- *                                                                            *
- * Parameters: text - [IN] string to parse                                    *
- *                                                                            *
- * Return value: number of characters in the parsed value including quotes    *
- *               FAIL if parsing fails                                        *
- *                                                                            *
- ******************************************************************************/
-static ssize_t	config_option_parse_quoted_value(const char *text)
-{
-	const char	*ptr;
-
-	for (ptr = text + 1; '\0' != *ptr; ptr++)
-	{
-		if ('\\' == *ptr)
-		{
-			if ('"' == *(ptr + 1) || '\\' == *(ptr + 1))
-				ptr++;
-			else
-				return FAIL;
-		}
-		else if ('"' == *ptr)
-			return ptr - text + 1;
-	}
-
-	return FAIL;
-}
-
-/*******************************************************************************
- *                                                                             *
- * Purpose: parse config options from a string                                 *
- *                                                                             *
- * Parameters: text    - [IN] string containing options in "key=value" format  *
- *             options - [OUT] vector to store parsed options                  *
- *             error   - [OUT] error message                                   *
- *                                                                             *
- * Return value: SUCCEED - options were parsed successfully                    *
- *               FAIL    - otherwise                                           *
- *                                                                             *
- *                                                                             *
- * Comments: Options are expected to be in the format:                         *
- *           "key1=value1,key2=value2,..."                                     *
- *           Spaces around commas are ignored.                                 *
- *                                                                             *
- ******************************************************************************/
-int	zbx_config_option_parse_options(const char *text, zbx_vector_config_option_t *options, char **error)
-{
-	int	ret = FAIL;
-
-	for (const char *ptr = text;;)
-	{
-		ssize_t			key_len, value_len;
-		const char		*key;
-		zbx_config_option_t	option;
-
-		key_len = zbx_config_option_parse_param(ptr);
-		if (0 == key_len || '\0' == ptr[key_len])
-		{
-			*error = zbx_dsprintf(NULL, "invalid option starting with \"%s\"", ptr);
-			goto out;
-		}
-
-		key = ptr;
-		ptr += key_len;
-		while (' ' == *ptr)
-			ptr++;
-
-		if ('=' != *ptr)
-		{
-			*error = zbx_dsprintf(NULL, "invalid option starting with \"%s\"", key);
-			goto out;
-		}
-
-		while (' ' == *++ptr)
-			;
-
-		if ('"' != *ptr)
-			value_len = config_option_parse_value(ptr);
-		else
-			value_len = config_option_parse_quoted_value(ptr);
-
-		if (FAIL == value_len)
-		{
-			*error = zbx_dsprintf(NULL, "invalid option value starting with \"%s\"", ptr);
-			goto out;
-		}
-
-		if (FAIL == zbx_str_extract(key, (size_t)key_len, &option.name))
-		{
-			*error = zbx_dsprintf(NULL, "invalid option name starting with \"%s\"", key);
-			goto out;
-		}
-
-		if (FAIL == zbx_str_extract(ptr, (size_t)value_len, &option.value))
-		{
-			zbx_free(option.name);
-			*error = zbx_dsprintf(NULL, "invalid option value starting with \"%s\"", ptr);
-			goto out;
-		}
-
-		zbx_vector_config_option_append(options, option);
-
-		ptr += value_len;
-		while (' ' == *ptr)
-			ptr++;
-
-		if ('\0' == *ptr)
-			break;
-
-		if (',' != *ptr)
-		{
-			*error = zbx_dsprintf(NULL, "invalid option name starting with \"%s\"", ptr);
-			goto out;
-		}
-
-		ptr++;
-
-		while (' ' == *ptr)
-			ptr++;
-	}
-
-	ret = SUCCEED;
-out:
-	if (FAIL == ret)
-	{
-		zbx_config_option_clear_options(options->values, options->values_num);
-		zbx_vector_config_option_clear(options);
-	}
-
-	return ret;
-}
-
-void	zbx_config_option_clear_options(zbx_config_option_t *options, int options_num)
-{
-	for (int i = 0; i < options_num; i++)
-	{
-		zbx_free(options[i].name);
-		zbx_free(options[i].value);
-	}
 }

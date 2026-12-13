@@ -16,9 +16,7 @@
 
 class CControllerImageDelete extends CController {
 
-	private array $image;
-
-	protected function checkInput(): bool {
+	protected function checkInput() {
 		$fields = [
 			'imageid'   => 'required|db images.imageid',
 			'imagetype' => 'required|db images.imagetype'
@@ -33,7 +31,7 @@ class CControllerImageDelete extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool {
+	protected function checkPermissions() {
 		if (!$this->checkAccess(CRoleHelper::UI_ADMINISTRATION_GENERAL)) {
 			return false;
 		}
@@ -48,7 +46,7 @@ class CControllerImageDelete extends CController {
 		return true;
 	}
 
-	protected function doAction(): void {
+	protected function doAction() {
 		$result = API::Image()->delete([$this->image['imageid']]);
 
 		if ($result) {

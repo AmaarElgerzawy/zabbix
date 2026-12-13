@@ -43,7 +43,7 @@ void	load_aliases(char **lines)
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot add alias \"%s\": invalid character at position %d",
 					*pline, (int)((r - *pline) + 1));
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		c = (char *)r++;
@@ -52,7 +52,7 @@ void	load_aliases(char **lines)
 		{
 			zabbix_log(LOG_LEVEL_CRIT, "cannot add alias \"%s\": invalid character at position %d",
 					*pline, (int)((r - *pline) + 1));
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		*c++ = '\0';
@@ -114,15 +114,7 @@ int	load_user_parameters(char **lines, char **err)
  ******************************************************************************/
 int	load_key_access_rule(const char *value, const zbx_cfg_line_t *cfg)
 {
-	int	rule_type = FAIL;
-
-	if (0 == strcmp(cfg->parameter, "AllowKeyRegexp"))
-		rule_type = ZBX_KEY_ACCESS_ALLOW;
-	else if (0 == strcmp(cfg->parameter, "DenyKeyRegexp"))
-		rule_type = ZBX_KEY_ACCESS_DENY;
-
-	if (FAIL != rule_type)
-		return zbx_add_key_access_rule_regexp(cfg->parameter, (char *)value, rule_type);
+	unsigned char	rule_type;
 
 	if (0 == strcmp(cfg->parameter, "AllowKey"))
 		rule_type = ZBX_KEY_ACCESS_ALLOW;
@@ -211,7 +203,7 @@ void	load_perf_counters(const char **def_lines, const char **eng_lines)
 			zabbix_log(LOG_LEVEL_CRIT, "cannot add performance counter \"%s\": %s", *pline, error);
 			zbx_free(error);
 
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 
 		if (lines == eng_lines)
@@ -235,8 +227,7 @@ static int	load_config_user_params(const char *config_file, char ***config_user_
 		{0}
 	};
 
-	return zbx_parse_cfg_file(config_file, cfg, ZBX_CFG_FILE_REQUIRED, ZBX_CFG_NOT_STRICT, ZBX_CFG_NO_EXIT_FAILURE,
-			ZBX_CFG_ENVVAR_IGNORE);
+	return zbx_parse_cfg_file(config_file, cfg, ZBX_CFG_FILE_REQUIRED, ZBX_CFG_NOT_STRICT, ZBX_CFG_NO_EXIT_FAILURE);
 }
 
 void	reload_user_parameters(unsigned char process_type, int process_num, const char *config_file)

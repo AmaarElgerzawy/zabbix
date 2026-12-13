@@ -254,13 +254,6 @@ const hintBox = {
 	animation_frame_id: null,
 	show_hint_timer: null,
 
-	// Variables related to hintbox dragging.
-	drag_style: null,
-	draggable_element: null,
-	offsetX: 0,
-	offsetY: 0,
-	is_dragging: false,
-
 	/**
 	 * Initialize hint box event handlers.
 	 *
@@ -353,7 +346,7 @@ const hintBox = {
 
 	showHintStart: function (e, $target, delay) {
 		const showHintHandler = function() {
-			hintBox.showHint(e, $target[0], $target[0].dataset.hintboxHtml, $target.data('hintbox-class'),
+			hintBox.showHint(e, $target[0], $target[0].dataset.hintboxContents, $target.data('hintbox-class'),
 				false, $target.data('hintbox-style')
 			);
 		}
@@ -395,35 +388,35 @@ const hintBox = {
 		}).appendTo(box);
 
 		xhr.done(function(resp) {
-			let hintbox_html = '';
+			let hintbox_contents = '';
 
 			if ('error' in resp) {
 				const message_box = makeMessageBox('bad', resp.error.messages, resp.error.title, false, true)[0];
 
-				hintbox_html += message_box.innerHTML;
+				hintbox_contents += message_box.innerHTML;
 			}
 			else {
 				if (resp.messages) {
-					hintbox_html += resp.messages;
+					hintbox_contents += resp.messages;
 				}
 
 				if (resp.data) {
-					hintbox_html += resp.data;
+					hintbox_contents += resp.data;
 				}
 
 				if (resp.value) {
-					hintbox_html += resp.value;
+					hintbox_contents += resp.value;
 				}
 			}
 
-			target.dataset.hintboxHtml = hintbox_html;
+			target.dataset.hintboxContents = hintbox_contents;
 
 			$preloader.remove();
 
 			if (target.hintBoxItem !== undefined) {
 				const hintbox_container = box[0].querySelector('.hintbox-container');
 
-				hintbox_container.innerHTML = hintbox_html;
+				hintbox_container.innerHTML = hintbox_contents;
 
 				// Reset hintbox position.
 				box.css({
@@ -439,27 +432,19 @@ const hintBox = {
 	},
 
 	createBox: function(e, target, hintText, className, isStatic, styles, appendTo = '.wrapper',
-			reposition_on_resize = true) {
+						reposition_on_resize = true, footer = null) {
 		const hintboxid = hintBox.getUniqueId();
-		const box = jQuery('<div>', {'data-hintboxid': hintboxid})
-			.addClass(`${ZBX_STYLE_OVERLAY_DIALOGUE} hintbox wordbreak`);
+		const box = jQuery('<div>', {'data-hintboxid': hintboxid}).addClass('overlay-dialogue hintbox wordbreak');
 
-		if ('hintboxPositionFixed' in target.dataset) {
-			if (target.dataset.hintboxPositionFixed) {
+		for (let element = target; element && element !== document.body; element = element.parentElement) {
+			if (getComputedStyle(element).position === 'fixed') {
 				box.addClass('hintbox-position-fixed');
-			}
-		}
-		else {
-			for (let element = target; element && element !== document.body; element = element.parentElement) {
-				if (getComputedStyle(element).position === 'fixed') {
-					box.addClass('hintbox-position-fixed');
-					break;
-				}
+				break;
 			}
 		}
 
 		if (!isStatic) {
-			id = 'hintbox-' + hintboxid;
+			const id = 'hintbox-'+hintboxid;
 			$(target).attr('aria-describedby', id);
 			box.attr('id', id);
 			box.attr('role', 'tooltip');
@@ -506,10 +491,6 @@ const hintBox = {
 			const hintbox_header = document.createElement('div');
 			hintbox_header.classList.add('hintbox-header');
 
-			const draggable_header = document.createElement('div');
-			draggable_header.classList.add('hintbox-draggable-handle');
-			draggable_header.addEventListener('mousedown', hintBox.drag_listeners.dragStart);
-
 			const close_link = document.createElement('button');
 			close_link.setAttribute('title', t('S_CLOSE'));
 			close_link.classList.add('btn-overlay-close');
@@ -519,14 +500,17 @@ const hintBox = {
 				hintBox.hideHint(target, true);
 			});
 
-			hintbox_header.prepend(draggable_header);
 			hintbox_header.prepend(close_link);
 
 			box.prepend(hintbox_header);
 		}
 
-		if (target.dataset?.hintboxPreload !== '' && target.dataset?.hintboxHtml === '') {
+		if (target.dataset?.hintboxPreload !== '' && target.dataset?.hintboxContents === '') {
 			hintBox.preloadHint(e, target, box);
+		}
+
+		if (footer !== null) {
+			box.append(footer);
 		}
 
 		jQuery(appendTo).append(box);
@@ -574,7 +558,7 @@ const hintBox = {
 
 		if (!isStatic) {
 			if (typeof hintText === 'undefined') {
-				hintText = target.dataset.hintboxHtml;
+				hintText = target.dataset.hintboxContents;
 			}
 
 			target.isStatic = true;
@@ -654,8 +638,6 @@ const hintBox = {
 		if (target.isStatic) {
 			Focuser.recoverFocus(target.hintBoxItem[0]);
 			Focuser.containFocus(target.hintBoxItem[0]);
-
-			target.dispatchEvent(new CustomEvent('onShowStaticHint'));
 		}
 
 		target.dispatchEvent(new CustomEvent('onShowHint.hintBox'));
@@ -815,10 +797,6 @@ const hintBox = {
 	},
 
 	deleteHint: function(target, do_focus_target = true) {
-		if (target.isStatic) {
-			target.dispatchEvent(new CustomEvent('onDeleteStaticHint'));
-		}
-
 		if (typeof target.hintboxid !== 'undefined') {
 			jQuery(target).removeAttr('data-expanded');
 			removeFromOverlaysStack(target.hintboxid, do_focus_target);
@@ -881,61 +859,6 @@ const hintBox = {
 		if (target && target.hintBoxItem) {
 			hintBox.positionElement(e, target, target.hintBoxItem);
 		}
-	},
-
-	drag_listeners: {
-		dragStart: function(e) {
-			hintBox.drag_style = document.createElement('style');
-			document.head.appendChild(hintBox.drag_style);
-			hintBox.drag_style.sheet.insertRule(
-				'* { user-select: none; pointer-events: none; cursor: grabbing !important; }'
-			);
-
-			hintBox.draggable_element = e.target.offsetParent;
-
-			hintBox.offsetX = e.clientX - hintBox.draggable_element.offsetLeft;
-			hintBox.offsetY = e.clientY - hintBox.draggable_element.offsetTop;
-
-			document.addEventListener('mousemove', hintBox.drag_listeners.dragMove);
-			document.addEventListener('mouseup', hintBox.drag_listeners.dragStop);
-		},
-		dragMove: function(e) {
-			if (hintBox.is_dragging) {
-				return;
-			}
-
-			hintBox.is_dragging = true;
-
-			requestAnimationFrame(() => {
-				if (hintBox.draggable_element === null) {
-					return;
-				}
-
-				const parent = hintBox.draggable_element.classList.contains('hintbox-position-fixed')
-					? document.body
-					: hintBox.draggable_element.offsetParent;
-				const hintbox_rect = hintBox.draggable_element.getBoundingClientRect();
-
-				const max_left = parent.scrollWidth - hintbox_rect.width;
-				const max_top = parent.scrollHeight - hintbox_rect.height;
-
-				const left = Math.min(Math.max(0, e.clientX - hintBox.offsetX), max_left);
-				const top = Math.min(Math.max(0, e.clientY - hintBox.offsetY), max_top);
-
-				hintBox.draggable_element.style.left = `${left}px`;
-				hintBox.draggable_element.style.top = `${top}px`;
-
-				hintBox.is_dragging = false;
-			});
-		},
-		dragStop: function () {
-			hintBox.drag_style.remove();
-			hintBox.is_dragging = false;
-			hintBox.draggable_element = null;
-
-			document.removeEventListener('mousemove', hintBox.drag_listeners.dragMove);
-			document.removeEventListener('mouseup', hintBox.drag_listeners.dragStop);
-		}
 	}
 };
 
@@ -951,31 +874,30 @@ const hintBox = {
 function ApiCall(method, params, id = 1) {
 	return fetch(new Curl('api_jsonrpc.php').getUrl(), {
 		method: 'POST',
-		headers: {'Content-Type': 'application/json'},
+		headers: {
+			'Content-Type': 'application/json'
+		},
 		credentials: 'same-origin',
-		body: JSON.stringify({jsonrpc: '2.0', method, params, id}),
-	})
-		.then(response => response.json())
-		.then(response => {
-			if ('error' in response) {
-				throw new Error(response.error.message, {
-					cause: { code: response.error.code, data: response.error.data }
-				});
-			}
-
-			return response;
-		});
+		body: JSON.stringify({
+			jsonrpc: '2.0',
+			method,
+			params,
+			id
+		}),
+	}).then((response) => response.json());
 }
 
 /**
  * Section collapse toggle.
  *
- * @param {HTMLButtonElement} toggle
- * @param {string} profile_idx  If not null, stores state in profile.
+ * @param {string}      id
+ * @param {string|null} profile_idx  If not null, stores state in profile.
  */
-function toggleSection(toggle, profile_idx = '') {
-	const section = toggle.closest(`.${ZBX_STYLE_COLLAPSIBLE}`);
-	const is_collapsed = section.classList.contains(ZBX_STYLE_COLLAPSED);
+function toggleSection(id, profile_idx) {
+	const section = document.getElementById(id);
+	const toggle = section.querySelector('.section-toggle');
+
+	let is_collapsed = section.classList.contains(ZBX_STYLE_COLLAPSED);
 
 	section.classList.toggle(ZBX_STYLE_COLLAPSED, !is_collapsed);
 
@@ -983,8 +905,6 @@ function toggleSection(toggle, profile_idx = '') {
 	toggle.classList.toggle(ZBX_ICON_CHEVRON_UP, is_collapsed);
 	toggle.setAttribute('aria-label', is_collapsed ? t('Collapse section') : t('Expand section'));
 	toggle.setAttribute('aria-expanded', is_collapsed ? 'true' : 'false');
-
-	section.dispatchEvent(new CustomEvent(!is_collapsed ? 'collapse' : 'expand'));
 
 	if (profile_idx !== '') {
 		updateUserProfile(profile_idx, is_collapsed ? '1' : '0', []);
@@ -1344,23 +1264,13 @@ function getConditionFormula(conditions, evalType) {
 	 */
 	function removeRow(table, row, options) {
 		if (options.remove_next_sibling) {
-			removeErrorContainers(row.next());
 			row.next().remove();
 		}
 
-		removeErrorContainers(row);
 		row.remove();
 
 		table.trigger('tableupdate.dynamicRows', options);
 		table.trigger('afterremove.dynamicRows', options);
-	}
-
-	function removeErrorContainers($row) {
-		$('[data-error-container]', $row).each(function () {
-			if ($('#' + $(this).data('errorContainer'), $row.next()).length) {
-				$row.next().remove();
-			}
-		});
 	}
 
 	/**
@@ -1388,22 +1298,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	ZABBIX.EventHub = new CEventHub();
 
-	// Banner initialization.
-
-	if (typeof CBanner !== 'undefined') {
-		ZABBIX.Banner = new CBanner();
-	}
-
 	// Software version check initialization.
 
 	if (typeof CSoftwareVersionCheck !== 'undefined') {
 		ZABBIX.SoftwareVersionCheck = new CSoftwareVersionCheck();
 	}
-
-	// Popup manager initialization (no object creation).
-
-	ZABBIX.PopupManager = CPopupManager;
-	ZABBIX.PopupManager.init();
 });
 
 window.addEventListener('load', () => {

@@ -21,15 +21,15 @@ class HostMacrosManager {
 	static ZBX_MACRO_TYPE_TEXT = 0;
 	static ZBX_MACRO_TYPE_SECRET = 1;
 	static ZBX_MACRO_TYPE_VAULT = 2;
+	static ZBX_STYLE_TEXTAREA_FLEXIBLE = 'textarea-flexible';
 	static DISCOVERY_STATE_AUTOMATIC = 0x1;
 	static DISCOVERY_STATE_CONVERTING = 0x2;
 	static DISCOVERY_STATE_MANUAL = 0x3;
 
-	constructor({container, readonly, parent_hostid, load_callback}) {
+	constructor({container, readonly, parent_hostid}) {
 		this.$container = container;
 		this.readonly = readonly;
 		this.parent_hostid = parent_hostid ?? null;
-		this.load_callback = load_callback ?? null;
 		this.xhr = null;
 	}
 
@@ -39,13 +39,12 @@ class HostMacrosManager {
 		}
 
 		const url = new Curl('zabbix.php');
-
 		url.setArgument('action', 'hostmacros.list');
 
 		const post_data = {
 			macros: this.getMacros(),
 			show_inherited_macros: show_inherited_macros ? 1 : 0,
-			templateids,
+			templateids: templateids,
 			readonly: this.readonly ? 1 : 0
 		};
 
@@ -77,12 +76,11 @@ class HostMacrosManager {
 					this.$container.append(response.body);
 
 					// Initialize macros.
-					if (!this.readonly) {
-						this.initMacroTable(show_inherited_macros);
+					if (this.readonly) {
+						$('.' + HostMacrosManager.ZBX_STYLE_TEXTAREA_FLEXIBLE, this.getMacroTable()).textareaFlexible();
 					}
-
-					if (this.load_callback !== null) {
-						this.load_callback();
+					else {
+						this.initMacroTable(show_inherited_macros);
 					}
 
 					// Display debug after loaded content if it is enabled for user.
@@ -103,7 +101,7 @@ class HostMacrosManager {
 	 * Get macros from UI.
 	 */
 	getMacros() {
-		const $macros = $('input[name^="macros"], z-textarea-flexible[name^="macros"]', this.$container).not(':disabled');
+		const $macros = $('input[name^="macros"], textarea[name^="macros"]', this.$container).not(':disabled');
 		const macros = {};
 
 		// Find the correct macro inputs and prepare to submit them via AJAX.
@@ -151,7 +149,7 @@ class HostMacrosManager {
 					$('#macros_' + macro_num + '_inherited_type')
 						.val(inherited_type & ~HostMacrosManager.ZBX_PROPERTY_OWN);
 					$('#macros_' + macro_num + '_description')
-						.attr('readonly', true)
+						.prop('readonly', true)
 						.val($('#macros_' + macro_num + '_inherited_description').val())
 						.trigger('input');
 					$('#macros_' + macro_num + '_type_button')
@@ -163,7 +161,7 @@ class HostMacrosManager {
 						.val(macro_type)
 						.trigger('change');
 					$('#macros_' + macro_num + '_value')
-						.attr(inherited_value_field_state)
+						.prop(inherited_value_field_state)
 						.val($('#macros_' + macro_num + '_inherited_value').val())
 						.trigger('input');
 					$('#macros_' + macro_num + '_value')
@@ -174,28 +172,22 @@ class HostMacrosManager {
 					$('#macros_' + macro_num + '_change_inheritance').text(t('Change'));
 					$('#macros_' + macro_num + '_allow_revert').remove();
 					$('#macros_' + macro_num + '_hostmacroid').remove();
-
-					document.querySelectorAll(`[data-field-type][name^="macros[${macro_num}]"]`)
-						.forEach(field => field.setAttribute('data-skip-from-submit', 1));
 				}
 				else {
 					// Switching from ZBX_PROPERTY_INHERITED to ZBX_PROPERTY_BOTH.
 					$('#macros_' + macro_num + '_inherited_type')
 						.val(inherited_type | HostMacrosManager.ZBX_PROPERTY_OWN);
 					$('#macros_' + macro_num + '_value')
-						.attr('disabled', false)
-						.attr('readonly', false)
+						.prop('disabled', false)
+						.prop('readonly', false)
 						.attr({'placeholder': t('value')})
 						.val('')
 						.focus();
-					$('#macros_' + macro_num + '_description').attr('readonly', false);
+					$('#macros_' + macro_num + '_description').prop('readonly', false);
 					$('#macros_' + macro_num + '_type_button')
 						.prop('disabled', false)
 						.attr({'aria-haspopup': true});
 					$('#macros_' + macro_num + '_change_inheritance').text(t('Remove'));
-
-					document.querySelectorAll(`[data-field-type][name^="macros[${macro_num}]"]`)
-						.forEach(field => field.removeAttribute('data-skip-from-submit'));
 				}
 
 				$('#macros_' + macro_num + '_discovery_state').val(HostMacrosManager.DISCOVERY_STATE_MANUAL);
@@ -225,7 +217,7 @@ class HostMacrosManager {
 						.trigger('change');
 					$('#macros_' + num + '_value', $row)
 						.val(original_value)
-						.attr(original_value_field_state)
+						.prop(original_value_field_state)
 						.trigger('input');
 					$('#macros_' + num + '_value', $row)
 						.closest('.macro-input-group')
@@ -233,7 +225,7 @@ class HostMacrosManager {
 						.hide();
 					$('#macros_' + num + '_description')
 						.val(original_descr)
-						.attr('readonly', true)
+						.prop('readonly', true)
 						.trigger('input');
 					$('#macros_' + num + '_type_button', $row).trigger('change');
 					$discovery.val(HostMacrosManager.DISCOVERY_STATE_AUTOMATIC);
@@ -241,13 +233,13 @@ class HostMacrosManager {
 				}
 				else {
 					$('#macros_' + num + '_value', $row)
-						.attr('readonly', false)
+						.prop('readonly', false)
 						.focus();
 					$('#macros_' + num + '_value_btn', $row).prop('disabled', false);
 					$('#macros_' + num + '_type_button', $row)
 						.prop('disabled', false)
 						.attr({'aria-haspopup': true});
-					$('#macros_' + num + '_description').attr('readonly', false);
+					$('#macros_' + num + '_description').prop('readonly', false);
 					$('#macros_' + num + '_type_button', $row).trigger('change');
 					$discovery.val(HostMacrosManager.DISCOVERY_STATE_CONVERTING);
 					$('#macros_' + num + '_change_state').text(t('Revert'));
@@ -261,17 +253,22 @@ class HostMacrosManager {
 	}
 
 	initMacroFields($parent) {
-		$(ZBX_STYLE_Z_TEXTAREA_FLEXIBLE, $parent).not('.initialized-field')
-		.each((index, textarea) => {
+		$('.'+HostMacrosManager.ZBX_STYLE_TEXTAREA_FLEXIBLE, $parent).not('.initialized-field')
+				.each((index, textarea) => {
 			const $textarea = $(textarea);
 
 			if ($textarea.hasClass('macro')) {
 				$textarea.on('change keydown', (e) => {
 					if (e.type === 'change' || e.which === 13) {
 						this.macroToUpperCase($textarea);
+						$textarea.textareaFlexible();
 					}
 				});
 			}
+
+			$textarea
+				.addClass('initialized-field')
+				.textareaFlexible();
 		});
 	}
 

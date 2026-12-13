@@ -31,11 +31,7 @@ class CLocalApiClient extends CApiClient {
 	 *
 	 * @var bool
 	 */
-	public $debug = false;
-
-	public function getUserData(): ?array {
-		return CApiService::$userData;
-	}
+	protected $debug = false;
 
 	/**
 	 * Set service factory.
@@ -49,14 +45,16 @@ class CLocalApiClient extends CApiClient {
 	/**
 	 * Call the given API service method and return the response.
 	 *
-	 * @param string   $requestApi     API name.
-	 * @param string   $requestMethod  API method.
-	 * @param array    $params         API parameters.
-	 * @param int|null $auth_type      CJsonRpc::AUTH_TYPE_BEARER, CJsonRpc::AUTH_TYPE_COOKIE, CJsonRpc::AUTH_TYPE_DPOP
+	 * @param string $requestApi     API name.
+	 * @param string $requestMethod  API method.
+	 * @param array  $params         API parameters.
+	 * @param array  $auth
+	 * @param int    $auth['type']   CJsonRpc::AUTH_TYPE_PARAM, CJsonRpc::AUTH_TYPE_HEADER, CJsonRpc::AUTH_TYPE_COOKIE
+	 * @param string $auth['auth']   Authentication token.
 	 *
 	 * @return CApiClientResponse
 	 */
-	public function callMethod(string $requestApi, string $requestMethod, array $params, ?int $auth_type) {
+	public function callMethod(string $requestApi, string $requestMethod, array $params, array $auth) {
 		global $DB;
 
 		$api = strtolower($requestApi);
@@ -64,30 +62,55 @@ class CLocalApiClient extends CApiClient {
 
 		$response = new CApiClientResponse();
 
-		// check the mobile device feature flag
-		if ($api === 'device' && !CSettingsHelper::isMobileDevicesEnabled()) {
-			$response->errorCode = ZBX_API_ERROR_PERMISSIONS;
-			$response->errorMessage = _s('No permissions to call "%1$s.%2$s".', $requestApi, $requestMethod);
+		// check API
+		if (!$this->isValidApi($api)) {
+			$response->errorCode = ZBX_API_ERROR_NO_METHOD;
+			$response->errorMessage = _s('Incorrect API "%1$s".', $requestApi);
 
 			return $response;
 		}
 
-		if ($this->requiresAuthentication($api, $method) && CApiService::$userData === null) {
-			$response->errorCode = ZBX_API_ERROR_PARAMETERS;
-			$response->errorMessage = _('Session terminated, re-login, please.');
+		// check method
+		if (!$this->isValidMethod($api, $method)) {
+			$response->errorCode = ZBX_API_ERROR_NO_METHOD;
+			$response->errorMessage = _s('Incorrect method "%1$s.%2$s".', $requestApi, $requestMethod);
 
 			return $response;
+		}
+
+		$requiresAuthentication = $this->requiresAuthentication($api, $method);
+
+		// check that no authentication token is passed to methods that don't require it
+		if (!$requiresAuthentication) {
+			if ($auth['type'] == CJsonRpc::AUTH_TYPE_COOKIE) {
+				$auth['auth'] = null;
+			}
+
+			if ($auth['auth'] !== null) {
+				$error = $auth['type'] == CJsonRpc::AUTH_TYPE_HEADER
+					? _('The "%1$s.%2$s" method must be called without authorization header.')
+					: _('The "%1$s.%2$s" method must be called without the "auth" parameter.');
+
+				$response->errorCode = ZBX_API_ERROR_PARAMETERS;
+				$response->errorMessage = _params($error, [$requestApi, $requestMethod]);
+
+				return $response;
+			}
 		}
 
 		$newTransaction = false;
 		try {
-			// check permissions
-			if (APP::getMode() === APP::EXEC_MODE_API && $this->requiresAuthentication($api, $method)
-					&& !$this->isAllowedMethod($api, $method, $auth_type)) {
-				$response->errorCode = ZBX_API_ERROR_PERMISSIONS;
-				$response->errorMessage = _s('No permissions to call "%1$s.%2$s".', $requestApi, $requestMethod);
+			// authenticate
+			if ($requiresAuthentication) {
+				$this->authenticate($auth['auth']);
 
-				return $response;
+				// check permissions
+				if (APP::getMode() === APP::EXEC_MODE_API && !$this->isAllowedMethod($api, $method)) {
+					$response->errorCode = ZBX_API_ERROR_PERMISSIONS;
+					$response->errorMessage = _s('No permissions to call "%1$s.%2$s".', $requestApi, $requestMethod);
+
+					return $response;
+				}
 			}
 
 			// the nopermission parameter must not be available for external API calls.
@@ -130,10 +153,45 @@ class CLocalApiClient extends CApiClient {
 				}
 			}
 
-			$response->setErrorByException($e, $this->debug);
+			if ($e instanceof APIException) {
+				$response->errorCode = $e->getCode();
+			}
+			elseif ($e instanceof DBException) {
+				$response->errorCode = ZBX_API_ERROR_DB;
+			}
+			else {
+				$response->errorCode = ZBX_API_ERROR_INTERNAL;
+			}
+
+			$response->errorMessage = $e->getMessage();
+
+			// add debug data
+			if ($this->debug) {
+				$response->debug = $e->getTrace();
+			}
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Checks if the authentication token is valid.
+	 *
+	 * @param string $auth
+	 *
+	 * @throws APIException
+	 */
+	protected function authenticate($auth) {
+		if (zbx_empty($auth)) {
+			throw new APIException(ZBX_API_ERROR_NO_AUTH, _('Not authorized.'));
+		}
+
+		$auth_data = strlen($auth) == 64 ? ['token' => $auth] : ['sessionid' => $auth];
+
+		$user = $this->serviceFactory->getObject('user')->checkAuthentication($auth_data);
+		if (array_key_exists('debug_mode', $user)) {
+			$this->debug = $user['debug_mode'];
+		}
 	}
 
 	/**
@@ -143,7 +201,7 @@ class CLocalApiClient extends CApiClient {
 	 *
 	 * @return bool
 	 */
-	public function isValidApi(string $api): bool {
+	protected function isValidApi($api) {
 		return $this->serviceFactory->hasObject($api);
 	}
 
@@ -155,7 +213,7 @@ class CLocalApiClient extends CApiClient {
 	 *
 	 * @return bool
 	 */
-	public function isValidMethod(string $api, string $method): bool {
+	protected function isValidMethod(string $api, string $method): bool {
 		$api_service = $this->serviceFactory->getObject($api);
 
 		return array_key_exists($method, $api_service::ACCESS_RULES);
@@ -164,31 +222,15 @@ class CLocalApiClient extends CApiClient {
 	/**
 	 * Returns true if calling the given method requires a valid authentication token.
 	 *
-	 * @param string $api
-	 * @param string $method
+	 * @param $api
+	 * @param $method
 	 *
 	 * @return bool
 	 */
-	public function requiresAuthentication(string $api, string $method): bool {
+	protected function requiresAuthentication($api, $method) {
 		return !(($api === 'user' && $method === 'login')
 			|| ($api === 'user' && $method === 'checkauthentication')
-			|| ($api === 'apiinfo' && $method === 'version')
-			|| ($api === 'device' && $method === 'onboard')
-			|| ($api === 'serverinfo' && $method === 'get')
-		);
-	}
-
-	/**
-	 * Returns true if a valid authentication token is not required to call the specified method.
-	 * If such a token is present in the request, authentication will occur.
-	 *
-	 * @param string $api
-	 * @param string $method
-	 *
-	 * @return bool
-	 */
-	public function supportsAuthentication(string $api, string $method): bool {
-		return ($api === 'apiinfo' && $method === 'version') || ($api === 'serverinfo' && $method === 'get');
+			|| ($api === 'apiinfo' && $method === 'version'));
 	}
 
 	/**
@@ -196,13 +238,10 @@ class CLocalApiClient extends CApiClient {
 	 *
 	 * @param string $api
 	 * @param string $method
-	 * @param int    $auth_type
 	 *
 	 * @return bool
 	 */
-	protected function isAllowedMethod(string $api, string $method, int $auth_type): bool {
-		global $ZBX_FEATURE_FLAGS;
-
+	protected function isAllowedMethod(string $api, string $method): bool {
 		$api_service = $this->serviceFactory->getObject($api);
 		$user_data = $api_service::$userData;
 		$method_rules = $api_service::ACCESS_RULES[$method];
@@ -213,26 +252,16 @@ class CLocalApiClient extends CApiClient {
 			return false;
 		}
 
-		if (array_key_exists('feature_flag', $method_rules) && !$ZBX_FEATURE_FLAGS[$method_rules['feature_flag']]) {
-			return false;
-		}
-
-		$name_condition_parts = ['name LIKE '.zbx_dbstr('api%')];
-
-		if ($auth_type == CJsonRpc::AUTH_TYPE_DPOP) {
-			$name_condition_parts[] = 'OR name='.zbx_dbstr('devices.access');
-		}
-
 		$exists_action_rule = array_key_exists('action', $method_rules);
 
+		$name_conditions = 'name LIKE '.zbx_dbstr('api%');
 		if ($exists_action_rule) {
-			$name_condition_parts[] = 'OR name='.zbx_dbstr($method_rules['action']);
-			$name_condition_parts[] = 'OR name='.zbx_dbstr('actions.default_access');
+			$name_conditions = '('.
+				$name_conditions.
+				' OR name='.zbx_dbstr($method_rules['action']).
+				' OR name='.zbx_dbstr('actions.default_access').
+			')';
 		}
-
-		$name_conditions = count($name_condition_parts) > 1
-			? '('.implode(' ', $name_condition_parts).')'
-			: $name_condition_parts[0];
 
 		$db_rules = DBselect(
 			'SELECT type,name,value_str,value_int'.
@@ -242,7 +271,7 @@ class CLocalApiClient extends CApiClient {
 			' ORDER by name'
 		);
 
-		$is_api_allow_list = false;
+		$api_access_mode = false;
 		$api_methods = [];
 		$actions_default_access = true;
 		$is_action_allowed = null;
@@ -251,45 +280,39 @@ class CLocalApiClient extends CApiClient {
 			$rule_value = $db_rule[CRole::RULE_TYPE_FIELDS[$db_rule['type']]];
 
 			switch ($db_rule['name']) {
-				case 'devices.access':
-					if ($rule_value == ZBX_ROLE_RULE_DISABLED) {
-						return false;
-					}
-					break;
-
 				case 'api.access':
-					if ($rule_value == ZBX_ROLE_RULE_DISABLED && $auth_type != CJsonRpc::AUTH_TYPE_DPOP) {
+					if ($rule_value == 0) {
 						return false;
 					}
 					break;
 
 				case 'api.mode':
-					$is_api_allow_list = $rule_value == ZBX_ROLE_RULE_API_MODE_ALLOW;
+					$api_access_mode = (bool) $rule_value;
 					break;
 
 				case 'actions.default_access':
-					$actions_default_access = $rule_value == ZBX_ROLE_RULE_ENABLED;
+					$actions_default_access = (bool) $rule_value;
 					break;
 
 				default:
-					if (str_starts_with($db_rule['name'], 'api.method.')) {
+					if (strpos($db_rule['name'], 'api.method.') === 0) {
 						$api_methods[] = $rule_value;
 					}
 					elseif ($exists_action_rule && $db_rule['name'] === $method_rules['action']) {
-						$is_action_allowed = $rule_value == ZBX_ROLE_RULE_ENABLED;
+						$is_action_allowed = (bool) $rule_value;
 					}
 			}
 		}
 
 		if ($exists_action_rule) {
-			$is_action_allowed = $is_action_allowed !== null ? $is_action_allowed : $actions_default_access;
+			$is_action_allowed = ($is_action_allowed !== null) ? $is_action_allowed : $actions_default_access;
 
 			if (!$is_action_allowed) {
 				return false;
 			}
 		}
 
-		if ($auth_type == CJsonRpc::AUTH_TYPE_DPOP) {
+		if (!$api_methods) {
 			return true;
 		}
 
@@ -297,49 +320,12 @@ class CLocalApiClient extends CApiClient {
 			ZBX_ROLE_RULE_API_WILDCARD, ZBX_ROLE_RULE_API_WILDCARD_ALIAS, CRoleHelper::API_ANY_SERVICE.$method,
 			$api.CRoleHelper::API_ANY_METHOD
 		];
-
 		foreach ($api_methods as $api_method) {
 			if ($api_method === $api.'.'.$method || in_array($api_method, $api_method_masks)) {
-				return $is_api_allow_list;
+				return $api_access_mode;
 			}
 		}
 
-		return $is_api_allow_list ? false : true;
-	}
-
-	public function authenticate(array $auth, string $requested_api_method): CApiClientResponse {
-		$response = new CApiClientResponse();
-
-		try {
-			if ($auth['auth'] === null
-					|| ($auth['type'] == CJsonRpc::AUTH_TYPE_DPOP && !CSettingsHelper::isMobileDevicesEnabled())) {
-				throw new APIException(ZBX_API_ERROR_NO_AUTH, _('Not authorized.'));
-			}
-
-			$user = match ($auth['type']) {
-				CJsonRpc::AUTH_TYPE_BEARER => $this->serviceFactory->getObject('user')->checkAuthentication(
-					strlen($auth['auth']) == 64
-						? ['token' => $auth['auth']]
-						: ['sessionid' => $auth['auth']]
-				),
-				CJsonRpc::AUTH_TYPE_COOKIE => $this->serviceFactory->getObject('user')->checkAuthentication([
-					'sessionid' => $auth['auth']
-				]),
-				CJsonRpc::AUTH_TYPE_DPOP => $this->serviceFactory->getObject('user')->checkAuthenticationDpop([
-					'token' => $auth['auth'],
-					'signature' => $auth['sign'],
-					'requested_api_method' => $requested_api_method
-				])
-			};
-
-			if (array_key_exists('debug_mode', $user)) {
-				$this->debug = (bool) $user['debug_mode'];
-			}
-		}
-		catch (Exception $e) {
-			$response->setErrorByException($e, $this->debug);
-		}
-
-		return $response;
+		return !$api_access_mode;
 	}
 }

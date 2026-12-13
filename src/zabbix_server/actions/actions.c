@@ -20,6 +20,7 @@
 #include "zbxdb.h"
 #include "zbxexpr.h"
 #include "zbxcacheconfig.h"
+#include "zbxexpression.h"
 #include "zbxregexp.h"
 #include "audit/zbxaudit.h"
 #include "zbxnum.h"
@@ -30,7 +31,6 @@
 #include "zbx_trigger_constants.h"
 #include "zbx_item_constants.h"
 #include "zbxescalations.h"
-#include "zbxcalc.h"
 
 void	zbx_ack_task_free(zbx_ack_task_t *ack_task)
 {
@@ -133,8 +133,7 @@ static void	get_object_ids(const zbx_vector_db_event_t *esc_events, zbx_vector_u
 
 /******************************************************************************
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN]     events to check                          *
+ * Parameters: esc_events - [IN]     events to check                          *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -142,8 +141,7 @@ static void	get_object_ids(const zbx_vector_db_event_t *esc_events, zbx_vector_u
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_host_group_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_host_group_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -155,8 +153,7 @@ static int	check_host_group_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids);
 	zbx_vector_uint64_create(&groupids);
@@ -178,7 +175,7 @@ static int	check_host_group_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and");
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hg.groupid", groupids.values, groupids.values_num);
 
-	result = zbx_dbconn_select(db, "%s", sql);
+	result = zbx_db_select("%s", sql);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -264,8 +261,7 @@ static void	objectids_to_pair(zbx_vector_uint64_t *objectids, zbx_vector_uint64_
  * Purpose: There can be multiple levels of templates, that need                *
  *          resolving in order to compare to condition.                         *
  *                                                                              *
- * Parameters: db              - [IN] database connection                       *
- *             object          - [IN] type of object that generated event       *
+ * Parameters: object          - [IN] type of object that generated event       *
  *             esc_events      - [IN] events being checked                      *
  *             objectids       - [IN] Object ids of the esc_events              *
  *                                    (contents can be changed by processing.   *
@@ -287,7 +283,7 @@ static void	objectids_to_pair(zbx_vector_uint64_t *objectids, zbx_vector_uint64_
  *                                    query condition.                          *
  *                                                                              *
  ********************************************************************************/
-static void	check_object_hierarchy(zbx_dbconn_t *db, int object, const zbx_vector_db_event_t *esc_events,
+static void	check_object_hierarchy(int object, const zbx_vector_db_event_t *esc_events,
 		zbx_vector_uint64_t *objectids, zbx_vector_uint64_pair_t *objectids_pair, zbx_condition_t *condition,
 		zbx_uint64_t condition_value, const char *sql_str, const char *sql_field)
 {
@@ -321,7 +317,7 @@ static void	check_object_hierarchy(zbx_dbconn_t *db, int object, const zbx_vecto
 
 		zbx_vector_uint64_clear(&objectids_tmp);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -398,8 +394,7 @@ static void	check_object_hierarchy(zbx_dbconn_t *db, int object, const zbx_vecto
 
 /******************************************************************************
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -407,8 +402,7 @@ static void	check_object_hierarchy(zbx_dbconn_t *db, int object, const zbx_vecto
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_host_template_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_host_template_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char				*sql = NULL;
 	size_t				sql_alloc = 0;
@@ -421,18 +415,17 @@ static int	check_host_template_condition(zbx_dbconn_t *db, const zbx_vector_db_e
 	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
-
 	zbx_vector_uint64_create(&objectids);
 	zbx_vector_uint64_pair_create(&objectids_pair);
 
 	get_object_ids(esc_events, &objectids);
 	objectids_to_pair(&objectids, &objectids_pair);
 
+	ZBX_STR2UINT64(condition_value, condition->value);
+
 	trigger_parents_sql_alloc(&sql, &sql_alloc, &objectids);
 
-	result = zbx_dbconn_select(db, "%s", sql);
+	result = zbx_db_select("%s", sql);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -446,7 +439,7 @@ static int	check_host_template_condition(zbx_dbconn_t *db, const zbx_vector_db_e
 	}
 	zbx_db_free_result(result);
 
-	check_object_hierarchy(db, EVENT_OBJECT_TRIGGER, esc_events, &objectids, &objectids_pair, condition,
+	check_object_hierarchy(EVENT_OBJECT_TRIGGER, esc_events, &objectids, &objectids_pair, condition,
 			condition_value,
 			"select distinct t.triggerid,t.templateid,i.hostid"
 				" from items i,functions f,triggers t"
@@ -464,8 +457,7 @@ static int	check_host_template_condition(zbx_dbconn_t *db, const zbx_vector_db_e
 
 /******************************************************************************
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -473,8 +465,7 @@ static int	check_host_template_condition(zbx_dbconn_t *db, const zbx_vector_db_e
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_host_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_host_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	const char		*operation;
@@ -491,8 +482,7 @@ static int	check_host_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *e
 	else
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids);
 
@@ -510,7 +500,7 @@ static int	check_host_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *e
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "f.triggerid", objectids.values,
 			objectids.values_num);
 
-	result = zbx_dbconn_select(db, "%s", sql);
+	result = zbx_db_select("%s", sql);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -529,8 +519,7 @@ static int	check_host_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *e
 
 /******************************************************************************
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -538,8 +527,7 @@ static int	check_host_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *e
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_trigger_id_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_trigger_id_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	zbx_uint64_t			condition_value;
 	zbx_vector_uint64_t		objectids;
@@ -548,8 +536,7 @@ static int	check_trigger_id_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids);
 	zbx_vector_uint64_pair_create(&objectids_pair);
@@ -572,7 +559,7 @@ static int	check_trigger_id_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 		zbx_vector_uint64_uniq(&objectids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 		objectids_to_pair(&objectids, &objectids_pair);
 
-		check_object_hierarchy(db, EVENT_OBJECT_TRIGGER, esc_events, &objectids, &objectids_pair, condition,
+		check_object_hierarchy(EVENT_OBJECT_TRIGGER, esc_events, &objectids, &objectids_pair, condition,
 				condition_value,
 				"select triggerid,templateid,templateid"
 					" from triggers"
@@ -682,12 +669,10 @@ static int	check_time_period_condition(const zbx_vector_db_event_t *esc_events, 
 	if (ZBX_CONDITION_OPERATOR_IN != condition->op && ZBX_CONDITION_OPERATOR_NOT_IN != condition->op)
 		return NOTSUPPORTED;
 
-	char			*period = zbx_strdup(NULL, condition->value);
-	zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros();
+	char	*period = zbx_strdup(NULL, condition->value);
 
-	zbx_dc_expand_user_and_func_macros(um_handle, &period, NULL, 0, NULL);
-
-	zbx_dc_close_user_macros(um_handle);
+	zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &period,
+			ZBX_MACRO_TYPE_COMMON, NULL, 0);
 
 	for (int i = 0; i < esc_events->values_num; i++)
 	{
@@ -744,8 +729,7 @@ static int	check_suppressed_condition(const zbx_vector_db_event_t *esc_events, z
 	return SUCCEED;
 }
 
-static int	check_acknowledged_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_acknowledged_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	zbx_vector_uint64_t	eventids;
 	char			*sql = NULL;
@@ -775,7 +759,7 @@ static int	check_acknowledged_condition(zbx_dbconn_t *db, const zbx_vector_db_ev
 
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "eventid", eventids.values, eventids.values_num);
 
-	result = zbx_dbconn_select(db, "%s", sql);
+	result = zbx_db_select("%s", sql);
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		zbx_uint64_t	eventid;
@@ -872,16 +856,14 @@ static void	check_condition_event_tag_value(const zbx_vector_db_event_t *esc_eve
  *                                                                            *
  * Purpose: checks if event matches single condition                          *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_event - [IN] trigger events to check                       *
+ * Parameters: esc_event - [IN] trigger events to check                       *
  *                              (event->source == EVENT_SOURCE_TRIGGERS)      *
  *             condition - [IN] condition for matching                        *
  *                                                                            *
  * Return value: SUCCEED - matches, FAIL - otherwise                          *
  *                                                                            *
  ******************************************************************************/
-static void	check_trigger_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static void	check_trigger_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	int	ret;
 
@@ -890,16 +872,16 @@ static void	check_trigger_condition(zbx_dbconn_t *db, const zbx_vector_db_event_
 	switch (condition->conditiontype)
 	{
 		case ZBX_CONDITION_TYPE_HOST_GROUP:
-			ret = check_host_group_condition(db, esc_events, condition);
+			ret = check_host_group_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_HOST_TEMPLATE:
-			ret = check_host_template_condition(db, esc_events, condition);
+			ret = check_host_template_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_HOST:
-			ret = check_host_condition(db, esc_events, condition);
+			ret = check_host_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_TRIGGER:
-			ret = check_trigger_id_condition(db, esc_events, condition);
+			ret = check_trigger_id_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_EVENT_NAME:
 			ret = check_event_name_condition(esc_events, condition);
@@ -914,7 +896,7 @@ static void	check_trigger_condition(zbx_dbconn_t *db, const zbx_vector_db_event_
 			ret = check_suppressed_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_EVENT_ACKNOWLEDGED:
-			ret = check_acknowledged_condition(db, esc_events, condition);
+			ret = check_acknowledged_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_EVENT_TAG:
 			check_condition_event_tag(esc_events, condition);
@@ -968,8 +950,7 @@ static void	get_object_ids_discovery(const zbx_vector_db_event_t *esc_events, zb
  *                                                                            *
  * Purpose: checks discovery rule condition                                   *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -977,8 +958,7 @@ static void	get_object_ids_discovery(const zbx_vector_db_event_t *esc_events, zb
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_drule_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_drule_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	const char		*operation_and, *operation_where;
@@ -1002,8 +982,7 @@ static int	check_drule_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
 	else
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids[0]);
 	zbx_vector_uint64_create(&objectids[1]);
@@ -1045,7 +1024,7 @@ static int	check_drule_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
 					objectids[i].values, objectids[i].values_num);
 		}
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1068,8 +1047,7 @@ static int	check_drule_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
  *                                                                            *
  * Purpose: checks discovery check condition                                  *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1077,8 +1055,7 @@ static int	check_drule_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_dcheck_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_dcheck_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	const char		*operation_where;
@@ -1096,8 +1073,7 @@ static int	check_dcheck_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t 
 	else
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids);
 
@@ -1123,7 +1099,7 @@ static int	check_dcheck_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t 
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "dserviceid", objectids.values,
 				objectids.values_num);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1175,8 +1151,7 @@ static int	check_dobject_condition(const zbx_vector_db_event_t *esc_events, zbx_
  *                                                                            *
  * Purpose: checks proxy condition for discovery event                        *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1184,8 +1159,7 @@ static int	check_dobject_condition(const zbx_vector_db_event_t *esc_events, zbx_
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_proxy_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	const char		*operation_and;
@@ -1203,8 +1177,7 @@ static int	check_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
 	else
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids[0]);
 	zbx_vector_uint64_create(&objectids[1]);
@@ -1248,7 +1221,7 @@ static int	check_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
 					objectids[i].values, objectids[i].values_num);
 		}
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1271,8 +1244,7 @@ static int	check_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
  *                                                                            *
  * Purpose: checks discovery value condition                                  *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1280,8 +1252,7 @@ static int	check_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_dvalue_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_dvalue_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -1324,7 +1295,7 @@ static int	check_dvalue_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t 
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "dserviceid", objectids.values,
 				objectids.values_num);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1373,8 +1344,7 @@ static int	check_dvalue_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t 
  *                                                                            *
  * Purpose: checks host ip condition for discovery event                      *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1382,8 +1352,7 @@ static int	check_dvalue_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t 
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_dhost_ip_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_dhost_ip_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0;
@@ -1391,9 +1360,12 @@ static int	check_dhost_ip_condition(zbx_dbconn_t *db, const zbx_vector_db_event_
 	zbx_db_row_t		row;
 	int			objects[2] = {EVENT_OBJECT_DHOST, EVENT_OBJECT_DSERVICE};
 	zbx_vector_uint64_t	objectids[2];
+	zbx_uint64_t		condition_value;
 
 	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
+
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	zbx_vector_uint64_create(&objectids[0]);
 	zbx_vector_uint64_create(&objectids[1]);
@@ -1428,7 +1400,7 @@ static int	check_dhost_ip_condition(zbx_dbconn_t *db, const zbx_vector_db_event_
 					objectids[i].values, objectids[i].values_num);
 		}
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1461,8 +1433,7 @@ static int	check_dhost_ip_condition(zbx_dbconn_t *db, const zbx_vector_db_event_
  *                                                                            *
  * Purpose: checks service type condition for discovery event                 *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1470,8 +1441,7 @@ static int	check_dhost_ip_condition(zbx_dbconn_t *db, const zbx_vector_db_event_
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_dservice_type_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_dservice_type_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -1507,7 +1477,7 @@ static int	check_dservice_type_condition(zbx_dbconn_t *db, const zbx_vector_db_e
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "ds.dserviceid", objectids.values,
 				objectids.values_num);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1580,8 +1550,7 @@ static int	check_dstatus_condition(const zbx_vector_db_event_t *esc_events, zbx_
  *                                                                            *
  * Purpose: checks uptime condition for discovery                             *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1589,8 +1558,7 @@ static int	check_dstatus_condition(const zbx_vector_db_event_t *esc_events, zbx_
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_duptime_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_duptime_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0;
@@ -1637,7 +1605,7 @@ static int	check_duptime_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t
 					objectids[i].values, objectids[i].values_num);
 		}
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1675,8 +1643,7 @@ static int	check_duptime_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t
  *                                                                            *
  * Purpose: checks service port condition for discovery                       *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1684,8 +1651,7 @@ static int	check_duptime_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_dservice_port_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_dservice_port_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -1718,7 +1684,7 @@ static int	check_dservice_port_condition(zbx_dbconn_t *db, const zbx_vector_db_e
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "dserviceid", objectids.values,
 				objectids.values_num);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -1748,114 +1714,16 @@ static int	check_dservice_port_condition(zbx_dbconn_t *db, const zbx_vector_db_e
 
 /******************************************************************************
  *                                                                            *
- * Purpose: checks proxy group condition for discovery                        *
- *                                                                            *
- * Parameters: esc_events - [IN] events to check                              *
- *             condition  - [IN/OUT] Condition for matching, outputs          *
- *                                   event ids that match condition.          *
- *                                                                            *
- * Return value: SUCCEED - supported operator                                 *
- *               NOTSUPPORTED - not supported operator                        *
- *                                                                            *
- ******************************************************************************/
-static int	check_proxy_group_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
-{
-	char			*sql = NULL;
-	const char		*operation_and;
-	size_t			sql_alloc = 0;
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	int			objects[2] = {EVENT_OBJECT_DHOST, EVENT_OBJECT_DSERVICE};
-	zbx_vector_uint64_t	objectids[2];
-	zbx_uint64_t		condition_value;
-
-	if (ZBX_CONDITION_OPERATOR_EQUAL == condition->op)
-		operation_and = " and";
-	else if (ZBX_CONDITION_OPERATOR_NOT_EQUAL == condition->op)
-		operation_and = " and not";
-	else
-		return NOTSUPPORTED;
-
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
-
-	zbx_vector_uint64_create(&objectids[0]);
-	zbx_vector_uint64_create(&objectids[1]);
-
-	get_object_ids_discovery(esc_events, objectids);
-
-	for (size_t i = 0; i < ARRSIZE(objects); i++)
-	{
-		size_t	sql_offset = 0;
-
-		if (0 == objectids[i].values_num)
-			continue;
-
-		if (EVENT_OBJECT_DHOST == objects[i])
-		{
-			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-					"select h.dhostid"
-					" from drules r,dhosts h,proxy p"
-					" where r.druleid=h.druleid"
-						" and r.proxyid=p.proxyid"
-						"%s p.proxy_groupid=" ZBX_FS_UI64
-						" and",
-					operation_and,
-					condition_value);
-
-			zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "h.dhostid", objectids[i].values,
-					objectids[i].values_num);
-		}
-		else	/* EVENT_OBJECT_DSERVICE */
-		{
-			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-					"select s.dserviceid"
-					" from drules r,dhosts h,dservices s,proxy p"
-					" where r.druleid=h.druleid"
-						" and r.proxyid=p.proxyid"
-						" and h.dhostid=s.dhostid"
-						"%s p.proxy_groupid=" ZBX_FS_UI64
-						" and",
-					operation_and,
-					condition_value);
-
-			zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "s.dserviceid",
-					objectids[i].values, objectids[i].values_num);
-		}
-
-		result = zbx_db_select("%s", sql);
-
-		while (NULL != (row = zbx_db_fetch(result)))
-		{
-			zbx_uint64_t	objectid;
-
-			ZBX_STR2UINT64(objectid, row[0]);
-			add_condition_match(esc_events, condition, objectid, objects[i]);
-		}
-		zbx_db_free_result(result);
-	}
-
-	zbx_vector_uint64_destroy(&objectids[0]);
-	zbx_vector_uint64_destroy(&objectids[1]);
-	zbx_free(sql);
-
-	return SUCCEED;
-}
-
-/******************************************************************************
- *                                                                            *
  * Purpose: checks if events match single condition                           *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             event     - [IN] discovery events to check                     *
+ * Parameters: event     - [IN] discovery events to check                     *
  *                              (event->source == EVENT_SOURCE_DISCOVERY)     *
  *             condition - [IN] condition for matching                        *
  *                                                                            *
  * Return value: SUCCEED - matches, FAIL - otherwise                          *
  *                                                                            *
  ******************************************************************************/
-static void	check_discovery_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static void	check_discovery_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	int	ret;
 
@@ -1864,37 +1732,34 @@ static void	check_discovery_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 	switch (condition->conditiontype)
 	{
 		case ZBX_CONDITION_TYPE_DRULE:
-			ret = check_drule_condition(db, esc_events, condition);
+			ret = check_drule_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DCHECK:
-			ret = check_dcheck_condition(db, esc_events, condition);
+			ret = check_dcheck_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DOBJECT:
 			ret = check_dobject_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_PROXY:
-			ret = check_proxy_condition(db, esc_events, condition);
+			ret = check_proxy_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DVALUE:
-			ret = check_dvalue_condition(db, esc_events, condition);
+			ret = check_dvalue_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DHOST_IP:
-			ret = check_dhost_ip_condition(db, esc_events, condition);
+			ret = check_dhost_ip_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DSERVICE_TYPE:
-			ret = check_dservice_type_condition(db, esc_events, condition);
+			ret = check_dservice_type_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DSTATUS:
 			ret = check_dstatus_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DUPTIME:
-			ret = check_duptime_condition(db, esc_events, condition);
+			ret = check_duptime_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_DSERVICE_PORT:
-			ret = check_dservice_port_condition(db, esc_events, condition);
-			break;
-		case ZBX_CONDITION_TYPE_PROXY_GROUP:
-			ret = check_proxy_group_condition(esc_events, condition);
+			ret = check_dservice_port_condition(esc_events, condition);
 			break;
 		default:
 			ret = FAIL;
@@ -1915,8 +1780,7 @@ static void	check_discovery_condition(zbx_dbconn_t *db, const zbx_vector_db_even
  *                                                                            *
  * Purpose: checks metadata or host condition for auto registration           *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -1924,8 +1788,7 @@ static void	check_discovery_condition(zbx_dbconn_t *db, const zbx_vector_db_even
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_hostname_metadata_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_hostname_metadata_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -1935,7 +1798,7 @@ static int	check_hostname_metadata_condition(zbx_dbconn_t *db, const zbx_vector_
 	zbx_vector_uint64_t	objectids;
 	const char		*condition_field;
 
-	switch (condition->op)
+	switch(condition->op)
 	{
 		case ZBX_CONDITION_OPERATOR_LIKE:
 		case ZBX_CONDITION_OPERATOR_NOT_LIKE:
@@ -1963,7 +1826,7 @@ static int	check_hostname_metadata_condition(zbx_dbconn_t *db, const zbx_vector_
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "autoreg_hostid", objectids.values,
 			objectids.values_num);
 
-	result = zbx_dbconn_select(db, "%s", sql);
+	result = zbx_db_select("%s", sql);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -2003,8 +1866,7 @@ static int	check_hostname_metadata_condition(zbx_dbconn_t *db, const zbx_vector_
  *                                                                            *
  * Purpose: checks proxy condition for auto registration                      *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -2012,8 +1874,7 @@ static int	check_hostname_metadata_condition(zbx_dbconn_t *db, const zbx_vector_
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_areg_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_areg_proxy_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -2023,10 +1884,9 @@ static int	check_areg_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 	zbx_vector_uint64_t	objectids;
 	zbx_uint64_t		condition_value;
 
-	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
+	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
 
 	zbx_vector_uint64_create(&objectids);
@@ -2040,79 +1900,6 @@ static int	check_areg_proxy_condition(zbx_dbconn_t *db, const zbx_vector_db_even
 	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "autoreg_hostid",
 			objectids.values, objectids.values_num);
 
-	result = zbx_dbconn_select(db, "%s", sql);
-
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		zbx_uint64_t	id;
-		zbx_uint64_t	objectid;
-
-		if (SUCCEED == zbx_db_is_null(row[1]))
-			continue;
-
-		ZBX_STR2UINT64(objectid, row[0]);
-		ZBX_STR2UINT64(id, row[1]);
-
-		switch (condition->op)
-		{
-			case ZBX_CONDITION_OPERATOR_EQUAL:
-				if (id == condition_value)
-					add_condition_match(esc_events, condition, objectid, object);
-				break;
-			case ZBX_CONDITION_OPERATOR_NOT_EQUAL:
-				if (id != condition_value)
-					add_condition_match(esc_events, condition, objectid, object);
-				break;
-		}
-	}
-	zbx_db_free_result(result);
-
-	zbx_vector_uint64_destroy(&objectids);
-	zbx_free(sql);
-
-	return SUCCEED;
-}
-
-/******************************************************************************
- *                                                                            *
- * Purpose: checks proxy group condition for auto registration                *
- *                                                                            *
- * Parameters: esc_events - [IN] events to check                              *
- *             condition  - [IN/OUT] Condition for matching, outputs          *
- *                                   event ids that match condition.          *
- *                                                                            *
- * Return value: SUCCEED - supported operator                                 *
- *               NOTSUPPORTED - not supported operator                        *
- *                                                                            *
- ******************************************************************************/
-static int	check_areg_proxy_group_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
-{
-	char			*sql = NULL;
-	size_t			sql_alloc = 0, sql_offset = 0;
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	int			object = EVENT_OBJECT_ZABBIX_ACTIVE;
-	zbx_vector_uint64_t	objectids;
-	zbx_uint64_t		condition_value;
-
-	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
-		return NOTSUPPORTED;
-
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
-
-	zbx_vector_uint64_create(&objectids);
-	get_object_ids(esc_events, &objectids);
-
-	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select a.autoreg_hostid,p.proxy_groupid"
-			" from autoreg_host a,proxy p"
-			" where a.proxyid=p.proxyid"
-				" and");
-
-	zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "a.autoreg_hostid",
-			objectids.values, objectids.values_num);
-
 	result = zbx_db_select("%s", sql);
 
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -2120,11 +1907,8 @@ static int	check_areg_proxy_group_condition(const zbx_vector_db_event_t *esc_eve
 		zbx_uint64_t	id;
 		zbx_uint64_t	objectid;
 
-		if (SUCCEED == zbx_db_is_null(row[1]))
-			continue;
-
 		ZBX_STR2UINT64(objectid, row[0]);
-		ZBX_STR2UINT64(id, row[1]);
+		ZBX_DBROW2UINT64(id, row[1]);
 
 		switch (condition->op)
 		{
@@ -2150,14 +1934,12 @@ static int	check_areg_proxy_group_condition(const zbx_vector_db_event_t *esc_eve
  *                                                                                *
  * Purpose: checks if events match single condition                               *
  *                                                                                *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] autoregistration events to check                 *
+ * Parameters: esc_events - [IN] autoregistration events to check                 *
  *                               (event->source == EVENT_SOURCE_AUTOREGISTRATION) *
  *             condition  - [IN] condition for matching                           *
  *                                                                                *
  **********************************************************************************/
-static void	check_autoregistration_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static void	check_autoregistration_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	int		ret;
 
@@ -2167,13 +1949,10 @@ static void	check_autoregistration_condition(zbx_dbconn_t *db, const zbx_vector_
 	{
 		case ZBX_CONDITION_TYPE_HOST_NAME:
 		case ZBX_CONDITION_TYPE_HOST_METADATA:
-			ret = check_hostname_metadata_condition(db, esc_events, condition);
+			ret = check_hostname_metadata_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_PROXY:
-			ret = check_areg_proxy_condition(db, esc_events, condition);
-			break;
-		case ZBX_CONDITION_TYPE_PROXY_GROUP:
-			ret = check_areg_proxy_group_condition(esc_events, condition);
+			ret = check_areg_proxy_condition(esc_events, condition);
 			break;
 		default:
 			zabbix_log(LOG_LEVEL_ERR, "unsupported condition type [%d] for condition id [" ZBX_FS_UI64 "]",
@@ -2310,8 +2089,7 @@ static void	get_object_ids_internal(const zbx_vector_db_event_t *esc_events, zbx
  *                                                                            *
  * Purpose: checks host group condition for internal events                   *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -2319,8 +2097,7 @@ static void	get_object_ids_internal(const zbx_vector_db_event_t *esc_events, zbx
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_intern_host_group_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_intern_host_group_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	size_t			sql_alloc = 0;
@@ -2333,8 +2110,7 @@ static int	check_intern_host_group_condition(zbx_dbconn_t *db, const zbx_vector_
 	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	for (size_t i = 0; i < ARRSIZE(objects); i++)
 		zbx_vector_uint64_create(&objectids[i]);
@@ -2382,7 +2158,7 @@ static int	check_intern_host_group_condition(zbx_dbconn_t *db, const zbx_vector_
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "hg.groupid", groupids.values,
 				groupids.values_num);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -2436,11 +2212,13 @@ static void	item_parents_sql_alloc(char **sql, size_t *sql_alloc, zbx_vector_uin
 {
 	size_t	sql_offset = 0;
 
-	zbx_strcpy_alloc(sql, sql_alloc, &sql_offset,
+	zbx_snprintf_alloc(sql, sql_alloc, &sql_offset,
 			"select i.itemid,id.parent_itemid"
 			" from item_discovery id,items i"
 			" where id.itemid=i.itemid"
-				" and");
+				" and i.flags=%d"
+				" and",
+			ZBX_FLAG_DISCOVERY_CREATED);
 
 	zbx_db_add_condition_alloc(sql, sql_alloc, &sql_offset, "i.itemid",
 			objectids_tmp->values, objectids_tmp->values_num);
@@ -2450,8 +2228,7 @@ static void	item_parents_sql_alloc(char **sql, size_t *sql_alloc, zbx_vector_uin
  *                                                                            *
  * Purpose: checks host template condition for internal events                *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] condition for matching, outputs          *
  *                                   event ids that match condition           *
  *                                                                            *
@@ -2459,7 +2236,7 @@ static void	item_parents_sql_alloc(char **sql, size_t *sql_alloc, zbx_vector_uin
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
+static int	check_intern_host_template_condition(const zbx_vector_db_event_t *esc_events,
 		zbx_condition_t *condition)
 {
 	char				*sql = NULL;
@@ -2474,9 +2251,6 @@ static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vect
 	if (ZBX_CONDITION_OPERATOR_EQUAL != condition->op && ZBX_CONDITION_OPERATOR_NOT_EQUAL != condition->op)
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
-
 	for (size_t i = 0; i < ARRSIZE(objects); i++)
 	{
 		zbx_vector_uint64_create(&objectids[i]);
@@ -2484,6 +2258,8 @@ static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vect
 	}
 
 	get_object_ids_internal(esc_events, objectids, objects, ARRSIZE(objects));
+
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	for (size_t i = 0; i < ARRSIZE(objects); i++)
 	{
@@ -2500,7 +2276,7 @@ static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vect
 		else	/* EVENT_OBJECT_ITEM, EVENT_OBJECT_LLDRULE */
 			item_parents_sql_alloc(&sql, &sql_alloc, objectids_ptr);
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -2517,7 +2293,7 @@ static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vect
 		}
 		zbx_db_free_result(result);
 
-		check_object_hierarchy(db, objects[i], esc_events, objectids_ptr, objectids_pair_ptr, condition,
+		check_object_hierarchy(objects[i], esc_events, objectids_ptr, objectids_pair_ptr, condition,
 				condition_value, 0 == i ?
 					"select distinct t.triggerid,t.templateid,i.hostid"
 						" from items i,functions f,triggers t"
@@ -2546,8 +2322,7 @@ static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vect
  *                                                                            *
  * Purpose: checks host condition for internal events                         *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
@@ -2555,8 +2330,7 @@ static int	check_intern_host_template_condition(zbx_dbconn_t *db, const zbx_vect
  *               NOTSUPPORTED - not supported operator                        *
  *                                                                            *
  ******************************************************************************/
-static int	check_intern_host_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static int	check_intern_host_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	char			*sql = NULL;
 	const char		*operation, *operation_item;
@@ -2580,8 +2354,7 @@ static int	check_intern_host_condition(zbx_dbconn_t *db, const zbx_vector_db_eve
 	else
 		return NOTSUPPORTED;
 
-	if (SUCCEED != zbx_is_uint64(condition->value, &condition_value))
-		return NOTSUPPORTED;
+	ZBX_STR2UINT64(condition_value, condition->value);
 
 	for (size_t i = 0; i < ARRSIZE(objects); i++)
 		zbx_vector_uint64_create(&objectids[i]);
@@ -2623,7 +2396,7 @@ static int	check_intern_host_condition(zbx_dbconn_t *db, const zbx_vector_db_eve
 					objectids[i].values, objectids[i].values_num);
 		}
 
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -2647,15 +2420,13 @@ static int	check_intern_host_condition(zbx_dbconn_t *db, const zbx_vector_db_eve
  *                                                                            *
  * Purpose: checks if internal event matches single condition                 *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN]                                              *
+ * Parameters: esc_events - [IN]                                              *
  *             condition  - [IN] condition for matching                       *
  *                                                                            *
  * Return value: SUCCEED - matches, FAIL - otherwise                          *
  *                                                                            *
  ******************************************************************************/
-static void	check_internal_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events,
-		zbx_condition_t *condition)
+static void	check_internal_condition(const zbx_vector_db_event_t *esc_events, zbx_condition_t *condition)
 {
 	int	ret;
 
@@ -2667,13 +2438,13 @@ static void	check_internal_condition(zbx_dbconn_t *db, const zbx_vector_db_event
 			ret = check_intern_event_type_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_HOST_GROUP:
-			ret = check_intern_host_group_condition(db, esc_events, condition);
+			ret = check_intern_host_group_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_HOST_TEMPLATE:
-			ret = check_intern_host_template_condition(db, esc_events, condition);
+			ret = check_intern_host_template_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_HOST:
-			ret = check_intern_host_condition(db, esc_events, condition);
+			ret = check_intern_host_condition(esc_events, condition);
 			break;
 		case ZBX_CONDITION_TYPE_EVENT_TAG:
 			check_condition_event_tag(esc_events, condition);
@@ -2702,15 +2473,13 @@ static void	check_internal_condition(zbx_dbconn_t *db, const zbx_vector_db_event
  *                                                                            *
  * Purpose: checks if multiple events matches single condition                *
  *                                                                            *
- * Parameters: db         - [IN] database connection                          *
- *             esc_events - [IN] events to check                              *
+ * Parameters: esc_events - [IN] events to check                              *
  *             source     - [IN] specific event source that needs checking    *
  *             condition  - [IN/OUT] Condition for matching, outputs          *
  *                                   event ids that match condition.          *
  *                                                                            *
  ******************************************************************************/
-static void	check_events_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t *esc_events, int source,
-			zbx_condition_t *condition)
+static void	check_events_condition(const zbx_vector_db_event_t *esc_events, int source, zbx_condition_t *condition)
 {
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() actionid:" ZBX_FS_UI64 " conditionid:" ZBX_FS_UI64 " cond.value:'%s'"
 			" cond.value2:'%s'", __func__, condition->actionid, condition->conditionid,
@@ -2719,16 +2488,16 @@ static void	check_events_condition(zbx_dbconn_t *db, const zbx_vector_db_event_t
 	switch (source)
 	{
 		case EVENT_SOURCE_TRIGGERS:
-			check_trigger_condition(db, esc_events, condition);
+			check_trigger_condition(esc_events, condition);
 			break;
 		case EVENT_SOURCE_DISCOVERY:
-			check_discovery_condition(db, esc_events, condition);
+			check_discovery_condition(esc_events, condition);
 			break;
 		case EVENT_SOURCE_AUTOREGISTRATION:
-			check_autoregistration_condition(db, esc_events, condition);
+			check_autoregistration_condition(esc_events, condition);
 			break;
 		case EVENT_SOURCE_INTERNAL:
-			check_internal_condition(db, esc_events, condition);
+			check_internal_condition(esc_events, condition);
 			break;
 		default:
 			zabbix_log(LOG_LEVEL_ERR, "unsupported event source [%d] for condition id [" ZBX_FS_UI64 "]",
@@ -2762,7 +2531,7 @@ int	check_action_condition(zbx_db_event *event, zbx_condition_t *condition)
 
 	zbx_vector_db_event_append(&esc_events, event);
 
-	check_events_condition(zbx_db_dbconn(), &esc_events, event->source, condition);
+	check_events_condition(&esc_events, event->source, condition);
 
 	ret = 0 != condition->eventids.values_num ? SUCCEED : FAIL;
 
@@ -2900,13 +2669,8 @@ static void	execute_operations(const zbx_db_event *event, zbx_uint64_t actionid)
 	zbx_vector_uint64_t	lnk_templateids, del_templateids, new_groupids, del_groupids, new_optagids,
 				del_optagids;
 	zbx_config_t		cfg;
-	zbx_op_host_t		ophost;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() actionid:" ZBX_FS_UI64, __func__, actionid);
-
-	ophost.hostid = 0;
-	ophost.status = HOST_STATUS_UNKNOWN;
-	ophost.name = NULL;
 
 	zbx_vector_uint64_create(&lnk_templateids);
 	zbx_vector_uint64_create(&del_templateids);
@@ -2944,16 +2708,16 @@ static void	execute_operations(const zbx_db_event *event, zbx_uint64_t actionid)
 		switch (operationtype)
 		{
 			case ZBX_OPERATION_TYPE_HOST_ADD:
-				op_host_add(event, &cfg, &ophost);
+				op_host_add(event, &cfg);
 				break;
 			case ZBX_OPERATION_TYPE_HOST_REMOVE:
-				op_host_del(event, &ophost);
+				op_host_del(event);
 				break;
 			case ZBX_OPERATION_TYPE_HOST_ENABLE:
-				op_host_enable(event, &cfg, &ophost);
+				op_host_enable(event, &cfg);
 				break;
 			case ZBX_OPERATION_TYPE_HOST_DISABLE:
-				op_host_disable(event, &cfg, &ophost);
+				op_host_disable(event, &cfg);
 				break;
 			case ZBX_OPERATION_TYPE_GROUP_ADD:
 				if (0 != groupid)
@@ -3012,7 +2776,7 @@ static void	execute_operations(const zbx_db_event *event, zbx_uint64_t actionid)
 				}
 				break;
 			case ZBX_OPERATION_TYPE_HOST_INVENTORY:
-				op_host_inventory_mode(event, &cfg, inventory_mode, &ophost);
+				op_host_inventory_mode(event, &cfg, inventory_mode);
 				break;
 			case ZBX_OPERATION_TYPE_HOST_TAGS_ADD:
 				if (0 != optagid)
@@ -3032,34 +2796,32 @@ static void	execute_operations(const zbx_db_event *event, zbx_uint64_t actionid)
 	{
 		zbx_vector_uint64_sort(&del_templateids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 		zbx_vector_uint64_uniq(&del_templateids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		op_template_del(event, &del_templateids, &ophost);
+		op_template_del(event, &del_templateids);
 	}
 
 	if (0 != lnk_templateids.values_num)
 	{
 		zbx_vector_uint64_sort(&lnk_templateids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 		zbx_vector_uint64_uniq(&lnk_templateids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		op_template_add(event, &cfg, &lnk_templateids, &ophost);
+		op_template_add(event, &cfg, &lnk_templateids);
 	}
 
 	if (0 != new_groupids.values_num)
 	{
 		zbx_vector_uint64_sort(&new_groupids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 		zbx_vector_uint64_uniq(&new_groupids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		op_groups_add(event, &cfg, &new_groupids, &ophost);
+		op_groups_add(event, &cfg, &new_groupids);
 	}
 
 	if (0 != del_groupids.values_num)
 	{
 		zbx_vector_uint64_sort(&del_groupids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 		zbx_vector_uint64_uniq(&del_groupids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-		op_groups_del(event, &del_groupids, &ophost);
+		op_groups_del(event, &del_groupids);
 	}
 
 	if (0 != new_optagids.values_num || 0 != del_optagids.values_num)
-		op_add_del_tags(event, &cfg,  &new_optagids, &del_optagids, &ophost);
-
-	zbx_config_clean(&cfg);
+		op_add_del_tags(event, &cfg,  &new_optagids, &del_optagids);
 
 	zbx_vector_uint64_destroy(&del_groupids);
 	zbx_vector_uint64_destroy(&new_groupids);
@@ -3069,8 +2831,6 @@ static void	execute_operations(const zbx_db_event *event, zbx_uint64_t actionid)
 	zbx_vector_uint64_destroy(&del_optagids);
 
 	zbx_audit_flush(zbx_map_db_event_to_audit_context(event));
-
-	zbx_free(ophost.name);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -3131,6 +2891,9 @@ static int	is_escalation_event(const zbx_db_event *event)
 		return FAIL;
 
 	if (0 != (event->flags & ZBX_FLAGS_DB_EVENT_NO_ACTION))
+		return FAIL;
+
+	if (0 == (event->flags & ZBX_FLAGS_DB_EVENT_CREATE))
 		return FAIL;
 
 	return SUCCEED;
@@ -3323,14 +3086,13 @@ static void	prepare_actions_conditions_eval(zbx_vector_action_eval_ptr_t *action
  *                                                                            *
  * Purpose: processes all actions of each event in list                       *
  *                                                                            *
- * Parameters: db              - [IN] database connection                     *
- *             events          - [IN] events to apply actions for             *
+ * Parameters: events          - [IN] events to apply actions for             *
  *             closed_events   - [IN] Vector of closed event data -           *
  *                                    (PROBLEM eventid, OK eventid) pairs.    *
  *             escalations     - [IN/OUT]                                     *
  *                                                                            *
  ******************************************************************************/
-void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_vector_uint64_pair_t *closed_events,
+void	process_actions(zbx_vector_db_event_t *events, const zbx_vector_uint64_pair_t *closed_events,
 		zbx_vector_escalation_new_ptr_t *escalations)
 {
 	zbx_vector_action_eval_ptr_t	actions;
@@ -3376,7 +3138,7 @@ void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_
 		zbx_hashset_iter_reset(&uniq_conditions[i], &iter);
 
 		while (NULL != (condition = (zbx_condition_t *)zbx_hashset_iter_next(&iter)))
-			check_events_condition(db, &esc_events[i], i, condition);
+			check_events_condition(&esc_events[i], i, condition);
 	}
 
 	zbx_dc_close_user_macros(um_handle);
@@ -3430,7 +3192,7 @@ void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_
 	zbx_vector_action_eval_ptr_destroy(&actions);
 
 	/* 3. Find recovered escalations and store escalationids in 'rec_escalation' by OK eventids. */
-	if (NULL != closed_events && 0 != closed_events->values_num)
+	if (0 != closed_events->values_num)
 	{
 		char			*sql = NULL;
 		size_t			sql_alloc = 0, sql_offset = 0;
@@ -3456,7 +3218,7 @@ void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_
 
 		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "es.eventid", eventids.values,
 				eventids.values_num);
-		result = zbx_dbconn_select(db, "%s", sql);
+		result = zbx_db_select("%s", sql);
 
 		zbx_vector_uint64_pair_reserve(&rec_escalations, eventids.values_num);
 
@@ -3509,10 +3271,10 @@ void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_
 	if (0 != new_escalations->values_num)
 	{
 		zbx_db_insert_t	db_insert;
-		zbx_uint64_t	escalationid = zbx_dbconn_get_maxid_num(db, "escalations", new_escalations->values_num);
+		zbx_uint64_t	escalationid = zbx_db_get_maxid_num("escalations", new_escalations->values_num);
 
-		zbx_dbconn_prepare_insert(db, &db_insert, "escalations", "escalationid", "actionid", "status",
-				"triggerid", "itemid", "eventid", "r_eventid", "acknowledgeid", (char *)NULL);
+		zbx_db_insert_prepare(&db_insert, "escalations", "escalationid", "actionid", "status", "triggerid",
+					"itemid", "eventid", "r_eventid", "acknowledgeid", (char *)NULL);
 
 		for (int j = 0; j < new_escalations->values_num; j++)
 		{
@@ -3561,6 +3323,8 @@ void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_
 
 		zbx_vector_uint64_pair_sort(&rec_escalations, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 		for (int j = 0; j < rec_escalations.values_num; j++)
 		{
 			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
@@ -3568,10 +3332,13 @@ void	process_actions(zbx_dbconn_t *db, zbx_vector_db_event_t *events, const zbx_
 					" where escalationid=" ZBX_FS_UI64 ";\n",
 					rec_escalations.values[j].second, rec_escalations.values[j].first);
 
-			zbx_dbconn_execute_overflowed_sql(db, &sql, &sql_alloc, &sql_offset, NULL);
+			zbx_db_execute_overflowed_sql(&sql, &sql_alloc, &sql_offset);
 		}
 
-		(void)zbx_dbconn_flush_overflowed_sql(db, sql, sql_offset);
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
 
 		zbx_free(sql);
 	}
@@ -3674,7 +3441,7 @@ int	process_actions_by_acknowledgments(const zbx_vector_ack_task_ptr_t *ack_task
 		zbx_hashset_iter_reset(&uniq_conditions[i], &iter);
 
 		while (NULL != (condition = (zbx_condition_t *)zbx_hashset_iter_next(&iter)))
-			check_events_condition(zbx_db_dbconn(), &esc_events[i], i, condition);
+			check_events_condition(&esc_events[i], i, condition);
 	}
 
 	zbx_dc_close_user_macros(um_handle);
@@ -3780,12 +3547,11 @@ out:
  ******************************************************************************/
 void	get_db_actions_info(zbx_vector_uint64_t *actionids, zbx_vector_db_action_ptr_t *actions)
 {
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	char			*filter = NULL;
-	size_t			filter_alloc = 0, filter_offset = 0;
-	zbx_db_action		*action;
-	zbx_dc_um_handle_t	*um_handle = zbx_dc_open_user_macros();
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	char		*filter = NULL;
+	size_t		filter_alloc = 0, filter_offset = 0;
+	zbx_db_action	*action;
 
 	zbx_vector_uint64_sort(actionids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	zbx_vector_uint64_uniq(actionids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
@@ -3808,7 +3574,8 @@ void	get_db_actions_info(zbx_vector_uint64_t *actionids, zbx_vector_db_action_pt
 		ZBX_STR2UCHAR(action->eventsource, row[3]);
 
 		tmp = zbx_strdup(NULL, row[4]);
-		zbx_dc_expand_user_and_func_macros(um_handle, &tmp, NULL, 0, NULL);
+		zbx_substitute_simple_macros(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+				&tmp, ZBX_MACRO_TYPE_COMMON, NULL, 0);
 		if (SUCCEED != zbx_is_time_suffix(tmp, &action->esc_period, ZBX_LENGTH_UNLIMITED))
 		{
 			zabbix_log(LOG_LEVEL_WARNING, "Invalid default operation step duration \"%s\" for action"
@@ -3826,7 +3593,6 @@ void	get_db_actions_info(zbx_vector_uint64_t *actionids, zbx_vector_db_action_pt
 		zbx_vector_db_action_ptr_append(actions, action);
 	}
 	zbx_db_free_result(result);
-	zbx_dc_close_user_macros(um_handle);
 
 	result = zbx_db_select("select actionid from operations where recovery=%d and%s",
 			ZBX_OPERATION_MODE_RECOVERY, filter);

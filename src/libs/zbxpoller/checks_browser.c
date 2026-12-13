@@ -14,8 +14,6 @@
 
 #include "checks_browser.h"
 
-#include "zbxcommon.h"
-#include "zbxtypes.h"
 #include "zbxembed.h"
 #include "zbxjson.h"
 

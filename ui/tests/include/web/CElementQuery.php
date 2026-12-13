@@ -45,8 +45,6 @@ require_once __DIR__.'/elements/CInputGroupElement.php';
 require_once __DIR__.'/elements/CHostInterfaceElement.php';
 require_once __DIR__.'/elements/CFilterElement.php';
 require_once __DIR__.'/elements/CFieldsetElement.php';
-require_once __DIR__.'/elements/CTextareaFlexibleElement.php';
-require_once __DIR__.'/elements/CDatatableElement.php';
 
 require_once __DIR__.'/IWaitable.php';
 require_once __DIR__.'/WaitableTrait.php';
@@ -602,7 +600,7 @@ class CElementQuery implements IWaitable {
 				'/ul[contains(@class, "list-check-radio")]'
 			],
 			'CHostInterfaceElement'		=> [
-				'/div/div/div[contains(@class, "interface-container")]/../../..'
+				'/div/div[contains(@class, "interface-container")]/../..'
 			],
 			'CMultifieldTableElement'	=> [
 				'/table',
@@ -610,15 +608,12 @@ class CElementQuery implements IWaitable {
 			],
 			'CCompositeInputElement'	=> [
 				'/div[contains(@class, "range-control")]',
-				'/div[contains(@class, "date-selector")]'
+				'/div[contains(@class, "calendar-control")]'
 			],
-			'CColorPickerElement'		=> [
-				'/z-color-picker'
-			],
+			'CColorPickerElement'		=> ['/div[contains(@class, "color-picker")]'],
 			'CMultilineElement'			=> ['/div[contains(@class, "multilineinput-control")]'],
 			'CInputGroupElement'		=> ['/div[contains(@class, "macro-input-group")]'],
-			'CFieldsetElement'			=> ['/fieldset'],
-			'CTextareaFlexibleElement'	=> ['/z-textarea-flexible[@name]']
+			'CFieldsetElement'			=> ['/fieldset']
 		];
 
 		if ($class !== null) {
@@ -729,12 +724,6 @@ class CElementQuery implements IWaitable {
 			case 'z-select':
 				return 'CDropdownElement';
 
-			case 'z-color-picker':
-				return 'CColorPickerElement';
-
-			case 'z-textarea-flexible':
-				return 'CTextareaFlexibleElement';
-
 			case 'table':
 				return 'CMultifieldTableElement';
 
@@ -757,8 +746,12 @@ class CElementQuery implements IWaitable {
 			return 'CCheckboxListElement';
 		}
 
-		if (strpos($class, 'range-control') !== false || strpos($class, 'date-selector') !== false) {
+		if (strpos($class, 'range-control') !== false || strpos($class, 'calendar-control') !== false) {
 			return 'CCompositeInputElement';
+		}
+
+		if (strpos($class, 'color-picker') !== false) {
+			return 'CColorPickerElement';
 		}
 
 		if (strpos($class, 'multilineinput-control') !== false) {

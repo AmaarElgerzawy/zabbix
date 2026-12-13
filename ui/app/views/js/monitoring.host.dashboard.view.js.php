@@ -29,13 +29,13 @@
 		#hostid;
 
 		/**
-		 * Selected dashboard
-		 * @type {Object}
+		 * Selected dashboard ID.
+		 * @type {string}
 		 */
-		#dashboard;
+		#dashboardid;
 
 		/**
-		 * @type {Object}
+		 * @tape {Object}
 		 */
 		#host_dashboards;
 
@@ -57,12 +57,7 @@
 		/**
 		 * @type {HTMLElement}
 		 */
-		#host_dashboard_navigation_tabs;
-
-		/**
-		 * @type {Object}
-		 */
-		#dashboard_time_period;
+		#host_dashboard_navigation_tabs
 
 		/**
 		 * @type {HTMLElement}
@@ -84,15 +79,13 @@
 			dashboard,
 			widget_defaults,
 			configuration_hash,
-			start_slideshow,
 			broadcast_requirements,
 			dashboard_host,
 			dashboard_time_period,
 			web_layout_mode
 		}) {
 			this.#hostid = dashboard_host.hostid;
-			this.#dashboard = dashboard;
-			this.#dashboard_time_period = dashboard_time_period;
+			this.#dashboardid = dashboard.dashboardid;
 
 			if (dashboard.pages.length > 1 || (dashboard.pages.length === 1 && dashboard.pages[0].widgets.length > 0)) {
 				timeControl.refreshPage = false;
@@ -166,28 +159,13 @@
 					[CWidgetsData.DATA_TYPE_TIME_PERIOD]: time_period
 				});
 
+				ZABBIX.Dashboard.activate();
+
 				ZABBIX.Dashboard.on(CDashboard.EVENT_FEEDBACK, (e) => this.#onFeedback(e));
 
 				ZABBIX.Dashboard.on(DASHBOARD_EVENT_CONFIGURATION_OUTDATED, () => {
 					location.href = location.href;
 				});
-
-				ZABBIX.Dashboard.on(CDashboard.EVENT_PAGE_SELECT, e => {
-					const {dashboard_page_index} = e.detail;
-					const page = dashboard_page_index > 0 ? dashboard_page_index + 1 : null;
-
-					this.#updateHistory({page, add_new: false});
-				});
-
-				ZABBIX.Dashboard.on(CDashboard.EVENT_SLIDESHOW_START, () => {
-					this.#updateHistory({slideshow: DASHBOARD_SLIDESHOW_ON, add_new: false});
-				});
-
-				ZABBIX.Dashboard.on(CDashboard.EVENT_SLIDESHOW_STOP, () => {
-					this.#updateHistory({slideshow: DASHBOARD_SLIDESHOW_OFF, add_new: false});
-				});
-
-				ZABBIX.Dashboard.activate(start_slideshow);
 			}
 
 			if (CWidgetsData.DATA_TYPE_TIME_PERIOD in broadcast_requirements) {
@@ -209,47 +187,7 @@
 				this.#addEventListeners();
 			}
 
-			this.#initPopupListeners();
-		}
-
-		#updateHistory({slideshow = null, page = undefined, add_new} = {}) {
-			const curl = new Curl('zabbix.php');
-
-			curl.setArgument('action', 'host.dashboard.view');
-			curl.setArgument('hostid', this.#hostid);
-			curl.setArgument('dashboardid', this.#dashboard.dashboardid);
-
-			const state = {};
-
-			if (ZABBIX.Dashboard.isReferred(CWidgetsData.DATA_TYPE_TIME_PERIOD)) {
-				curl.setArgument('from', this.#dashboard_time_period.from);
-				curl.setArgument('to', this.#dashboard_time_period.to);
-			}
-
-			const url = new Curl();
-
-			if (page === undefined) {
-				page = url.getArgument('page');
-			}
-
-			if (page !== null) {
-				curl.setArgument('page', page);
-			}
-
-			const auto_start = this.#dashboard.auto_start === '1' ? DASHBOARD_SLIDESHOW_ON : DASHBOARD_SLIDESHOW_OFF;
-
-			slideshow = slideshow ?? url.getArgument('slideshow');
-
-			if (slideshow !== null && slideshow !== auto_start) {
-				curl.setArgument('slideshow', slideshow);
-			}
-
-			if (add_new) {
-				history.pushState(state, '', curl.getUrl());
-			}
-			else {
-				history.replaceState(state, '', curl.getUrl());
-			}
+			this.#registerEvents();
 		}
 
 		#activateHostDashboardNavigation() {
@@ -286,7 +224,7 @@
 				this.#host_dashboard_tabs.set(host_dashboard.dashboardid, tab);
 			}
 
-			this.#selected_dashboard_tab = this.#host_dashboard_tabs.get(this.#dashboard.dashboardid);
+			this.#selected_dashboard_tab = this.#host_dashboard_tabs.get(this.#dashboardid);
 			this.#selected_dashboard_tab.firstElementChild.classList.add(ZBX_STYLE_DASHBOARD_SELECTED_TAB);
 			this.#previous_dashboard.disabled = this.#selected_dashboard_tab.previousElementSibling === null;
 			this.#next_dashboard.disabled = this.#selected_dashboard_tab.nextElementSibling === null;
@@ -314,14 +252,14 @@
 
 			this.#previous_dashboard.addEventListener('click', () => {
 				const keys = [...this.#host_dashboard_tabs.keys()];
-				const previous_dashboardid = keys[keys.indexOf(this.#dashboard.dashboardid) - 1];
+				const previous_dashboardid = keys[keys.indexOf(this.#dashboardid) - 1];
 
 				this.#selectHostDashboardTab(this.#host_dashboard_tabs.get(previous_dashboardid));
 			});
 
 			this.#next_dashboard.addEventListener('click', () => {
 				const keys = [...this.#host_dashboard_tabs.keys()];
-				const next_dashboardid = keys[keys.indexOf(this.#dashboard.dashboardid) + 1];
+				const next_dashboardid = keys[keys.indexOf(this.#dashboardid) + 1];
 
 				this.#selectHostDashboardTab(this.#host_dashboard_tabs.get(next_dashboardid));
 			});
@@ -373,8 +311,6 @@
 		}
 
 		#onTimeSelectorRangeUpdate(data) {
-			this.#dashboard_time_period = data;
-
 			if (this.#skip_time_selector_range_update) {
 				this.#skip_time_selector_range_update = false;
 
@@ -406,58 +342,73 @@
 			}
 		}
 
-		executeNow(target, data) {
-			const curl = new Curl('zabbix.php');
+		editItem(target, data) {
+			const overlay = PopUp('item.edit', data, {
+				dialogueid: 'item-edit',
+				dialogue_class: 'modal-popup-large',
+				trigger_element: target
+			});
 
-			curl.setArgument('action', 'item.execute');
-
-			data[CSRF_TOKEN_NAME] = <?= json_encode(CCsrfTokenHelper::get('item')) ?>;
-
-			return fetch(curl.getUrl(), {
-				method: 'POST',
-				headers: {'Content-Type': 'application/json'},
-				body: JSON.stringify(data)
-			})
-				.then(response => response.json())
-				.then(response => {
-					clearMessages();
-					if (response.error) {
-						addMessage(makeMessageBox('bad', response.error.messages, response.error.title))
-					}
-					else {
-						addMessage(makeMessageBox('good', [], response.success.title))
-					}
-				})
-				.catch(() => {
-					clearMessages();
-					addMessage(makeMessageBox('bad', [<?= json_encode(_('Unexpected server error.')) ?>]));
-				});
+			overlay.$dialogue[0].addEventListener('dialogue.submit', this.events.elementSuccess, {once: true});
 		}
 
-		#initPopupListeners() {
-			ZABBIX.EventHub.subscribe({
-				require: {
-					context: CPopupManager.EVENT_CONTEXT,
-					event: CPopupManagerEvent.EVENT_SUBMIT
-				},
-				callback: ({data, event}) => {
-					if ('error' in data.submit) {
-						if ('title' in data.submit.error) {
-							postMessageError(data.submit.error.title);
+		editHost(hostid) {
+			const host_data = {hostid};
+
+			this.#openHostPopup(host_data);
+		}
+
+		editTrigger(trigger_data) {
+			const overlay = PopUp('trigger.edit', trigger_data, {
+				dialogueid: 'trigger-edit',
+				dialogue_class: 'modal-popup-large',
+				prevent_navigation: true
+			});
+
+			overlay.$dialogue[0].addEventListener('dialogue.submit', this.events.elementSuccess, {once: true});
+		}
+
+		#openHostPopup(host_data) {
+			const original_url = location.href;
+			const overlay = PopUp('popup.host.edit', host_data, {
+				dialogueid: 'host_edit',
+				dialogue_class: 'modal-popup-large',
+				prevent_navigation: true
+			});
+
+			overlay.$dialogue[0].addEventListener('dialogue.submit', this.events.elementSuccess, {once: true});
+			overlay.$dialogue[0].addEventListener('dialogue.close', () => history.replaceState({}, '', original_url));
+		}
+
+		#registerEvents() {
+			this.events = {
+				elementSuccess(e) {
+					let curl = null;
+					const data = e.detail;
+
+					if ('success' in data) {
+						postMessageOk(data.success.title);
+
+						if ('messages' in data.success) {
+							postMessageDetails('success', data.success.messages);
 						}
 
-						postMessageDetails('error', data.submit.error.messages);
+						if ('action' in data.success && data.success.action === 'delete') {
+							curl = new Curl('zabbix.php');
+							curl.setArgument('action', 'host.view');
+						}
+					}
+					else {
+						postMessageError(data.error.title);
+
+						if ('messages' in data.error) {
+							postMessageDetails('error', data.error.messages);
+						}
 					}
 
-					if (data.submit.success?.action === 'delete') {
-						const url = new URL('zabbix.php', location.href);
-
-						url.searchParams.set('action', 'host.view');
-
-						event.setRedirectUrl(url.href);
-					}
+					location.href = curl === null ? location.href : curl.getUrl();
 				}
-			});
+			};
 		}
 	}
 </script>

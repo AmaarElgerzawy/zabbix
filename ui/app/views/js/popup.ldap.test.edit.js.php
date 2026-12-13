@@ -21,85 +21,69 @@
 
 window.ldap_test_edit_popup = new class {
 
-	#overlay;
-	#dialogue;
-	#form;
-	#form_element;
-
-	init({rules}) {
-		this.#overlay = overlays_stack.getById('ldap_test_edit');
-		this.#dialogue = this.#overlay.$dialogue[0];
-		this.#form_element = this.#overlay.$dialogue.$body[0].querySelector('form');
-		this.#form = new CForm(this.#form_element, rules);
-
-		this.#initEvents();
+	constructor() {
+		this.overlay = null;
+		this.dialogue = null;
+		this.form = null;
 	}
 
-	#initEvents() {
-		this.#overlay.$dialogue.$footer[0].querySelector('.js-submit')
-			.addEventListener('click', () => this.#submit());
+	init() {
+		this.overlay = overlays_stack.getById('ldap_test_edit');
+		this.dialogue = this.overlay.$dialogue[0];
+		this.form = this.overlay.$dialogue.$body[0].querySelector('form');
 	}
 
-	#submit() {
-		this.#removePopupMessages();
-		this.#overlay.setLoading();
+	submit() {
+		this.removePopupMessages();
+		this.overlay.setLoading();
 
-		const fields = this.#form.getAllValues();
+		const fields = this.trimFields(getFormFields(this.form));
+		const curl = new Curl(this.form.getAttribute('action'));
 
-		this.#form.validateSubmit(fields).then(result => {
-			if (!result) {
-				this.#overlay.unsetLoading();
+		fetch(curl.getUrl(), {
+			method: 'POST',
+			headers: {'Content-Type': 'application/json'},
+			body: JSON.stringify(fields)
+		})
+			.then((response) => response.json())
+			.then((response) => {
+				if ('provisioning' in response) {
+					this.appendProvisioning(document.getElementById('provisioning_role'), response.provisioning.role);
+					this.appendProvisioning(document.getElementById('provisioning_groups'), response.provisioning.groups);
+					this.appendProvisioning(document.getElementById('provisioning_medias'), response.provisioning.medias);
+				}
 
-				return;
-			}
+				if ('error' in response) {
+					throw {error: response.error};
+				}
+				else if ('success' in response) {
+					const message_box = makeMessageBox('good', [], response.success.title, false, true)[0];
 
-			const curl = new Curl('zabbix.php');
-			curl.setArgument('action', 'popup.ldap.test.send');
-
-			fetch(curl.getUrl(), {
-				method: 'POST',
-				headers: {'Content-Type': 'application/json'},
-				body: JSON.stringify(fields)
+					this.form.parentNode.insertBefore(message_box, this.form);
+				}
 			})
-				.then((response) => response.json())
-				.then((response) => {
-					if ('error' in response) {
-						throw {error: response.error};
-					}
+			.catch((exception) => {
+				let title;
+				let messages = [];
 
-					if ('form_errors' in response) {
-						this.#form.setErrors(response.form_errors, true, true);
-						this.#form.renderErrors();
+				if (typeof exception === 'object' && 'error' in exception) {
+					title = exception.error.title;
+					messages = exception.error.messages;
+				}
+				else {
+					title = <?= json_encode(_('Unexpected server error.')) ?>;
+				}
 
-						return;
-					}
+				const message_box = makeMessageBox('bad', messages, title, true, true)[0];
 
-					if ('provisioning' in response) {
-						this.#appendProvisioning(document.getElementById('provisioning_role'),
-							response.provisioning.role
-						);
-						this.#appendProvisioning(document.getElementById('provisioning_groups'),
-							response.provisioning.groups
-						);
-						this.#appendProvisioning(document.getElementById('provisioning_medias'),
-							response.provisioning.medias
-						);
-					}
-
-					if ('success' in response) {
-						const message_box = makeMessageBox('good', [], response.success.title, false, true)[0];
-
-						this.#form_element.parentNode.insertBefore(message_box, this.#form_element);
-					}
-				})
-				.catch((exception) => this.#ajaxExceptionHandler(exception))
-				.finally(() => {
-					this.#overlay.unsetLoading();
-				});
-		});
+				this.form.parentNode.insertBefore(message_box, this.form);
+			})
+			.finally(() => {
+				this.overlay.unsetLoading();
+			});
 	}
 
-	#appendProvisioning(parent, names) {
+	appendProvisioning(parent, names) {
 		let span;
 		parent.innerHTML = '';
 
@@ -120,27 +104,17 @@ window.ldap_test_edit_popup = new class {
 		}
 	}
 
-	#removePopupMessages() {
-		for (const element of this.#form_element.parentNode.children) {
-			if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
-				element.parentNode.removeChild(element);
+	removePopupMessages() {
+		for (const el of this.form.parentNode.children) {
+			if (el.matches('.msg-good, .msg-bad, .msg-warning')) {
+				el.parentNode.removeChild(el);
 			}
 		}
 	}
 
-	#ajaxExceptionHandler(exception) {
-		let title, messages;
+	trimFields(fields) {
+		fields.test_username = fields.test_username.trim();
 
-		if (typeof exception === 'object' && 'error' in exception) {
-			title = exception.error.title;
-			messages = exception.error.messages;
-		}
-		else {
-			messages = [<?= json_encode(_('Unexpected server error.')) ?>];
-		}
-
-		const message_box = makeMessageBox('bad', messages, title)[0];
-
-		this.#form_element.parentNode.insertBefore(message_box, this.#form_element);
+		return fields;
 	}
 };

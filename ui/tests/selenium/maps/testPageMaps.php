@@ -372,17 +372,16 @@ class testPageMaps extends CWebTest {
 					'filter' => [
 						'Name' => 'there   '
 					],
-					'expected' => [
-						self::SYSMAP_NO_SAPCE_NAME
-					]
+					'expected' => [self::SYSMAP_NO_SAPCE_NAME]
 				]
 			],
 			// #4 View results if request has leading spaces.
 			[
 				[
 					'filter' => [
-						'Name' => '   spaces'
-					]
+						'Name' => '   there'
+					],
+					'expected' => [self::SYSMAP_NO_SAPCE_NAME]
 				]
 			],
 			// #5 View results with multiple spaces in map name.
@@ -391,9 +390,7 @@ class testPageMaps extends CWebTest {
 					'filter' => [
 						'Name' => '   '
 					],
-					'expected' => [
-						self::SYSMAP_NO_SAPCE_NAME
-					]
+					'expected' => [self::SYSMAP_NO_SAPCE_NAME]
 				]
 			],
 			// #6 View results with request that has spaces separating the words.
@@ -589,7 +586,7 @@ class testPageMaps extends CWebTest {
 		// Count of the maps that will be selected before delete action.
 		$sysmap_count = ($sysmaps === []) ? CDBHelper::getCount(self::SYSMAPS_SQL) : count($sysmaps);
 
-		$this->page->login()->open('sysmaps.php?filter_rst=1')->waitUntilReady();
+		$this->page->login()->open('sysmaps.php')->waitUntilReady();
 		$this->selectTableRows($sysmaps);
 		$this->query('button:Delete')->one()->waitUntilClickable()->click();
 		$this->assertEquals('Delete selected map'.(($sysmap_count > 1) ? 's?' : '?'), $this->page->getAlertText());

@@ -49,6 +49,7 @@ class CControllerHostEdit extends CController {
 			'interfaces'			=> 'array',
 			'mainInterfaces'		=> 'array',
 			'groups'				=> 'array',
+			'tags'					=> 'array',
 			'templates'				=> 'array_db hosts.hostid',
 			'add_templates'			=> 'array_db hosts.hostid',
 			'ipmi_authtype'			=> 'in '.implode(',', [IPMI_AUTHTYPE_DEFAULT, IPMI_AUTHTYPE_NONE, IPMI_AUTHTYPE_MD2,
@@ -60,34 +61,28 @@ class CControllerHostEdit extends CController {
 										]),
 			'ipmi_username'			=> 'db hosts.ipmi_username',
 			'ipmi_password'			=> 'db hosts.ipmi_password',
-			'show_inherited_tags'	=> 'in 0,1',
-			'tags'					=> 'array',
 			'show_inherited_macros' => 'in 0,1',
-			'macros'				=> 'array',
-			'tls_in_none' 			=> 'in 0,1',
-			'tls_in_psk' 			=> 'in 0,1',
-			'tls_in_cert' 			=> 'in 0,1',
+			'tls_connect'			=> 'db hosts.tls_connect|in '.implode(',', [HOST_ENCRYPTION_NONE,
+											HOST_ENCRYPTION_PSK, HOST_ENCRYPTION_CERTIFICATE
+										]),
+			'tls_accept'			=> 'db hosts.tls_accept|ge 0|le '.
+										(0 | HOST_ENCRYPTION_NONE | HOST_ENCRYPTION_PSK | HOST_ENCRYPTION_CERTIFICATE),
 			'tls_subject'			=> 'db hosts.tls_subject',
 			'tls_issuer'			=> 'db hosts.tls_issuer',
 			'tls_psk_identity'		=> 'db hosts.tls_psk_identity',
 			'tls_psk'				=> 'db hosts.tls_psk',
 			'inventory_mode'		=> 'db host_inventory.inventory_mode|in '.implode(',', [HOST_INVENTORY_DISABLED,
-										HOST_INVENTORY_MANUAL, HOST_INVENTORY_AUTOMATIC
-									]),
+											HOST_INVENTORY_MANUAL, HOST_INVENTORY_AUTOMATIC
+										]),
 			'host_inventory'		=> 'array',
+			'macros'				=> 'array',
 			'valuemaps'				=> 'array'
 		];
 
 		$ret = ($this->validateInput($fields) && $this->checkCloneSourceHostId());
 
 		if (!$ret) {
-			$this->setResponse(
-				(new CControllerResponseData(['main_block' => json_encode([
-					'error' => [
-						'messages' => array_column(get_and_clear_messages(), 'message')
-					]
-				])]))->disableView()
-			);
+			$this->setResponse(new CControllerResponseFatal());
 		}
 
 		return $ret;
@@ -142,9 +137,9 @@ class CControllerHostEdit extends CController {
 						'ipmi_password', 'tls_connect', 'tls_accept', 'tls_issuer', 'tls_subject', 'flags',
 						'inventory_mode'
 					],
-					'selectDiscoveryRule' => ['itemid', 'name'],
+					'selectDiscoveryRule' => ['itemid', 'name', 'parent_hostid'],
 					'selectHostGroups' => ['groupid'],
-					'selectDiscoveryData' => ['parent_hostid', 'disable_source'],
+					'selectHostDiscovery' => ['parent_hostid', 'disable_source'],
 					'selectInterfaces' => ['interfaceid', 'type', 'main', 'available', 'error', 'details', 'ip', 'dns',
 						'port', 'useip'
 					],
@@ -189,13 +184,13 @@ class CControllerHostEdit extends CController {
 			'clone_hostid' => $clone_hostid,
 			'host' => $this->host,
 			'is_psk_edit' => $this->hasInput('tls_psk_identity') && $this->hasInput('tls_psk'),
-			'show_inherited_tags' => $this->getInput('show_inherited_tags', 0),
 			'show_inherited_macros' => $this->getInput('show_inherited_macros', 0),
 			'warnings' => [],
 			'user' => [
 				'debug_mode' => $this->getDebugMode(),
-				'can_edit_monitoring_by' => !$this->host['hostid']
-					|| CWebUser::checkAccess(CRoleHelper::ACTIONS_SELECT_SERVER_FOR_MONITORING)
+				'can_edit_templates' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES),
+				'can_edit_proxy_groups' => CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_PROXY_GROUPS),
+				'can_edit_proxies' => CWebUser::checkAccess(CRoleHelper::UI_ADMINISTRATION_PROXIES)
 			]
 		];
 
@@ -318,37 +313,26 @@ class CControllerHostEdit extends CController {
 		$data['ms_proxy'] = [];
 		$data['ms_proxy_group'] = [];
 		$data['host']['assigned_proxy_name'] = '';
-		$data['host']['assigned_proxy_inaccessible'] = false;
 
-		$is_clone = $clone_hostid !== null;
-
-		if ($data['host']['monitored_by'] == ZBX_MONITORED_BY_PROXY && $data['host']['proxyid'] != 0) {
-			$proxy = CProxyHelper::resolveProxyOption($data['host']['proxyid']);
-
-			if ($is_clone && $proxy['inaccessible']) {
-				$data['user']['can_edit_monitoring_by'] = true;
-			}
-			else {
-				$data['ms_proxy'] = [$proxy];
-				$data['user']['can_edit_monitoring_by'] = !$proxy['inaccessible'];
-			}
+		if ($data['host']['monitored_by'] == ZBX_MONITORED_BY_PROXY) {
+			$data['ms_proxy'] = CArrayHelper::renameObjectsKeys(API::Proxy()->get([
+				'output' => ['proxyid', 'name'],
+				'proxyids' => $data['host']['proxyid']
+			]), ['proxyid' => 'id']);
 		}
 		elseif ($data['host']['monitored_by'] == ZBX_MONITORED_BY_PROXY_GROUP) {
-			$proxy_group = CProxyHelper::resolveProxyGroupOption($data['host']['proxy_groupid']);
-
-			if ($is_clone && $proxy_group['inaccessible']) {
-				$data['user']['can_edit_monitoring_by'] = true;
-			}
-			else {
-				$data['ms_proxy_group'] = [$proxy_group];
-				$data['user']['can_edit_monitoring_by'] = !$proxy_group['inaccessible'];
-			}
+			$data['ms_proxy_group'] = CArrayHelper::renameObjectsKeys(API::ProxyGroup()->get([
+				'output' => ['proxy_groupid', 'name'],
+				'proxy_groupids' => $data['host']['proxy_groupid']
+			]), ['proxy_groupid' => 'id']);
 
 			if ($data['host']['assigned_proxyid'] != 0) {
-				$proxy = CProxyHelper::resolveProxyOption($data['host']['assigned_proxyid']);
+				$db_proxies = API::Proxy()->get([
+					'output' => ['name'],
+					'proxyids' => $data['host']['assigned_proxyid']
+				]);
 
-				$data['host']['assigned_proxy_name'] = $proxy['name'];
-				$data['host']['assigned_proxy_inaccessible'] = $proxy['inaccessible'];
+				$data['host']['assigned_proxy_name'] = $db_proxies[0]['name'];
 			}
 		}
 
@@ -358,12 +342,6 @@ class CControllerHostEdit extends CController {
 				'itemids' => $this->host['discoveryRule']['itemid'],
 				'editable' => true
 			]);
-
-		$data['js_validation_rules'] = $data['host']['hostid'] === null
-			? CControllerHostCreate::getValidationRules()
-			: CControllerHostUpdate::getValidationRules();
-
-		$data['js_validation_rules'] = (new CFormValidator($data['js_validation_rules']))->getRules();
 
 		$response = new CControllerResponseData($data);
 		$response->setTitle(_('Configuration of host'));
@@ -504,27 +482,10 @@ class CControllerHostEdit extends CController {
 			$inputs['name'] = $this->getInput('visiblename', '');
 			$inputs['inventory'] = $this->getInput('host_inventory', []);
 
-			$this->getInputs($inputs, [
-				'host', 'monitored_by', 'proxyid', 'proxy_groupid', 'description', 'status',
-				'ipmi_authtype', 'ipmi_privilege', 'ipmi_username', 'ipmi_password', 'tls_connect', 'tls_subject',
-				'tls_issuer', 'tls_psk_identity', 'tls_psk', 'tags', 'inventory_mode', 'host_inventory'
+			$this->getInputs($inputs, ['host', 'monitored_by', 'proxyid', 'proxy_groupid', 'description', 'status',
+				'ipmi_authtype', 'ipmi_privilege', 'ipmi_username', 'ipmi_password', 'tls_connect', 'tls_accept',
+				'tls_subject', 'tls_issuer', 'tls_psk_identity', 'tls_psk', 'tags', 'inventory_mode', 'host_inventory'
 			]);
-
-			$inputs['tls_accept'] = 0x00;
-			if ($this->getInput('tls_in_none', 0)) {
-				$inputs['tls_accept'] |= HOST_ENCRYPTION_NONE;
-			}
-			if ($this->getInput('tls_in_psk', 0)) {
-				$inputs['tls_accept'] |= HOST_ENCRYPTION_PSK;
-			}
-			if ($this->getInput('tls_in_cert', 0)) {
-				$inputs['tls_accept'] |= HOST_ENCRYPTION_CERTIFICATE;
-			}
-
-			if (!($inputs['tls_accept'] & HOST_ENCRYPTION_PSK)
-					&& !($inputs['tls_accept'] & HOST_ENCRYPTION_CERTIFICATE)) {
-				$inputs['tls_accept'] = HOST_ENCRYPTION_NONE;
-			}
 
 			$field_add_templates = $this->getInput('add_templates', []);
 			$field_templates = $this->getInput('templates', []);
@@ -556,9 +517,13 @@ class CControllerHostEdit extends CController {
 				return $valuemap;
 			}, $this->getInput('valuemaps', []));
 
+			$main_interfaces = $this->getInput('mainInterfaces', []);
 			$inputs['interfaces'] = $this->getInput('interfaces', []);
 
 			foreach ($inputs['interfaces'] as &$interface) {
+				$interface['main'] = (in_array($interface['interfaceid'], $main_interfaces))
+					? INTERFACE_PRIMARY
+					: INTERFACE_SECONDARY;
 				unset($interface['interfaceid'], $interface['items']);
 			}
 			unset($interface);
@@ -595,9 +560,7 @@ class CControllerHostEdit extends CController {
 			'hostid' => null,
 			'name' => '',
 			'host' => '',
-			'monitored_by' => CWebUser::checkAccess(CRoleHelper::ACTIONS_SELECT_SERVER_FOR_MONITORING)
-				? ZBX_MONITORED_BY_SERVER
-				: ZBX_MONITORED_BY_PROXY,
+			'monitored_by' => ZBX_MONITORED_BY_SERVER,
 			'proxyid' => '0',
 			'proxy_groupid' => '0',
 			'assigned_proxyid' => '0',

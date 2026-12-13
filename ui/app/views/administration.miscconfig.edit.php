@@ -28,10 +28,10 @@ $html_page = (new CHtmlPage())
 
 $from_list = (new CFormList())
 	->addRow(new CLabel(_('Frontend URL'), 'url'),
-		(new CTextAreaFlexible('url', $data['url']))
+		(new CTextBox('url', $data['url'], false, DB::getFieldLength('config', 'url')))
 			->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
-			->setMaxlength(CSettingsSchema::getFieldLength('url'))
 			->setAttribute('placeholder', _('Example: https://localhost/zabbix/ui/'))
+			->setAttribute('autofocus', 'autofocus')
 	)
 	->addRow((new CLabel(_('Group for discovered hosts'), 'discovery_groupid'))->setAsteriskMark(),
 		(new CMultiSelect([
@@ -81,13 +81,13 @@ $from_list = (new CFormList())
 	)
 	->addRow((new CTag('h4', true, _('Authorization')))->addClass('input-section-header'))
 	->addRow((new CLabel(_('Login attempts'), 'login_attempts'))->setAsteriskMark(),
-		(new CNumericBox('login_attempts', $data['login_attempts'], 2, false, false, false))
+		(new CNumericBox('login_attempts', $data['login_attempts'], 2, false, false))
 			->setWidth(ZBX_TEXTAREA_NUMERIC_STANDARD_WIDTH)
 			->setAriaRequired()
 	)
 	->addRow(
 		(new CLabel(_('Login blocking interval'), 'login_block'))->setAsteriskMark(),
-		(new CTextBox('login_block', $data['login_block'], false, CSettingsSchema::getFieldLength('login_block')))
+		(new CTextBox('login_block', $data['login_block'], false, DB::getFieldLength('config', 'login_block')))
 			->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
 			->setAriaRequired()
 	)
@@ -96,21 +96,7 @@ $from_list = (new CFormList())
 		(new CRadioButtonList('vault_provider', (int) $data['vault_provider']))
 			->addValue(_('HashiCorp Vault'), ZBX_VAULT_TYPE_HASHICORP)
 			->addValue(_('CyberArk Vault'), ZBX_VAULT_TYPE_CYBERARK)
-			->setModern()
-	)
-	->addRow(
-		new CLabel([
-			_('Resolve secret vault macros by'),
-			makeHelpIcon([
-				_('Zabbix server: secrets are retrieved from Vault by Zabbix server and forwarded to proxies when needed.'),
-				BR(),
-				_('Zabbix server and proxy: secrets are retrieved from Vault by both Zabbix server and proxies, allowing them to resolve macros independently.')
-			])
-		]),
-		(new CRadioButtonList('proxy_secrets_provider', (int) $data['proxy_secrets_provider']))
-			->addValue(_('Zabbix server'), ZBX_PROXY_SECRETS_PROVIDER_SERVER)
-			->addValue(_('Zabbix server and proxy'), ZBX_PROXY_SECRETS_PROVIDER_PROXY)
-			->setModern()
+			->setModern(true)
 	)
 	->addRow((new CTag('h4', true, _('Security')))->addClass('input-section-header'))
 	->addRow(
@@ -120,7 +106,7 @@ $from_list = (new CFormList())
 				->setUncheckedValue('0')
 				->setChecked($data['validate_uri_schemes'] == 1),
 			(new CTextBox('uri_valid_schemes', $data['uri_valid_schemes'], false,
-				CSettingsSchema::getFieldLength('uri_valid_schemes')
+				DB::getFieldLength('config', 'uri_valid_schemes')
 			))
 				->setAttribute('placeholder', _('Valid URI schemes'))
 				->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
@@ -154,7 +140,7 @@ $from_list = (new CFormList())
 				->setUncheckedValue('0')
 				->setChecked($data['x_frame_header_enabled'] == 1),
 			(new CTextBox('x_frame_options', $data['x_frame_options'], false,
-				CSettingsSchema::getFieldLength('x_frame_options')
+				DB::getFieldLength('config', 'x_frame_options')
 			))
 				->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
 				->setAttribute('placeholder', _('X-Frame-Options HTTP header'))
@@ -169,7 +155,7 @@ $from_list = (new CFormList())
 				->setUncheckedValue('0')
 				->setChecked($data['iframe_sandboxing_enabled'] == 1),
 			(new CTextBox('iframe_sandboxing_exceptions', $data['iframe_sandboxing_exceptions'], false,
-				CSettingsSchema::getFieldLength('iframe_sandboxing_exceptions')
+				DB::getFieldLength('config', 'iframe_sandboxing_exceptions')
 			))
 				->setWidth(ZBX_TEXTAREA_MEDIUM_WIDTH)
 				->setAttribute('placeholder', _('Iframe sandboxing exceptions'))
@@ -182,13 +168,17 @@ $form = (new CForm())
 	->addItem((new CVar(CSRF_TOKEN_NAME, CCsrfTokenHelper::get('miscconfig')))->removeId())
 	->setId('miscconfig-form')
 	->setName('otherForm')
+	->setAction((new CUrl('zabbix.php'))
+		->setArgument('action', 'miscconfig.update')
+		->getUrl()
+	)
 	->setAttribute('aria-labelledby', CHtmlPage::PAGE_TITLE_ID)
 	->addItem(
 		(new CTabView())
 			->addTab('other', _('Other parameters'), $from_list)
 			->setFooter(makeFormFooter(
-				(new CSubmit('', _('Update')))->addClass('js-submit'),
-				[(new CButton('', _('Reset defaults')))->addClass('js-reset-defaults')]
+				new CSubmit('update', _('Update')),
+				[new CButton('resetDefaults', _('Reset defaults'))]
 			))
 	);
 
@@ -196,10 +186,20 @@ $html_page
 	->addItem($form)
 	->show();
 
-(new CScriptTag(
-	'view.init('.json_encode([
-		'rules' => $data['js_validation_rules'],
-		'default_values' => $data['default_values']
-	]).')'))
+(new CScriptTag('
+	view.init('.json_encode([
+		'default_inventory_mode' => DB::getDefault('config', 'default_inventory_mode'),
+		'iframe_sandboxing_enabled' => DB::getDefault('config', 'iframe_sandboxing_enabled'),
+		'iframe_sandboxing_exceptions' => DB::getDefault('config', 'iframe_sandboxing_exceptions'),
+		'login_attempts' => DB::getDefault('config', 'login_attempts'),
+		'login_block' => DB::getDefault('config', 'login_block'),
+		'snmptrap_logging' => DB::getDefault('config', 'snmptrap_logging'),
+		'uri_valid_schemes' => DB::getDefault('config', 'uri_valid_schemes'),
+		'url' => DB::getDefault('config', 'url'),
+		'validate_uri_schemes' => DB::getDefault('config', 'validate_uri_schemes'),
+		'vault_provider' => DB::getDefault('config', 'vault_provider'),
+		'x_frame_options' => DB::getDefault('config', 'x_frame_options')
+	]).');
+'))
 	->setOnDocumentReady()
 	->show();

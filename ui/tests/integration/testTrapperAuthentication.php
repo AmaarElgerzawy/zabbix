@@ -107,7 +107,7 @@ class testTrapperAuthentication extends CIntegrationTest {
 		return [
 			self::COMPONENT_SERVER => [
 				'EnableGlobalScripts' => 1,
-				// Authentication result is logged by get_user_from_json() on debug level.
+				// Authentication result is logged by zbx_get_user_from_json() on debug level.
 				'DebugLevel' => 4,
 				'LogFileSize' => 0,
 				// report.test is only authenticated when report manager is running; web service is not contacted.
@@ -169,8 +169,7 @@ class testTrapperAuthentication extends CIntegrationTest {
 				'subject' => 'Trapper authentication',
 				'message' => 'Trapper authentication'
 			]], 'Cannot find the specified media type.'],
-			'report.test' => ['testReport', [['name' => 'Trapper authentication']], 'cannot find tag: dashboardid'],
-			'cep.rule.reset' => ['resetCepRule', [['cep_ruleid' => 'invalid']], 'Cannot parse request tag: cep_ruleid.']
+			'report.test' => ['testReport', [['name' => 'Trapper authentication']], 'cannot find tag: dashboardid']
 		];
 
 		$data = [];
@@ -191,7 +190,7 @@ class testTrapperAuthentication extends CIntegrationTest {
 
 		// Log is read incrementally, so only the line logged for this request can match.
 		self::waitForLogLineToBePresent(self::COMPONENT_SERVER,
-			'End of get_user_from_json():'.($granted ? 'SUCCEED' : 'FAIL'), true, 5, 1
+			'End of zbx_get_user_from_json():'.($granted ? 'SUCCEED' : 'FAIL'), true, 5, 1
 		);
 
 		return $result;
@@ -247,19 +246,21 @@ class testTrapperAuthentication extends CIntegrationTest {
 		}
 	}
 
+	private function createServer(): CZabbixServer {
+		return new CZabbixServer('127.0.0.1',
+			$this->getConfigurationValue(self::COMPONENT_SERVER, 'ListenPort'),
+			5, 5, ZBX_SOCKET_BYTES_LIMIT
+		);
+	}
+
 	/**
 	 * @dataProvider authenticationDataProvider
 	 */
 	public function testTrapperAuthentication_disabledGroup($credential_type, $method, $params, $error) {
 		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
-
-		$server = new CZabbixServer('127.0.0.1',
-			$this->getConfigurationValue(self::COMPONENT_SERVER, 'ListenPort'),
-			5, 5, ZBX_SOCKET_BYTES_LIMIT, tls_config: ['ACTIVE' => false]
-		);
 		$credential = self::$credentials[$credential_type];
 
-		$this->assertAuthenticatedTrapperRequest($server, $method, $credential, $params, $error);
+		$this->assertAuthenticatedTrapperRequest($this->createServer(), $method, $credential, $params, $error);
 
 		// One disabled group must deny access even while the other group remains enabled.
 		$this->call('usergroup.update', [
@@ -270,6 +271,7 @@ class testTrapperAuthentication extends CIntegrationTest {
 		$this->assertEquals(ZBX_SESSION_ACTIVE, CDBHelper::getValue(
 			'SELECT status FROM sessions WHERE sessionid='.zbx_dbstr(self::$credentials['session'])
 		));
+		$server = $this->createServer();
 		$this->assertFalse($this->sendTrapperRequest($server, $method, $credential, $params, false));
 		$this->assertSame('Permission denied.', $server->getError());
 
@@ -278,6 +280,6 @@ class testTrapperAuthentication extends CIntegrationTest {
 			'users_status' => GROUP_STATUS_ENABLED
 		]);
 
-		$this->assertAuthenticatedTrapperRequest($server, $method, $credential, $params, $error);
+		$this->assertAuthenticatedTrapperRequest($this->createServer(), $method, $credential, $params, $error);
 	}
 }

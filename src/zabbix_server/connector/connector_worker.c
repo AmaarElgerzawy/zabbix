@@ -14,12 +14,6 @@
 
 #include "connector_server.h"
 
-#ifdef HAVE_LIBCURL
-#	include "zbxhttp.h"
-#	include "zbxnum.h"
-#endif
-
-#include "zbxtimekeeper.h"
 #include "zbxthreads.h"
 #include "zbxnix.h"
 #include "zbxself.h"
@@ -27,9 +21,11 @@
 #include "zbxipcservice.h"
 #include "zbxconnector.h"
 #include "zbxtime.h"
+#include "zbxhttp.h"
 #include "zbxcacheconfig.h"
 #include "zbxjson.h"
 #include "zbxstr.h"
+#include "zbxnum.h"
 
 static int	connector_object_compare_func(const void *d1, const void *d2)
 {
@@ -175,7 +171,7 @@ skip:
 	if (FAIL == zbx_ipc_socket_write(socket, ZBX_IPC_CONNECTOR_RESULT, NULL, 0))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot send preprocessing result");
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 }
 
@@ -206,7 +202,7 @@ ZBX_THREAD_ENTRY(connector_worker_thread, args)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "cannot connect to connector service: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	ppid = getppid();
@@ -248,7 +244,7 @@ ZBX_THREAD_ENTRY(connector_worker_thread, args)
 			if (ZBX_IS_RUNNING())
 			{
 				zabbix_log(LOG_LEVEL_CRIT, "cannot read connector service request");
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 			}
 
 			break;
@@ -277,5 +273,5 @@ ZBX_THREAD_ENTRY(connector_worker_thread, args)
 	}
 
 	zbx_vector_connector_data_point_destroy(&connector_data_points);
-	zbx_exit(EXIT_SUCCESS);
+	exit(EXIT_SUCCESS);
 }

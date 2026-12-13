@@ -16,11 +16,17 @@
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
 require_once __DIR__.'/../../../include/items.inc.php';
 
+use Facebook\WebDriver\WebDriverBy;
+
 /**
  * @backup httptest
  */
 class testInheritanceWeb extends CLegacyWebTest {
-	private $templateid = 15000;	// 'Inheritance test template'.
+	private $templateid = 15000;	// 'Inheritance test template'
+	private $template = 'Inheritance test template';
+
+	private $hostid = 15001;		// 'Template inheritance test host'
+	private $host = 'Template inheritance test host';
 
 	/**
 	 * Attach MessageBehavior to the test.
@@ -125,9 +131,9 @@ class testInheritanceWeb extends CLegacyWebTest {
 				break;
 
 			case TEST_BAD:
+				$this->assertMessage(TEST_BAD, $data['errors'][0], $data['errors'][1]);
 				$this->zbxTestCheckTitle('Configuration of web monitoring');
 				$this->zbxTestCheckHeader('Web monitoring');
-				$this->zbxTestTextPresent($data['errors']);
 				break;
 		}
 	}

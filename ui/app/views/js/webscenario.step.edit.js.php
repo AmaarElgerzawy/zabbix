@@ -110,6 +110,8 @@ window.webscenario_step_edit_popup = new class {
 				}
 			})
 			.on('tableupdate.dynamicRows', (e) => this.#updateSortOrder(e.target, 'query_fields'));
+
+		this.#initTextareaFlexible($query_fields);
 	}
 
 	#initPostFields(post_fields) {
@@ -127,6 +129,8 @@ window.webscenario_step_edit_popup = new class {
 				}
 			})
 			.on('tableupdate.dynamicRows', (e) => this.#updateSortOrder(e.target, 'post_fields'));
+
+		this.#initTextareaFlexible($post_fields);
 	}
 
 	#initVariables(variables) {
@@ -136,6 +140,8 @@ window.webscenario_step_edit_popup = new class {
 			template: '#step-variable-row-tmpl',
 			rows: variables
 		});
+
+		this.#initTextareaFlexible($variables);
 	}
 
 	#initHeaders(headers) {
@@ -153,6 +159,16 @@ window.webscenario_step_edit_popup = new class {
 				}
 			})
 			.on('tableupdate.dynamicRows', (e) => this.#updateSortOrder(e.target, 'headers'));
+
+		this.#initTextareaFlexible($headers);
+	}
+
+	#initTextareaFlexible($table) {
+		$table
+			.on('afteradd.dynamicRows', () => {
+				jQuery('.form_row:last .<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', $table).textareaFlexible();
+			})
+			.find('.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>').textareaFlexible();
 	}
 
 	#togglePostType(e) {
@@ -258,7 +274,7 @@ window.webscenario_step_edit_popup = new class {
 	#showErrorDialog(message, trigger_element) {
 		const overlay = overlayDialogue({
 			title: <?= json_encode(_('Error')) ?>,
-			class: 'modal-popup',
+			class: 'modal-popup position-middle',
 			content: jQuery('<span>').html(message),
 			buttons: [{
 				title: <?= json_encode(_('Ok')) ?>,
@@ -266,13 +282,10 @@ window.webscenario_step_edit_popup = new class {
 				focused: true,
 				action: function() {}
 			}]
-		}, {
-			position: Overlay.prototype.POSITION_CENTER,
-			trigger_element: jQuery(trigger_element)
-		});
+		}, jQuery(trigger_element));
 
 		// Display the close button after the screen reader announces the dialog title.
-		overlay.$dialogue.$head.$close_button.show();
+		overlay.$dialogue.$close_btn.show();
 	}
 
 	#updateForm() {
@@ -306,6 +319,8 @@ window.webscenario_step_edit_popup = new class {
 			}
 
 			$post_fields.data('dynamicRows').enableSorting();
+
+			jQuery('.<?= ZBX_STYLE_TEXTAREA_FLEXIBLE ?>', $post_fields).textareaFlexible();
 		}
 	}
 

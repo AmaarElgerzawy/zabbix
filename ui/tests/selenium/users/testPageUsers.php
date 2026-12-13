@@ -71,14 +71,14 @@ class testPageUsers extends CWebTest {
 				'userid' => 1,
 				'medias' => [
 					[
-						'mediatypeid' => 71, // Discord.
+						'mediatypeid' => 39, // Discord.
 						'sendto' => 'test@zabbix.com',
 						'active' => MEDIA_TYPE_STATUS_ACTIVE,
 						'severity' => 16,
 						'period' => '1-7,00:00-24:00'
 					],
 					[
-						'mediatypeid' => 78, // Jira.
+						'mediatypeid' => 46, // Jira.
 						'sendto' => 'test_account',
 						'active' => MEDIA_TYPE_STATUS_ACTIVE,
 						'severity' => 63,
@@ -187,7 +187,7 @@ class testPageUsers extends CWebTest {
 		$table = $this->getTable();
 		$this->assertEquals(['Username', 'Name', 'Last name', 'User role', 'Provisioned'], $table->getSortableHeaders()->asText());
 		$this->assertEquals(['', 'Username', 'Name', 'Last name', 'User role', 'Groups', 'Is online?', 'Login', 'Frontend access',
-				'API access', 'Devices', 'Debug mode', 'Status', 'Provisioned', 'Info'], $table->getHeadersText()
+				'API access', 'Debug mode', 'Status', 'Provisioned', 'Info'], $table->getHeadersText()
 		);
 
 		// Data for checking table rows in layout test.
@@ -201,7 +201,6 @@ class testPageUsers extends CWebTest {
 				'Login' => 'Ok',
 				'Frontend access' => 'Internal',
 				'API access' => 'Enabled',
-				'Devices' => 'Enabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Enabled',
 				'Provisioned' => '',
@@ -216,8 +215,7 @@ class testPageUsers extends CWebTest {
 				'Is online?' => 'No',
 				'Login' => 'Ok',
 				'Frontend access' => 'System default',
-				'API access' => 'Disabled',
-				'Devices' => 'Disabled',
+				'API access' => 'Enabled',
 				'Debug mode' => 'Enabled',
 				'Status' => 'Enabled',
 				'Provisioned' => '',
@@ -232,8 +230,7 @@ class testPageUsers extends CWebTest {
 				'Is online?' => 'No',
 				'Login' => 'Ok',
 				'Frontend access' => 'System default',
-				'API access' => 'Disabled',
-				'Devices' => 'Disabled',
+				'API access' => 'Enabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Disabled',
 				'Provisioned' => '',
@@ -249,7 +246,6 @@ class testPageUsers extends CWebTest {
 				'Login' => 'Ok',
 				'Frontend access' => 'Internal',
 				'API access' => 'Disabled',
-				'Devices' => 'Disabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Disabled',
 				'Provisioned' => '',
@@ -265,7 +261,6 @@ class testPageUsers extends CWebTest {
 				'Login' => 'Ok',
 				'Frontend access' => 'LDAP',
 				'API access' => 'Enabled',
-				'Devices' => 'Enabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Enabled',
 				'Provisioned' => '',
@@ -280,8 +275,7 @@ class testPageUsers extends CWebTest {
 				'Is online?' => 'No',
 				'Login' => 'Ok',
 				'Frontend access' => 'Disabled',
-				'API access' => 'Disabled',
-				'Devices' => 'Disabled',
+				'API access' => 'Enabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Enabled',
 				'Provisioned' => '',
@@ -296,8 +290,7 @@ class testPageUsers extends CWebTest {
 				'Is online?' => 'No',
 				'Login' => 'Ok',
 				'Frontend access' => 'System default',
-				'API access' => 'Disabled',
-				'Devices' => 'Disabled',
+				'API access' => 'Enabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Enabled',
 				'Provisioned' => ''
@@ -311,8 +304,7 @@ class testPageUsers extends CWebTest {
 				'Is online?' => 'No',
 				'Login' => 'Ok',
 				'Frontend access' => 'System default',
-				'API access' => 'Disabled',
-				'Devices' => 'Disabled',
+				'API access' => 'Enabled',
 				'Debug mode' => 'Disabled',
 				'Status' => 'Enabled',
 				'Provisioned' => '',
@@ -373,9 +365,6 @@ class testPageUsers extends CWebTest {
 				'API access' => [
 					'Enabled' => 'green'
 				],
-				'Devices' => [
-					'Enabled' => 'green'
-				],
 				'Debug mode' => [
 					'Disabled' => 'green'
 				],
@@ -389,9 +378,6 @@ class testPageUsers extends CWebTest {
 				],
 				'Frontend access' => [
 					'System default' => 'green'
-				],
-				'Devices' => [
-					'Disabled' => 'red'
 				],
 				'Debug mode' => [
 					'Enabled' => 'orange'

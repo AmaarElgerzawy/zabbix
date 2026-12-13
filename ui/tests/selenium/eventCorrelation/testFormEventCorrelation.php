@@ -130,7 +130,7 @@ class testFormEventCorrelation extends CWebTest {
 	 * Test the layout and basic functionality of the form.
 	 */
 	public function testFormEventCorrelation_Layout() {
-		$this->page->login()->open('zabbix.php?action=ceprule.list')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=correlation.list')->waitUntilReady();
 
 		// Open 'New event correlation' modal.
 		$this->query('button:Create event correlation')->one()->click();
@@ -154,11 +154,11 @@ class testFormEventCorrelation extends CWebTest {
 		}
 
 		// Check mandatory fields.
-		$this->assertEquals(['Name', 'Conditions', 'Operations'], $form->getRequiredLabels());
+		$this->assertEquals(['Name', 'Conditions'], $form->getRequiredLabels());
 
-		// Check input and textarea attributes.
+		// Check input attributes.
 		$field_attributes = [
-			'Name' => ['data-field-type' => 'z-textarea-flexible', 'maxlength' => 255, 'value' => '', 'autofocus' => 'true'],
+			'Name' => ['type' => 'text', 'maxlength' => 255, 'value' => '', 'autofocus' => 'true'],
 			'id:evaltype' => ['value' => 0],
 			'id:formula' => ['type' => 'text', 'value' => '', 'maxlength' => 255, 'placeholder' => 'A or (B and C) ...',
 					'disabled' => 'true'],
@@ -190,6 +190,11 @@ class testFormEventCorrelation extends CWebTest {
 		);
 		$this->assertEquals([], $operations_checkbox_list->getValue());
 		$this->assertTrue($operations_checkbox_list->isEnabled());
+
+		// Check that "one operation must be selected" text exists.
+		$this->assertTrue($dialog->query('xpath:.//label[text()="At least one operation must be selected."]')->one()
+				->hasClass('form-label-asterisk')
+		);
 
 		// Assert Enabled checkbox.
 		$enabled_checkbox = $form->getField('Enabled');
@@ -325,9 +330,9 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'update_name' => true,
 					'remove_condition' => true,
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'xpath://div[@data-field-name="conditions"]' => 'This field cannot be empty.'
+					'errors' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Field "conditions" is mandatory.'
 					]
 				]
 			],
@@ -345,8 +350,8 @@ class testFormEventCorrelation extends CWebTest {
 							'Tag' => 'Test tag'
 						]
 					],
-					'inline_errors' => [
-						'Name' => 'This object already exists.'
+					'errors' => [
+						'Event correlation "Event correlation for clone" already exists.'
 					]
 				]
 			],
@@ -379,8 +384,8 @@ class testFormEventCorrelation extends CWebTest {
 						'Name' => 'Without conditions'
 					],
 					'remove_condition' => true,
-					'inline_errors' => [
-						'xpath://div[@data-field-name="conditions"]' => 'This field cannot be empty.'
+					'errors' => [
+						'Field "conditions" is mandatory.'
 					]
 				]
 			],
@@ -398,8 +403,8 @@ class testFormEventCorrelation extends CWebTest {
 							'Tag' => 'Test tag'
 						]
 					],
-					'inline_errors' => [
-						'Operations' => 'At least one operation must be selected.'
+					'errors' => [
+						'Invalid parameter "/1/operations": cannot be empty.'
 					]
 				]
 			],
@@ -541,9 +546,7 @@ class testFormEventCorrelation extends CWebTest {
 							'Type' => 'New event tag name'
 						]
 					],
-					'condition_errors' => [
-						'Tag' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "tag": cannot be empty.'
 				]
 			],
 			// #13
@@ -558,9 +561,7 @@ class testFormEventCorrelation extends CWebTest {
 							'Type' => 'New event host group'
 						]
 					],
-					'condition_errors' => [
-						'Host groups' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "groupid": cannot be empty.'
 				]
 			],
 			// #14
@@ -568,20 +569,34 @@ class testFormEventCorrelation extends CWebTest {
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
-						'Name' => 'Empty tags in Event tag pair'
+						'Name' => 'Empty Old tag in Event tag pair'
 					],
 					'conditions' => [
 						[
-							'Type' => 'Event tag pair'
+							'Type' => 'Event tag pair',
+							'New tag name' => 'New tag'
 						]
 					],
-					'condition_errors' => [
-						'Old tag name' => 'This field cannot be empty.',
-						'New tag name' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "oldtag": cannot be empty.'
 				]
 			],
 			// #15
+			[
+				[
+					'expected' => TEST_BAD,
+					'fields' => [
+						'Name' => 'Empty New tag in Event tag pair'
+					],
+					'conditions' => [
+						[
+							'Type' => 'Event tag pair',
+							'Old tag name' => 'Old tag'
+						]
+					],
+					'condition_error' => 'Incorrect value for field "newtag": cannot be empty.'
+				]
+			],
+			// #16
 			[
 				[
 					'expected' => TEST_BAD,
@@ -593,12 +608,10 @@ class testFormEventCorrelation extends CWebTest {
 							'Type' => 'Old event tag value'
 						]
 					],
-					'condition_errors' => [
-						'Tag' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "tag": cannot be empty.'
 				]
 			],
-			// #16
+			// #17
 			[
 				[
 					'expected' => TEST_BAD,
@@ -612,12 +625,10 @@ class testFormEventCorrelation extends CWebTest {
 							'Operator' => 'contains'
 						]
 					],
-					'condition_errors' => [
-						'Value' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "value": cannot be empty.'
 				]
 			],
-			// #17
+			// #18
 			[
 				[
 					'expected' => TEST_BAD,
@@ -631,12 +642,10 @@ class testFormEventCorrelation extends CWebTest {
 							'Operator' => 'does not contain'
 						]
 					],
-					'condition_errors' => [
-						'Value' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "value": cannot be empty.'
 				]
 			],
-			// #18
+			// #19
 			[
 				[
 					'expected' => TEST_BAD,
@@ -648,12 +657,10 @@ class testFormEventCorrelation extends CWebTest {
 							'Type' => 'New event tag value'
 						]
 					],
-					'condition_errors' => [
-						'Tag' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "tag": cannot be empty.'
 				]
 			],
-			// #19
+			// #20
 			[
 				[
 					'expected' => TEST_BAD,
@@ -667,12 +674,10 @@ class testFormEventCorrelation extends CWebTest {
 							'Operator' => 'contains'
 						]
 					],
-					'condition_errors' => [
-						'Value' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "value": cannot be empty.'
 				]
 			],
-			// #20
+			// #21
 			[
 				[
 					'expected' => TEST_BAD,
@@ -686,12 +691,10 @@ class testFormEventCorrelation extends CWebTest {
 							'Operator' => 'does not contain'
 						]
 					],
-					'condition_errors' => [
-						'Value' => 'This field cannot be empty.'
-					]
+					'condition_error' => 'Incorrect value for field "value": cannot be empty.'
 				]
 			],
-			// #21
+			// #22
 			[
 				[
 					'fields' => [
@@ -711,7 +714,7 @@ class testFormEventCorrelation extends CWebTest {
 					'expected_expression_update' => '(A or B) and C'
 				]
 			],
-			// #22
+			// #23
 			[
 				[
 					'fields' => [
@@ -744,7 +747,7 @@ class testFormEventCorrelation extends CWebTest {
 					'expected_expression_update' => '(A or B or E) and (C or D)'
 				]
 			],
-			// #23
+			// #24
 			[
 				[
 					'fields' => [
@@ -765,7 +768,7 @@ class testFormEventCorrelation extends CWebTest {
 					'expected_expression_update' => '(A and B) and C'
 				]
 			],
-			// #24
+			// #25
 			[
 				[
 					'fields' => [
@@ -786,7 +789,7 @@ class testFormEventCorrelation extends CWebTest {
 					'expected_expression_update' => '(A or B) or C'
 				]
 			],
-			// #25
+			// #26
 			[
 				[
 					'fields' => [
@@ -815,7 +818,7 @@ class testFormEventCorrelation extends CWebTest {
 					'formula' => 'C or (A and not B)'
 				]
 			],
-			// #26
+			// #27
 			[
 				[
 					'expected' => TEST_BAD,
@@ -834,12 +837,12 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => '',
-					'inline_errors' => [
-						'id:formula' => 'This field cannot be empty.'
+					'errors' => [
+						'Invalid parameter "/1/filter/formula": cannot be empty.'
 					]
 				]
 			],
-			// #27
+			// #28
 			[
 				[
 					'expected' => TEST_BAD,
@@ -865,13 +868,12 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => 'A or B',
-					// TODO: Convert the below error into and inline validation error after DEV-4267 is fixed.
 					'errors' => [
 						'Invalid parameter "/1/filter/conditions": incorrect number of conditions.'
 					]
 				]
 			],
-			// #28
+			// #29
 			[
 				[
 					'expected' => TEST_BAD,
@@ -897,41 +899,8 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => '(A or B) and (C or D)',
-					// TODO: Convert the below error into and inline validation error after DEV-4267 is fixed.
 					'errors' => [
 						'Invalid parameter "/1/filter/conditions": incorrect number of conditions.'
-					]
-				]
-			],
-			// #29
-			[
-				[
-					'expected' => TEST_BAD,
-					'fields' => [
-						'Name' => 'Non existing arguments'
-					],
-					'remove_condition' => true,
-					'conditions' => [
-						[
-							'Type' => 'Old event tag name',
-							'Tag' => 'Test tag1'
-						],
-						[
-							'Type' => 'New event tag name',
-							'Tag' => 'Test tag2'
-						],
-						[
-							'Type' => 'Old event tag value',
-							'Tag' => 'Test tag3',
-							'Operator' => 'contains',
-							'Value' => 'Value'
-						]
-					],
-					'calculation' => 'Custom expression',
-					'formula' => 'C or X or A',
-					// TODO: Convert the below error into and inline validation error after DEV-4267 is fixed.
-					'errors' => [
-						'Invalid parameter "/1/filter/conditions/2/formulaid": an identifier is not defined in the formula.'
 					]
 				]
 			],
@@ -960,8 +929,8 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => 'Invalid formula',
-					'inline_errors' => [
-						'id:formula' => 'Incorrect syntax near "Invalid formula".'
+					'errors' => [
+						'Invalid parameter "/1/filter/formula": incorrect syntax near "Invalid formula".'
 					]
 				]
 			],
@@ -984,8 +953,8 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => 'A and Not B',
-					'inline_errors' => [
-						'id:formula' => 'Incorrect syntax near "Not B".'
+					'errors' => [
+						'Invalid parameter "/1/filter/formula": incorrect syntax near "Not B".'
 					]
 				]
 			],
@@ -1008,8 +977,8 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => 'NOT A and not B',
-					'inline_errors' => [
-						'id:formula' => 'Incorrect syntax near " A and not B".'
+					'errors' => [
+						'Invalid parameter "/1/filter/formula": incorrect syntax near " A and not B".'
 					]
 				]
 			],
@@ -1032,8 +1001,8 @@ class testFormEventCorrelation extends CWebTest {
 					],
 					'calculation' => 'Custom expression',
 					'formula' => 'not A not B',
-					'inline_errors' => [
-						'id:formula' => 'Incorrect syntax near " not B".'
+					'errors' => [
+						'Invalid parameter "/1/filter/formula": incorrect syntax near " not B".'
 					]
 				]
 			]
@@ -1072,7 +1041,7 @@ class testFormEventCorrelation extends CWebTest {
 	 * Test cloning of an Event Correlation.
 	 */
 	public function testFormEventCorrelation_Clone() {
-		$this->page->login()->open('zabbix.php?action=ceprule.list')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=correlation.list')->waitUntilReady();
 		$this->query('link:Event correlation for clone')->one()->click();
 
 		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
@@ -1107,19 +1076,17 @@ class testFormEventCorrelation extends CWebTest {
 	 * Test deletion of an Event Correlation.
 	 */
 	public function testFormEventCorrelation_Delete() {
-		$this->page->login()->open('zabbix.php?action=ceprule.list')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=correlation.list')->waitUntilReady();
 		$table = $this->query('class:list-table')->asTable()->one();
 		$row_count_before = $table->getRows()->count();
 
 		$name = 'Event correlation for delete';
 		$table->query('link', $name)->one()->click();
-		$dialog = COverlayDialogElement::find()->waitUntilReady()->one();
-		$dialog->query('button:Delete')->waitUntilClickable()->one()->click();
+		COverlayDialogElement::find()->waitUntilReady()->one()->query('button:Delete')->waitUntilClickable()->one()->click();
 		$this->assertEquals('Delete event correlation?', $this->page->getAlertText());
 		$this->page->acceptAlert();
-		$dialog->ensureNotPresent();
 
-		$this->assertMessage(TEST_GOOD, 'Event processing rule deleted');
+		$this->assertMessage(TEST_GOOD, 'Event correlation deleted');
 		$this->assertTableStats($row_count_before - 1);
 		$this->assertFalse($this->query('link', $name)->exists());
 		$this->assertEquals(0, CDBHelper::getCount('SELECT NULL FROM correlation WHERE name='.CDBHelper::escape($name)));
@@ -1189,7 +1156,7 @@ class testFormEventCorrelation extends CWebTest {
 		}
 
 		// Login and open Correlation list.
-		$this->page->login()->open('zabbix.php?action=ceprule.list')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=correlation.list')->waitUntilReady();
 
 		// Open the correct Correlation form.
 		$locator = $update ? 'link:'.self::$update_correlation_initial['name'] : 'button:Create event correlation';
@@ -1211,13 +1178,13 @@ class testFormEventCorrelation extends CWebTest {
 
 		foreach (CTestArrayHelper::get($data, 'conditions', []) as $condition) {
 			$add_button->click();
-			$condition_dialog = COverlayDialogElement::find(1)->waitUntilReady()->one();
+			$condition_dialog = COverlayDialogElement::find()->waitUntilReady()->all()->last();
 			$condition_form = $condition_dialog->query('id:correlation-condition-form')->asForm()->one();
 			$this->fillConditionForm($condition_form, $condition);
 			$condition_form->submit();
 
 			// Only expect Condition modal to close if error not expected.
-			if (!array_key_exists('condition_errors', $data)) {
+			if (!array_key_exists('condition_error', $data)) {
 				$condition_dialog->waitUntilNotVisible();
 			}
 		}
@@ -1237,7 +1204,7 @@ class testFormEventCorrelation extends CWebTest {
 		}
 
 		// Submit 'New event correlation' form only if error in the 'New condition' modal not expected.
-		if (!array_key_exists('condition_errors', $data)) {
+		if (!array_key_exists('condition_error', $data)) {
 			$form->submit();
 		}
 
@@ -1246,7 +1213,6 @@ class testFormEventCorrelation extends CWebTest {
 			// When no error expected.
 
 			$dialog->ensureNotPresent();
-			$this->page->waitUntilReady();
 			$this->assertMessage(TEST_GOOD, 'Event correlation '.($update ? 'updated' : 'created'));
 
 			if ($update) {
@@ -1295,26 +1261,19 @@ class testFormEventCorrelation extends CWebTest {
 
 			$dialog->close();
 		}
-		else if (array_key_exists('condition_errors', $data)) {
+		else if (array_key_exists('condition_error', $data)) {
 			// When expecting an error in the 'New condition' modal.
-			$this->assertInlineError($condition_form, $data['condition_errors']);
+
+			$this->assertMessage(TEST_BAD, null, $data['condition_error']);
 			$this->assertEquals($hash_before, CDBHelper::getHash(self::HASH_SQL));
 
 			// Close both dialogs.
 			COverlayDialogElement::closeAll();
 		}
 		else {
-			// Correlation form has multiple messages, so if no inline validation, the "msg-bad" message is checked specifically.
-			// TODO: Remove the condition and the part for checking regular errors after DEV-4267 is fixed.
-			if (array_key_exists('errors', $data)) {
-				$message = $this->query('class:msg-bad')->waitUntilVisible()->asMessage()->one();
-				$this->assertTrue($message->isBad());
-				$this->assertEquals('Cannot '.($update ? 'update' : 'create').' event correlation', $message->getTitle());
-				$this->assertEquals($data['errors'], $message->getLines()->asText());
-			}
-			else {
-				$this->assertInlineError($form, $data['inline_errors']);
-			}
+			// When expecting an error in the 'New event correlation' modal.
+
+			$this->assertMessage(TEST_BAD, 'Cannot '.($update ? 'update' : 'create').' event correlation', $data['errors']);
 			$dialog->close();
 			$this->assertEquals($hash_before, CDBHelper::getHash(self::HASH_SQL));
 		}
@@ -1338,7 +1297,7 @@ class testFormEventCorrelation extends CWebTest {
 	protected function checkCancelAction($action) {
 		$old_hash = CDBHelper::getHash(self::HASH_SQL);
 
-		$this->page->login()->open('zabbix.php?action=ceprule.list')->waitUntilReady();
+		$this->page->login()->open('zabbix.php?action=correlation.list')->waitUntilReady();
 		$button_selector = ($action === 'create')
 			? 'button:Create event correlation'
 			: 'link:Event correlation for cancel';

@@ -12,9 +12,10 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#ifndef ZABBIX_DBCONFIG_SERVER_H
-#define ZABBIX_DBCONFIG_SERVER_H
+#ifndef ZABBIX_DBCONFIG_H
+#define ZABBIX_DBCONFIG_H
 
+#include "zbxthreads.h"
 #include "zbxvault.h"
 
 typedef struct
@@ -31,6 +32,6 @@ typedef struct
 }
 zbx_thread_dbconfig_args;
 
-void	*zbx_dbconfig_thread(void *args);
+ZBX_THREAD_ENTRY(dbconfig_thread, args);
 
 #endif

@@ -40,7 +40,7 @@ class testPageMaintenance extends CWebTest {
 	}
 
 	const MAINTENANCE_SQL = 'SELECT * FROM maintenances ORDER BY maintenanceid';
-	const UPCOMING_MAINTENANCE = 'Upcoming maintenance';
+	const APPROACHING_MAINTENANCE = 'Approaching maintenance';
 	const HOST_MAINTENANCE = 'Maintenance with assigned host';
 	const MULTIPLE_GROUPS_MAINTENANCE = 'Maintenance with 2 host groups';
 	const FILTER_NAME_MAINTENANCE = 'Maintenance для фильтра - ʍąɨɲţ€ɲąɲc€🙂';
@@ -54,7 +54,7 @@ class testPageMaintenance extends CWebTest {
 	public function prepareMaintenanceData() {
 		CDataHelper::call('maintenance.create', [
 			[
-				'name' => self::UPCOMING_MAINTENANCE,
+				'name' => self::APPROACHING_MAINTENANCE,
 				'maintenance_type' => MAINTENANCE_TYPE_NODATA,
 				'active_since' => 2017008000,
 				'active_till' => 2019600000,
@@ -241,11 +241,11 @@ class testPageMaintenance extends CWebTest {
 						'Description' => ''
 					],
 					[
-						'Name' => 'Upcoming maintenance',
+						'Name' => 'Approaching maintenance',
 						'Type' => 'No data collection',
 						'Active since' => '2033-12-01 02:00',
 						'Active till' => '2033-12-31 02:00',
-						'State' => 'Upcoming',
+						'State' => 'Approaching',
 						'Description' => ''
 					],
 					[
@@ -285,7 +285,7 @@ class testPageMaintenance extends CWebTest {
 						'Type' => 'No data collection',
 						'Active since' => '2033-12-01 02:00',
 						'Active till' => '2033-12-31 02:00',
-						'State' => 'Upcoming',
+						'State' => 'Approaching',
 						'Description' => ''
 					]
 				]
@@ -330,7 +330,7 @@ class testPageMaintenance extends CWebTest {
 				->getAttribute('placeholder')
 		);
 		$this->assertEquals(255, $form->getField('Name')->getAttribute('maxlength'));
-		$this->assertEquals(['Any', 'Active', 'Upcoming', 'Expired'], $form->getField('State')->getLabels()
+		$this->assertEquals(['Any', 'Active', 'Approaching', 'Expired'], $form->getField('State')->getLabels()
 				->asText()
 		);
 		$form->checkValue(['Host groups' => '', 'Name' => '', 'State' => 'Any']);
@@ -429,15 +429,15 @@ class testPageMaintenance extends CWebTest {
 					]
 				]
 			],
-			// #6 State - Upcoming.
+			// #6 State - Approaching.
 			[
 				[
 					'filter' => [
-						'State' => 'Upcoming'
+						'State' => 'Approaching'
 					],
 					'expected' => [
-						'Multiple spaces in maintenance name',
-						self::UPCOMING_MAINTENANCE
+						self::APPROACHING_MAINTENANCE,
+						'Multiple spaces in maintenance name'
 					]
 				]
 			],
@@ -467,6 +467,7 @@ class testPageMaintenance extends CWebTest {
 					],
 					'expected' => [
 						self::ACTIVE_MAINTENANCE,
+						self::APPROACHING_MAINTENANCE,
 						self::DESCRIPTION_MAINTENANCE,
 						'Maintenance for Host availability widget',
 						'Maintenance for host group testing',
@@ -477,8 +478,7 @@ class testPageMaintenance extends CWebTest {
 						self::MULTIPLE_GROUPS_MAINTENANCE,
 						self::HOST_MAINTENANCE,
 						self::FILTER_NAME_MAINTENANCE,
-						'Multiple spaces in maintenance name',
-						self::UPCOMING_MAINTENANCE
+						'Multiple spaces in maintenance name'
 					]
 				]
 			],
@@ -555,7 +555,7 @@ class testPageMaintenance extends CWebTest {
 			[
 				[
 					'expected' => TEST_GOOD,
-					'name' => [self::UPCOMING_MAINTENANCE]
+					'name' => [self::APPROACHING_MAINTENANCE]
 				]
 			],
 			// Delete 2 maintenances.

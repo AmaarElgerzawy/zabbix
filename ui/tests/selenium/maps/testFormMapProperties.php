@@ -207,12 +207,11 @@ class testFormMapProperties extends CWebTest {
 			'Map label type', '', 'Image label type', '', 'Type', 'List of user group shares', 'List of user shares'
 		];
 		$sharing_labels = ['Type', 'List of user group shares', 'List of user shares'];
-		$map_labels = ['Owner', 'Name', 'Width', 'Height', 'Background image', 'Background scale',
-			'Automatic icon mapping', 'Icon highlight', 'Mark elements on trigger status change', 'Display problems',
-			'Advanced labels', 'Map element label type', 'Map element label location', 'Show map element labels',
-			'Show link labels', 'Problem display', 'Minimum severity', 'Show suppressed problems', 'URLs'
+		$map_labels = ['Owner', 'Name', 'Width', 'Height', 'Background image', 'Automatic icon mapping',
+			'Icon highlight', 'Mark elements on trigger status change', 'Display problems', 'Advanced labels',
+			'Map element label type', 'Map element label location', 'Problem display', 'Minimum severity',
+			'Show suppressed problems', 'URLs'
 		];
-
 		$this->assertEquals($map_labels, array_values($form->getLabels(CElementFilter::VISIBLE)->asText()));
 		$this->assertEquals($hidden_map_labels, array_values($form->getLabels(CElementFilter::NOT_VISIBLE)->asText()));
 
@@ -226,7 +225,6 @@ class testFormMapProperties extends CWebTest {
 			'Width' => '800',
 			'Height' => '600',
 			'Background image' => 'No image',
-			'Background scale' => 'Proportionally',
 			'Automatic icon mapping' => '<manual>',
 			'Icon highlight' => false,
 			'Mark elements on trigger status change' => false,
@@ -234,8 +232,6 @@ class testFormMapProperties extends CWebTest {
 			'Advanced labels' => false,
 			'Map element label type' => 'Label',
 			'Map element label location' => 'Bottom',
-			'Show map element labels' => 'Always',
-			'Show link labels' => 'Always',
 			'Problem display' => 'All',
 			'Minimum severity' => 'Not classified',
 			'Show suppressed problems' => false,
@@ -330,12 +326,9 @@ class testFormMapProperties extends CWebTest {
 
 		// Check radio buttons.
 		$radiobuttons = [
-			'Background scale' => ['None', 'Proportionally'],
 			'Display problems' => ['Expand single problem', 'Number of problems',
 				'Number of problems and expand most critical one'
 			],
-			'Show map element labels' => ['Always', 'Auto hide'],
-			'Show link labels' => ['Always', 'Auto hide'],
 			'Minimum severity' => ['Not classified', 'Information', 'Warning', 'Average', 'High', 'Disaster']
 		];
 		foreach ($radiobuttons as $field => $options) {
@@ -352,7 +345,7 @@ class testFormMapProperties extends CWebTest {
 
 		// Check URL table.
 		$url_table = $form->getField('URLs')->asTable();
-		$this->assertEquals(['Name', 'URL', 'Element', ''], $url_table->getHeadersText());
+		$this->assertEquals(['Name', 'URL', 'Element', 'Action'], $url_table->getHeadersText());
 
 		foreach (['Add', 'Remove'] as $button) {
 			$this->assertTrue($url_table->query('button', $button)->one()->isClickable());
@@ -807,7 +800,6 @@ class testFormMapProperties extends CWebTest {
 						'Width' => '100',
 						'Height' => '200',
 						'Background image' => self::BACKGROUND_IMAGE,
-						'Background scale' => 'None',
 						'Automatic icon mapping' => self::ICON_MAPPING,
 						'Icon highlight' => true,
 						'Mark elements on trigger status change' => true,
@@ -815,8 +807,6 @@ class testFormMapProperties extends CWebTest {
 						'Advanced labels' => false,
 						'Map element label type' => 'Nothing',
 						'Map element label location' => 'Top',
-						'Show map element labels' => 'Auto hide',
-						'Show link labels' => 'Auto hide',
 						'Problem display' => 'Unacknowledged only',
 						'Minimum severity' => 'Disaster',
 						'Show suppressed problems' => true
@@ -854,7 +844,6 @@ class testFormMapProperties extends CWebTest {
 						'Name' => 'Non-default parameters sysmap 3',
 						'Width' => '100',
 						'Height' => '200',
-						'Background scale' => 'None',
 						'Automatic icon mapping' => self::ICON_MAPPING,
 						'Icon highlight' => true,
 						'Mark elements on trigger status change' => true,
@@ -1218,7 +1207,6 @@ class testFormMapProperties extends CWebTest {
 			'Width' => '1000',
 			'Height' => '1000',
 			'Background image' => self::BACKGROUND_IMAGE,
-			'Background scale' => 'Proportionally',
 			'Automatic icon mapping' => self::ICON_MAPPING,
 			'Icon highlight' => true,
 			'Mark elements on trigger status change' => true,
@@ -1232,8 +1220,6 @@ class testFormMapProperties extends CWebTest {
 			'id:label_string_host' => STRING_255,
 			'id:label_string_hostgroup' => 'Host group label 📰📰📰',
 			'Map element label location' => 'Top',
-			'Show map element labels' => 'Always',
-			'Show link labels' => 'Always',
 			'Problem display' => 'Separated',
 			'Minimum severity' => 'High',
 			'Show suppressed problems' => true,
@@ -1270,7 +1256,7 @@ class testFormMapProperties extends CWebTest {
 		$table = $this->query('class:list-table')->asTable()->one();
 		$table->findRow('Name', self::MAP_CLONE)->query('link:Properties')->one()->click();
 		$form = $this->query('id:sysmap-form')->waitUntilPresent()->asForm()->one();
-		$form->query('button:Clone')->one()->click();
+		$form->query('button:Clone')->one()->click()->waitUntilNotVisible();
 		$form->fill(['Name' => self::CLONED_MAP]);
 		$form->submit()->waitUntilStalled();
 		$this->page->waitUntilReady();

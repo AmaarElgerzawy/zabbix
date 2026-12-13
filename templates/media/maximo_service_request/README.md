@@ -13,7 +13,7 @@ This guide describes how to integrate your Zabbix installation with IBM Maximo S
 
 ## Requirements
 
-Zabbix version: 8.0 and higher.
+Zabbix version: 7.0 and higher.
 
 ## Parameters
 

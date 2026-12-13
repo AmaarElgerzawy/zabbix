@@ -71,28 +71,24 @@ class testMassUpdateItems extends CWebTest{
 	 * Add interface to host.
 	 */
 	public function prepareInterfaceData() {
-		CDataHelper::call('host.massadd', [
-			'hosts' => [
-				['hostid' => self::HOSTID]
-			],
-			'interfaces' => [
-				[
-					'dns' => '',
-					'ip' => '127.0.5.5',
-					'main' => 0,
-					'port' => '10055',
-					'type' => 2,
-					'useip' => 1,
-					'details' => [
-						'version' => 3,
-						'bulk' => 1,
-						'max_repetitions' => 10,
-						'securityname' => 'zabbix',
-						'securitylevel' => 0,
-						'authprotocol' => 0,
-						'privprotocol' => 0,
-						'contextname' => 'zabbix'
-					]
+		CDataHelper::call('hostinterface.create', [
+			[
+				'hostid' => self::HOSTID,
+				'dns' => '',
+				'ip' => '127.0.5.5',
+				'main' => 0,
+				'port' => '10055',
+				'type' => 2,
+				'useip' => 1,
+				'details' => [
+					'version' => 3,
+					'bulk' => 1,
+					'max_repetitions' => 10,
+					'securityname' => 'zabbix',
+					'securitylevel' => 0,
+					'authprotocol' => 0,
+					'privprotocol' => 0,
+					'contextname' => 'zabbix'
 				]
 			]
 		]);
@@ -535,13 +531,49 @@ class testMassUpdateItems extends CWebTest{
 						'Type' => ['id' => 'type', 'value' => 'HTTP agent'],
 						'Host interface' => ['id' => 'interface-select', 'value' => '127.0.5.1:10051'],
 						'URL' => ['id' => 'url', 'value' => 'https//:zabbix.com'],
+						'Request body type' => ['id' => 'post_type_container', 'value' => 'JSON data'],
+						'Request body' => ['id' => 'posts', 'value' => '"request": "active checks", "host": "host"']
+					],
+					'details' => 'Invalid parameter "/1/posts": JSON is expected.'
+				]
+			],
+			// #24.
+			[
+				[
+					'expected' => TEST_BAD,
+					'names' => [
+						'1_Item',
+						'2_Item'
+					],
+					'change' => [
+						'Type' => ['id' => 'type', 'value' => 'HTTP agent'],
+						'Host interface' => ['id' => 'interface-select', 'value' => '127.0.5.1:10051'],
+						'URL' => ['id' => 'url', 'value' => 'https//:zabbix.com'],
+						'Request body type' => ['id' => 'post_type_container', 'value' => 'XML data'],
+						'Request body' => ['id' => 'posts', 'value' => 'xml version="1.0" encoding="UTF-8"?<zabbix_export></zabbix_export>']
+					],
+					'details' => 'Invalid parameter "/1/posts": (4) Start tag expected, \'<\' not found [Line: 1 | Column: 1].'
+				]
+			],
+			// #25.
+			[
+				[
+					'expected' => TEST_BAD,
+					'names' => [
+						'1_Item',
+						'2_Item'
+					],
+					'change' => [
+						'Type' => ['id' => 'type', 'value' => 'HTTP agent'],
+						'Host interface' => ['id' => 'interface-select', 'value' => '127.0.5.1:10051'],
+						'URL' => ['id' => 'url', 'value' => 'https//:zabbix.com'],
 						'Request body type' => ['id' => 'post_type_container', 'value' => 'XML data'],
 						'Request body' => ['id' => 'posts', 'value' => '']
 					],
 					'details' => 'Invalid parameter "/1/posts": cannot be empty.'
 				]
 			],
-			// #24.
+			// #26.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -557,7 +589,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Invalid parameter "/1/url": cannot be empty.'
 				]
 			],
-			// #25.
+			// #27.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -573,7 +605,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Invalid parameter "/1/jmx_endpoint": cannot be empty.'
 				]
 			],
-			// #26.
+			// #28.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -594,7 +626,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Invalid parameter "/1": both username and password should be either present or empty.'
 				]
 			],
-			// #27.
+			// #29.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -615,7 +647,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Invalid parameter "/1": both username and password should be either present or empty.'
 				]
 			],
-			// #28.
+			// #30.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -631,7 +663,7 @@ class testMassUpdateItems extends CWebTest{
 					'interface_text_part' => 'SNMPv3, Context name: zabbix'
 				]
 			],
-			// #29.
+			// #31.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -645,7 +677,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Invalid parameter "/1/timeout": value must be one of 1-600.'
 				]
 			],
-			// #30.
+			// #32.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -659,7 +691,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Invalid parameter "/1/timeout": value must be one of 1-600.'
 				]
 			],
-			// #31.
+			// #33.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -674,7 +706,7 @@ class testMassUpdateItems extends CWebTest{
 					'details' => 'Incorrect value for field "timeout": cannot be empty.'
 				]
 			],
-			// #32.
+			// #34.
 			[
 				[
 					'names' => [
@@ -686,7 +718,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #33.
+			// #35.
 			[
 				[
 					'names' => [
@@ -725,7 +757,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #34.
+			// #36.
 			[
 				[
 					'names' => [
@@ -746,7 +778,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #35.
+			// #37.
 			[
 				[
 					'names' => [
@@ -767,7 +799,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #36.
+			// #38.
 			[
 				[
 					'names' => [
@@ -788,7 +820,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #37.
+			// #39.
 			[
 				[
 					'names' => [
@@ -809,7 +841,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #38.
+			// #40.
 			[
 				[
 					'names' => [
@@ -830,7 +862,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #39.
+			// #41.
 			[
 				[
 					'names' => [
@@ -849,7 +881,7 @@ class testMassUpdateItems extends CWebTest{
 
 				]
 			],
-			// #40.
+			// #42.
 			[
 				[
 					'names' => [
@@ -878,7 +910,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #41.
+			// #43.
 			[
 				[
 					'names' => [
@@ -892,7 +924,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #42.
+			// #44.
 			[
 				[
 					'names' => [
@@ -905,7 +937,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #43.
+			// #45.
 			[
 				[
 					'names' => [
@@ -921,7 +953,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #44.
+			// #46.
 			[
 				[
 					'names' => [
@@ -935,7 +967,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #45.
+			// #47.
 			[
 				[
 					'names' => [
@@ -968,7 +1000,7 @@ class testMassUpdateItems extends CWebTest{
 				],
 				'screenshot' => true
 			],
-			// #46.
+			// #48.
 			[
 				[
 					'names' => [
@@ -985,7 +1017,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #47.
+			// #49.
 			[
 				[
 					'names' => [
@@ -998,7 +1030,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #48.
+			// #50.
 			[
 				[
 					'names' => [
@@ -1013,7 +1045,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #49.
+			// #51.
 			[
 				[
 					'names' => [
@@ -1035,7 +1067,7 @@ class testMassUpdateItems extends CWebTest{
 					'interface_text_part' => 'SNMPv3, Context name: zabbix'
 				]
 			],
-			// #50.
+			// #52.
 			[
 				[
 					'names' => [
@@ -1050,7 +1082,7 @@ class testMassUpdateItems extends CWebTest{
 					'interface_text_part' => 'SNMPv3, Context name: zabbix'
 				]
 			],
-			// #51.
+			// #53.
 			[
 				[
 					'names' => [
@@ -1066,7 +1098,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #52.
+			// #54.
 			[
 				[
 					'names' => [
@@ -1081,7 +1113,7 @@ class testMassUpdateItems extends CWebTest{
 					]
 				]
 			],
-			// #53.
+			// #55.
 			[
 				[
 					'names' => [
@@ -1138,7 +1170,7 @@ class testMassUpdateItems extends CWebTest{
 //					]
 //				]
 //			],
-			// #54.
+			// #56.
 			[
 				[
 					'names' => [

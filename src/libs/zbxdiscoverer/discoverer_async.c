@@ -12,33 +12,22 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "discoverer_async.h"
-
 #include "discoverer_job.h"
-#include "discoverer_int.h"
-#include "discoverer_queue.h"
+#include "discoverer_async.h"
+#include "../../libs/zbxpoller/checks_snmp.h"
+#include "../../libs/zbxpoller/async_agent.h"
 #include "async_tcpsvc.h"
 #include "async_telnet.h"
-
-#include "zbxcommon.h"
-
-#ifdef HAVE_LIBCURL
-#	include "async_http.h"
-#endif
-
+#include "async_http.h"
 #include "zbxsysinfo.h"
 #include "zbx_discoverer_constants.h"
 #include "zbxasyncpoller.h"
-#include "zbxpoller.h"
-
-#ifdef HAVE_LIBCURL
-#	include "zbxasynchttppoller.h"
-#endif
-
+#include "zbxasynchttppoller.h"
 #include "zbxcacheconfig.h"
 #include "zbxcomms.h"
 #include "zbxdbhigh.h"
 #include "zbxstr.h"
+#include "zbxpoller.h"
 
 #ifndef EVDNS_BASE_INITIALIZE_NAMESERVERS
 #	define EVDNS_BASE_INITIALIZE_NAMESERVERS	1
@@ -162,7 +151,7 @@ static int	discovery_snmp(discovery_poller_config_t *poller_config, const zbx_dc
 		char *ip, const unsigned short port, zbx_discoverer_results_t *dresult, char **error)
 {
 	int				ret;
-	zbx_dc_snmp_item_t		item;
+	zbx_dc_item_t			item;
 	AGENT_RESULT			result;
 	discovery_async_result_t	*async_result;
 
@@ -173,9 +162,9 @@ static int	discovery_snmp(discovery_poller_config_t *poller_config, const zbx_dc
 
 	zbx_init_agent_result(&result);
 
-	memset(&item, 0, sizeof(zbx_dc_snmp_item_t));
-	item.key_orig = zbx_strdup(NULL, dcheck->key_);
-	item.key = zbx_strdup(NULL, dcheck->key_);
+	memset(&item, 0, sizeof(zbx_dc_item_t));
+	zbx_strscpy(item.key_orig, dcheck->key_);
+	item.key = item.key_orig;
 
 	item.interface.useip = 1;
 	zbx_strscpy(item.interface.ip_orig, ip);
@@ -188,18 +177,20 @@ static int	discovery_snmp(discovery_poller_config_t *poller_config, const zbx_dc
 	{
 		case SVC_SNMPv1:
 			item.snmp_version = ZBX_IF_SNMP_VERSION_1;
+			item.type = ITEM_TYPE_SNMP;
 			break;
 		case SVC_SNMPv2c:
 			item.snmp_version = ZBX_IF_SNMP_VERSION_2;
+			item.type = ITEM_TYPE_SNMP;
 			break;
 		case SVC_SNMPv3:
 			item.snmp_version = ZBX_IF_SNMP_VERSION_3;
+			item.type = ITEM_TYPE_SNMP;
 	}
 
 	item.snmp_community = zbx_strdup(NULL, dcheck->snmp_community);
 	item.snmp_oid = dcheck->key_;
 	item.timeout = dcheck->timeout;
-	item.snmp_retries = 0;
 
 	if (ZBX_IF_SNMP_VERSION_3 == item.snmp_version)
 	{
@@ -218,7 +209,7 @@ static int	discovery_snmp(discovery_poller_config_t *poller_config, const zbx_dc
 
 	if (SUCCEED != (ret = zbx_async_check_snmp(&item, &result, process_snmp_result, async_result, NULL,
 			poller_config->base, NULL, poller_config->dnsbase, poller_config->config_source_ip,
-			ZABBIX_ASYNC_RESOLVE_REVERSE_DNS_YES)))
+			ZABBIX_ASYNC_RESOLVE_REVERSE_DNS_YES, 0)))
 	{
 		if (ZBX_ISSET_MSG(&result))
 			*error = zbx_strdup(*error, *ZBX_GET_MSG_RESULT(&result));
@@ -236,12 +227,9 @@ static int	discovery_snmp(discovery_poller_config_t *poller_config, const zbx_dc
 	zbx_free(item.snmpv3_privpassphrase);
 	zbx_free(item.snmpv3_contextname);
 	zbx_free_agent_result(&result);
-	zbx_free(item.key_orig);
-	zbx_free(item.key);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "%s() ip:%s port:%d, key:%s ret:%d", __func__,
-			ip, port, dcheck->key_, ret);
-
+			ip, port, item.key_orig, ret);
 	return ret;
 }
 #endif
@@ -290,7 +278,7 @@ static int	discovery_agent(discovery_poller_config_t *poller_config, const zbx_d
 		char *ip, const unsigned short port, zbx_discoverer_results_t *dresult, char **error)
 {
 	int				ret;
-	zbx_dc_agent_item_t		item;
+	zbx_dc_item_t			item;
 	AGENT_RESULT			result;
 	discovery_async_result_t	*async_result;
 
@@ -301,9 +289,9 @@ static int	discovery_agent(discovery_poller_config_t *poller_config, const zbx_d
 
 	zbx_init_agent_result(&result);
 
-	memset(&item, 0, sizeof(zbx_dc_agent_item_t));
-	item.key_orig = zbx_strdup(NULL, dcheck->key_);
-	item.key = zbx_strdup(NULL, dcheck->key_);
+	memset(&item, 0, sizeof(zbx_dc_item_t));
+	zbx_strscpy(item.key_orig, dcheck->key_);
+	item.key = item.key_orig;
 
 	item.interface.useip = 1;
 	zbx_strscpy(item.interface.ip_orig, ip);
@@ -311,6 +299,7 @@ static int	discovery_agent(discovery_poller_config_t *poller_config, const zbx_d
 	item.interface.port = port;
 
 	item.value_type = ITEM_VALUE_TYPE_STR;
+	item.type = ITEM_TYPE_ZABBIX;
 
 	item.host.tls_connect = ZBX_TCP_SEC_UNENCRYPTED;
 	item.timeout = dcheck->timeout;
@@ -330,17 +319,12 @@ static int	discovery_agent(discovery_poller_config_t *poller_config, const zbx_d
 		poller_config->processing++;
 
 	zbx_free_agent_result(&result);
-
-	zbx_free(item.key_orig);
-	zbx_free(item.key);
-
 	zabbix_log(LOG_LEVEL_DEBUG, "%s() ip:%s port:%d, key:%s ret:%d", __func__,
-			ip, port, dcheck->key_, ret);
-
+			ip, port, item.key_orig, ret);
 	return ret;
 }
 
-static void	async_task_process_result_tcpsvc(void *data)
+static void	process_tcpsvc_result(void *data)
 {
 	zbx_tcpsvc_context_t		*tcpsvc_context = (zbx_tcpsvc_context_t *)data;
 	discovery_async_result_t	*async_result = (discovery_async_result_t *)tcpsvc_context->arg;
@@ -439,9 +423,9 @@ static int	discovery_tcpsvc(discovery_poller_config_t *poller_config, const zbx_
 	item.host.tls_connect = ZBX_TCP_SEC_UNENCRYPTED;
 	item.timeout = dcheck->timeout;
 
-	if (SUCCEED != (ret = zbx_async_check_tcpsvc(&item, dcheck->type, &result, async_task_process_result_tcpsvc,
-			async_result, NULL, poller_config->base, poller_config->dnsbase,
-			poller_config->config_source_ip, ZABBIX_ASYNC_RESOLVE_REVERSE_DNS_YES)))
+	if (SUCCEED != (ret = zbx_async_check_tcpsvc(&item, dcheck->type, &result, process_tcpsvc_result, async_result,
+			NULL, poller_config->base, poller_config->dnsbase, poller_config->config_source_ip,
+			ZABBIX_ASYNC_RESOLVE_REVERSE_DNS_YES)))
 	{
 		if (ZBX_ISSET_MSG(&result))
 			*error = zbx_strdup(*error, *ZBX_GET_MSG_RESULT(&result));
@@ -532,7 +516,7 @@ static int	discovery_telnet(discovery_poller_config_t *poller_config, const zbx_
 }
 
 #ifdef HAVE_LIBCURL
-void	process_result_http(void *data)
+void	process_http_result(void *data)
 {
 	zbx_discovery_async_http_context_t	*http_context = (zbx_discovery_async_http_context_t *)data;
 	discovery_async_result_t		*async_result = (discovery_async_result_t *)http_context->async_result;

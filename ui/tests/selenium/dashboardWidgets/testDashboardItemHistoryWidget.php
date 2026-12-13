@@ -45,7 +45,6 @@ class testDashboardItemHistoryWidget extends testWidgets {
 	const DEFAULT_WIDGET = 'Default Item history Widget';
 	const DELETE_WIDGET = 'Widget for delete';
 	const DATA_WIDGET = 'Widget for data check';
-	const SCROLLING_WIDGET = 'Test scrollbar position in Item history';
 
 	protected static $dashboardid;
 	protected static $dashboard_create;
@@ -77,35 +76,11 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'type' => ITEM_TYPE_ZABBIX,
 						'value_type' => ITEM_VALUE_TYPE_FLOAT,
 						'delay' => '30'
-					],
-					[
-						'name' => self::SCROLLING_WIDGET,
-						'key_' => 'widget_scrollbar_test_item',
-						'type' => ITEM_TYPE_ZABBIX,
-						'value_type' => ITEM_VALUE_TYPE_UINT64,
-						'delay' => '10'
 					]
 				]
 			]
 		]);
 		$itemids = CDataHelper::getIds('name');
-
-		// Create data to be displayed on widget with new values set to "Bottom".
-		$start_time = date('Y-m-d H:i:s', time() - 1200); // Data start time 20 minutes from now.
-
-		$timestamps = [];
-		$values = [];
-		for ($i = 1; $i <= 20; $i++) {
-			$timestamps[$i] = strtotime($start_time.' + '.$i.' minutes');
-			$values[$i] = $i;
-		}
-
-		$item_data = [
-			'itemid' => $itemids[self::SCROLLING_WIDGET],
-			'timestamps' => $timestamps,
-			'values' => $values
-		];
-		CDataHelper::addItemData($itemids[self::SCROLLING_WIDGET], $values, $timestamps);
 
 		$response = CDataHelper::call('dashboard.create', [
 			[
@@ -328,36 +303,6 @@ class testDashboardItemHistoryWidget extends testWidgets {
 										'value' => 'DASHBOARD._hostid'
 									]
 								]
-							],
-							[
-								'type' => 'itemhistory',
-								'name' => self::SCROLLING_WIDGET,
-								'x' => 0,
-								'y' => 6,
-								'width' => 20,
-								'height' => 6,
-								'fields' => [
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'columns.0.name',
-										'value' => 'Item value'
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_ITEM,
-										'name' => 'columns.0.itemid',
-										'value' => $itemids[self::SCROLLING_WIDGET]
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_INT32,
-										'name' => 'sortorder',
-										'value' => 1
-									],
-									[
-										'type' => ZBX_WIDGET_FIELD_TYPE_STR,
-										'name' => 'reference',
-										'value' => 'YTBXE'
-									]
-								]
 							]
 						]
 					]
@@ -383,7 +328,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 			'Name' => '',
 			'Show header' => true,
 			'Refresh interval' => 'Default (1 minute)',
-			'Items' => [],
+			'Columns' => [],
 			'Show lines' => '25',
 			'Override host' => '',
 			'New values' => 'Top',
@@ -397,7 +342,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 		$form->checkValue($default_state);
 
 		// Check required fields.
-		$this->assertEquals(['Items', 'Show lines'], $form->getRequiredLabels());
+		$this->assertEquals(['Columns', 'Show lines'], $form->getRequiredLabels());
 
 		// Check attributes of input elements.
 		$inputs = [
@@ -443,7 +388,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 		$this->assertEquals($refresh_interval, $form->getField('Refresh interval')->getOptions()->asText());
 
 		// Check Column popup.
-		$form->getFieldContainer('Items')->query('button:Add')->waitUntilClickable()->one()->click();
+		$form->getFieldContainer('Columns')->query('button:Add')->waitUntilClickable()->one()->click();
 		$column_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 		$this->assertEquals('New column', $column_overlay->getTitle());
 		$column_form = $column_overlay->asForm();
@@ -456,7 +401,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 		$defaults = [
 			'Name' => ['value' => '', 'maxlength' => 255],
 			'Item' => ['value' => ''],
-			self::PATH_TO_COLOR_PICKER.'"base_color"]' => ['value' => ''],
+			'xpath://input[@id="base_color"]/..' => ['value' => ''],
 			'Display' => ['value' => 'As is', 'lables' => ['As is', 'HTML', 'Single line']],
 			'Min' => ['value' => '', 'placeholder' => 'calculated', 'maxlength' => 255],
 			'Max' => ['value' => '', 'placeholder' => 'calculated', 'maxlength' => 255],
@@ -570,7 +515,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 				->filter(CElementFilter::CLICKABLE)->asText()
 		);
 
-		$visible_labels = ['Type', 'Show header', 'Name', 'Refresh interval', 'Layout', 'Items', 'Show lines',
+		$visible_labels = ['Type', 'Show header', 'Name', 'Refresh interval', 'Layout', 'Columns', 'Show lines',
 				'Override host', 'Advanced configuration'
 		];
 		$hidden_labels = ['New values', 'Show timestamp', 'Show column header', 'Time period', 'Widget', 'From', 'To'];
@@ -631,7 +576,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 			[
 				[
 					'expected' => TEST_BAD,
-					'error' => 'Invalid parameter "Items": cannot be empty.'
+					'error' => 'Invalid parameter "Columns": cannot be empty.'
 				]
 			],
 			// #1.
@@ -641,7 +586,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Show lines' => ''
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -662,7 +607,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Show lines' => '0'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -683,7 +628,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Show lines' => '1001'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -704,7 +649,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Show lines' => ' '
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -726,7 +671,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Show lines' => ''
 					],
 					'error' => [
-						'Invalid parameter "Items": cannot be empty.',
+						'Invalid parameter "Columns": cannot be empty.',
 						'Invalid parameter "Show lines": value must be one of 1-1000.'
 					]
 				]
@@ -737,9 +682,9 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'expected' => TEST_GOOD,
 					'same_host' => 'ЗАББИКС Сервер',
 					'fields' => [
-						'Name' => '2 items from one host'
+						'Name' => '2 columns from one host'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -768,7 +713,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => ''
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -797,7 +742,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Test custom name'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -826,7 +771,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Test custom name2'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -856,7 +801,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Name' => 'Custom refresh',
 						'Refresh interval' => 'Default (1 minute)'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -883,7 +828,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Show timestamp' => true,
 						'Show column header' => 'Horizontal'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -907,7 +852,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Show column header' => 'Off'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -927,7 +872,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Refresh interval' => '30 seconds'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -947,7 +892,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Refresh interval' => '1 minute'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -968,7 +913,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Show lines' => '1',
 						'Refresh interval' => '2 minutes'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -989,7 +934,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Show lines' => '100',
 						'Refresh interval' => '10 minutes'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1009,7 +954,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Refresh interval' => '15 minutes'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1029,7 +974,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Refresh interval' => '10 minutes'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1050,7 +995,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Override host' => 'Dashboard',
 						'Refresh interval' => '2 minutes'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1071,7 +1016,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Override host' => 'Dashboard',
 						'Refresh interval' => '1 minute'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1093,7 +1038,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Refresh interval' => '30 seconds',
 						'Show lines' => ' 5 '
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1118,7 +1063,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Show lines' => '50',
 						'Override host' => 'Dashboard'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Name' => 'Column1',
@@ -1138,7 +1083,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Empty name in column'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1159,7 +1104,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Binary column with color'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1167,7 +1112,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 									'context' => ['values' => 'Host for all item value types']
 								]
 							],
-							self::PATH_TO_COLOR_PICKER.'"base_color"]/..' => '90CAF9',
+							'xpath://input[@id="base_color"]/..' => '90CAF9',
 							'Show thumbnail' => true
 						]
 					]
@@ -1180,24 +1125,24 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Character column with color and highlights'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
 									'values' => 'Character item',
 									'context' => ['values' => 'Host for all item value types']
 								],
-								self::PATH_TO_COLOR_PICKER.'"base_color"]' => 'AFB42B',
+								'xpath://input[@id="base_color"]/..' => 'AFB42B',
 								'Display' => 'HTML',
 								'Use monospace font' => true
 							],
 							'Highlights' => [
 								[
-									self::PATH_TO_COLOR_PICKER.'"highlights[0][color]"]' => '00ACC1',
+									'xpath://input[@id="highlights_0_color"]/..' => '00ACC1',
 									'id:highlights_0_pattern' => 'pattern_1'
 								],
 								[
-									self::PATH_TO_COLOR_PICKER.'"highlights[1][color]"]' => '00ACC1',
+									'xpath://input[@id="highlights_1_color"]/..' => '00ACC1',
 									'id:highlights_1_pattern' => 12345
 								]
 							]
@@ -1212,7 +1157,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Duplicated highlights'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1223,11 +1168,11 @@ class testDashboardItemHistoryWidget extends testWidgets {
 							],
 							'Highlights' => [
 								[
-									self::PATH_TO_COLOR_PICKER.'"highlights[0][color]"]' => '00ACC1',
+									'xpath://input[@id="highlights_0_color"]/..' => '00ACC1',
 									'id:highlights_0_pattern' => 'pattern_1'
 								],
 								[
-									self::PATH_TO_COLOR_PICKER.'"highlights[1][color]"]' => '0288D1',
+									'xpath://input[@id="highlights_1_color"]/..' => '0288D1',
 									'id:highlights_1_pattern' => 'pattern_1'
 								]
 							]
@@ -1243,7 +1188,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Character column with empty Highlight'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1255,7 +1200,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 							],
 							'Highlights' => [
 								[
-									self::PATH_TO_COLOR_PICKER.'"highlights[0][color]"]' => '00ACC1'
+									'xpath://input[@id="highlights_0_color"]/..' => '00ACC1'
 								]
 							]
 						]
@@ -1270,7 +1215,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Character column with 0 max length'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1293,7 +1238,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Character column with text in max length'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1316,7 +1261,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Character column with too large max length'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1338,7 +1283,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float column with text in min'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1360,7 +1305,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float column with text in max'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1381,7 +1326,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float column with Bar display and calculated min/max'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1400,7 +1345,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float column with Bar display and negative min/max'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1421,7 +1366,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float column with Bar display and float min/max'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1442,7 +1387,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Unsigned column with Indicators display and float min/max'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1464,7 +1409,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float column with Indicators display and text in min'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1485,7 +1430,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Unsigned column with Indicators display and calculated min/max'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1505,7 +1450,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Duplicated Thresholds'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1533,7 +1478,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Text in Thresholds'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1558,7 +1503,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float with negative Thresholds'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1572,15 +1517,15 @@ class testDashboardItemHistoryWidget extends testWidgets {
 							],
 							'Thresholds' => [
 								[
-									self::PATH_TO_COLOR_PICKER.'"thresholds[0][color]"]' => '039BE5',
+									'xpath://input[@id="thresholds_0_color"]/..' => '039BE5',
 									'id:thresholds_0_threshold' => -12
 								],
 								[
-									self::PATH_TO_COLOR_PICKER.'"thresholds[1][color]"]' => '039BE5',
+									'xpath://input[@id="thresholds_1_color"]/..' => '039BE5',
 									'id:thresholds_1_threshold' => -500.99
 								],
 								[
-									self::PATH_TO_COLOR_PICKER.'"thresholds[2][color]"]' => '00ACC1',
+									'xpath://input[@id="thresholds_2_color"]/..' => '00ACC1',
 									'id:thresholds_2_threshold' => 20.0099
 								]
 							]
@@ -1595,7 +1540,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float with different colors Thresholds'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1609,11 +1554,11 @@ class testDashboardItemHistoryWidget extends testWidgets {
 							],
 							'Thresholds' => [
 								[
-									self::PATH_TO_COLOR_PICKER.'"thresholds[0][color]"]' => 'E91E63',
+									'xpath://input[@id="thresholds_0_color"]/..' => 'E91E63',
 									'id:thresholds_0_threshold' => 158
 								],
 								[
-									self::PATH_TO_COLOR_PICKER.'"thresholds[1][color]"]' => '039BE5',
+									'xpath://input[@id="thresholds_1_color"]/..' => '039BE5',
 									'id:thresholds_1_threshold' => 19.20
 								]
 							]
@@ -1628,7 +1573,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Float with empty Threshold'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1638,7 +1583,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 							],
 							'Thresholds' => [
 								[
-									self::PATH_TO_COLOR_PICKER.'"thresholds[0][color]"]' => 'E91E63'
+									'xpath://input[@id="thresholds_0_color"]/..' => 'E91E63'
 								]
 							]
 						]
@@ -1652,7 +1597,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Log item column'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1673,7 +1618,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					'fields' => [
 						'Name' => 'Text item column'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1695,7 +1640,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Time period' => 'Widget'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1719,7 +1664,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'From' => '',
 						'To' => ''
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1746,7 +1691,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'From' => 'test_1',
 						'To' => 'test_2'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1771,7 +1716,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Time period' => 'Custom'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1794,7 +1739,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'From' => 'now-1y',
 						'To' => 'now-1M'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1816,7 +1761,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Time period' => 'Custom'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1839,7 +1784,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Time period' => 'Custom'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1864,7 +1809,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'From' => 'now-1M',
 						'To' => 'now-2M'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1886,7 +1831,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Advanced configuration' => true,
 						'Time period' => 'Custom'
 					],
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -1912,7 +1857,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 						'Widget' => 'Classic graph for time period reference'
 					],
 					'clear_custom' => true,
-					'Items' => [
+					'Columns' => [
 						[
 							'fields' => [
 								'Item' => [
@@ -2030,11 +1975,13 @@ class testDashboardItemHistoryWidget extends testWidgets {
 			$data['check_time'] = $period['From'].' – '.$period['To'];
 		}
 
-		// Fill Items field.
-		if (array_key_exists('Items', $data)) {
-			foreach ($data['Items'] as $column) {
-				$form->getFieldContainer('Items')->query('button:Add')->one()->waitUntilClickable()->click();
-				$column_overlay = COverlayDialogElement::get('New column');
+		$values = $form->getValues();
+
+		// Fill Columns field.
+		if (array_key_exists('Columns', $data)) {
+			foreach ($data['Columns'] as $column) {
+				$form->getFieldContainer('Columns')->query('button:Add')->one()->waitUntilClickable()->click();
+				$column_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 				$column_overlay_form = $column_overlay->asForm();
 				$column_overlay_form->fill($column['fields']);
 
@@ -2048,21 +1995,14 @@ class testDashboardItemHistoryWidget extends testWidgets {
 					}
 				}
 
-				/*
-				 *  Selecting an item renders type-specific fields that shift the dialog, so the footer button can move
-				 *  while being clicked. Retry the click if that happens.
-				 */
+				// Selecting an item renders type-specific fields that shift the dialog, so the footer button can move
+				// while being clicked. Retry the click if that happens.
 				$add_button = $column_overlay->getFooter()->query('button:Add')->waitUntilClickable()->one();
 
 				try {
 					$add_button->click();
 				}
 				catch (ElementNotInteractableException $exception) {
-					/*
-					 * To avoid misclicking on other element, wait for "Show thumbnail" (for binary item) or "Display"
-					 * (for other item types) label to be visible in configuration form before pressing the add button.
-					 */
-					$column_overlay_form->query('xpath:.//label[text()="Display" or text()="Show thumbnail"]')->waitUntilVisible();
 					$add_button->click();
 				}
 
@@ -2071,13 +2011,11 @@ class testDashboardItemHistoryWidget extends testWidgets {
 				}
 
 				$column_overlay->waitUntilNotVisible();
-				$form = COverlayDialogElement::get($update ? 'Edit widget' : 'Add widget')->asForm();
+				$form->waitUntilReloaded();
 			}
 		}
 
 		if (!array_key_exists('column_error', $data)) {
-			$form->fill($data['fields']);
-			$values = $form->getValues();
 			$form->submit();
 		}
 
@@ -2098,7 +2036,12 @@ class testDashboardItemHistoryWidget extends testWidgets {
 			$this->assertEquals($old_hash, CDBHelper::getHash(self::SQL));
 
 			// Check that after error and cancellation of the widget, the widget is not available on dashboard.
-			COverlayDialogElement::closeAll(true);
+			$dialogs = COverlayDialogElement::find()->all();
+			$dialog_count = $dialogs->count();
+
+			for ($i = $dialog_count - 1; $i >= 0; $i--) {
+				$dialogs->get($i)->close(true);
+			}
 
 			$dashboard->save()->waitUntilReady();
 			$this->assertMessage(TEST_GOOD, 'Dashboard updated');
@@ -2151,9 +2094,9 @@ class testDashboardItemHistoryWidget extends testWidgets {
 
 			// Count is minus one row because of Add button row.
 			$columns_count = $table->getRows()->count() - 1;
-			$this->assertEquals(count($data['Items']), $columns_count);
+			$this->assertEquals(count($data['Columns']), $columns_count);
 
-			foreach ($data['Items'] as $i => $column) {
+			foreach ($data['Columns'] as $i => $column) {
 				$row = $table->getRow($i);
 
 				$column_name = (array_key_exists('Name', $column['fields']))
@@ -2162,7 +2105,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 
 				$this->assertEquals($column_name, $row->getColumn('Name')->getText());
 				$this->assertEquals($column['fields']['Item']['context']['values'].': '.$column['fields']['Item']['values'],
-						$row->getColumn('Item')->getText()
+						$row->getColumn('Data')->getText()
 				);
 			}
 
@@ -2221,12 +2164,10 @@ class testDashboardItemHistoryWidget extends testWidgets {
 		// Start updating or creating a widget.
 		if (CTestArrayHelper::get($data, 'update', false)) {
 			$form = $dashboard->getWidget(self::DEFAULT_WIDGET)->edit();
-			$overlay_title = 'Edit widget';
 		}
 		else {
 			$form = $dashboard->addWidget()->asForm();
 			$form->fill(['Type' => CFormElement::RELOADABLE_FILL('Item history')]);
-			$overlay_title = 'Add widget';
 		}
 
 		$form->fill([
@@ -2234,37 +2175,31 @@ class testDashboardItemHistoryWidget extends testWidgets {
 			'Refresh interval' => '15 minutes'
 		]);
 
-		$form->getFieldContainer('Items')->query('button:Add')->waitUntilClickable()->one()->click();
-		$column_overlay = COverlayDialogElement::get('New column');
-		$column_form = $column_overlay->asForm();
-		$column_form->fill([
+		$form->getFieldContainer('Columns')->query('button:Add')->waitUntilClickable()->one()->click();
+		$column_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
+		$column_overlay->asForm()->fill([
 			'Item' => [
 				'values' => 'Test Item history',
 				'context' => ['values' => 'Simple host with item for Item history widget']
 			]
 		]);
 
-		/*
-		 * Selecting an item renders type-specific fields that shift the dialog, so the footer button can move
-		 * while being clicked. Retry the click if that happens.
-		 */
+		// Selecting an item renders type-specific fields that shift the dialog, so the footer button can move
+		// while being clicked. Retry the click if that happens.
 		$add_button = $column_overlay->getFooter()->query('button:Add')->waitUntilClickable()->one();
 
 		try {
 			$add_button->click();
 		}
 		catch (ElementNotInteractableException $exception) {
-			$column_form->getField('Display')->waitUntilVisible();
 			$add_button->click();
 		}
 
 		$column_overlay->waitUntilNotVisible();
-		$form->waitUntilStalled();
+		$form->waitUntilReloaded();
 
 		// Save or cancel widget.
 		if (CTestArrayHelper::get($data, 'save_widget', false)) {
-			// Initialize $form again after reload and name change.
-			$form = COverlayDialogElement::get($overlay_title)->asForm();
 			$form->submit();
 
 			// Check that changes took place on the unsaved dashboard.
@@ -2272,7 +2207,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 		}
 		else {
 			$dialog = COverlayDialogElement::find()->one();
-			$dialog->query('button:Cancel')->waitUntilClickable()->one()->click();
+			$dialog->query('button:Cancel')->one()->click();
 			$dialog->ensureNotPresent();
 
 			if (CTestArrayHelper::get($data, 'update', false)) {
@@ -2812,7 +2747,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 				'From' => 'now-1y',
 				'To' => 'now/d'
 			],
-			'items' => [
+			'columns' => [
 				'Host name' => ['id:display' => 'As is'],
 				'Master item' => ['History data' => 'History']
 			]
@@ -2826,14 +2761,12 @@ class testDashboardItemHistoryWidget extends testWidgets {
 			$this->assertEquals($data['result'], $this->getWidgetTableData($widget));
 
 			if (CTestArrayHelper::get($data, 'screenshot')) {
-				// Remove timestamp due to unstable screenshot which depends on column width.
-				CElementQuery::getDriver()->executeScript("arguments[0].forEach(el => el.textContent = '');",
-						[$widget->query('xpath:.//tbody/tr/*[1]')->all()->asArray()]
-				);
-				$this->assertScreenshot($widget, 'HTML encode check');
+				// Find all the values ​​of the Timestamp column to hide them in the screenshot, since the values ​​are dynamic.
+				$timestamp_cells = $widget->query('xpath:.//tbody/tr/*[1]')->all()->asArray();
+				$this->assertScreenshotExcept($widget, $timestamp_cells, 'HTML encode check');
 			}
 
-			$this->widgetConfigurationChange($default_values['fields'], $dashboard, $default_values['items']);
+			$this->widgetConfigurationChange($default_values['fields'], $dashboard, $default_values['columns']);
 		}
 
 		if (array_key_exists('host_select', $data)) {
@@ -2869,31 +2802,6 @@ class testDashboardItemHistoryWidget extends testWidgets {
 	}
 
 	/**
-	 * Check that, in case if parameter "New values" is set to "Bottom", the scrollbar on the widget is automatically
-	 * set to the bottom position, and that it is in the top position when "New values" is set to "Top".
-	 */
-	public function testDashboardItemHistoryWidget_CheckScrollbarPosition() {
-		$this->page->login()->open('zabbix.php?action=dashboard.view&dashboardid='.self::$dashboard_data)
-				->waitUntilReady();
-		$dashboard = CDashboardElement::find()->one();
-		$widget = $dashboard->getWidget(self::SCROLLING_WIDGET);
-
-		// Check widget screenshot when new values are located in bottom of the page.
-		$this->assertScreenshot($widget, 'new_values_bottom');
-
-		// Set "New values" to "Top" and check the screenshot of the widget.
-		$table = $widget->query('class:list-table')->waitUntilVisible()->one();
-		$form = $widget->edit()->asForm();
-		$form->fill(['Advanced configuration' => true, 'New values' => 'Top']);
-		$form->submit();
-		$table->waitUntilReloaded();
-		$dashboard->save();
-		$dashboard->waitUntilReady();
-
-		$this->assertScreenshot($widget, 'new_values_top');
-	}
-
-	/**
 	 * Change Item history widget configuration.
 	 *
 	 * @param CDashboardElement $dashboard        dashboard element
@@ -2906,7 +2814,7 @@ class testDashboardItemHistoryWidget extends testWidgets {
 
 		if ($edit_columns !== []) {
 			foreach ($edit_columns as $name => $settings) {
-				$form->getFieldContainer('Items')->asTable()->findRow('Name', $name)
+				$form->getFieldContainer('Columns')->asTable()->findRow('Name', $name)
 						->query('button:Edit')->one()->click();
 				$column_overlay = COverlayDialogElement::find()->all()->last()->waitUntilReady();
 				$column_overlay->asForm()->fill($settings);
@@ -2950,7 +2858,9 @@ class testDashboardItemHistoryWidget extends testWidgets {
 		$container->query('button:Add')->one()->click();
 		$input = $form->query('xpath:.//input[contains(@id, '.CXPathHelper::escapeQuotes($i.$selector).')]')->one();
 		$this->assertTrue($input->isVisible());
-		$this->assertEquals('E65660', $container->query('xpath:.//z-color-picker')->asColorPicker()->one()->getValue());
+		$this->assertEquals('FF465C', $container->query('xpath:.//div[@class="color-picker"]')
+				->asColorPicker()->one()->getValue()
+		);
 		$container->query('xpath:.//button[contains(@id, '.CXPathHelper::escapeQuotes($i.'_remove').')]')
 				->one()->click();
 		$this->assertFalse($input->isVisible());

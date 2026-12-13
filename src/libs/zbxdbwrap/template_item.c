@@ -13,11 +13,10 @@
 **/
 
 #include "zbxdbhigh.h"
-#include "zbxdbwrap.h"
 
 #include "template.h"
-#include "tag_cache.h"
 
+#include "zbxcacheconfig.h"
 #include "zbxdb.h"
 #include "audit/zbxaudit.h"
 #include "audit/zbxaudit_item.h"
@@ -125,6 +124,29 @@ ZBX_PTR_VECTOR_IMPL(lld_rule_map_ptr, zbx_lld_rule_map_t*)
 
 ZBX_PTR_VECTOR_IMPL(template_item_ptr, zbx_template_item_t*)
 
+typedef struct
+{
+	zbx_uint64_t				overrideid;
+	zbx_uint64_t				itemid;
+	char					*name;
+	char					*formula;
+	zbx_vector_ptr_t			override_conditions;
+	zbx_vector_lld_override_operation_t	override_operations;
+	unsigned char				step;
+	unsigned char				evaltype;
+	unsigned char				stop;
+}
+lld_override_t;
+
+typedef struct
+{
+	zbx_uint64_t		override_conditionid;
+	char			*macro;
+	char			*value;
+	unsigned char		operator;
+}
+lld_override_condition_t;
+
 /* auxiliary function for DBcopy_template_items() */
 static void	DBget_interfaces_by_hostid(zbx_uint64_t hostid, zbx_uint64_t *interfaceids)
 {
@@ -188,8 +210,7 @@ static void	get_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *t
 				"ti.http_proxy,ti.headers,ti.retrieve_mode,ti.request_method,ti.output_format,"
 				"ti.ssl_cert_file,ti.ssl_key_file,ti.ssl_key_password,ti.verify_peer,ti.verify_host,"
 				"ti.allow_traps,ti.discover,ti.lifetime_type,ti.enabled_lifetime,"
-				"ti.enabled_lifetime_type,ti.query,ti.time_shift,ti.lookback_limit,"
-				"ti.granularity,"
+				"ti.enabled_lifetime_type,"
 				"hi.interfaceid,hi.templateid,hi.name,hi.type,hi.value_type,hi.delay,hi.history,"
 				"hi.trends,hi.status,hi.trapper_hosts,hi.units,hi.formula,hi.logtimefmt,hi.valuemapid,"
 				"hi.params,hi.ipmi_sensor,hi.snmp_oid,hi.authtype,hi.username,hi.password,hi.publickey,"
@@ -198,8 +219,7 @@ static void	get_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *t
 				"hi.status_codes,hi.follow_redirects,hi.post_type,hi.http_proxy,hi.headers,"
 				"hi.retrieve_mode,hi.request_method,hi.output_format,hi.ssl_cert_file,hi.ssl_key_file,"
 				"hi.ssl_key_password,hi.verify_peer,hi.verify_host,hi.allow_traps,hi.discover,"
-				"hi.lifetime_type,hi.enabled_lifetime,hi.enabled_lifetime_type,hi.query,hi.time_shift,"
-				"hi.lookback_limit,hi.granularity"
+				"hi.lifetime_type,hi.enabled_lifetime,hi.enabled_lifetime_type"
 			" from items ti"
 			" left join items hi on hi.key_=ti.key_"
 				" and hi.hostid=" ZBX_FS_UI64
@@ -245,20 +265,16 @@ static void	get_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *t
 		switch (interface_type = zbx_get_interface_type_by_item_type(item->type))
 		{
 			case INTERFACE_TYPE_UNKNOWN:
-				item->interfaceid = 0;
-				break;
 			case INTERFACE_TYPE_OPT:
 				item->interfaceid = 0;
-
+				break;
+			case INTERFACE_TYPE_ANY:
 				for (i = 0; INTERFACE_TYPE_COUNT > i; i++)
 				{
 					if (0 != interfaceids[zbx_get_interface_type_priority(i) - 1])
-					{
-						item->interfaceid =
-								interfaceids[zbx_get_interface_type_priority(i) - 1];
 						break;
-					}
 				}
+				item->interfaceid = interfaceids[zbx_get_interface_type_priority(i) - 1];
 				break;
 			default:
 				item->interfaceid = interfaceids[interface_type - 1];
@@ -327,7 +343,7 @@ static void	get_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *t
 		item->jmx_endpoint_orig = NULL;
 		item->jmx_endpoint = zbx_strdup(NULL, row[28]);
 
-		ZBX_DBROW2UINT64(item->master_itemid_orig, row[84]);
+		ZBX_DBROW2UINT64(item->master_itemid_orig, row[80]);
 		ZBX_DBROW2UINT64(item->master_itemid, row[29]);
 
 		item->timeout_orig = NULL;
@@ -387,18 +403,6 @@ static void	get_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *t
 		item->discover_orig = 0;
 		ZBX_STR2UCHAR(item->discover, row[48]);
 
-		item->query_orig = NULL;
-		item->query = zbx_strdup(NULL, row[52]);
-
-		item->time_shift_orig = NULL;
-		item->time_shift = zbx_strdup(NULL, row[53]);
-
-		item->lookback_limit_orig = NULL;
-		item->lookback_limit = zbx_strdup(NULL, row[54]);
-
-		item->granularity_orig = NULL;
-		item->granularity = zbx_strdup(NULL, row[55]);
-
 		item->upd_flags = ZBX_FLAG_TEMPLATE_ITEM_UPDATE_RESET_FLAG;
 
 		if (SUCCEED != zbx_db_is_null(row[26]))
@@ -440,68 +444,64 @@ static void	get_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *t
 		}						\
 	}							\
 	while(0)
-			item->key_ = NULL;
+			item->key = NULL;
 			ZBX_STR2UINT64(item->itemid, row[26]);
 
-			SET_FLAG_UINT64(row[56], item->interfaceid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_INTERFACEID);
-			SET_FLAG_UINT64(row[57], item->templateid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TEMPLATEID);
-			SET_FLAG_STR(row[58], item->name, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_NAME);
-			SET_FLAG_UCHAR(row[59], item->type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TYPE);
-			SET_FLAG_UCHAR(row[60], item->value_type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VALUE_TYPE);
-			SET_FLAG_STR(row[61], item->delay, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_DELAY);
-			SET_FLAG_STR(row[62], item->history, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_HISTORY);
-			SET_FLAG_STR(row[63], item->trends, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TRENDS);
-			SET_FLAG_UCHAR(row[64], item->status, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_STATUS);
-			SET_FLAG_STR(row[65], item->trapper_hosts, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TRAPPER_HOSTS);
-			SET_FLAG_STR(row[66], item->units, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_UNITS);
-			SET_FLAG_STR(row[67], item->formula, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_FORMULA);
-			SET_FLAG_STR(row[68], item->logtimefmt, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LOGTIMEFMT);
-			SET_FLAG_UINT64(row[69], item->valuemapid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VALUEMAPID);
-			SET_FLAG_STR(row[70], item->params, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PARAMS);
-			SET_FLAG_STR(row[71], item->ipmi_sensor, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_IPMI_SENSOR);
-			SET_FLAG_STR(row[72], item->snmp_oid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SNMP_OID);
-			SET_FLAG_UCHAR(row[73], item->authtype, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_AUTHTYPE);
-			SET_FLAG_STR(row[74], item->username, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_USERNAME);
-			SET_FLAG_STR(row[75], item->password, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PASSWORD);
-			SET_FLAG_STR(row[76], item->publickey, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PUBLICKEY);
-			SET_FLAG_STR(row[77], item->privatekey, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PRIVATEKEY);
-			SET_FLAG_UCHAR(row[78], item->flags, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_FLAGS);
-			SET_FLAG_STR(row[79], item->description, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_DESCRIPTION);
-			SET_FLAG_UCHAR(row[80], item->inventory_link, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_INVENTORY_LINK);
-			SET_FLAG_STR(row[81], item->lifetime, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LIFETIME);
-			SET_FLAG_UCHAR(row[104], item->lifetime_type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LIFETIME_TYPE);
-			SET_FLAG_STR(row[105], item->enabled_lifetime, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_ENABLED_LIFETIME);
-			SET_FLAG_UCHAR(row[106], item->enabled_lifetime_type,
+			SET_FLAG_UINT64(row[52], item->interfaceid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_INTERFACEID);
+			SET_FLAG_UINT64(row[53], item->templateid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TEMPLATEID);
+			SET_FLAG_STR(row[54], item->name, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_NAME);
+			SET_FLAG_UCHAR(row[55], item->type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TYPE);
+			SET_FLAG_UCHAR(row[56], item->value_type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VALUE_TYPE);
+			SET_FLAG_STR(row[57], item->delay, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_DELAY);
+			SET_FLAG_STR(row[58], item->history, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_HISTORY);
+			SET_FLAG_STR(row[59], item->trends, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TRENDS);
+			SET_FLAG_UCHAR(row[60], item->status, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_STATUS);
+			SET_FLAG_STR(row[61], item->trapper_hosts, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TRAPPER_HOSTS);
+			SET_FLAG_STR(row[62], item->units, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_UNITS);
+			SET_FLAG_STR(row[63], item->formula, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_FORMULA);
+			SET_FLAG_STR(row[64], item->logtimefmt, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LOGTIMEFMT);
+			SET_FLAG_UINT64(row[65], item->valuemapid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VALUEMAPID);
+			SET_FLAG_STR(row[66], item->params, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PARAMS);
+			SET_FLAG_STR(row[67], item->ipmi_sensor, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_IPMI_SENSOR);
+			SET_FLAG_STR(row[68], item->snmp_oid, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SNMP_OID);
+			SET_FLAG_UCHAR(row[69], item->authtype, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_AUTHTYPE);
+			SET_FLAG_STR(row[70], item->username, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_USERNAME);
+			SET_FLAG_STR(row[71], item->password, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PASSWORD);
+			SET_FLAG_STR(row[72], item->publickey, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PUBLICKEY);
+			SET_FLAG_STR(row[73], item->privatekey, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_PRIVATEKEY);
+			SET_FLAG_UCHAR(row[74], item->flags, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_FLAGS);
+			SET_FLAG_STR(row[75], item->description, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_DESCRIPTION);
+			SET_FLAG_UCHAR(row[76], item->inventory_link, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_INVENTORY_LINK);
+			SET_FLAG_STR(row[77], item->lifetime, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LIFETIME);
+			SET_FLAG_UCHAR(row[100], item->lifetime_type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LIFETIME_TYPE);
+			SET_FLAG_STR(row[101], item->enabled_lifetime, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_ENABLED_LIFETIME);
+			SET_FLAG_UCHAR(row[102], item->enabled_lifetime_type,
 					ZBX_FLAG_TEMPLATE_ITEM_UPDATE_ENABLED_LIFETIME_TYPE);
-			SET_FLAG_UCHAR(row[82], item->evaltype, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_EVALTYPE);
-			SET_FLAG_STR(row[83], item->jmx_endpoint, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_JMX_ENDPOINT);
-			SET_FLAG_STR(row[85], item->timeout, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TIMEOUT);
-			SET_FLAG_STR(row[86], item->url, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_URL);
-			SET_FLAG_STR(row[87], item->query_fields, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_QUERY_FIELDS);
-			SET_FLAG_STR(row[88], item->posts, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_POSTS);
-			SET_FLAG_STR(row[89], item->status_codes, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_STATUS_CODES);
-			SET_FLAG_UCHAR(row[90], item->follow_redirects, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_FOLLOW_REDIRECTS);
-			SET_FLAG_UCHAR(row[91], item->post_type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_POST_TYPE);
-			SET_FLAG_STR(row[92], item->http_proxy, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_HTTP_PROXY);
-			SET_FLAG_STR(row[93], item->headers, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_HEADERS);
-			SET_FLAG_UCHAR(row[94], item->retrieve_mode, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_RETRIEVE_MODE);
-			SET_FLAG_UCHAR(row[95], item->request_method, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_REQUEST_METHOD);
-			SET_FLAG_UCHAR(row[96], item->output_format, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_OUTPUT_FORMAT);
-			SET_FLAG_STR(row[97], item->ssl_cert_file, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SSL_CERT_FILE);
-			SET_FLAG_STR(row[98], item->ssl_key_file, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SSL_KEY_FILE);
-			SET_FLAG_STR(row[99], item->ssl_key_password, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SSL_KEY_PASSWORD);
-			SET_FLAG_UCHAR(row[100], item->verify_peer, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VERIFY_PEER);
-			SET_FLAG_UCHAR(row[101], item->verify_host, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VERIFY_HOST);
-			SET_FLAG_UCHAR(row[102], item->allow_traps, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_ALLOW_TRAPS);
-			SET_FLAG_UCHAR(row[103], item->discover, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_DISCOVER);
-			SET_FLAG_STR(row[107], item->query, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_QUERY);
-			SET_FLAG_STR(row[108], item->time_shift, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TIME_SHIFT);
-			SET_FLAG_STR(row[109], item->lookback_limit, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_LOOKBACK_LIMIT);
-			SET_FLAG_STR(row[110], item->granularity, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_GRANULARITY);
+			SET_FLAG_UCHAR(row[78], item->evaltype, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_EVALTYPE);
+			SET_FLAG_STR(row[79], item->jmx_endpoint, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_JMX_ENDPOINT);
+			SET_FLAG_STR(row[81], item->timeout, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_TIMEOUT);
+			SET_FLAG_STR(row[82], item->url, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_URL);
+			SET_FLAG_STR(row[83], item->query_fields, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_QUERY_FIELDS);
+			SET_FLAG_STR(row[84], item->posts, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_POSTS);
+			SET_FLAG_STR(row[85], item->status_codes, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_STATUS_CODES);
+			SET_FLAG_UCHAR(row[86], item->follow_redirects, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_FOLLOW_REDIRECTS);
+			SET_FLAG_UCHAR(row[87], item->post_type, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_POST_TYPE);
+			SET_FLAG_STR(row[88], item->http_proxy, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_HTTP_PROXY);
+			SET_FLAG_STR(row[89], item->headers, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_HEADERS);
+			SET_FLAG_UCHAR(row[90], item->retrieve_mode, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_RETRIEVE_MODE);
+			SET_FLAG_UCHAR(row[91], item->request_method, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_REQUEST_METHOD);
+			SET_FLAG_UCHAR(row[92], item->output_format, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_OUTPUT_FORMAT);
+			SET_FLAG_STR(row[93], item->ssl_cert_file, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SSL_CERT_FILE);
+			SET_FLAG_STR(row[94], item->ssl_key_file, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SSL_KEY_FILE);
+			SET_FLAG_STR(row[95], item->ssl_key_password, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_SSL_KEY_PASSWORD);
+			SET_FLAG_UCHAR(row[96], item->verify_peer, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VERIFY_PEER);
+			SET_FLAG_UCHAR(row[97], item->verify_host, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_VERIFY_HOST);
+			SET_FLAG_UCHAR(row[98], item->allow_traps, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_ALLOW_TRAPS);
+			SET_FLAG_UCHAR(row[99], item->discover, ZBX_FLAG_TEMPLATE_ITEM_UPDATE_DISCOVER);
 		}
 		else
 		{
-			item->key_ = zbx_strdup(NULL, row[2]);
+			item->key = zbx_strdup(NULL, row[2]);
 			item->itemid = 0;
 		}
 
@@ -809,7 +809,6 @@ static void	update_template_lld_rule_formulas(zbx_vector_template_item_ptr_t *it
  *             db_insert_items    - [IN] prepared item bulk insert            *
  *             db_insert_irtdata  - [IN] prepared item discovery bulk insert  *
  *             audit_context_mode - [IN]                                      *
- *             new_itemids        - [OUT]                                     *
  *             sql                - [IN/OUT] sql buffer pointer used for      *
  *                                           update operations                *
  *             sql_alloc          - [IN/OUT] sql buffer already allocated     *
@@ -820,8 +819,7 @@ static void	update_template_lld_rule_formulas(zbx_vector_template_item_ptr_t *it
  ******************************************************************************/
 static void	save_template_item(zbx_uint64_t hostid, zbx_uint64_t *itemid, zbx_template_item_t *item,
 		zbx_db_insert_t *db_insert_items, zbx_db_insert_t *db_insert_irtdata,
-		zbx_db_insert_t *db_insert_irtname, int audit_context_mode,
-		zbx_vector_uint64_t *new_itemids, char **sql, size_t *sql_alloc,
+		zbx_db_insert_t *db_insert_irtname, int audit_context_mode, char **sql, size_t *sql_alloc,
 		size_t *sql_offset)
 {
 	int			i;
@@ -829,16 +827,15 @@ static void	save_template_item(zbx_uint64_t hostid, zbx_uint64_t *itemid, zbx_te
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
-	if (NULL == item->key_) /* existing item */
+	if (NULL == item->key) /* existing item */
 	{
 		char		*str_esc;
 		const char	*d = "";
 
 		/* Even if there are no updates for an item, we must create audit entry for it */
 		/* to accommodate other entities changes that depend on an item (like tags).   */
-		zbx_audit_item_create_entry(audit_context_mode, ZBX_AUDIT_ACTION_UPDATE, item->itemid,
-				((0 != (item->upd_flags & ZBX_FLAG_TEMPLATE_ITEM_UPDATE_NAME)) ? item->name_orig :
-				item->name), item->flags);
+		zbx_audit_item_create_entry(audit_context_mode, ZBX_AUDIT_ACTION_UPDATE, item->itemid, item->name,
+				item->flags);
 
 		if (0 == item->upd_flags)
 			goto dependent;
@@ -954,10 +951,6 @@ static void	save_template_item(zbx_uint64_t hostid, zbx_uint64_t *itemid, zbx_te
 		PREPARE_UPDATE_UC(VERIFY_HOST, verify_host)
 		PREPARE_UPDATE_UC(ALLOW_TRAPS, allow_traps)
 		PREPARE_UPDATE_UC(DISCOVER, discover)
-		PREPARE_UPDATE_STR(QUERY, query)
-		PREPARE_UPDATE_STR(TIME_SHIFT, time_shift)
-		PREPARE_UPDATE_STR(LOOKBACK_LIMIT, lookback_limit)
-		PREPARE_UPDATE_STR(GRANULARITY, granularity)
 		ZBX_UNUSED(d);
 
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, " where itemid=" ZBX_FS_UI64 ";\n", item->itemid);
@@ -979,9 +972,7 @@ static void	save_template_item(zbx_uint64_t hostid, zbx_uint64_t *itemid, zbx_te
 	}
 	else
 	{
-		zbx_vector_uint64_append(new_itemids, *itemid);
-
-		zbx_db_insert_add_values(db_insert_items, *itemid, item->name, item->key_, hostid, (int)item->type,
+		zbx_db_insert_add_values(db_insert_items, *itemid, item->name, item->key, hostid, (int)item->type,
 				(int)item->value_type, item->delay, item->history, item->trends,
 				(int)item->status, item->trapper_hosts, item->units, item->formula, item->logtimefmt,
 				item->valuemapid, item->params, item->ipmi_sensor, item->snmp_oid, (int)item->authtype,
@@ -993,8 +984,7 @@ static void	save_template_item(zbx_uint64_t hostid, zbx_uint64_t *itemid, zbx_te
 				item->posts, item->status_codes, item->follow_redirects, item->post_type,
 				item->http_proxy, item->headers, item->retrieve_mode, item->request_method,
 				item->output_format, item->ssl_cert_file, item->ssl_key_file, item->ssl_key_password,
-				item->verify_peer, item->verify_host, item->allow_traps, item->discover, item->query,
-				item->time_shift, item->lookback_limit, item->granularity);
+				item->verify_peer, item->verify_host, item->allow_traps, item->discover);
 
 
 		if (0 == (item->flags & ZBX_FLAG_DISCOVERY_PROTOTYPE))
@@ -1003,12 +993,10 @@ static void	save_template_item(zbx_uint64_t hostid, zbx_uint64_t *itemid, zbx_te
 		if (ZBX_FLAG_DISCOVERY_NORMAL == item->flags || ZBX_FLAG_DISCOVERY_CREATED == item->flags)
 			zbx_db_insert_add_values(db_insert_irtname, *itemid, item->name, item->name);
 
+		zbx_audit_item_create_entry(audit_context_mode, ZBX_AUDIT_ACTION_ADD, *itemid, item->name, item->flags);
+		zbx_audit_item_update_json_add_data(audit_context_mode, *itemid, item, hostid);
+
 		item->itemid = (*itemid)++;
-
-		zbx_audit_item_create_entry(audit_context_mode, ZBX_AUDIT_ACTION_ADD, item->itemid, item->name,
-				item->flags);
-		zbx_audit_item_update_json_add_data(audit_context_mode, item, hostid);
-
 	}
 dependent:
 	for (i = 0; i < item->dependent_items.values_num; i++)
@@ -1020,7 +1008,7 @@ dependent:
 
 		dependent->master_itemid = item->itemid;
 		save_template_item(hostid, itemid, dependent, db_insert_items, db_insert_irtdata, db_insert_irtname,
-				audit_context_mode, new_itemids, sql, sql_alloc, sql_offset);
+				audit_context_mode, sql, sql_alloc, sql_offset);
 	}
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
@@ -1044,28 +1032,16 @@ static void	save_template_items(zbx_uint64_t hostid, zbx_vector_template_item_pt
 	zbx_uint64_t		itemid = 0;
 	zbx_db_insert_t		db_insert_items, db_insert_irtdata, db_insert_irtname;
 	zbx_template_item_t	*item;
-	zbx_vector_uint64_t	itemids_value_type_diff, new_itemids;
 
 	if (0 == items->values_num)
 		return;
-
-	zbx_vector_uint64_create(&itemids_value_type_diff);
-	zbx_vector_uint64_create(&new_itemids);
 
 	for (i = 0; i < items->values_num; i++)
 	{
 		item = items->values[i];
 
-		if (NULL == item->key_)
-		{
+		if (NULL == item->key)
 			upd_items++;
-
-			if (SUCCEED == zbx_db_item_value_type_changed_category(item->value_type,
-					item->value_type_orig))
-			{
-				zbx_vector_uint64_append(&itemids_value_type_diff, item->itemid);
-			}
-		}
 		else
 			new_items++;
 	}
@@ -1083,8 +1059,7 @@ static void	save_template_items(zbx_uint64_t hostid, zbx_vector_template_item_pt
 				"master_itemid", "timeout", "url", "query_fields", "posts", "status_codes",
 				"follow_redirects", "post_type", "http_proxy", "headers", "retrieve_mode",
 				"request_method", "output_format", "ssl_cert_file", "ssl_key_file", "ssl_key_password",
-				"verify_peer", "verify_host", "allow_traps", "discover", "query", "time_shift",
-				"lookback_limit", "granularity", (char *)NULL);
+				"verify_peer", "verify_host", "allow_traps", "discover", (char *)NULL);
 
 		zbx_db_insert_prepare(&db_insert_irtdata, "item_rtdata", "itemid", (char *)NULL);
 		zbx_db_insert_prepare(&db_insert_irtname, "item_rtname", "itemid", "name_resolved",
@@ -1094,6 +1069,7 @@ static void	save_template_items(zbx_uint64_t hostid, zbx_vector_template_item_pt
 	if (0 != upd_items)
 	{
 		sql = (char *)zbx_malloc(sql, sql_alloc);
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 	}
 
 	for (i = 0; i < items->values_num; i++)
@@ -1104,8 +1080,7 @@ static void	save_template_items(zbx_uint64_t hostid, zbx_vector_template_item_pt
 		if (0 == item->master_itemid)
 		{
 			save_template_item(hostid, &itemid, item, &db_insert_items, &db_insert_irtdata,
-					&db_insert_irtname, audit_context_mode, &new_itemids, &sql, &sql_alloc,
-					&sql_offset);
+					&db_insert_irtname, audit_context_mode, &sql, &sql_alloc, &sql_offset);
 		}
 	}
 
@@ -1118,22 +1093,18 @@ static void	save_template_items(zbx_uint64_t hostid, zbx_vector_template_item_pt
 		zbx_db_insert_clean(&db_insert_irtname);
 		zbx_db_insert_execute(&db_insert_irtdata);
 		zbx_db_insert_clean(&db_insert_irtdata);
-
-		zbx_db_save_item_template_cache(hostid, &new_itemids);
 	}
 
 	if (0 != upd_items)
 	{
-		zbx_db_update_item_map_links(&itemids_value_type_diff);
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
 
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+		if (16 < sql_offset)
+			zbx_db_execute("%s", sql);
 
 		zbx_free(sql);
 	}
 
-	zbx_vector_uint64_destroy(&itemids_value_type_diff);
-
-	zbx_vector_uint64_destroy(&new_itemids);
 	zbx_vector_template_item_ptr_sort(items, ZBX_DEFAULT_UINT64_PTR_COMPARE_FUNC);
 }
 
@@ -1178,7 +1149,7 @@ static void	save_template_lld_rules(zbx_vector_template_item_ptr_t *items, zbx_v
 		{
 			zbx_template_item_t	*item = items->values[i];
 
-			if (NULL == item->key_)
+			if (NULL == item->key)
 				continue;
 
 			if (0 == (ZBX_FLAG_DISCOVERY_RULE & item->flags))
@@ -1214,6 +1185,8 @@ static void	save_template_lld_rules(zbx_vector_template_item_ptr_t *items, zbx_v
 			}
 		}
 	}
+
+	zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
 
 	/* update lld rule conditions for existing items */
 	for (i = 0; i < rules->values_num; i++)
@@ -1308,7 +1281,10 @@ static void	save_template_lld_rules(zbx_vector_template_item_ptr_t *items, zbx_v
 		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, ";\n");
 	}
 
-	(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+	if (16 < sql_offset)
+		zbx_db_execute("%s", sql);
 
 	if (0 != new_conditions)
 	{
@@ -1326,13 +1302,11 @@ static void	save_template_lld_rules(zbx_vector_template_item_ptr_t *items, zbx_v
  *                                                                            *
  * Purpose: saves host item prototypes in database                            *
  *                                                                            *
- * Parameters:  hostid             - [IN] target host                         *
- *              items              - [IN] template items                      *
- *              audit_context_mode - [IN]                                     *
+ * Parameters:  hostid  - [IN] target host                                    *
+ *              items   - [IN] template items                                 *
  *                                                                            *
  ******************************************************************************/
-static void	save_template_discovery_prototypes(zbx_uint64_t hostid, zbx_vector_template_item_ptr_t *items,
-		int audit_context_mode)
+static void	save_template_discovery_prototypes(zbx_uint64_t hostid, zbx_vector_template_item_ptr_t *items)
 {
 	typedef struct
 	{
@@ -1359,7 +1333,7 @@ static void	save_template_discovery_prototypes(zbx_uint64_t hostid, zbx_vector_t
 		zbx_template_item_t	*item = items->values[i];
 
 		/* process only new prototype items */
-		if (NULL == item->key_ || 0 == (ZBX_FLAG_DISCOVERY_PROTOTYPE & item->flags))
+		if (NULL == item->key || 0 == (ZBX_FLAG_DISCOVERY_PROTOTYPE & item->flags))
 			continue;
 
 		zbx_vector_uint64_append(&itemids, item->itemid);
@@ -1374,7 +1348,7 @@ static void	save_template_discovery_prototypes(zbx_uint64_t hostid, zbx_vector_t
 			"select i.itemid,r.itemid"
 			" from items i,item_discovery id,items r"
 			" where i.templateid=id.itemid"
-				" and id.lldruleid=r.templateid"
+				" and id.parent_itemid=r.templateid"
 				" and r.hostid=" ZBX_FS_UI64
 				" and",
 			hostid);
@@ -1388,18 +1362,16 @@ static void	save_template_discovery_prototypes(zbx_uint64_t hostid, zbx_vector_t
 
 		ZBX_STR2UINT64(proto->itemid, row[0]);
 		ZBX_STR2UINT64(proto->parent_itemid, row[1]);
-		zbx_vector_ptr_append(&prototypes, proto);
-		zbx_audit_item_prototype_update_json_add_lldruleid(audit_context_mode, proto->itemid,
-				proto->parent_itemid);
-	}
 
+		zbx_vector_ptr_append(&prototypes, proto);
+	}
 	zbx_db_free_result(result);
 
 	if (0 == prototypes.values_num)
 		goto out;
 
 	zbx_db_insert_prepare(&db_insert, "item_discovery", "itemdiscoveryid", "itemid",
-					"lldruleid", (char *)NULL);
+					"parent_itemid", (char *)NULL);
 
 	for (i = 0; i < prototypes.values_num; i++)
 	{
@@ -1531,12 +1503,8 @@ static void	free_template_item(zbx_template_item_t *item)
 	CLEAN_ORIG(SSL_CERT_FILE, ssl_cert_file)
 	CLEAN_ORIG(SSL_KEY_FILE, ssl_key_file)
 	CLEAN_ORIG(SSL_KEY_PASSWORD, ssl_key_password)
-	CLEAN_ORIG(QUERY, query)
-	CLEAN_ORIG(TIME_SHIFT, time_shift)
-	CLEAN_ORIG(LOOKBACK_LIMIT, lookback_limit)
-	CLEAN_ORIG(GRANULARITY, granularity)
 #undef CLEAN_ORIG
-	zbx_free(item->key_);
+	zbx_free(item->key);
 
 	zbx_free(item);
 }
@@ -1637,6 +1605,9 @@ static void	copy_template_items_preproc(const zbx_vector_template_item_ptr_t *it
 		}
 	}
 
+	if (0 != update_preproc_num)
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	if (0 != new_preproc_num)
 	{
 		new_preprocid = zbx_db_get_maxid_num("item_preproc", new_preproc_num);
@@ -1736,7 +1707,12 @@ static void	copy_template_items_preproc(const zbx_vector_template_item_ptr_t *it
 	}
 
 	if (0 != update_preproc_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_preproc_num)
 	{
@@ -1811,6 +1787,9 @@ static void	copy_template_item_tags(const zbx_vector_template_item_ptr_t *items,
 		}
 	}
 
+	if (0 != update_tag_num)
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	if (0 != new_tag_num)
 	{
 		new_tagid = zbx_db_get_maxid_num("item_tag", new_tag_num);
@@ -1879,7 +1858,12 @@ static void	copy_template_item_tags(const zbx_vector_template_item_ptr_t *items,
 	}
 
 	if (0 != update_tag_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_tag_num)
 	{
@@ -1957,6 +1941,9 @@ static void	copy_template_item_script_params(const zbx_vector_template_item_ptr_
 		}
 	}
 
+	if (0 != update_param_num)
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	if (0 != new_param_num)
 	{
 		zbx_db_insert_prepare(&db_insert, "item_parameter", "item_parameterid", "itemid", "name", "value",
@@ -2029,7 +2016,12 @@ static void	copy_template_item_script_params(const zbx_vector_template_item_ptr_
 	}
 
 	if (0 != update_param_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_param_num)
 	{
@@ -2118,6 +2110,9 @@ static void	copy_template_lld_macro_paths(const zbx_vector_template_item_ptr_t *
 		sql_offset = 0;
 	}
 
+	if (0 != update_lld_macro_num)
+		zbx_db_begin_multiple_update(&sql, &sql_alloc, &sql_offset);
+
 	if (0 != new_lld_macro_num)
 	{
 		zbx_db_insert_prepare(&db_insert, "lld_macro_path", "lld_macro_pathid", "itemid", "lld_macro", "path",
@@ -2194,7 +2189,12 @@ static void	copy_template_lld_macro_paths(const zbx_vector_template_item_ptr_t *
 	}
 
 	if (0 != update_lld_macro_num)
-		(void)zbx_db_flush_overflowed_sql(sql, sql_offset);
+	{
+		zbx_db_end_multiple_update(&sql, &sql_alloc, &sql_offset);
+
+		if (16 < sql_offset)	/* in ORACLE always present begin..end; */
+			zbx_db_execute("%s", sql);
+	}
 
 	if (0 != new_lld_macro_num)
 	{
@@ -2209,15 +2209,34 @@ static void	copy_template_lld_macro_paths(const zbx_vector_template_item_ptr_t *
 			update_lld_macro_num, delete_lld_macro_num);
 }
 
-static void	lld_override_conditions_load(zbx_vector_lld_override_ptr_t *overrides,
-		const zbx_vector_uint64_t *overrideids, char **sql, size_t *sql_alloc)
+static void	lld_override_condition_free(lld_override_condition_t *override_condition)
 {
-	size_t			sql_offset = 0;
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	int			i;
-	zbx_lld_override_t	*override;
-	zbx_lld_condition_t	*override_condition;
+	zbx_free(override_condition->macro);
+	zbx_free(override_condition->value);
+	zbx_free(override_condition);
+}
+
+static void	lld_override_free(lld_override_t *override)
+{
+	zbx_vector_ptr_clear_ext(&override->override_conditions, (zbx_clean_func_t)lld_override_condition_free);
+	zbx_vector_ptr_destroy(&override->override_conditions);
+	zbx_vector_lld_override_operation_clear_ext(&override->override_operations, zbx_lld_override_operation_free);
+	zbx_vector_lld_override_operation_destroy(&override->override_operations);
+	zbx_free(override->name);
+	zbx_free(override->formula);
+	zbx_free(override);
+}
+
+static void	lld_override_conditions_load(zbx_vector_ptr_t *overrides, const zbx_vector_uint64_t *overrideids,
+		char **sql, size_t *sql_alloc)
+{
+	size_t				sql_offset = 0;
+	zbx_db_result_t			result;
+	zbx_db_row_t			row;
+	zbx_uint64_t			overrideid;
+	int				i;
+	lld_override_t			*override;
+	lld_override_condition_t	*override_condition;
 
 	zbx_snprintf_alloc(sql, sql_alloc, &sql_offset,
 		"select lld_overrideid,lld_override_conditionid,operator,macro,value"
@@ -2229,27 +2248,29 @@ static void	lld_override_conditions_load(zbx_vector_lld_override_ptr_t *override
 	result = zbx_db_select("%s", *sql);
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_lld_override_t	override_local;
+		ZBX_STR2UINT64(overrideid, row[0]);
 
-		ZBX_STR2UINT64(override_local.overrideid, row[0]);
-
-		if (FAIL == (i = zbx_vector_lld_override_ptr_bsearch(overrides, &override_local,
-				ZBX_DEFAULT_UINT64_PTR_COMPARE_FUNC)))
+		if (FAIL == (i = zbx_vector_ptr_bsearch(overrides, &overrideid, ZBX_DEFAULT_UINT64_PTR_COMPARE_FUNC)))
 		{
 			THIS_SHOULD_NEVER_HAPPEN;
 			continue;
 		}
 
-		override = (zbx_lld_override_t *)overrides->values[i];
-		override_condition = zbx_lld_filter_condition_create(row[1], row[2], row[3], row[4]);
+		override = (lld_override_t *)overrides->values[i];
 
-		zbx_vector_lld_condition_ptr_append(&override->filter.conditions, override_condition);
+		override_condition = (lld_override_condition_t *)zbx_malloc(NULL, sizeof(lld_override_condition_t));
+		ZBX_STR2UINT64(override_condition->override_conditionid, row[1]);
+		ZBX_STR2UCHAR(override_condition->operator, row[2]);
+		override_condition->macro = zbx_strdup(NULL, row[3]);
+		override_condition->value = zbx_strdup(NULL, row[4]);
+
+		zbx_vector_ptr_append(&override->override_conditions, override_condition);
 	}
 	zbx_db_free_result(result);
 }
 
-static void	lld_override_operations_load(zbx_vector_lld_override_ptr_t *overrides,
-		const zbx_vector_uint64_t *overrideids, char **sql, size_t *sql_alloc)
+static void	lld_override_operations_load(zbx_vector_ptr_t *overrides, const zbx_vector_uint64_t *overrideids,
+		char **sql, size_t *sql_alloc)
 {
 	zbx_vector_lld_override_operation_t	ops;
 	int					i, index;
@@ -2262,13 +2283,11 @@ static void	lld_override_operations_load(zbx_vector_lld_override_ptr_t *override
 
 	for (i = 0; i < ops.values_num; i++)
 	{
+		lld_override_t			*override;
 		zbx_lld_override_operation_t	*op = ops.values[i];
-		zbx_lld_override_t		*override, override_local;
 
-		override_local.overrideid = op->overrideid;
-
-		if (FAIL == (index = zbx_vector_lld_override_ptr_bsearch(overrides, &override_local,
-				zbx_lld_override_compare_func)))
+		if (FAIL == (index = zbx_vector_ptr_bsearch(overrides, &op->overrideid,
+				ZBX_DEFAULT_UINT64_PTR_COMPARE_FUNC)))
 		{
 			zbx_lld_override_operation_free(op);
 			THIS_SHOULD_NEVER_HAPPEN;
@@ -2283,7 +2302,7 @@ static void	lld_override_operations_load(zbx_vector_lld_override_ptr_t *override
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
-static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides, zbx_hashset_t *lld_items,
+static void	save_template_lld_overrides(zbx_vector_ptr_t *overrides, zbx_hashset_t *lld_items,
 		int audit_context_mode)
 {
 	zbx_uint64_t			overrideid, override_operationid = 0, override_conditionid = 0;
@@ -2292,6 +2311,8 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 					db_insert_optrends, db_insert_opseverity, db_insert_optag, db_insert_optemplate,
 					db_insert_opinventory;
 	int				i, j, k, conditions_num, operations_num;
+	lld_override_t			*override;
+	lld_override_condition_t	*override_condition;
 	zbx_lld_override_operation_t	*override_operation;
 	const zbx_template_item_t	**pitem;
 
@@ -2308,10 +2329,9 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 
 	for (i = 0, operations_num = 0, conditions_num = 0; i < overrides->values_num; i++)
 	{
-		zbx_lld_override_t	*override = overrides->values[i];
-
+		override = (lld_override_t *)overrides->values[i];
 		operations_num += override->override_operations.values_num;
-		conditions_num += override->filter.conditions.values_num;
+		conditions_num += override->override_conditions.values_num;
 	}
 
 	if (0 != operations_num)
@@ -2349,7 +2369,8 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 	for (i = 0; i < overrides->values_num; i++)
 	{
 		zbx_template_item_t	item_local, *pitem_local = &item_local;
-		zbx_lld_override_t	*override = overrides->values[i];
+
+		override = (lld_override_t *)overrides->values[i];
 
 		item_local.templateid = override->itemid;
 		if (NULL == (pitem = (const zbx_template_item_t **)zbx_hashset_search(lld_items, &pitem_local)))
@@ -2358,21 +2379,23 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 			continue;
 		}
 
-		for (j = 0; j < override->filter.conditions.values_num; j++)
+		for (j = 0; j < override->override_conditions.values_num; j++)
 		{
-			zbx_lld_condition_t	*condition = override->filter.conditions.values[j];
+			override_condition = (lld_override_condition_t *)override->override_conditions.values[j];
 
 			zbx_db_insert_add_values(&db_insert_oconditions, override_conditionid, overrideid,
-					(int)condition->op, condition->macro, condition->regexp);
+					(int)override_condition->operator, override_condition->macro,
+					override_condition->value);
 
-			zbx_audit_discovery_rule_update_json_add_lld_override_condition(audit_context_mode,
-					(*pitem)->itemid, overrideid, override_conditionid,
-					(int)condition->op, condition->macro, condition->regexp);
+			zbx_audit_discovery_rule_update_json_add_lld_override_condition(audit_context_mode, (*pitem)->itemid,
+					overrideid,
+				override_conditionid, (int)override_condition->operator, override_condition->macro,
+				override_condition->value);
 
-			if (ZBX_CONDITION_EVAL_TYPE_EXPRESSION == override->filter.evaltype)
+			if (ZBX_CONDITION_EVAL_TYPE_EXPRESSION == override->evaltype)
 			{
-				update_template_lld_formula(&override->filter.expression,
-						condition->id, override_conditionid);
+				update_template_lld_formula(&override->formula,
+						override_condition->override_conditionid, override_conditionid);
 			}
 
 			override_conditionid++;
@@ -2380,13 +2403,13 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 
 		/* prepare lld_override insert after formula is updated */
 		zbx_db_insert_add_values(&db_insert, overrideid, (*pitem)->itemid, override->name, (int)override->step,
-				(int)override->filter.evaltype, override->filter.expression, (int)override->stop);
+				(int)override->evaltype, override->formula, (int)override->stop);
 
 		zbx_audit_discovery_rule_update_json_add_lld_override(audit_context_mode, (*pitem)->itemid, overrideid,
 				override->name, (int)override->step, (int)override->stop);
 
 		zbx_audit_discovery_rule_update_json_add_lld_override_filter(audit_context_mode, (*pitem)->itemid,
-				overrideid, (int)override->filter.evaltype, override->filter.expression);
+				overrideid, (int)override->evaltype, override->formula);
 
 		for (j = 0; j < override->override_operations.values_num; j++)
 		{
@@ -2398,8 +2421,7 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 
 			zbx_audit_discovery_rule_update_json_add_lld_override_operation(audit_context_mode,
 					(*pitem)->itemid, overrideid, override_operationid,
-					(int)override_operation->operationtype, (int)override_operation->operator,
-					override_operation->value);
+					(int)override_operation->operator, override_operation->value);
 
 			if (ZBX_PROTOTYPE_STATUS_COUNT != override_operation->status)
 			{
@@ -2476,8 +2498,8 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 							override_operationid, tag->tag, tag->value);
 
 					zbx_audit_discovery_rule_update_json_add_lld_override_optag(audit_context_mode,
-							(*pitem)->itemid, overrideid, override_operationid,
-							lld_override_optagid, tag->tag, tag->value);
+							(*pitem)->itemid, overrideid, lld_override_optagid, tag->tag,
+							tag->value);
 
 					lld_override_optagid++;
 				}
@@ -2498,7 +2520,7 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 
 					zbx_audit_discovery_rule_update_json_add_lld_override_optemplate(
 							audit_context_mode, (*pitem)->itemid, overrideid,
-							override_operationid, lld_override_optemplateid,
+							lld_override_optemplateid,
 							override_operation->templateids.values[k]);
 
 					lld_override_optemplateid++;
@@ -2563,18 +2585,18 @@ static void	save_template_lld_overrides(zbx_vector_lld_override_ptr_t *overrides
 static void	copy_template_lld_overrides(const zbx_vector_uint64_t *templateids,
 		const zbx_vector_uint64_t *lld_itemids, zbx_hashset_t *lld_items, int audit_context_mode)
 {
-	char				*sql = NULL;
-	size_t				sql_alloc = 0, sql_offset = 0;
-	zbx_db_result_t			result;
-	zbx_db_row_t			row;
-	zbx_lld_override_t		*override;
-	zbx_vector_lld_override_ptr_t	overrides;
-	zbx_vector_uint64_t		overrideids;
+	char			*sql = NULL;
+	size_t			sql_alloc = 0, sql_offset = 0;
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	lld_override_t		*override;
+	zbx_vector_ptr_t	overrides;
+	zbx_vector_uint64_t	overrideids;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
 
 	zbx_vector_uint64_create(&overrideids);
-	zbx_vector_lld_override_ptr_create(&overrides);
+	zbx_vector_ptr_create(&overrides);
 
 	/* remove overrides from existing items with same key */
 	if (0 != lld_itemids->values_num)
@@ -2617,9 +2639,19 @@ static void	copy_template_lld_overrides(const zbx_vector_uint64_t *templateids,
 	result = zbx_db_select("%s", sql);
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		override = zbx_lld_override_create(row[0], row[1], row[2], row[3], row[4], row[5], row[6]);
+		override = (lld_override_t *)zbx_malloc(NULL, sizeof(lld_override_t));
+		ZBX_STR2UINT64(override->overrideid, row[0]);
+		ZBX_STR2UINT64(override->itemid, row[1]);
+		override->name = zbx_strdup(NULL, row[2]);
+		ZBX_STR2UCHAR(override->step, row[3]);
+		ZBX_STR2UCHAR(override->evaltype, row[4]);
+		override->formula = zbx_strdup(NULL, row[5]);
+		ZBX_STR2UCHAR(override->stop, row[6]);
+		zbx_vector_ptr_create(&override->override_conditions);
+		zbx_vector_lld_override_operation_create(&override->override_operations);
+
 		zbx_vector_uint64_append(&overrideids, override->overrideid);
-		zbx_vector_lld_override_ptr_append(&overrides, override);
+		zbx_vector_ptr_append(&overrides, override);
 	}
 	zbx_db_free_result(result);
 
@@ -2632,8 +2664,8 @@ static void	copy_template_lld_overrides(const zbx_vector_uint64_t *templateids,
 	zbx_free(sql);
 
 	zbx_vector_uint64_destroy(&overrideids);
-	zbx_vector_lld_override_ptr_clear_ext(&overrides, zbx_lld_override_free);
-	zbx_vector_lld_override_ptr_destroy(&overrides);
+	zbx_vector_ptr_clear_ext(&overrides, (zbx_clean_func_t)lld_override_free);
+	zbx_vector_ptr_destroy(&overrides);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
@@ -2750,7 +2782,7 @@ static void	link_template_items_preproc(const zbx_vector_uint64_t *templateids,
 	{
 		item = items->values[i];
 
-		if (NULL == item->key_)
+		if (NULL == item->key)
 			zbx_vector_uint64_append(&itemids, item->itemid);
 
 		zbx_hashset_insert(&items_t, &item, sizeof(zbx_template_item_t *));
@@ -2933,7 +2965,7 @@ static void	link_template_items_tag(const zbx_vector_uint64_t *templateids, zbx_
 	{
 		item = items->values[i];
 
-		if (NULL == item->key_)
+		if (NULL == item->key)
 			zbx_vector_uint64_append(&itemids, item->itemid);
 
 		zbx_hashset_insert(&items_t, &item, sizeof(zbx_template_item_t *));
@@ -3046,7 +3078,7 @@ static void	link_template_items_param(const zbx_vector_uint64_t *templateids,
 	{
 		item = items->values[i];
 
-		if (NULL == item->key_)
+		if (NULL == item->key)
 			zbx_vector_uint64_append(&itemids, item->itemid);
 
 		zbx_hashset_insert(&items_t, &item, sizeof(zbx_template_item_t *));
@@ -3318,7 +3350,7 @@ static void	prepare_lld_items(const zbx_vector_template_item_ptr_t *items, zbx_v
 		if (0 == (ZBX_FLAG_DISCOVERY_RULE & item->flags))
 			continue;
 
-		if (NULL == item->key_)	/* item already existed */
+		if (NULL == item->key)	/* item already existed */
 			zbx_vector_uint64_append(lld_itemids, item->itemid);
 
 		zbx_hashset_insert(lld_items, &item, sizeof(zbx_template_item_t *));
@@ -3352,7 +3384,9 @@ void	DBcopy_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *templ
 
 	get_template_items(hostid, templateids, &items);
 
-	if (0 == items.values_num)
+	/* It should be (0 == items.values_num) but need to       */
+	/* silence false-positive GCC stringop-overflow= warning. */
+	if (0 >= items.values_num)
 		goto out;
 
 	get_template_lld_rule_map(&items, &lld_rules);
@@ -3366,7 +3400,7 @@ void	DBcopy_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *templ
 	link_template_items_param(templateids, &items);
 	save_template_items(hostid, &items, audit_context_mode);
 	save_template_lld_rules(&items, &lld_rules, new_conditions, audit_context_mode);
-	save_template_discovery_prototypes(hostid, &items, audit_context_mode);
+	save_template_discovery_prototypes(hostid, &items);
 	copy_template_items_preproc(&items, audit_context_mode);
 	copy_template_item_script_params(&items, audit_context_mode);
 	copy_template_item_tags(&items, audit_context_mode);

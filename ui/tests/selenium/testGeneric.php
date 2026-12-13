@@ -173,21 +173,28 @@ class testGeneric extends CWebTest {
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=availabilityreport.list',
+					'url' => 'zabbix.php?action=scheduledreport.edit',
+					'title' => 'Scheduled reports',
+					'header' => 'Scheduled reports'
+				]
+			],
+			[
+				[
+					'url' => 'report2.php',
 					'title' => 'Availability report',
 					'header' => 'Availability report'
 				]
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=availabilityreport.list&mode=0',
+					'url' => 'report2.php?mode=0',
 					'title' => 'Availability report',
 					'header' => 'Availability report'
 				]
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=availabilityreport.list&mode=1',
+					'url' => 'report2.php?mode=1',
 					'title' => 'Availability report',
 					'header' => 'Availability report'
 				]
@@ -342,14 +349,14 @@ class testGeneric extends CWebTest {
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=graph.list&&context=template',
+					'url' => 'graphs.php?filter_set=1&context=template',
 					'title' => 'Configuration of graphs',
 					'header' => 'Graphs'
 				]
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=lldrule.list&context=template',
+					'url' => 'host_discovery.php?context=template',
 					'title' => 'Configuration of discovery rules',
 					'header' => 'Discovery rules'
 				]
@@ -370,14 +377,14 @@ class testGeneric extends CWebTest {
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=graph.list&context=host',
+					'url' => 'graphs.php?filter_set=1&context=host',
 					'title' => 'Configuration of graphs',
 					'header' => 'Graphs'
 				]
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=lldrule.list&context=host',
+					'url' => 'host_discovery.php?context=host',
 					'title' => 'Configuration of discovery rules',
 					'header' => 'Discovery rules'
 				]
@@ -398,9 +405,9 @@ class testGeneric extends CWebTest {
 			],
 			[
 				[
-					'url' => 'zabbix.php?action=ceprule.list',
-					'title' => 'Configuration of event processing rules',
-					'header' => 'Event processing'
+					'url' => 'zabbix.php?action=correlation.list',
+					'title' => 'Event correlation rules',
+					'header' => 'Event correlation'
 				]
 			],
 			[
@@ -590,6 +597,13 @@ class testGeneric extends CWebTest {
 			],
 			[
 				[
+					'url' => 'zabbix.php?action=regex.edit',
+					'title' => 'Configuration of regular expressions',
+					'header' => 'Regular expressions'
+				]
+			],
+			[
+				[
 					'url' => 'zabbix.php?action=trigdisplay.edit',
 					'title' => 'Configuration of trigger displaying options',
 					'header' => 'Trigger displaying options'
@@ -686,15 +700,8 @@ class testGeneric extends CWebTest {
 			[
 				[
 					'url' => 'zabbix.php?action=userprofile.edit',
-					'title' => 'Profile',
-					'header' => 'Profile'
-				]
-			],
-			[
-				[
-					'url' => 'zabbix.php?action=userprofile.notification.edit',
-					'title' => 'Notifications',
-					'header' => 'Notifications'
+					'title' => 'User profile',
+					'header' => 'User profile: Zabbix Administrator'
 				]
 			],
 			[
@@ -725,7 +732,7 @@ class testGeneric extends CWebTest {
 		}
 
 		// Verify that user menu contains default sections.
-		$menu_user = ['Subscriptions', 'Integrations', 'Help', 'User settings', 'Sign out'];
+		$menu_user = ['Support', 'Integrations', 'Help', 'User settings', 'Sign out'];
 		foreach ($menu_user as $text) {
 			$this->assertTrue($this->query('link', $text)->exists());
 		}

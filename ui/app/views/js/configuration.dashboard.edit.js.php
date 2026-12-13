@@ -87,6 +87,8 @@
 				[CWidgetsData.DATA_TYPE_TIME_PERIOD]: time_period
 			});
 
+			ZABBIX.Dashboard.activate();
+
 			document
 				.getElementById('dashboard-config')
 				.addEventListener('click', () => ZABBIX.Dashboard.editProperties());
@@ -114,22 +116,11 @@
 			ZABBIX.Dashboard.on(DASHBOARD_EVENT_BUSY, this.events.busy);
 			ZABBIX.Dashboard.on(DASHBOARD_EVENT_IDLE, this.events.idle);
 
-			ZABBIX.Dashboard.on(CDashboard.EVENT_PAGE_SELECT, e => {
-				const {dashboard_page_index} = e.detail;
-				const page = dashboard_page_index > 0 ? dashboard_page_index + 1 : null;
-
-				this.updateHistory({page, add_new: false});
-			});
-
-			ZABBIX.Dashboard.activate();
-
 			this.enableNavigationWarning();
 
 			if (dashboard.dashboardid === null) {
 				ZABBIX.Dashboard.editProperties();
 			}
-
-			this.initPopupListeners();
 		},
 
 		save() {
@@ -189,44 +180,7 @@
 		},
 
 		updateBusy() {
-			const do_disable = this.is_busy || this.is_busy_saving;
-
-			document.getElementById('dashboard-config').disabled = do_disable;
-			document.getElementById('dashboard-add-widget').disabled = do_disable;
-			document.getElementById('dashboard-add').disabled = do_disable;
-			document.getElementById('dashboard-save').disabled = do_disable;
-		},
-
-		updateHistory({page = undefined, add_new} = {}) {
-			const curl = new Curl('zabbix.php');
-
-			curl.setArgument('action', 'template.dashboard.edit');
-
-			if (this.dashboard.dashboardid !== null) {
-				curl.setArgument('dashboardid', this.dashboard.dashboardid);
-			}
-			else if (this.dashboard.templateid !== null) {
-				curl.setArgument('templateid', this.dashboard.templateid);
-			}
-
-			const state = {};
-
-			const url = new Curl();
-
-			if (page === undefined) {
-				page = url.getArgument('page');
-			}
-
-			if (page !== null) {
-				curl.setArgument('page', page);
-			}
-
-			if (add_new) {
-				history.pushState(state, '', curl.getUrl());
-			}
-			else {
-				history.replaceState(state, '', curl.getUrl());
-			}
+			document.getElementById('dashboard-save').disabled = this.is_busy || this.is_busy_saving;
 		},
 
 		cancelEditing() {
@@ -252,22 +206,21 @@
 			window.removeEventListener('beforeunload', this.events.beforeUnload);
 		},
 
-		initPopupListeners() {
-			ZABBIX.EventHub.subscribe({
-				require: {
-					context: CPopupManager.EVENT_CONTEXT,
-					event: CPopupManagerEvent.EVENT_SUBMIT
-				},
-				callback: ({data, event}) => {
-					if (data.submit.success?.action === 'delete') {
-						const url = new URL('zabbix.php', location.href);
+		editTemplate(e, templateid) {
+			e.preventDefault();
+			const template_data = {templateid};
 
-						url.searchParams.set('action', 'template.list');
+			this.openTemplatePopup(template_data);
+		},
 
-						event.setRedirectUrl(url.href);
-					}
-				}
+		openTemplatePopup(template_data) {
+			const overlay =  PopUp('template.edit', template_data, {
+				dialogueid: 'templates-form',
+				dialogue_class: 'modal-popup-large',
+				prevent_navigation: true
 			});
+
+			overlay.$dialogue[0].addEventListener('dialogue.submit', this.events.templateSuccess, {once: true});
 		},
 
 		events: {
@@ -332,6 +285,31 @@
 			idle() {
 				view.is_busy = false;
 				view.updateBusy();
+			},
+
+			templateSuccess(e) {
+				const data = e.detail;
+				let curl = null;
+
+				if ('success' in data) {
+					postMessageOk(data.success.title);
+
+					if ('messages' in data.success) {
+						postMessageDetails('success', data.success.messages);
+					}
+
+					if ('action' in data.success && data.success.action === 'delete') {
+						curl = new Curl('zabbix.php');
+						curl.setArgument('action', 'template.list');
+					}
+				}
+
+				if (curl == null) {
+					location.href = location.href;
+				}
+				else {
+					location.href = curl.getUrl();
+				}
 			}
 		}
 	}

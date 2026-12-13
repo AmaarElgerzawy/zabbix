@@ -15,6 +15,7 @@
 #include "zbxparam.h"
 
 #include "zbxexpr.h"
+#include "zbxnum.h"
 #include "zbxstr.h"
 
 /******************************************************************************
@@ -452,13 +453,13 @@ char	*zbx_get_param_dyn(const char *p, int num, zbx_request_parameter_type_t *ty
  *                                                                            *
  ******************************************************************************/
 static int	replace_key_param(char **data, int key_type, size_t l, size_t *r, int level, int num, int quoted,
-		zbx_replace_key_param_f replace_key_param_cb, void *replace_key_param_cb_data)
+		zbx_replace_key_param_f cb, void *cb_data)
 {
 	char	c = (*data)[*r], *param = NULL;
 	int	ret;
 
 	(*data)[*r] = '\0';
-	ret = replace_key_param_cb(*data + l, key_type, level, num, quoted, replace_key_param_cb_data, &param);
+	ret = cb(*data + l, key_type, level, num, quoted, cb_data, &param);
 	(*data)[*r] = c;
 
 	if (NULL != param)
@@ -479,19 +480,19 @@ static int	replace_key_param(char **data, int key_type, size_t l, size_t *r, int
  *          callback function                                                 *
  *                                                                            *
  * Parameters:                                                                *
- *      data                      - [IN/OUT] item key or SNMP OID             *
- *      key_type                  - [IN] ZBX_KEY_TYPE_*                       *
- *      replace_key_param_cb      - [IN] callback function                    *
- *      replace_key_param_cb_data - [IN] callback function custom data        *
- *      error                     - [OUT]                                     *
- *      maxerrlen                 - [IN]                                      *
+ *      data      - [IN/OUT] item key or SNMP OID                             *
+ *      key_type  - [IN] ZBX_KEY_TYPE_*                                       *
+ *      cb        - [IN] callback function                                    *
+ *      cb_data   - [IN] callback function custom data                        *
+ *      error     - [OUT] error message                                       *
+ *      maxerrlen - [IN] error size                                           *
  *                                                                            *
  * Return value: SUCCEED - function executed successfully                     *
  *               FAIL - otherwise, error will contain error message           *
  *                                                                            *
  ******************************************************************************/
-int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_f replace_key_param_cb,
-		void *replace_key_param_cb_data, char *error, size_t maxerrlen)
+int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_f cb, void *cb_data, char *error,
+		size_t maxerrlen)
 {
 	typedef enum
 	{
@@ -543,7 +544,7 @@ int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_
 		}
 	}
 
-	ret = replace_key_param(data, key_type, 0, &i, level, num, 0, replace_key_param_cb, replace_key_param_cb_data);
+	ret = replace_key_param(data, key_type, 0, &i, level, num, 0, cb, cb_data);
 
 	for (; '\0' != (*data)[i] && FAIL != ret; i++)
 	{
@@ -555,8 +556,8 @@ int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_
 					case ' ':
 						break;
 					case ',':
-						ret = replace_key_param(data, key_type, i, &i, level, num, 0,
-								replace_key_param_cb, replace_key_param_cb_data);
+						ret = replace_key_param(data, key_type, i, &i, level, num, 0, cb,
+								cb_data);
 						if (1 == level)
 							num++;
 						break;
@@ -568,8 +569,8 @@ int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_
 							num++;
 						break;
 					case ']':
-						ret = replace_key_param(data, key_type, i, &i, level, num, 0,
-								replace_key_param_cb, replace_key_param_cb_data);
+						ret = replace_key_param(data, key_type, i, &i, level, num, 0, cb,
+								cb_data);
 						level--;
 						state = ZBX_STATE_END;
 						break;
@@ -604,8 +605,7 @@ int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_
 			case ZBX_STATE_UNQUOTED:	/* an unquoted parameter */
 				if (']' == (*data)[i] || ',' == (*data)[i])
 				{
-					ret = replace_key_param(data, key_type, l, &i, level, num, 0,
-							replace_key_param_cb, replace_key_param_cb_data);
+					ret = replace_key_param(data, key_type, l, &i, level, num, 0, cb, cb_data);
 
 					i--;
 					state = ZBX_STATE_END;
@@ -615,8 +615,7 @@ int	zbx_replace_key_params_dyn(char **data, int key_type, zbx_replace_key_param_
 				if ('"' == (*data)[i] && '\\' != (*data)[i - 1])
 				{
 					i++;
-					ret = replace_key_param(data, key_type, l, &i, level, num, 1,
-							replace_key_param_cb, replace_key_param_cb_data);
+					ret = replace_key_param(data, key_type, l, &i, level, num, 1, cb, cb_data);
 					i--;
 
 					state = ZBX_STATE_END;

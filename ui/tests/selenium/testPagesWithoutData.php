@@ -15,7 +15,6 @@
 
 
 require_once __DIR__.'/../include/CWebTest.php';
-require_once __DIR__.'/behaviors/CDatatableBehavior.php';
 
 /**
  * Test for checking empty pages and tables.
@@ -36,15 +35,12 @@ class testPagesWithoutData extends CWebTest {
 	protected static $template_lldid;
 
 	/**
-	 * Attach TableBehavior and DatatableBehavior to the test.
+	 * Attach TableBehavior to the test.
 	 *
 	 * @return array
 	 */
 	public function getBehaviors() {
-		return [
-			CTableBehavior::class,
-			CDatatableBehavior::class
-		];
+		return [CTableBehavior::class];
 	}
 
 	/**
@@ -137,13 +133,13 @@ class testPagesWithoutData extends CWebTest {
 			// #3 Empty hosts' graphs table.
 			[
 				[
-					'url' => 'zabbix.php?action=graph.list&filter_set=1&context=host&filter_hostids%5B0%5D='
+					'url' => 'graphs.php?filter_set=1&context=host&filter_hostids%5B0%5D='
 				]
 			],
 			// #4 Empty hosts' LLD table.
 			[
 				[
-					'url' => 'zabbix.php?action=lldrule.list&filter_set=1&context=host&filter_hostids[0]='
+					'url' => 'host_discovery.php?filter_set=1&context=host&filter_hostids%5B0%5D='
 				]
 			],
 			// #5 Empty hosts' Web scenarios table.
@@ -167,23 +163,17 @@ class testPagesWithoutData extends CWebTest {
 			// #8 Graph prototypes table.
 			[
 				[
-					'url' => 'zabbix.php?action=graph.prototype.list&context=host&parent_discoveryid='
+					'url' => 'graphs.php?context=host&parent_discoveryid='
 				]
 			],
 			// #9 Host prototypes table.
 			[
 				[
-					'url' => 'zabbix.php?action=host.prototype.list&context=host&parent_discoveryid='
-				]
-			],
-			// #10 LLD rule prototypes table.
-			[
-				[
-					'url' => 'zabbix.php?action=lldrule.prototype.list&context=host&parent_discoveryid='
+					'url' => 'host_prototypes.php?context=host&parent_discoveryid='
 				]
 			],
 			//Templates.
-			// #11 Empty templates table.
+			// #10 Empty templates table.
 			[
 				[
 					'page' => 'Templates',
@@ -191,102 +181,72 @@ class testPagesWithoutData extends CWebTest {
 					'filter' => ['Name' => 'zzz']
 				]
 			],
-			// #12 Empty templates' items table.
+			// #11 Empty templates' items table.
 			[
 				[
 					'url' => 'zabbix.php?action=item.list&context=template&filter_set=1&filter_hostids%5B0%5D='
 				]
 			],
-			// #13 Empty templates' triggers table.
+			// #12 Empty templates' triggers table.
 			[
 				[
 					'url' => 'zabbix.php?action=trigger.list&filter_set=1&context=template&filter_hostids%5B0%5D='
 				]
 			],
-			// #14 Empty templates' graphs table.
+			// #13 Empty templates' graphs table.
 			[
 				[
-					'url' => 'zabbix.php?action=graph.list&filter_set=1&context=template&filter_hostids%5B0%5D='
+					'url' => 'graphs.php?filter_set=1&context=template&filter_hostids%5B0%5D='
 				]
 			],
-			// #15 Empty templates' LLD table.
+			// #14 Empty templates' LLD table.
 			[
 				[
-					'url' => 'zabbix.php?action=lldrule.list&filter_set=1&context=template&filter_hostids[0]='
+					'url' => 'host_discovery.php?filter_set=1&context=template&filter_hostids%5B0%5D='
 				]
 			],
-			// #16 Empty templates' Web scenarios table.
+			// #15 Empty templates' Web scenarios table.
 			[
 				[
 					'url' => 'httpconf.php?filter_set=1&context=template&filter_hostids%5B0%5D='
 				]
 			],
-			// #17 Empty templates' dashboards table.
+			// #16 Empty templates' dashboards table.
 			[
 				[
 					'url' => 'zabbix.php?action=template.dashboard.list&templateid='
 				]
 			],
-			// #18 Item prototypes table.
-			[
-				[
-					'url' => 'zabbix.php?action=item.prototype.list&context=template&parent_discoveryid='
-				]
-			],
-			// #19 Trigger prototypes table.
-			[
-				[
-					'url' => 'zabbix.php?action=trigger.prototype.list&context=template&parent_discoveryid='
-				]
-			],
-			// #20 Graph prototypes table.
-			[
-				[
-					'url' => 'zabbix.php?action=graph.prototype.list&context=template&parent_discoveryid='
-				]
-			],
-			// #21 Host prototypes table.
-			[
-				[
-					'url' => 'zabbix.php?action=host.prototype.list&context=template&parent_discoveryid='
-				]
-			],
-			// #22 LLD rule prototypes table.
-			[
-				[
-					'url' => 'zabbix.php?action=lldrule.prototype.list&context=template&parent_discoveryid='
-				]
-			],
 			//Other pages.
-			// #23 Discovery rules table.
+			// #17 Discovery rules table.
 			[
 				[
 					'page' => 'Status of discovery',
 					'url' => 'zabbix.php?action=discovery.view'
 				]
 			],
-			// #24 Empty SLA page.
+			// #18 Empty SLA page.
 			[
 				[
 					'page' => 'SLA',
 					'url' => 'zabbix.php?action=sla.list'
 				]
 			],
-			// #25 Empty SLA report page.
+			// #19 Empty SLA report page.
 			[
 				[
 					'page' => 'SLA report',
 					'url' => 'zabbix.php?action=slareport.list'
 				]
 			],
-			// #26 Empty Top 100 triggers page.
+			// #20 Empty Top 100 triggers page.
 			[
 				[
 					'page' => 'Top 100 triggers',
 					'url' => 'zabbix.php?action=toptriggers.list'
 				]
 			],
-			// #27 Empty Maintenances page.
+			// #21 Empty Maintenances page.
 			[
 				[
 					'page' => 'Maintenance periods',
@@ -303,7 +263,6 @@ class testPagesWithoutData extends CWebTest {
 	 * @dataProvider getEmptyPagesData
 	 */
 	public function testPagesWithoutData_CheckEmptyPages($data) {
-		$datatable_present = in_array(CTestArrayHelper::get($data, 'page'), ['Hosts', 'Templates']) ? true : false;
 		$context_host = str_contains($data['url'], 'context=host');
 
 		if (in_array(CTestArrayHelper::get($data, 'page'), ['Hosts', 'Templates', 'SLA', 'SLA report',
@@ -323,7 +282,6 @@ class testPagesWithoutData extends CWebTest {
 			CFilterElement::find()->one()->selectTab('Filter');
 			$form->fill($data['filter']);
 			$form->submit();
-			$this->page->waitUntilReady();
 		}
 
 		if (CTestArrayHelper::get($data, 'page') === 'SLA report') {
@@ -332,16 +290,10 @@ class testPagesWithoutData extends CWebTest {
 			);
 		}
 		else {
-			if ($datatable_present) {
-				$table = $this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady();
-				$this->assertDatatableStats();
-				$this->assertEquals('No data found', $table->query('class:datatable-body')->one()->getText());
-			}
-			else {
-				$table = $this->getTable('xpath://table[contains(@class, "no-data")]');
-				$this->assertTableStats();
-				$this->assertEquals(['No data found'], $table->getRows()->asText());
-			}
+			$this->assertEquals(['No data found'],
+					$this->getTable('xpath://table[@class="list-table no-data"]')->getRows()->asText()
+			);
+			$this->assertTableStats();
 		}
 	}
 }

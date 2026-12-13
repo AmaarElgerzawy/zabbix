@@ -20,6 +20,7 @@
  */
 
 $this->addJsFile('gtlc.js');
+$this->addJsFile('class.calendar.js');
 
 $this->includeJsFile('reports.actionlog.list.js.php');
 
@@ -52,7 +53,7 @@ $filter = (new CFilter())
 							'srctbl' => 'users',
 							'srcfld1' => 'userid',
 							'srcfld2' => 'fullname',
-							'dstfrm' => CFilter::FORM_NAME,
+							'dstfrm' => 'zbx_filter',
 							'dstfld1' => 'filter_userids_'
 						]
 					]
@@ -69,7 +70,7 @@ $filter = (new CFilter())
 							'srctbl' => 'actions',
 							'srcfld1' => 'actionid',
 							'srcfld2' => 'name',
-							'dstfrm' => CFilter::FORM_NAME,
+							'dstfrm' => 'zbx_filter',
 							'dstfld1' => 'filter_actionids_'
 						]
 					]
@@ -86,7 +87,7 @@ $filter = (new CFilter())
 							'srctbl' => 'media_types',
 							'srcfld1' => 'mediatypeid',
 							'srcfld2' => 'name',
-							'dstfrm' => CFilter::FORM_NAME,
+							'dstfrm' => 'zbx_filter',
 							'dstfld1' => 'filter_mediatypeids_'
 						]
 					]
@@ -180,7 +181,8 @@ foreach ($data['alerts'] as $alert) {
 		(new CTag('nav', true,
 			(new CList())
 				->addItem(
-					new CRedirectButton(_('Export to CSV'), (new CUrl())->setArgument('action', 'actionlog.csv'))
+					(new CRedirectButton(_('Export to CSV'), (new CUrl())->setArgument('action', 'actionlog.csv')))
+						->setId('export_csv')
 				)
 		))->setAttribute('aria-label', _('Content controls'))
 	)

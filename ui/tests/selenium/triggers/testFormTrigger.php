@@ -17,6 +17,7 @@
 require_once __DIR__.'/../../include/CLegacyWebTest.php';
 require_once __DIR__.'/../behaviors/CMessageBehavior.php';
 
+use Facebook\WebDriver\WebDriverBy;
 use Facebook\WebDriver\WebDriverKeys;
 
 /**
@@ -331,7 +332,7 @@ class testFormTrigger extends CLegacyWebTest {
 
 		$this->zbxTestTextPresent('Name');
 		$this->zbxTestAssertVisibleId('name');
-		$this->zbxTestAssertAttribute("//z-textarea-flexible[@id='name']", 'maxlength', 255);
+		$this->zbxTestAssertAttribute("//input[@id='name']", 'maxlength', 255);
 
 		if (!isset($data['constructor']) || $data['constructor'] == 'open_close') {
 			$this->zbxTestTextPresent(['Expression', 'Expression constructor']);
@@ -416,12 +417,9 @@ class testFormTrigger extends CLegacyWebTest {
 			$this->assertEquals($value, $entry_name->getAttribute($attribute));
 		}
 
-		// Focus is removed to preventively trigger inline error that alters the HTML during click on icon.
-		$this->page->removeFocus();
-
 		// Check hintbox.
 		$this->query('class:zi-help-filled-small')->one()->click();
-		$hint = $this->query('xpath:.//div[contains(@class, "hintbox-static")]')->waitUntilPresent()->one();
+		$hint = $this->query('css:div.overlay-dialogue.wordbreak')->waitUntilPresent()->one();
 
 		// Assert text.
 		$this->assertEquals('Menu entry name is used as a label for the trigger URL in the event context menu.',
@@ -434,7 +432,7 @@ class testFormTrigger extends CLegacyWebTest {
 
 		$this->zbxTestTextPresent('Menu entry URL');
 		$this->zbxTestAssertVisibleId('url');
-		$this->zbxTestAssertAttribute("//z-textarea-flexible[@id='url']", 'maxlength', 2048);
+		$this->zbxTestAssertAttribute("//input[@id='url']", 'maxlength', 2048);
 
 		$this->zbxTestAssertElementPresentId('priority_0');
 		$this->assertTrue($this->zbxTestCheckboxSelected('priority_0'));
@@ -540,9 +538,10 @@ class testFormTrigger extends CLegacyWebTest {
 			[
 				[
 					'expected' => TEST_BAD,
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.',
-						'Expression' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Incorrect value for field "name": cannot be empty.',
+						'Incorrect value for field "expression": cannot be empty.'
 					]
 				]
 			],
@@ -551,8 +550,9 @@ class testFormTrigger extends CLegacyWebTest {
 				[
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
-					'inline_errors' => [
-						'Expression' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Incorrect value for field "expression": cannot be empty.'
 					]
 				]
 			],
@@ -561,8 +561,9 @@ class testFormTrigger extends CLegacyWebTest {
 				[
 					'expected' => TEST_BAD,
 					'expression' => '6 & 0 | 0',
-					'inline_errors' => [
-						'Name' => 'This field cannot be empty.'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Incorrect value for field "name": cannot be empty.'
 					]
 				]
 			],
@@ -572,8 +573,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => '6 and 0 or 0',
-					'inline_errors' => [
-						'Expression' => 'Trigger expression must contain at least one /host/key reference.'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": trigger expression must contain at least one /host/key reference.'
 					]
 				]
 			],
@@ -583,8 +585,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => '{self::HOST}',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "{self::HOST}".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": incorrect expression starting from "{self::HOST}".'
 					]
 				]
 			],
@@ -752,12 +755,13 @@ class testFormTrigger extends CLegacyWebTest {
 					'description' => 'MyTrigger_CheckUrl',
 					'expression' => 'last(/'.self::HOST.'/Unsigned,#1)<5',
 					'url' => 'javascript:alert(123);',
-					'inline_errors' => [
-						'Menu entry URL' => 'Unacceptable URL scheme.'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/url": unacceptable URL.'
 					]
 				]
 			],
-			// #22. TODO: Move this check to inline validation once DEV-4259 is fixed
+			// #22.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -769,7 +773,7 @@ class testFormTrigger extends CLegacyWebTest {
 					]
 				]
 			],
-			// #23. TODO: Move this check to inline validation once DEV-4259 is fixed
+			// #23.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -788,8 +792,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => 'somefunc(/'.self::HOST.'/Float,#1)<0',
-					'inline_errors' => [
-						'Expression' => 'Unknown function "somefunc".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": unknown function "somefunc".'
 					]
 				]
 			],
@@ -799,8 +804,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => 'last(/'.self::HOST.'/Float,#1) or {#MACRO}',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "{#MACRO}".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": incorrect expression starting from "{#MACRO}".'
 					]
 				]
 			],
@@ -809,7 +815,7 @@ class testFormTrigger extends CLegacyWebTest {
 				[
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
-					'expression' => 'last(/'.self::HOST.'/Float,#1) or {$MACRO}',
+					'expression' => 'last(/'.self::HOST.'/Float,#1) or {#MACRO}',
 					'constructor' => [
 						'text' => ['A or B', 'A', 'B'],
 						'elements' => ['expr_0_37', 'expr_42_49']
@@ -855,14 +861,14 @@ class testFormTrigger extends CLegacyWebTest {
 				[
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
-					'expression' => 'last(/'.self::HOST.'/Float,#1)<0 or 8 and 9 + last(/'.self::HOST.'/Float2,#1)',
+					'expression' => 'lasta(/'.self::HOST.'/Float,#1)<0 or 8 and 9 + last(/'.self::HOST.'/Float2,#1)',
 					'constructor' => [
-						// TODO: convert this case to inline validation check when the item check will be fixed.
 						'text' => ['A or (B and C)', 'A', 'B', 'C'],
-						'elements' => ['expr_0_39', 'expr_44_44', 'expr_50_92'],
+						'elements' => ['expr_0_40', 'expr_45_45', 'expr_51_93'],
 						'elementError' => true,
-						'element_count' => 3,
+						'element_count' => 4,
 						'errors' => [
+							'lasta(/'.self::HOST.'/Float,#1): Incorrect function is used',
 							'last(/'.self::HOST.'/Float2,#1): Unknown host item, no such item in selected host'
 						]
 					]
@@ -874,8 +880,12 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => 'last(/'.self::HOST.'@/Float,#1)<0',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "last(/'.self::HOST.'@/Float,#1)<0".'
+					'constructor' => [
+						'errors' => [
+							'header' => 'Expression syntax error.',
+							'details' => 'Cannot build expression tree: incorrect expression starting from'.
+									' "last(/'.self::HOST.'@/Float,#1)<0".'
+						]
 					]
 				]
 			],
@@ -885,9 +895,12 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => 'last(/'.self::HOST.'/system .uptime,#1)<0',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "last(/'.self::HOST.
-								'/system .uptime,#1)<0".'
+					'constructor' => [
+						'errors' => [
+							'header' => 'Expression syntax error.',
+							'details' => 'Cannot build expression tree: incorrect expression starting from '.
+									'"last(/'.self::HOST.'/system .uptime,#1)<0".'
+						]
 					]
 				]
 			],
@@ -897,8 +910,12 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger',
 					'expression' => 'lastA(/'.self::HOST.'/Float,#1)<0',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "lastA(/'.self::HOST.'/Float,#1)<0".'
+					'constructor' => [
+						'errors' => [
+							'header' => 'Expression syntax error.',
+							'details' => 'Cannot build expression tree: incorrect expression starting from '.
+									'"lastA(/'.self::HOST.'/Float,#1)<0".'
+						]
 					]
 				]
 			],
@@ -916,8 +933,10 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger_rate_bad_second_par',
 					'expression' => 'rate(/'.self::HOST.'/Float,test)>0.5',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "rate(/'.self::HOST.'/Float,test)>0.5".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						"Invalid parameter \"/1/expression\": incorrect expression starting from ".
+								"\"rate(/".self::HOST."/Float,test)>0.5\"."
 					]
 				]
 			],
@@ -927,12 +946,14 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'MyTrigger_rate_no_slash',
 					'expression' => 'rate('.self::HOST.'/Float,1h)>0.5',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "rate('.self::HOST.'/Float,1h)>0.5".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						"Invalid parameter \"/1/expression\": incorrect expression starting from ".
+								"\"rate(".self::HOST."/Float,1h)>0.5\"."
 					]
 				]
 			],
-			// #36. TODO: Move this check to inline validation once DEV-4259 is fixed
+			// #36.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -962,7 +983,7 @@ class testFormTrigger extends CLegacyWebTest {
 					'expression' => 'jsonpath(last(/'.self::HOST.'/Text),"$.last_name")<>"Test"'
 				]
 			],
-			// #39. TODO: Move this check to inline validation once DEV-4259 is fixed
+			// #39.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -980,8 +1001,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'Missing json parameters',
 					'expression' => 'jsonpath(last(/'.self::HOST.'/Text,#1:now-5m))="Test"',
-					'inline_errors' => [
-						'Expression' => 'Invalid number of parameters in function "jsonpath".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": invalid number of parameters in function "jsonpath".'
 					]
 				]
 			],
@@ -991,8 +1013,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'Wrong json parameters',
 					'expression' => 'jsonpath(last(/'.self::HOST.'/Text,20),"$.[0].last_name")="Test"',
-					'inline_errors' => [
-						'Expression' => 'Invalid second parameter in function "last".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": invalid second parameter in function "last".'
 					]
 				]
 			],
@@ -1002,9 +1025,10 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'Incorrect json expression',
 					'expression' => 'jsonpath(last(/'.self::HOST.'/Character,#5-now),"$.[0].last_name","last")<"Test"',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "jsonpath(last(/'.self::HOST.
-								'/Character,#5-now),"$.[0].last_name","last")<"Test"".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": incorrect expression starting from "jsonpath(last(/'.
+								self::HOST.'/Character,#5-now),"$.[0].last_name","last")<"Test"".'
 					]
 				]
 			],
@@ -1025,7 +1049,7 @@ class testFormTrigger extends CLegacyWebTest {
 					'expression' => 'xmlxpath(last(/'.self::HOST.'/Character),"/zabbix_export/version")=1'
 				]
 			],
-			// #45. TODO: Move this check to inline validation once DEV-4259 is fixed
+			// #45.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -1043,8 +1067,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'Missing xml parameters',
 					'expression' => 'xmlxpath(last(/'.self::HOST.'/Text,#1:now-5m))="Test"',
-					'inline_errors' => [
-						'Expression' => 'Invalid number of parameters in function "xmlxpath".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": invalid number of parameters in function "xmlxpath".'
 					]
 				]
 			],
@@ -1054,8 +1079,9 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'Wrong xml parameters',
 					'expression' => 'xmlxpath(last(/'.self::HOST.'/Text,4),5.0)=7.0',
-					'inline_errors' => [
-						'Expression' => 'Invalid second parameter in function "last".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": invalid second parameter in function "last".'
 					]
 				]
 			],
@@ -1083,9 +1109,10 @@ class testFormTrigger extends CLegacyWebTest {
 					'expected' => TEST_BAD,
 					'description' => 'Incorrect json expression',
 					'expression' => 'xmlxpath(last(/'.self::HOST.'/Text,#3-now),"/zabbix_export/version/text()",5.0)=7.0',
-					'inline_errors' => [
-						'Expression' => 'Incorrect expression starting from "xmlxpath(last(/'.self::HOST.
-						'/Text,#3-now),"/zabbix_export/version/text()",5.0)=7.0".'
+					'error_msg' => 'Cannot add trigger',
+					'errors' => [
+						'Invalid parameter "/1/expression": incorrect expression starting from "xmlxpath(last(/'.
+								self::HOST.'/Text,#3-now),"/zabbix_export/version/text()",5.0)=7.0".'
 					]
 				]
 			]
@@ -1109,7 +1136,7 @@ class testFormTrigger extends CLegacyWebTest {
 		if (isset($data['description'])) {
 			$this->zbxTestInputTypeWait('name', $data['description']);
 		}
-		$description = $this->zbxTestGetValue("//z-textarea-flexible[@id='name']");
+		$description = $this->zbxTestGetValue("//input[@id='name']");
 
 		if (isset($data['expression'])) {
 			$this->zbxTestInputType('expression', $data['expression']);
@@ -1135,9 +1162,9 @@ class testFormTrigger extends CLegacyWebTest {
 		$url_name = $this->zbxTestGetValue("//input[@id='url_name']");
 
 		if (isset($data['url'])) {
-			$this->query('id:url')->one()->fill($data['url']);
+			$this->zbxTestInputType('url', $data['url']);
 		}
-		$url = $this->zbxTestGetValue("//z-textarea-flexible[@id='url']");
+		$url = $this->zbxTestGetValue("//input[@id='url']");
 
 		if (isset($data['severity'])) {
 			switch ($data['severity']) {
@@ -1183,7 +1210,6 @@ class testFormTrigger extends CLegacyWebTest {
 				COverlayDialogElement::find()->one()->close();
 			}
 			else {
-				$this->query('id:expression-constructor-buttons')->waitUntilVisible();
 				$this->zbxTestAssertVisibleXpath("//div[@id='expression-constructor-buttons']//button[@id='and_expression']");
 				$this->zbxTestAssertVisibleXpath("//div[@id='expression-constructor-buttons']//button[@id='or_expression']");
 				$this->zbxTestAssertVisibleXpath("//div[@id='expression-constructor-buttons']//button[@id='replace_expression']");
@@ -1205,7 +1231,7 @@ class testFormTrigger extends CLegacyWebTest {
 							$this->query('xpath://button['.CXPathHelper::fromClass('zi-i-negative').']')->all()->count()
 					);
 					$text = $this->query("xpath://tr[1]//button[@data-hintbox]")->one()
-							->getAttribute('data-hintbox-html');
+							->getAttribute('data-hintbox-contents');
 					foreach ($constructor['errors'] as $error) {
 						$this->assertStringContainsString($error, $text);
 					}
@@ -1221,7 +1247,6 @@ class testFormTrigger extends CLegacyWebTest {
 		if (!isset($data['constructor'])) {
 			$dialog->getFooter()->query('button:Add')->one()->click();
 			$this->page->waitUntilReady();
-
 			switch ($data['expected']) {
 				case TEST_GOOD:
 					$this->zbxTestWaitUntilMessageTextPresent('msg-good', 'Trigger added');
@@ -1230,14 +1255,7 @@ class testFormTrigger extends CLegacyWebTest {
 					$this->zbxTestAssertElementText("//a[text()='$description']/ancestor::tr/td[6]", $expression);
 					break;
 				case TEST_BAD:
-					// TODO: All error checks should be mocked to inline validation once DEV-4259 is fixed.
-					if (array_key_exists('inline_errors', $data)) {
-						$this->assertInlineError($dialog->asForm(), $data['inline_errors']);
-					}
-					else {
-						$this->assertMessage(TEST_BAD, $data['error_msg'], $data['errors']);
-					}
-
+					$this->assertMessage(TEST_BAD, $data['error_msg'], $data['errors']);
 					$this->zbxTestTextPresent('Name');
 					$this->zbxTestTextPresent('Expression');
 					$this->zbxTestTextPresent('Description');
@@ -1359,9 +1377,7 @@ class testFormTrigger extends CLegacyWebTest {
 
 		// Get the saved trigger's ID from UI.
 		$link = (array_key_exists('form_data', $data)) ? $data['form_data']['Name'] : $data['link_name'];
-		$linkElement = $this->page->query('link', $link)->one()->getAttribute('href');
-		parse_str(parse_url($linkElement, PHP_URL_QUERY), $params);
-		$triggerid = $params['triggerid'];
+		$triggerid = $this->page->query('link', $link)->one()->getAttribute('data-triggerid');
 
 		// Get the newly saved trigger's expression, as it is saved in the DB.
 		$db_expression = CDBHelper::getValue('SELECT expression FROM triggers WHERE triggerid = '.$triggerid);
@@ -1376,9 +1392,10 @@ class testFormTrigger extends CLegacyWebTest {
 	 */
 	private function filterEntriesAndOpenTriggers($name, $form) {
 		$this->query('button:Reset')->one()->click();
+		$table = $this->query('xpath://table[@class="list-table"]')->asTable()->one();
 		$form->fill(['Name' => $name]);
 		$this->query('button:Apply')->one()->waitUntilClickable()->click();
-		$table = $this->query('class:datatable-scrollable')->asDatatable()->one()->waitUntilReady();
+		$table->waitUntilReloaded();
 		$table->findRow('Name', $name)->getColumn('Triggers')->query('link:Triggers')->one()->click();
 	}
 }

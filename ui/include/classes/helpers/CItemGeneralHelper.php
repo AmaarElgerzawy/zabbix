@@ -88,7 +88,7 @@ JAVASCRIPT;
 			'templated' => false,
 			'templateid' => 0,
 			'timeout' => DB::getDefault('items', 'timeout'),
-			'trapper_hosts' => ZBX_DEFAULT_TRAPPER_HOSTS,
+			'trapper_hosts' => DB::getDefault('items', 'trapper_hosts'),
 			'trends_mode' => ITEM_STORAGE_CUSTOM,
 			'trends' => DB::getDefault('items', 'trends'),
 			'type' => DB::getDefault('items', 'type'),
@@ -99,42 +99,31 @@ JAVASCRIPT;
 			'valuemapid' => 0,
 			'valuemap' => [],
 			'verify_host' => DB::getDefault('items', 'verify_host'),
-			'verify_peer' => DB::getDefault('items', 'verify_peer'),
-			'time_shift' => DB::getDefault('items', 'time_shift'),
-			'lookback_limit' => DB::getDefault('items', 'lookback_limit'),
-			'granularity' => DB::getDefault('items', 'granularity'),
-			'signal_type' => CItemTypeTelemetryQuery::SIGNAL_TYPE_TRACES,
-			'metric_point_type' => CItemTypeTelemetryQuery::METRICS_POINT_SUM,
-			'columns' => [],
-			'aggregated_columns' => [],
-			'evaltype' => CONDITION_EVAL_TYPE_AND_OR,
-			'formula' => '',
-			'conditions' => []
+			'verify_peer' => DB::getDefault('items', 'verify_peer')
 		];
 	}
 	/**
-	 * Add tags inherited from host and template to item tags. An additional property 'type' is set for each returned
-	 * tag.
+	 * Add inherited from host and template tags to item tags.
 	 *
-	 * @param string $item['itemid']
-	 * @param string $item['hostid']
-	 * @param string $item['templateid']
-	 * @param array  $item['parent_lld'] 				(optional) Parent LLD for discovered item prototype.
-	 * @param string $item['parent_lld']['itemid']
-	 * @param string $item['parent_lld']['templateid']
-	 * @param int    $item['parent_lld']['flags']
-	 * @param array  $item_tags
+	 * @param int   $item_tags['itemid']
+	 * @param int   $item_tags['hostid']
+	 * @param int   $item_tags['templateid']
+	 * @param array $item_tags['discoveryRule']
+	 * @param int   $item_tags['discoveryRule']['templateid']
+	 * @param int   $item_tags['discoveryRule']['itemid']
+	 * @param array $item_tags
 	 *
-	 * @return array
+	 * @return array of tags with inherited and additional property 'type' set for each tag.
 	 */
 	public static function addInheritedTags(array $item, array $item_tags): array {
-		self::findParentLldTemplateid($item);
-
 		$tags = [];
 
-		$parent_templates = array_key_exists('parent_lld', $item)
-			? getItemParentTemplates([$item['parent_lld']], $item['parent_lld']['flags'])['templates']
-			: getItemParentTemplates([$item], ZBX_FLAG_DISCOVERY_NORMAL)['templates'];
+		if (array_key_exists('discoveryRule', $item)) {
+			$parent_templates = getItemParentTemplates([$item['discoveryRule']], ZBX_FLAG_DISCOVERY_RULE)['templates'];
+		}
+		else {
+			$parent_templates = getItemParentTemplates([$item], ZBX_FLAG_DISCOVERY_NORMAL)['templates'];
+		}
 		unset($parent_templates[0]);
 
 		$db_templates = $parent_templates
@@ -184,8 +173,6 @@ JAVASCRIPT;
 			}
 		}
 
-		$item_tags_uniqe = [];
-
 		// Overwrite and attach item's own tags.
 		foreach ($item_tags as $tag) {
 			if (array_key_exists($tag['tag'], $inherited_tags)
@@ -193,15 +180,11 @@ JAVASCRIPT;
 				$inherited_tags[$tag['tag']][$tag['value']]['type'] = ZBX_PROPERTY_BOTH;
 			}
 			else {
-				$item_tags_uniqe[$tag['tag']][$tag['value']] = $tag + ['type' => ZBX_PROPERTY_OWN];
+				$inherited_tags[$tag['tag']][$tag['value']] = $tag + ['type' => ZBX_PROPERTY_OWN];
 			}
 		}
 
 		foreach ($inherited_tags as $tag) {
-			$tags = array_merge($tags, array_values($tag));
-		}
-
-		foreach ($item_tags_uniqe as $tag) {
 			$tags = array_merge($tags, array_values($tag));
 		}
 
@@ -222,14 +205,6 @@ JAVASCRIPT;
 		foreach ($item['preprocessing'] as &$step) {
 			$step['params'] = $step['type'] == ZBX_PREPROC_SCRIPT
 				? [$step['params'], ''] : explode("\n", $step['params']);
-
-			if ($step['type'] == ZBX_PREPROC_PROMETHEUS_PATTERN) {
-				if ($step['params'][1] == ZBX_PREPROC_PROMETHEUS_FUNCTION) {
-					$step['params'][1] = $step['params'][2];
-					$step['params'][2] = '';
-				}
-			}
-
 			$step['sortorder'] = $i++;
 		}
 		unset($step);
@@ -238,7 +213,7 @@ JAVASCRIPT;
 			'valuemap' => [],
 			'master_item' => [],
 			'templated' => (bool) $item['templateid'],
-			'discovered' => $item['flags'] & ZBX_FLAG_DISCOVERY_CREATED,
+			'discovered' => $item['flags'] == ZBX_FLAG_DISCOVERY_CREATED,
 			'http_authtype' => ZBX_HTTP_AUTH_NONE,
 			'http_username' => '',
 			'http_password' => '',
@@ -275,10 +250,6 @@ JAVASCRIPT;
 			$item['jmx_endpoint'] = ZBX_DEFAULT_JMX_ENDPOINT;
 		}
 
-		if ($item['type'] != ITEM_TYPE_TRAPPER && ($item['type'] != ITEM_TYPE_HTTPAGENT || $item['allow_traps'] == 0)) {
-			$item['trapper_hosts'] = ZBX_DEFAULT_TRAPPER_HOSTS;
-		}
-
 		if ($item['timeout'] !== DB::getDefault('items', 'timeout')) {
 			$item['custom_timeout'] = ZBX_ITEM_CUSTOM_TIMEOUT_ENABLED;
 		}
@@ -288,7 +259,7 @@ JAVASCRIPT;
 			$item['parameters'] = array_values($item['parameters']);
 		}
 
-		if (array_key_exists('tags', $item) && $item['tags']) {
+		if ($item['tags']) {
 			CArrayHelper::sort($item['tags'], ['tag', 'value']);
 		}
 
@@ -303,7 +274,6 @@ JAVASCRIPT;
 				: [
 					'valuemapid' => 0,
 					'name' => _('Inaccessible value mapping'),
-					'prefix' => '',
 					'hostid' => 0,
 					'inaccessible' => true
 				];
@@ -322,10 +292,6 @@ JAVASCRIPT;
 			$field = $params_field[$item['type']];
 			$item[$field] = $item['params'];
 			$item['params'] = '';
-		}
-
-		if ($item['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-			$item += self::prepareTelemetryQueryForForm($item['query']);
 		}
 
 		$item += static::getDefaults();
@@ -347,11 +313,9 @@ JAVASCRIPT;
 			$delay = timeUnitToSeconds($item['delay']);
 
 			if ($delay == 0 && ($item['type'] == ITEM_TYPE_TRAPPER || $item['type'] == ITEM_TYPE_SNMPTRAP
-					|| $item['type'] == ITEM_TYPE_DEPENDENT || $item['type'] == ITEM_TYPE_NESTED
-					|| ($item['type'] == ITEM_TYPE_ZABBIX_ACTIVE && strncmp($item['key'], 'mqtt.get', 8) == 0))) {
-				$item['delay'] = $item['flags'] & ZBX_FLAG_DISCOVERY_RULE
-					? ZBX_LLD_RULE_DELAY_DEFAULT
-					: ZBX_ITEM_DELAY_DEFAULT;
+					|| $item['type'] == ITEM_TYPE_DEPENDENT || ($item['type'] == ITEM_TYPE_ZABBIX_ACTIVE
+						&& strncmp($item['key'], 'mqtt.get', 8) == 0))) {
+				$item['delay'] = ZBX_ITEM_DELAY_DEFAULT;
 			}
 		}
 
@@ -374,202 +338,6 @@ JAVASCRIPT;
 		return $item;
 	}
 
-	public static function getPreprocessingValidationRules(bool $allow_lld_macro): array {
-		return ['objects',
-			'fields' => [
-				// Control parameters.
-				'on_fail' => ['integer', 'in' => ['1']],
-				'sortorder' => ['integer'],
-
-				// Fields.
-				'type' => ['integer', 'required', 'in' => CItem::SUPPORTED_PREPROCESSING_TYPES],
-				'params_1' => [
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_REGSUB]]
-					],
-					['db item_preproc.params',
-						'when' => ['type', 'in' => [ZBX_PREPROC_STR_REPLACE]]
-					],
-					['db item_preproc.params', 'required',
-						'use' => [CNumberParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'messages' => ['use' => _('A floating point value is expected.')],
-						'when' => ['type', 'in' => [ZBX_PREPROC_VALIDATE_RANGE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty', 'when' => ['type', 'in' => [
-						ZBX_PREPROC_ERROR_FIELD_REGEX
-					]]],
-					['integer', 'required',
-						'in' => [ZBX_PREPROC_SNMP_UNCHANGED, ZBX_PREPROC_SNMP_UTF8_FROM_HEX,
-							ZBX_PREPROC_SNMP_MAC_FROM_HEX, ZBX_PREPROC_SNMP_INT_FROM_BITS
-						],
-						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_VALUE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'in' => [ZBX_PREPROC_PROMETHEUS_VALUE, ZBX_PREPROC_PROMETHEUS_LABEL, ZBX_PREPROC_PROMETHEUS_SUM,
-							ZBX_PREPROC_PROMETHEUS_MIN, ZBX_PREPROC_PROMETHEUS_MAX, ZBX_PREPROC_PROMETHEUS_AVG,
-							ZBX_PREPROC_PROMETHEUS_COUNT
-						],
-						'when' => ['type', 'in' => [ZBX_PREPROC_PROMETHEUS_PATTERN]]
-					],
-					['db item_preproc.params', 'when' => ['type', 'in' => [ZBX_PREPROC_CSV_TO_JSON]]]
-				],
-				'params_0' => [
-					['db item_preproc.params', 'required', 'not_empty', 'allow_macro',
-						'use' => [CRegexValidator::class, []],
-						'when' => ['type', 'in' => [ZBX_PREPROC_REGSUB]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_STR_REPLACE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty', 'when' => ['type', 'in' => [ZBX_PREPROC_TRIM]]],
-					['db item_preproc.params', 'required', 'not_empty', 'when' => ['type', 'in' => [ZBX_PREPROC_LTRIM]]],
-					['db item_preproc.params', 'required', 'not_empty', 'when' => ['type', 'in' => [ZBX_PREPROC_RTRIM]]],
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_XPATH]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_JSONPATH]]
-					],
-					['db item_preproc.params', 'when' => ['type', 'in' => [ZBX_PREPROC_CSV_TO_JSON]]],
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_VALUE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'in' => [(string) ZBX_PREPROC_SNMP_UTF8_FROM_HEX, (string) ZBX_PREPROC_SNMP_MAC_FROM_HEX,
-							(string) ZBX_PREPROC_SNMP_INT_FROM_BITS
-						],
-						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_GET_VALUE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'use' => [CNumberParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'messages' => ['use' => _('A floating point value is expected.')],
-						'when' => ['type', 'in' => [ZBX_PREPROC_MULTIPLIER]]
-					],
-					['db item_preproc.params','required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_SCRIPT]]
-					],
-					['db item_preproc.params',
-						'use' => [CNumberParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'messages' => ['use' => _('A floating point value is expected.')],
-						'when' => ['type', 'in' => [ZBX_PREPROC_VALIDATE_RANGE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'messages' => ['not_empty' => _('At least one of "min" or "max" parameters should be specified.')],
-						'when' => [
-							['type', 'in' => [ZBX_PREPROC_VALIDATE_RANGE]],
-							['params_1', 'in' => ['']]
-						]
-					],
-					['db item_preproc.params', 'required', 'not_empty', 'allow_macro',
-						'use' => [CRegexValidator::class, []],
-						'when' => ['type', 'in' => [ZBX_PREPROC_VALIDATE_REGEX]]
-					],
-					['db item_preproc.params', 'required', 'not_empty', 'allow_macro', 'use' => [
-							CRegexValidator::class, []
-						], 'when' => ['type', 'in' => [ZBX_PREPROC_VALIDATE_NOT_REGEX]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_ERROR_FIELD_JSON]]
-					],
-					['db item_preproc.params', 'required', 'not_empty', 'when' => ['type', 'in' => [
-								ZBX_PREPROC_ERROR_FIELD_XML
-					]]],
-					['db item_preproc.params', 'required', 'not_empty', 'allow_macro', 'use' => [
-							CRegexValidator::class, []
-						], 'when' => ['type', 'in' => [ZBX_PREPROC_ERROR_FIELD_REGEX]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'use' => [CTimeUnitValidator::class, ['min' => 1, 'max' => 25 * SEC_PER_YEAR, 'usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'when' => ['type', 'in' => [ZBX_PREPROC_THROTTLE_TIMED_VALUE]]
-					],
-					['db item_preproc.params', 'required', 'not_empty',
-						'use' => [CPrometheusPatternParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'messages' => ['use' => _('Invalid Prometheus pattern.')],
-						'when' => ['type', 'in' => [ZBX_PREPROC_PROMETHEUS_PATTERN]]
-					],
-					['db item_preproc.params',
-						'use' => [CPrometheusPatternParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'messages' => ['use' => _('Invalid Prometheus pattern.')],
-						'when' => ['type', 'in' => [ZBX_PREPROC_PROMETHEUS_TO_JSON]]
-					]
-				],
-				'params_2' => [
-					['integer', 'in' => [ZBX_PREPROC_CSV_NO_HEADER, ZBX_PREPROC_CSV_HEADER],
-						'when' => ['type', 'in' => [ZBX_PREPROC_CSV_TO_JSON]]
-					],
-					['string', 'required', 'not_empty',
-						'use' => [CPrometheusOutputParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],
-						'messages' => ['use' => _('Invalid Prometheus label.')],
-						'when' => [
-							['type', 'in' => [ZBX_PREPROC_PROMETHEUS_PATTERN]],
-							['params_1', 'in' => [ZBX_PREPROC_PROMETHEUS_LABEL]]
-						]
-					]
-				],
-				'params_set_snmp' => ['objects', 'fields' => [
-						'name' => ['string', 'required', 'not_empty'],
-						'oid_prefix' => ['string', 'required', 'not_empty'],
-						'format' => ['integer', 'in' => [
-							ZBX_PREPROC_SNMP_UNCHANGED, ZBX_PREPROC_SNMP_UTF8_FROM_HEX, ZBX_PREPROC_SNMP_MAC_FROM_HEX,
-							ZBX_PREPROC_SNMP_INT_FROM_BITS
-						]]
-					], 'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_TO_JSON]]
-				],
-				'params_0_not_supported' => ['integer', 'required',
-					'in' => [ZBX_PREPROC_MATCH_ERROR_ANY, ZBX_PREPROC_MATCH_ERROR_REGEX, ZBX_PREPROC_MATCH_ERROR_NOT_REGEX],
-					'when' => ['type', 'in' => [ZBX_PREPROC_VALIDATE_NOT_SUPPORTED]]
-				],
-				'params_1_not_supported' => ['db item_preproc.params', 'required', 'not_empty', 'allow_macro',
-					'use' => [CRegexValidator::class, []],
-					'when' => [
-						['type', 'in' => [ZBX_PREPROC_VALIDATE_NOT_SUPPORTED]],
-						['params_0_not_supported', 'in' => [ZBX_PREPROC_MATCH_ERROR_REGEX, ZBX_PREPROC_MATCH_ERROR_NOT_REGEX]]
-					]
-				],
-				'error_handler' => ['integer',
-					'in' => [ZBX_PREPROC_FAIL_DEFAULT, ZBX_PREPROC_FAIL_DISCARD_VALUE, ZBX_PREPROC_FAIL_SET_VALUE,
-						ZBX_PREPROC_FAIL_SET_ERROR
-					]
-				],
-				'error_handler_params' => [
-					['string', 'when' => [
-						['error_handler', 'in' => [ZBX_PREPROC_FAIL_SET_VALUE]],
-						['on_fail', 'in' => [1]]
-					]],
-					['string', 'required', 'not_empty', 'when' => [
-						['error_handler', 'in' => [ZBX_PREPROC_FAIL_SET_ERROR]],
-						['on_fail', 'in' => ['1']]
-					]]
-				]
-			],
-			'count_values' => [
-				[
-					'field_rules' => ['type', 'in' => [ZBX_PREPROC_DELTA_SPEED, ZBX_PREPROC_DELTA_VALUE]],
-					'max' => 1,
-					'message' => _('One "Change" step allowed per item.')
-				],
-				[
-					'field_rules' => ['type', 'in' => [ZBX_PREPROC_THROTTLE_VALUE, ZBX_PREPROC_THROTTLE_TIMED_VALUE]],
-					'max' => 1,
-					'message' => _('One "Throttling" step allowed per item.')
-				],
-				[
-					'field_rules' => ['type', 'in' => [ZBX_PREPROC_PROMETHEUS_PATTERN, ZBX_PREPROC_PROMETHEUS_TO_JSON]],
-					'max' => 1,
-					'message' => _('One "Prometheus" step allowed per item.')
-				],
-				[
-					'field_rules' => [
-						['type', 'in' => [ZBX_PREPROC_VALIDATE_NOT_SUPPORTED]],
-						['params_0_not_supported', 'in' => [ZBX_PREPROC_MATCH_ERROR_ANY]]
-					],
-					'max' => 1,
-					'message' => _('Preprocessing step with such Name and Parameters combination already exists.')
-				]
-			]
-		];
-	}
-
 	/**
 	 * Convert form submitted data to be ready to send to API for update or create operation.
 	 *
@@ -577,6 +345,14 @@ JAVASCRIPT;
 	 */
 	public static function convertFormInputForApi(array $input): array {
 		$field_map = ['key' => 'key_'];
+
+		if ($input['history_mode'] == ITEM_STORAGE_OFF) {
+			$input['history'] = ITEM_NO_STORAGE_VALUE;
+		}
+
+		if ($input['trends_mode'] == ITEM_STORAGE_OFF) {
+			$input['trends'] = ITEM_NO_STORAGE_VALUE;
+		}
 
 		if ($input['type'] == ITEM_TYPE_HTTPAGENT) {
 			$field_map['http_authtype'] = 'authtype';
@@ -597,6 +373,10 @@ JAVASCRIPT;
 
 		if ($input['type'] != ITEM_TYPE_JMX) {
 			$input['jmx_endpoint'] = ZBX_DEFAULT_JMX_ENDPOINT;
+		}
+
+		if ($input['request_method'] == HTTPCHECK_REQUEST_HEAD) {
+			$input['retrieve_mode'] = HTTPTEST_STEP_RETRIEVE_MODE_HEADERS;
 		}
 
 		if ($input['custom_timeout'] == ZBX_ITEM_CUSTOM_TIMEOUT_DISABLED) {
@@ -626,161 +406,7 @@ JAVASCRIPT;
 			$input['params'] = $input[$field];
 		}
 
-		if ($input['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-			$input['query'] = self::composeTelemetryQuery($input);
-		}
-
 		return CArrayHelper::renameKeys($input, $field_map);
-	}
-
-	/**
-	 * Compose the "query" item field from the decomposed telemetry query item form fields.
-	 *
-	 * @param array $input       Form data.
-	 * @param bool  $for_server  Produce the form the Zabbix server consumes directly when testing items.
-	 *
-	 * @return array
-	 */
-	public static function composeTelemetryQuery(array $input, bool $for_server = false): array {
-		$input += ['columns' => [], 'aggregated_columns' => [], 'conditions' => []];
-
-		$columns = [];
-
-		foreach ($input['columns'] as $column) {
-			$is_complex = in_array($column['column'], CItemTypeTelemetryQuery::COMPLEX_COLUMN_NAME, true);
-
-			$columns[] = [
-				'column' => $column['column'],
-				'attribute_key' => $is_complex && array_key_exists('attribute_key', $column)
-					? $column['attribute_key']
-					: ''
-			];
-		}
-
-		$aggregated_columns = [];
-
-		foreach ($input['aggregated_columns'] as $column) {
-			$function = (int) $column['function'];
-			$percentile = array_key_exists('percentile', $column) ? (string) $column['percentile'] : '';
-			$parameters = $function == AGGREGATE_PERCENTILE && $percentile !== '' ? [$percentile] : [];
-			$column_name = $function != AGGREGATE_COUNT && array_key_exists('column', $column)
-				? $column['column']
-				: '';
-
-			$aggregated_columns[] = [
-				'column' => $column_name,
-				'function' => $function,
-				'parameters' => $parameters,
-				'alias' => $column['alias']
-			];
-		}
-
-		$evaltype = (int) $input['evaltype'];
-		$is_expression = $evaltype == CONDITION_EVAL_TYPE_EXPRESSION;
-		$conditions = [];
-
-		foreach ($input['conditions'] as $condition) {
-			$new_condition = [
-				'column' => $condition['column'],
-				'attribute_key' => array_key_exists('attribute_key', $condition) ? $condition['attribute_key'] : '',
-				'operator' => (int) $condition['operator'],
-				'value' => array_key_exists('value', $condition) ? $condition['value'] : ''
-			];
-
-			if ($is_expression) {
-				$new_condition['formulaid'] = $condition['formulaid'];
-			}
-
-			$conditions[] = $new_condition;
-		}
-
-		$formula = $is_expression ? $input['formula'] : '';
-
-		if ($for_server && $is_expression) {
-			CConditionHelper::replaceFormulaIds($formula, $conditions);
-
-			foreach ($conditions as &$condition) {
-				unset($condition['formulaid']);
-			}
-			unset($condition);
-		}
-
-		return [
-			'signal_type' => (int) $input['signal_type'],
-			'metric_point_type' => (int) ($input['metric_point_type'] ?? CItemTypeTelemetryQuery::METRICS_POINT_SUM),
-			'columns' => $columns,
-			'aggregated_columns' => $aggregated_columns,
-			'filter' => [
-				'evaltype' => $evaltype,
-				'formula' => $formula,
-				'conditions' => $conditions
-			]
-		];
-	}
-
-	/**
-	 * Decompose the "query" item field back into the telemetry query item form fields.
-	 *
-	 * @param array $query The "query" item field, as returned by the API.
-	 *
-	 * @return array
-	 */
-	private static function prepareTelemetryQueryForForm(array $query): array {
-		$aggregated_columns = [];
-
-		foreach ($query['aggregated_columns'] as $column) {
-			$column['percentile'] = array_key_exists('parameters', $column) && $column['parameters'] !== []
-				? $column['parameters'][0]
-				: '';
-			unset($column['parameters']);
-
-			$aggregated_columns[] = $column;
-		}
-
-		$conditions = [];
-
-		foreach ($query['filter']['conditions'] as $condition) {
-			unset($condition['formulaid']);
-
-			$conditions[] = $condition;
-		}
-
-		return [
-			'signal_type' => $query['signal_type'],
-			'metric_point_type' => $query['metric_point_type'],
-			'columns' => $query['columns'],
-			'aggregated_columns' => $aggregated_columns,
-			'evaltype' => $query['filter']['evaltype'],
-			'formula' => $query['filter']['evaltype'] == CONDITION_EVAL_TYPE_EXPRESSION
-				? $query['filter']['formula']
-				: '',
-			'conditions' => $conditions
-		];
-	}
-
-	/**
-	 * Convert source items data to be ready for copying.
-	 *
-	 * @param array  $src_items
-	 *
-	 * @return array
-	 */
-	protected static function prepareSourceItemsForCopy(array $src_items): array {
-		foreach ($src_items as &$src_item) {
-			if ($src_item['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-				unset($src_item['query']['filter']['eval_formula']);
-
-				if ($src_item['query']['filter']['evaltype'] != CONDITION_EVAL_TYPE_EXPRESSION) {
-					foreach ($src_item['query']['filter']['conditions'] as &$condition) {
-						unset($condition['formulaid']);
-					}
-					unset($condition);
-				}
-			}
-		}
-		unset($src_item);
-
-		return $src_items;
 	}
 
 	/**
@@ -791,31 +417,23 @@ JAVASCRIPT;
 	 * @return array normalized form data.
 	 */
 	public static function normalizeFormData(array $input): array {
-		foreach ($input['preprocessing'] as &$step) {
-			$step = self::normalizeFormDataPreprocessingStep($step);
-		}
-		unset($step);
+		$tags = [];
 
-		if (array_key_exists('tags', $input)) {
-			$tags = [];
-
-			foreach ($input['tags'] as $tag) {
-				if (array_key_exists('type', $tag) && !($tag['type'] & ZBX_PROPERTY_OWN)) {
-					// Skip inherited tags.
-					continue;
-				}
-
-				if ($tag['tag'] !== '' || $tag['value'] !== '') {
-					$tags[] = [
-						'tag' => $tag['tag'],
-						'value' => $tag['value']
-					];
-				}
+		foreach ($input['tags'] as $tag) {
+			if (array_key_exists('type', $tag) && !($tag['type'] & ZBX_PROPERTY_OWN)) {
+				// Skip inherited tags.
+				continue;
 			}
 
-			$input['tags'] = $tags;
+			if ($tag['tag'] !== '' || $tag['value'] !== '') {
+				$tags[] = [
+					'tag' => $tag['tag'],
+					'value' => $tag['value']
+				];
+			}
 		}
 
+		$input['tags'] = $tags;
 		$custom_intervals = [];
 
 		foreach ($input['delay_flex'] as $interval) {
@@ -862,11 +480,6 @@ JAVASCRIPT;
 
 			$input['parameters'] = $parameters;
 		}
-		elseif ($input['type'] == ITEM_TYPE_TELEMETRY_QUERY) {
-			$input['columns'] = array_values($input['columns']);
-			$input['aggregated_columns'] = array_values($input['aggregated_columns']);
-			$input['conditions'] = array_values($input['conditions']);
-		}
 
 		$input['query_fields'] = array_values($query_fields);
 		$input['headers'] = array_values($headers);
@@ -874,53 +487,6 @@ JAVASCRIPT;
 		$input['preprocessing'] = array_values($input['preprocessing']);
 
 		return $input;
-	}
-
-	public static function normalizeFormDataPreprocessingStep(array $step): array {
-		$step += [
-			'error_handler' => ZBX_PREPROC_FAIL_DEFAULT,
-			'error_handler_params' => ''
-		];
-
-		if (array_key_exists('params', $step)) {
-			return $step;
-		}
-
-		$step['params'] = [];
-
-		if (array_key_exists('params_set_snmp', $step)) {
-			foreach ($step['params_set_snmp'] as $param) {
-				$step['params'][] = $param['name'];
-				$step['params'][] = $param['oid_prefix'];
-				$step['params'][] = $param['format'];
-			}
-
-			unset($step['params_set_snmp']);
-		}
-
-		foreach (['params_0', 'params_1', 'params_2'] as $key) {
-			if (array_key_exists($key, $step)) {
-				if ($step[$key] === null) {
-					$step[$key] = '';
-				}
-
-				$step['params'][] = $step[$key];
-				unset($step[$key]);
-			}
-		}
-
-		foreach (['params_0_not_supported', 'params_1_not_supported'] as $key) {
-			if (array_key_exists($key, $step)) {
-				if ($step[$key] === null) {
-					$step[$key] = '';
-				}
-
-				$step['params'][] = $step[$key];
-				unset($step[$key]);
-			}
-		}
-
-		return $step;
 	}
 
 	/**
@@ -1146,13 +712,12 @@ JAVASCRIPT;
 	/**
 	 * @param array  $src_items
 	 * @param array  $dst_hosts
-	 * @param int    $flags
 	 *
 	 * @return array
 	 *
 	 * @throws Exception
 	 */
-	protected static function getDestinationMasterItems(array $src_items, array $dst_hosts, int $flags): array {
+	protected static function getDestinationMasterItems(array $src_items, array $dst_hosts): array {
 		$dst_hostids = array_keys($dst_hosts);
 		$item_indexes = [];
 		$dst_master_itemids = [];
@@ -1198,57 +763,13 @@ JAVASCRIPT;
 			}
 		}
 
-		$src_master_itemprototypes = [];
-		$dst_master_itemprototypes = [];
-
-		if ($flags == ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE) {
-			$src_master_itemprototypes = API::ItemPrototype()->get([
-				'output' => ['itemid', 'key_'],
-				'itemids' => array_keys($item_indexes),
-				'preservekeys' => true
-			]);
-			$dst_master_itemprototypes = API::ItemPrototype()->get([
-				'output' => ['itemid', 'hostid', 'key_'],
-				'filter' => ['key_' => array_unique(array_column($src_master_itemprototypes, 'key_'))]
-			] + $host_filter);
-
-			foreach ($dst_master_itemprototypes as $dst_master_item) {
-				$_dst_master_itemids[$dst_master_item['key_']][$dst_master_item['hostid']] = $dst_master_item['itemid'];
-			}
-
-			foreach ($src_master_itemprototypes as $src_master_item) {
-				if (array_key_exists($src_master_item['key_'], $_dst_master_itemids)) {
-					foreach ($_dst_master_itemids[$src_master_item['key_']] as $dst_hostid => $dst_master_itemid) {
-						foreach ($item_indexes[$src_master_item['itemid']] as $src_itemid) {
-							$dst_master_itemids[$src_itemid][$dst_hostid] = $dst_master_itemid;
-						}
-					}
-				}
-			}
-		}
-
-		$missing_master_item = [
-			ZBX_FLAG_DISCOVERY_NORMAL => _('Cannot copy item with key "%1$s" without its master item with key "%2$s".'),
-			ZBX_FLAG_DISCOVERY_PROTOTYPE => _('Cannot copy item prototype with key "%1$s" without its master item with key "%2$s".'),
-			ZBX_FLAG_DISCOVERY_RULE => _('Cannot copy LLD rule with key "%1$s" without its master item with key "%2$s".'),
-			ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE => _('Cannot copy LLD rule prototype with key "%1$s" without its master item with key "%2$s".')
-		];
-
 		foreach ($dst_master_itemids as $src_itemid => $dst_host_master_itemids) {
 			foreach ($dst_host_master_itemids as $dst_hostid => $dst_master_itemid) {
 				if ($dst_master_itemid == 0) {
-					$src_item = $src_items[$src_itemid];
-					$error = array_key_exists($src_item['master_itemid'], $src_master_items)
-						? sprintf($missing_master_item[$src_item['flags']],
-							$src_item['key_'],
-							$src_master_items[$src_item['master_itemid']]['key_']
-						)
-						: _s('Cannot copy LLD rule prototype with key "%1$s" without its master item prototype with key "%2$s".',
-							$src_item['key_'],
-							$src_master_itemprototypes[$src_item['master_itemid']]['key_']
-						);
-
-					error($error);
+					error(_s('Cannot copy item with key "%1$s" without its master item with key "%2$s".',
+						$src_items[$src_itemid]['key_'],
+						$src_master_items[$src_items[$src_itemid]['master_itemid']]['key_']
+					));
 
 					throw new Exception();
 				}
@@ -1256,35 +777,5 @@ JAVASCRIPT;
 		}
 
 		return $dst_master_itemids;
-	}
-
-	public static function findParentLldTemplateid(array &$data): void {
-		if (!array_key_exists('parent_lld', $data)) {
-			return;
-		}
-
-		$lldruleid = $data['parent_lld']['itemid'];
-
-		while ($data['parent_lld']['templateid'] == 0) {
-			$options = [
-				'output' => ['itemid', 'templateid', 'flags'],
-				'selectDiscoveryRule' => ['itemid'],
-				'itemids' => $lldruleid,
-				'nopermissions' => true
-			];
-
-			$db_source = API::DiscoveryRule()->get($options)
-				?: API::DiscoveryRulePrototype()->get($options + ['selectDiscoveryRulePrototype' => ['itemid']]);
-
-			$data['parent_lld'] = reset($db_source) + ['discoveryRulePrototype' => []];
-
-			$parent_lld = $data['parent_lld']['discoveryRule'] ?: $data['parent_lld']['discoveryRulePrototype'];
-
-			if (!$parent_lld) {
-				break;
-			}
-
-			$lldruleid = $parent_lld['itemid'];
-		}
 	}
 }

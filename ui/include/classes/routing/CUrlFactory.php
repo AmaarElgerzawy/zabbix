@@ -24,6 +24,18 @@ class CUrlFactory {
 	 * @var array
 	 */
 	protected static $contextConfigs = [
+		'graphs.php' => [
+			'remove' => ['graphid'],
+			'add' => ['hostid', 'parent_discoveryid']
+		],
+		'host_discovery.php' => [
+			'remove' => ['itemid'],
+			'add' => ['hostid']
+		],
+		'host_prototypes.php' => [
+			'remove' => ['hostid'],
+			'add' => ['parent_discoveryid']
+		],
 		'httpconf.php' => [
 			'remove' => ['httptestid']
 		],

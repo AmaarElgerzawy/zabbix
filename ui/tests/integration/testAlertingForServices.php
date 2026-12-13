@@ -80,8 +80,7 @@ class testAlertingForServices extends CIntegrationTest {
 				'key_' => self::TRAPPER_KEY,
 				'type' => ITEM_TYPE_TRAPPER,
 				'hostid' => self::$hostid,
-				'value_type' => ITEM_VALUE_TYPE_UINT64,
-				'trapper_hosts' => '{$TRAPPER.ALLOWED_HOSTS}'
+				'value_type' => ITEM_VALUE_TYPE_UINT64
 			]
 		]);
 		$this->assertArrayHasKey('itemids', $response['result']);
@@ -434,7 +433,7 @@ class testAlertingForServices extends CIntegrationTest {
 					'opmessage' => [
 						'default_msg' => 0,
 						'mediatypeid' => 0,
-						'message' => '{SERVICE.NAME}|{SERVICE.TAGS}|{SERVICE.TAGSJSON}|{SERVICE.ROOTCAUSE}|{SERVICE.ID}',
+						'message' => '{SERVICE.NAME}|{SERVICE.TAGS}|{SERVICE.TAGSJSON}|{SERVICE.ROOTCAUSE}',
 						'subject' => 'Problem'
 					],
 					'opmessage_grp' => [['usrgrpid' => 7]]
@@ -469,7 +468,6 @@ class testAlertingForServices extends CIntegrationTest {
 		$this->assertEquals('[]', $service_macros[2]);
 
 		$this->assertEquals(1, preg_match($rootcause, $service_macros[3], $matches));
-		$this->assertEquals(self::$serviceid, $service_macros[4]);
 	}
 
 	/**

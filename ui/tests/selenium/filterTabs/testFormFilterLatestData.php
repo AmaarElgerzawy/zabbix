@@ -26,12 +26,15 @@ require_once __DIR__.'/../common/testFormFilter.php';
 class testFormFilterLatestData extends testFormFilter {
 
 	public $url = 'zabbix.php?action=latest.view';
-	public $table_selector = 'id:datatable-latest';
 
 	protected static $users = [
 		'user-delete',
 		'user-update'
 	];
+
+	private function getTableSelector() {
+		return 'xpath://table['.CXPathHelper::fromClass('list-table fixed').']';
+	}
 
 	/**
 	 * Add user for updating.
@@ -120,7 +123,7 @@ class testFormFilterLatestData extends testFormFilter {
 					'error_message' => 'Incorrect value for field "filter_name": cannot be empty.'
 				]
 			],
-			// Data provider with 1 space instead of name.
+			// Dataprovider with 1 space instead of name.
 			[
 				[
 					'expected' => TEST_BAD,
@@ -130,7 +133,7 @@ class testFormFilterLatestData extends testFormFilter {
 					'error_message' => 'Incorrect value for field "filter_name": cannot be empty.'
 				]
 			],
-			// Data provider with default name
+			// Dataprovider with default name
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -165,11 +168,12 @@ class testFormFilterLatestData extends testFormFilter {
 					]
 				]
 			],
-			// Data provider with symbols instead of name.
+			// Dataprovider with symbols instead of name.
 			[
 				[
 					'expected' => TEST_GOOD,
 					'filter_form' => [
+						'Show details' => true,
 						'Name' => '_item'
 					],
 					'filter' => [
@@ -178,7 +182,7 @@ class testFormFilterLatestData extends testFormFilter {
 					]
 				]
 			],
-			// Data provider with name as cyrillic.
+			// Dataprovider with name as cyrillic.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -190,7 +194,7 @@ class testFormFilterLatestData extends testFormFilter {
 					]
 				]
 			],
-			// Two data providers with same name and options.
+			// Two dataproviders with same name and options.
 			[
 				[
 					'expected' => TEST_GOOD,
@@ -218,37 +222,26 @@ class testFormFilterLatestData extends testFormFilter {
 	 * @dataProvider getCheckCreatedFilterData
 	 */
 	public function testFormFilterLatestData_CheckCreatedFilter($data) {
-		$this->createFilter($data, 'filter-create', 'zabbix', $this->table_selector);
-		$this->checkFilters($data, $this->table_selector);
+		$this->createFilter($data, 'filter-create', 'zabbix', $this->getTableSelector());
+		$this->checkFilters($data, $this->getTableSelector());
 	}
 
 	public static function getCheckRememberedFilterData() {
 		return [
 			[
 				[
-					'filter' => [
-						'Host groups' => ['Zabbix servers'],
-						'Hosts' => ['ЗАББИКС Сервер'],
-						'Name' => 'Free'
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Number of tags' => '1'
-						]
-					]
+					'Host groups' => ['Zabbix servers'],
+					'Hosts' => ['ЗАББИКС Сервер'],
+					'Name' => 'Free',
+					'Show tags' => '1'
 				]
 			],
 			[
 				[
-					'filter' => [
-						'Name' => 'Total'
-					],
-					'header_settings' => [
-						'Tags' => [
-							'Tag display priority' => 'Alfa, Beta',
-							'Tag name display' => 'Shortened'
-						]
-					]
+					'Name' => 'Total',
+					'Tag display priority' => 'Alfa, Beta',
+					'id:tag_name_format_0' => 'Shortened',
+					'Show details' => true
 				]
 			]
 		];
@@ -260,7 +253,7 @@ class testFormFilterLatestData extends testFormFilter {
 	 * @dataProvider getCheckRememberedFilterData
 	 */
 	public function testFormFilterLatestData_CheckRememberedFilter($data) {
-		$this->checkRememberedFilters($data, $this->table_selector);
+		$this->checkRememberedFilters($data, $this->getTableSelector());
 	}
 
 
@@ -275,7 +268,7 @@ class testFormFilterLatestData extends testFormFilter {
 	 * Updating filter form.
 	 */
 	public function testFormFilterLatestData_UpdateForm() {
-		$this->updateFilterForm('latest-filter-update', 'Update_filter_passw0rd', $this->table_selector);
+		$this->updateFilterForm('latest-filter-update', 'Update_filter_passw0rd', $this->getTableSelector());
 	}
 
 	/**

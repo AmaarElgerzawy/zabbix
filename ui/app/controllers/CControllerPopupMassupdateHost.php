@@ -89,7 +89,7 @@ class CControllerPopupMassupdateHost extends CControllerPopupMassupdateAbstract 
 			);
 		}
 
-		if ($this->hasInput('backurl') && !(new CFrontendActionValidator())->validate($this->getInput('backurl'))) {
+		if ($this->hasInput('backurl') && !CHtmlUrlValidator::validateSameSite($this->getInput('backurl'))) {
 			throw new CAccessDeniedException();
 		}
 
@@ -120,6 +120,8 @@ class CControllerPopupMassupdateHost extends CControllerPopupMassupdateAbstract 
 				}
 			);
 
+			$result = false;
+
 			try {
 				DBstart();
 
@@ -142,7 +144,7 @@ class CControllerPopupMassupdateHost extends CControllerPopupMassupdateAbstract 
 				}
 
 				if (array_key_exists('tags', $visible)) {
-					$options['selectTags'] = ['tag', 'value'];
+					$options['selectTags'] = ['tag', 'value', 'automatic'];
 				}
 
 				if (array_key_exists('macros', $visible)) {
@@ -370,6 +372,14 @@ class CControllerPopupMassupdateHost extends CControllerPopupMassupdateAbstract 
 										continue;
 									}
 
+									if ($tags_map[$tag['tag']][$tag['value']]['automatic'] == ZBX_TAG_AUTOMATIC) {
+										error(_s(
+											'Cannot remove the tag with name "%1$s" and value "%2$s", defined in a host prototype, from host "%3$s".',
+											$tag['tag'], $tag['value'], $host['host']
+										));
+										throw new Exception();
+									}
+
 									unset($tags_map[$tag['tag']][$tag['value']]);
 								}
 
@@ -377,6 +387,7 @@ class CControllerPopupMassupdateHost extends CControllerPopupMassupdateAbstract 
 
 								foreach ($tags_map as $tags_map_2) {
 									foreach ($tags_map_2 as $tag) {
+										unset($tag['automatic']);
 										$host['tags'][] = $tag;
 									}
 								}
@@ -553,10 +564,7 @@ class CControllerPopupMassupdateHost extends CControllerPopupMassupdateAbstract 
 				'location_url' => (new CUrl('zabbix.php'))
 					->setArgument('action', 'host.list')
 					->setArgument('page', CPagerHelper::loadPage('host.list'))
-					->getUrl(),
-				'monitored_by' => CWebUser::checkAccess(CRoleHelper::ACTIONS_SELECT_SERVER_FOR_MONITORING)
-					? ZBX_MONITORED_BY_SERVER
-					: ZBX_MONITORED_BY_PROXY
+					->getUrl()
 			];
 
 			$data['discovered_host'] = !(bool) API::Host()->get([

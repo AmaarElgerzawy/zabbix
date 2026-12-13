@@ -315,8 +315,7 @@ class testPageServicesSla extends CWebTest {
 			if (array_key_exists('rows', $schedule)) {
 				// Find the corresponding row and open the Custom schedule dialog.
 				$table->findRow('Name', $schedule['name'])->query('class:zi-alert-with-content')->one()->click();
-				$overlay = $this->query('xpath://div[contains(@class, "hintbox-static")]')->asOverlayDialog()
-					->waitUntilReady()->one();
+				$overlay = $this->query('css:div.overlay-dialogue.wordbreak')->asOverlayDialog()->waitUntilReady()->one();
 				$schedule_table = $overlay->query('class:list-table')->asTable()->one();
 				$displayed_days = $schedule_table->getRows()->asText();
 
@@ -334,6 +333,7 @@ class testPageServicesSla extends CWebTest {
 				$schedule = ($schedule['name'] == 'Multiple spaces in SLA name')
 						? 'Multiple   spaces   in SLA name'
 						: $schedule['name'];
+
 				$this->assertFalse($table->findRow('Name', $schedule)->query('class:icon-description')
 						->one(false)->isValid()
 				);
@@ -361,7 +361,6 @@ class testPageServicesSla extends CWebTest {
 		foreach (['Disable' => 'disabled', 'Enable' => 'enabled'] as $button => $status) {
 			$row->select();
 			$this->query('button', $button)->one()->waitUntilClickable()->click();
-			$this->page->acceptAlert();
 			$this->checkSlaStatus($row, $status, self::$update_sla);
 		}
 	}
@@ -385,6 +384,7 @@ class testPageServicesSla extends CWebTest {
 			$db_status = '0';
 		}
 
+		$this->page->acceptAlert();
 		$this->page->waitUntilReady();
 		$this->assertMessage(TEST_GOOD, $message_title);
 		CMessageElement::find()->one()->close();

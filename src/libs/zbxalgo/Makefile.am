@@ -12,5 +12,4 @@ libzbxalgo_a_SOURCES = \
 	linked_list.c \
 	prediction.c \
 	queue.c \
-	vector.c \
-	channel.c
+	vector.c

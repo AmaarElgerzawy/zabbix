@@ -20,12 +20,11 @@
 #include "zbxgetopt.h"
 #include "zbxjson.h"
 #include "zbxmutexs.h"
+#include "zbxcrypto.h"
 #include "zbxstr.h"
 #include "zbxnum.h"
 #include "zbxtime.h"
 #include "zbxfile.h"
-#include "zbxalgo.h"
-#include "zbxcomms.h"
 #include "zbxbincommon.h"
 #include "zbxip.h"
 
@@ -764,11 +763,15 @@ static int	perform_data_sending(zbx_thread_sendval_args *sendval_args, int old_s
  *                                                                            *
  * Purpose: add server or proxy to the list of destinations                   *
  *                                                                            *
+ * Parameters:                                                                *
+ *      host - [IN] IP or hostname                                            *
+ *      port - [IN] port number                                               *
+ *                                                                            *
  * Return value:  SUCCEED - destination added successfully                    *
  *                FAIL - destination has been already added                   *
  *                                                                            *
  ******************************************************************************/
-static int	add_serveractive_host_sender_cb(const zbx_vector_addr_ptr_t *addrs, zbx_vector_str_t *hostnames,
+static int	sender_add_serveractive_host_cb(const zbx_vector_addr_ptr_t *addrs, zbx_vector_str_t *hostnames,
 		void *data)
 {
 	ZBX_UNUSED(hostnames);
@@ -780,7 +783,7 @@ static int	add_serveractive_host_sender_cb(const zbx_vector_addr_ptr_t *addrs, z
 	{
 		zbx_error("error parsing the \"ServerActive\" parameter: maximum destination limit of %d has been"
 				" exceeded", MAXIMUM_WAIT_OBJECTS);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 #endif
 	destinations = (zbx_send_destinations_t *)zbx_realloc(destinations,
@@ -855,8 +858,7 @@ static void	zbx_load_config(const char *config_file_in)
 	};
 
 	/* do not complain about unknown parameters in agent configuration file */
-	zbx_parse_cfg_file(config_file_in, cfg, ZBX_CFG_FILE_REQUIRED, ZBX_CFG_NOT_STRICT, ZBX_CFG_EXIT_FAILURE,
-			ZBX_CFG_ENVVAR_USE);
+	zbx_parse_cfg_file(config_file_in, cfg, ZBX_CFG_FILE_REQUIRED, ZBX_CFG_NOT_STRICT, ZBX_CFG_EXIT_FAILURE);
 
 	/* get first hostname only */
 	if (NULL != cfg_hostname)
@@ -883,10 +885,10 @@ static void	zbx_load_config(const char *config_file_in)
 
 			if (FAIL == zbx_set_data_destination_hosts(cfg_active_hosts,
 					(unsigned short)ZBX_DEFAULT_SERVER_PORT, "ServerActive",
-					add_serveractive_host_sender_cb, NULL, NULL, &error))
+					sender_add_serveractive_host_cb, NULL, NULL, &error))
 			{
 				zbx_error("%s", error);
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 			}
 		}
 	}
@@ -940,14 +942,14 @@ static void	parse_commandline(int argc, char **argv)
 				break;
 			case 'h':
 				zbx_print_help(zbx_progname, help_message, usage_message, NULL);
-				zbx_exit(EXIT_SUCCESS);
+				exit(EXIT_SUCCESS);
 			case 'V':
 				zbx_print_version(title_message);
 #if defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL)
 				printf("\n");
 				zbx_tls_version();
 #endif
-				zbx_exit(EXIT_SUCCESS);
+				exit(EXIT_SUCCESS);
 			case 'I':
 				if (NULL == config_source_ip)
 					config_source_ip = zbx_strdup(config_source_ip, zbx_optarg);
@@ -992,7 +994,7 @@ static void	parse_commandline(int argc, char **argv)
 				{
 					zbx_error("Invalid timeout, valid range %d:%d seconds",
 							CONFIG_SENDER_TIMEOUT_MIN, CONFIG_SENDER_TIMEOUT_MAX);
-					zbx_exit(EXIT_FAILURE);
+					exit(EXIT_FAILURE);
 				}
 				break;
 			case 'g':
@@ -1040,7 +1042,7 @@ static void	parse_commandline(int argc, char **argv)
 #elif defined(HAVE_GNUTLS)
 				zbx_error("parameter \"--tls-cipher13\" can be used with OpenSSL 1.1.1 or newer."
 						" Zabbix sender was compiled with GnuTLS");
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 #endif
 				break;
 			case 'B':
@@ -1060,12 +1062,12 @@ static void	parse_commandline(int argc, char **argv)
 			case 'B':
 				zbx_error("TLS parameters cannot be used: Zabbix sender was compiled without TLS"
 						" support");
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 				break;
 #endif
 			default:
 				zbx_print_usage(zbx_progname, usage_message);
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 		}
 	}
 
@@ -1081,17 +1083,17 @@ static void	parse_commandline(int argc, char **argv)
 				zbx_error("option \"-p\" used with invalid port number \"%s\", valid port numbers are"
 						" %d-%d", ZABBIX_SERVER_PORT, (int)MIN_ZABBIX_PORT,
 						(int)MAX_ZABBIX_PORT);
-				zbx_exit(EXIT_FAILURE);
+				exit(EXIT_FAILURE);
 			}
 		}
 		else
 			port = (unsigned short)ZBX_DEFAULT_SERVER_PORT;
 
 		if (FAIL == zbx_set_data_destination_hosts(ZABBIX_SERVER, port, "-z",
-				add_serveractive_host_sender_cb, NULL, NULL, &error))
+				sender_add_serveractive_host_cb, NULL, NULL, &error))
 		{
 			zbx_error("%s", error);
-			zbx_exit(EXIT_FAILURE);
+			exit(EXIT_FAILURE);
 		}
 	}
 
@@ -1121,7 +1123,7 @@ static void	parse_commandline(int argc, char **argv)
 	}
 
 	if (1 == fatal)
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 
 	/* check for mutually exclusive options    */
 
@@ -1304,7 +1306,7 @@ static void	parse_commandline(int argc, char **argv)
 		zbx_error("either '-c' or '-z' option must be specified");
 		zbx_print_usage(zbx_progname, usage_message);
 		printf("Try '%s --help' for more information.\n", zbx_progname);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	if (0 < opt_count['c'])
@@ -1357,7 +1359,7 @@ static void	parse_commandline(int argc, char **argv)
 	{
 		zbx_error("too few or mutually exclusive options used");
 		zbx_print_usage(zbx_progname, usage_message);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 
 	/* Parameters which are not option values are invalid. The check relies on zbx_getopt_internal() which */
@@ -1367,7 +1369,7 @@ static void	parse_commandline(int argc, char **argv)
 		for (i = zbx_optind; i < argc; i++)
 			zbx_error("invalid parameter \"%s\"", argv[i]);
 
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 }
 
@@ -1447,7 +1449,7 @@ int	main(int argc, char **argv)
 
 	zbx_progname = get_program_name(argv[0]);
 
-	zbx_init_library_common(zabbix_log_impl, zbx_get_log_level_impl, get_zbx_progname, zbx_backtrace);
+	zbx_init_library_common(zbx_log_impl, get_zbx_progname, zbx_backtrace);
 #ifndef _WINDOWS
 	zbx_init_library_nix(get_zbx_progname, NULL);
 #endif
@@ -1466,21 +1468,21 @@ int	main(int argc, char **argv)
 	{
 		zbx_error("cannot create locks: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 #endif
 	if (SUCCEED != zbx_open_log(&log_file_cfg, CONFIG_LOG_LEVEL, syslog_app_name, NULL, &error))
 	{
 		zbx_error("cannot open log: %s", error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 #if defined(_WINDOWS)
 	if (SUCCEED != zbx_socket_start(&error))
 	{
 		zbx_error(error);
 		zbx_free(error);
-		zbx_exit(EXIT_FAILURE);
+		exit(EXIT_FAILURE);
 	}
 #endif
 #if !defined(_WINDOWS) && (defined(HAVE_GNUTLS) || defined(HAVE_OPENSSL))

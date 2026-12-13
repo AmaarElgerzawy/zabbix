@@ -107,8 +107,7 @@ class testFormUserGroups extends CWebTest {
 		$this->page->assertHeader('User groups');
 		$this->page->assertTitle('Configuration of user groups');
 		$form = $this->query('id:user-group-form')->asForm()->one();
-		$this->assertEquals(['User group', 'Template permissions', 'Host permissions', 'Proxy access list',
-				'Problem tag filter', 'APM filter'], $form->getTabs());
+		$this->assertEquals(['User group', 'Template permissions', 'Host permissions', 'Problem tag filter'], $form->getTabs());
 		$this->assertEquals('User group', $form->getSelectedTab());
 
 		$this->assertEquals(['Group name', 'Users', 'Frontend access', 'LDAP Server', 'Multi-factor authentication',
@@ -121,8 +120,7 @@ class testFormUserGroups extends CWebTest {
 			'Users' => '',
 			'Frontend access' => 'System default',
 			'LDAP Server' => 'Default',
-			'id:mfa_status' => true,
-			'name:mfaid' => 'Default',
+			'Multi-factor authentication' => 'Default',
 			'Enabled' => true,
 			'Debug mode' => false
 		];
@@ -134,34 +132,34 @@ class testFormUserGroups extends CWebTest {
 		$dropdowns = [
 			'Frontend access' => ['System default', 'Internal', 'LDAP', 'Disabled'],
 			'LDAP Server' => ['Default'],
-			'name:mfaid' => ['Default', 'User groups DUO', 'User groups TOTP']
+			'Multi-factor authentication' => ['User groups DUO', 'User groups TOTP','Disabled', 'Default']
 		];
 
 		foreach ($dropdowns as $field => $options) {
 			$this->assertEquals($options, $form->getField($field)->getOptions()->asText());
 		}
 
-		foreach ([MFA_DISABLED => false, MFA_ENABLED => true] as $mfa_status => $enabled) {
-			// Disable or Enable MFA and reload the page.
-			CDataHelper::call('authentication.update', ['mfa_status' => $mfa_status]);
-			$this->page->refresh()->waitUntilReady();
-			$form->invalidate();
-
-			// Check MFA field checkbox status and multiselect.
-			$form->checkValue(['id:mfa_status' => $mfa_status, 'name:mfaid' => 'Default']);
-			$this->assertTrue($form->getField('name:mfaid')->isEnabled($enabled));
-
+		foreach ([MFA_ENABLED, MFA_DISABLED] as $mfa_status) {
 			if ($mfa_status) {
 				// Check that warning icon is not visible if MFA is enabled.
-				$form->checkValue(['id:mfa_status' => true, 'name:mfaid' => 'Default']);
 				$this->assertFalse($form->query('id:mfa-warning')->one()->isDisplayed(), 'Warning icon should not be visible.');
 			}
 			else {
+				// Disable MFA and reload the page.
+				CDataHelper::call('authentication.update', ['mfa_status' => $mfa_status]);
+				$this->page->refresh()->waitUntilReady();
+				$form->invalidate();
+
+				// Check that, when MFA is disabled, the default value on MFA field is "Disabled".
+				$mfa_field = $form->getField('Multi-factor authentication');
+				$this->assertEquals('Disabled', $mfa_field->getValue());
+
 				// Change the value of the MFA field, and the appeared warning icon and its hint.
-				$form->fill(['id:mfa_status' => true]);
+				$mfa_field->fill('Default');
 				$warning_icon = $form->query('id:mfa-warning')->waitUntilVisible()->one();
 				$warning_icon->click();
-				$hint = $this->query('xpath://div[contains(@class, "hintbox-static")]')->asOverlayDialog()->waitUntilReady()->one();
+				$hint = $this->query('css:div.overlay-dialogue.wordbreak')->asOverlayDialog()
+						->waitUntilReady()->one();
 				$this->assertEquals('Multi-factor authentication is disabled system-wide.', $hint->getText());
 				$hint->close();
 			}
@@ -169,9 +167,9 @@ class testFormUserGroups extends CWebTest {
 
 		// Check the default layout in other tabs.
 		$tabs = [
-			'Template permissions' => ['Template groups', 'Permissions', ''],
-			'Host permissions' => ['Host groups', 'Permissions', ''],
-			'Problem tag filter' => ['Host groups', 'Tags', 'Actions']
+			'Template permissions' => ['Template groups', 'Permissions', 'Action'],
+			'Host permissions' => ['Host groups', 'Permissions', 'Action'],
+			'Problem tag filter' => ['Host groups', 'Tags', 'Action']
 		];
 
 		foreach ($tabs as $tab => $table_headers) {
@@ -241,8 +239,8 @@ class testFormUserGroups extends CWebTest {
 		}
 
 		// Check the action buttons in User group update form.
-		$this->assertEquals(['Update', 'Delete', 'Cancel'], $this->query('class:tfoot-buttons')->one()->query('tag:button')
-				->all()->filter(CElementFilter::CLICKABLE)->asText()
+		$this->assertEquals(['Update', 'Delete', 'Cancel'], $this->query('class:tfoot-buttons')->one()->query('tag:button')->all()
+				->filter(CElementFilter::CLICKABLE)->asText()
 		);
 	}
 
@@ -255,9 +253,7 @@ class testFormUserGroups extends CWebTest {
 					'fields' => [
 						'Group name' => ' '
 					],
-					'inline_errors' => [
-						'Group name' => 'This field cannot be empty.'
-					]
+					'error' => 'Invalid parameter "/1/name": cannot be empty.'
 				]
 			],
 			// #1 Already existing user.
@@ -268,9 +264,7 @@ class testFormUserGroups extends CWebTest {
 						'Group name' => 'Zabbix administrators'
 					],
 					'duplicate' => true,
-					'inline_errors' => [
-						'Group name' => 'This object already exists.'
-					]
+					'error' => 'User group "Zabbix administrators" already exists.'
 				]
 			],
 			// #2 Adding the current user to a disabled group.
@@ -282,9 +276,7 @@ class testFormUserGroups extends CWebTest {
 						'Users' => 'Admin',
 						'Enabled' => false
 					],
-					'inline_errors' => [
-						'Users' => 'User cannot add oneself to a disabled group or a group with disabled GUI access.'
-					]
+					'error' => 'User cannot add oneself to a disabled group or a group with disabled GUI access.'
 				]
 			],
 			// #3 Adding the current user to a group without GUI access.
@@ -296,9 +288,7 @@ class testFormUserGroups extends CWebTest {
 						'Users' => 'Admin',
 						'Frontend access' => 'Disabled'
 					],
-					'inline_errors' => [
-						'Users' => 'User cannot add oneself to a disabled group or a group with disabled GUI access.'
-					]
+					'error' => 'User cannot add oneself to a disabled group or a group with disabled GUI access.'
 				]
 			],
 			// #4 Group with trailing and leading spaces in name.
@@ -310,14 +300,11 @@ class testFormUserGroups extends CWebTest {
 					'trim_name' => true
 				]
 			],
-			// #5 Group with XSS in name and select MFA.
+			// #5 Group with XSS in name.
 			[
 				[
 					'fields' => [
-						'Group name' => '<body onload=alert(\'User group\')>;',
-						// Added 'true' for update test case.
-						'id:mfa_status' => true,
-						'name:mfaid' => 'User groups TOTP'
+						'Group name' => '<body onload=alert(\'User group\')>;'
 					]
 				]
 			],
@@ -328,10 +315,9 @@ class testFormUserGroups extends CWebTest {
 						'Group name' => 'User group %#$@^%$&%^🙈😂😱*&^(*_))}{|" with symbols',
 						'Users' => 'test-user',
 						'Frontend access' => 'LDAP',
-						'id:mfa_status' => false,
 						'Enabled' => false,
-						'Debug mode' => true
-
+						'Debug mode' => true,
+						'Multi-factor authentication' => 'User groups TOTP'
 					]
 				]
 			]
@@ -347,9 +333,7 @@ class testFormUserGroups extends CWebTest {
 					'fields' => [
 						'Group name' => ''
 					],
-					'inline_errors' => [
-						'Group name' => 'This field cannot be empty.'
-					]
+					'error' => 'Incorrect value for field "name": cannot be empty.'
 				]
 			]
 		];
@@ -421,7 +405,8 @@ class testFormUserGroups extends CWebTest {
 			$form->checkValue($data['fields']);
 		}
 		else {
-			$this->assertInlineError($form, $data['inline_errors']);
+			$message = ($update) ? 'Cannot update user group' : 'Cannot add user group';
+			$this->assertMessage(TEST_BAD, $message, $data['error']);
 			$this->assertEquals($old_hash, CDBHelper::getHash('SELECT * FROM usrgrp'));
 		}
 	}

@@ -12,11 +12,11 @@
 ** If not, see <https://www.gnu.org/licenses/>.
 **/
 
-#include "zbxcommon.h"
+#include "checks_simple_vmware.h"
+
+#include "config.h"
 
 #if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-
-#include "checks_simple_vmware.h"
 
 #include "zbxvmware.h"
 #include "zbxxml.h"
@@ -25,8 +25,8 @@
 #include "zbxjson.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
-#include "zbxalgo.h"
 #include "zbxcachehistory.h"
+#include "zbxalgo.h"
 
 #define ZBX_VMWARE_DATASTORE_SIZE_TOTAL		0
 #define ZBX_VMWARE_DATASTORE_SIZE_FREE		1
@@ -4611,62 +4611,6 @@ out:
 	return ret;
 }
 
-int	check_vcenter_vm_hv_maintenance(AGENT_REQUEST *request, const char *username, const char *password,
-		AGENT_RESULT *result)
-{
-	zbx_vmware_service_t	*service;
-	zbx_vmware_hv_t		*hv;
-	const char		*url, *uuid, *value;
-	int			ret = SYSINFO_RET_FAIL;
-
-	zabbix_log(LOG_LEVEL_DEBUG, "In %s()", __func__);
-
-	if (2 != request->nparam)
-	{
-		SET_MSG_RESULT(result, zbx_strdup(NULL, "Invalid number of parameters."));
-		goto out;
-	}
-
-	url = get_rparam(request, 0);
-	uuid = get_rparam(request, 1);
-
-	if ('\0' == *uuid)
-	{
-		SET_MSG_RESULT(result, zbx_strdup(NULL, "Invalid second parameter."));
-		goto out;
-	}
-
-	zbx_vmware_lock();
-
-	if (NULL == (service = get_vmware_service(url, username, password, ZBX_VMWARE_JOBSET_CPT, result, &ret)))
-		goto unlock;
-
-	if (NULL == (hv = service_hv_get_by_vm_uuid(service, uuid)))
-	{
-		SET_MSG_RESULT(result, zbx_strdup(NULL, "Unknown virtual machine uuid."));
-		goto unlock;
-	}
-
-	if (NULL == (value = hv->props[ZBX_VMWARE_HVPROP_MAINTENANCE]))
-	{
-		SET_MSG_RESULT(result, zbx_strdup(NULL, "No hypervisor value found."));
-		goto unlock;
-	}
-
-	if (0 == strcmp(value, "false"))
-		SET_UI64_RESULT(result, 0);
-	else
-		SET_UI64_RESULT(result, 1);
-
-	ret = SYSINFO_RET_OK;
-unlock:
-	zbx_vmware_unlock();
-out:
-	zabbix_log(LOG_LEVEL_DEBUG, "End of %s():%s", __func__, zbx_sysinfo_ret_string(ret));
-
-	return ret;
-}
-
 int	check_vcenter_vm_hv_name(AGENT_REQUEST *request, const char *username, const char *password,
 		AGENT_RESULT *result)
 {
@@ -4952,9 +4896,9 @@ int	check_vcenter_vm_snapshot_get(AGENT_REQUEST *request, const char *username, 
 	return ret;
 }
 
-typedef void	(*check_vcenter_vm_discovery_props_func_t)(struct zbx_json *j, zbx_vmware_dev_t *dev);
+typedef void	(*vmpropfunc_t)(struct zbx_json *j, zbx_vmware_dev_t *dev);
 
-static void	check_vcenter_vm_discovery_props_nic_cb(struct zbx_json *j, zbx_vmware_dev_t *dev)
+static void	check_vcenter_vm_discovery_nic_props_cb(struct zbx_json *j, zbx_vmware_dev_t *dev)
 {
 	zbx_json_addstring(j, "{#IFNAME}", ZBX_NULL2EMPTY_STR(dev->instance), ZBX_JSON_TYPE_STRING);
 	zbx_json_addstring(j, "{#IFDESC}", ZBX_NULL2EMPTY_STR(dev->label), ZBX_JSON_TYPE_STRING);
@@ -4983,15 +4927,14 @@ static void	check_vcenter_vm_discovery_props_nic_cb(struct zbx_json *j, zbx_vmwa
 			dev->props[ZBX_VMWARE_DEV_PROPS_IFIPS]);
 }
 
-static void	check_vcenter_vm_discovery_props_disk_cb(struct zbx_json *j, zbx_vmware_dev_t *dev)
+static void	check_vcenter_vm_discovery_disk_props_cb(struct zbx_json *j, zbx_vmware_dev_t *dev)
 {
 	zbx_json_addstring(j, "{#DISKNAME}", ZBX_NULL2EMPTY_STR(dev->instance), ZBX_JSON_TYPE_STRING);
 	zbx_json_addstring(j, "{#DISKDESC}", ZBX_NULL2EMPTY_STR(dev->label), ZBX_JSON_TYPE_STRING);
 }
 
 static int	check_vcenter_vm_discovery_common(AGENT_REQUEST *request, const char *username, const char *password,
-		AGENT_RESULT *result, int dev_type, const char *func_parent,
-		check_vcenter_vm_discovery_props_func_t check_vcenter_vm_discovery_props_cb)
+		AGENT_RESULT *result, int dev_type, const char *func_parent, vmpropfunc_t props_cb)
 {
 	struct zbx_json		json_data;
 	zbx_vmware_service_t	*service;
@@ -5038,7 +4981,7 @@ static int	check_vcenter_vm_discovery_common(AGENT_REQUEST *request, const char 
 			continue;
 
 		zbx_json_addobject(&json_data, NULL);
-		check_vcenter_vm_discovery_props_cb(&json_data, dev);
+		props_cb(&json_data, dev);
 		zbx_json_close(&json_data);
 	}
 
@@ -5062,7 +5005,7 @@ int	check_vcenter_vm_net_if_discovery(AGENT_REQUEST *request, const char *userna
 		AGENT_RESULT *result)
 {
 	return check_vcenter_vm_discovery_common(request, username, password, result, ZBX_VMWARE_DEV_TYPE_NIC, __func__,
-			check_vcenter_vm_discovery_props_nic_cb);
+			check_vcenter_vm_discovery_nic_props_cb);
 }
 
 static int	check_vcenter_vm_common(AGENT_REQUEST *request, const char *username, const char *password,
@@ -5356,7 +5299,7 @@ int	check_vcenter_vm_vfs_dev_discovery(AGENT_REQUEST *request, const char *usern
 		AGENT_RESULT *result)
 {
 	return check_vcenter_vm_discovery_common(request, username, password, result, ZBX_VMWARE_DEV_TYPE_DISK,
-			__func__, check_vcenter_vm_discovery_props_disk_cb);
+			__func__, check_vcenter_vm_discovery_disk_props_cb);
 }
 
 int	check_vcenter_vm_vfs_dev_read(AGENT_REQUEST *request, const char *username, const char *password,

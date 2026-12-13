@@ -158,7 +158,7 @@ class CControllerScriptEdit extends CController {
 
 		// Get host group.
 		if ($data['groupid'] == 0) {
-			$data['hostgroup'] = [];
+			$data['hostgroup'] = null;
 		}
 		else {
 			$hostgroups = API::HostGroup()->get([
@@ -185,16 +185,7 @@ class CControllerScriptEdit extends CController {
 
 		$data['is_global_scripts_enabled'] = CSettingsHelper::isGlobalScriptsEnabled();
 
-		$create_rules = (new CFormValidator(CControllerScriptCreate::getValidationRules()))->getRules();
-		$rules = $this->hasInput('scriptid')
-			? (new CFormValidator(CControllerScriptUpdate::getValidationRules()))->getRules()
-			: $create_rules;
-
-		$response = new CControllerResponseData([
-			'form' => $data,
-			'js_validation_rules' => $rules,
-			'js_clone_validation_rules' => $create_rules
-		]);
+		$response = new CControllerResponseData($data);
 		$response->setTitle(_('Configuration of scripts'));
 		$this->setResponse($response);
 	}

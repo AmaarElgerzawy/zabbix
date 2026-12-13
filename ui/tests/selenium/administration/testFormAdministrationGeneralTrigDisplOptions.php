@@ -17,12 +17,12 @@
 require_once __DIR__.'/../common/testFormAdministrationGeneral.php';
 
 /**
- * @backup settings
+ * @backup config
  */
 class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrationGeneral {
 
 	public $config_link = 'zabbix.php?action=trigdisplay.edit';
-	public $form_selector = 'id:trigdisplay-form';
+	public $form_selector = 'xpath://form[contains(@action, "trigdisplay.update")]';
 
 	public $default_values = [
 		'Use custom event status colours' => false,
@@ -38,16 +38,16 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 		'Average' => 'Average',
 		'High' => 'High',
 		'Disaster' => 'Disaster',
-		'xpath://z-color-picker[@color-field-name="problem_unack_color"]' => 'CC0000',
-		'xpath://z-color-picker[@color-field-name="problem_ack_color"]' => 'CC0000',
-		'xpath://z-color-picker[@color-field-name="ok_unack_color"]' => '009900',
-		'xpath://z-color-picker[@color-field-name="ok_ack_color"]' => '009900',
-		'xpath://z-color-picker[@color-field-name="severity_color_0"]' => '97AAB3',
-		'xpath://z-color-picker[@color-field-name="severity_color_1"]' => '7499FF',
-		'xpath://z-color-picker[@color-field-name="severity_color_2"]' => 'FFC859' ,
-		'xpath://z-color-picker[@color-field-name="severity_color_3"]' => 'FFA059',
-		'xpath://z-color-picker[@color-field-name="severity_color_4"]' => 'E97659',
-		'xpath://z-color-picker[@color-field-name="severity_color_5"]' => 'E45959'
+		'xpath://button[@id="lbl_problem_unack_color"]/..' => 'CC0000',
+		'xpath://button[@id="lbl_problem_ack_color"]/..'=> 'CC0000',
+		'xpath://button[@id="lbl_ok_unack_color"]/..'=> '009900',
+		'xpath://button[@id="lbl_ok_ack_color"]/..'=> '009900',
+		'xpath://button[@id="lbl_severity_color_0"]/..' => '97AAB3',
+		'xpath://button[@id="lbl_severity_color_1"]/..' => '7499FF',
+		'xpath://button[@id="lbl_severity_color_2"]/..' => 'FFC859' ,
+		'xpath://button[@id="lbl_severity_color_3"]/..' => 'FFA059',
+		'xpath://button[@id="lbl_severity_color_4"]/..' => 'E97659',
+		'xpath://button[@id="lbl_severity_color_5"]/..' => 'E45959'
 	];
 
 	public $db_default_values = [
@@ -89,22 +89,22 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 		'Warning' => 'Custom Warning',
 		'Average' => 'Custom Average',
 		'High' => 'Custom High',
-		'High' => 'Custom Disaster',
+		'Disaster' => 'Custom Disaster',
 		// TODO: This should be changed to really custom values after DEV-1673 is fixed.
 //		'xpath://button[@id="lbl_problem_unack_color"]/..' => 'D81B60',
 //		'xpath://button[@id="lbl_problem_ack_color"]/..' => 'F8BBD0',
 //		'xpath://button[@id="lbl_ok_unack_color"]/..' => '1A237E',
 //		'xpath://button[@id="lbl_ok_ack_color"]/..' => 'B3E5FC',
-		'xpath://z-color-picker[@color-field-name="problem_unack_color"]' => 'CC0000',
-		'xpath://z-color-picker[@color-field-name="problem_ack_color"]' => 'CC0000',
-		'xpath://z-color-picker[@color-field-name="ok_unack_color"]' => '009900',
-		'xpath://z-color-picker[@color-field-name="ok_ack_color"]' => '009900',
-		'xpath://z-color-picker[@color-field-name="severity_color_0"]' => 'E8EAF6',
-		'xpath://z-color-picker[@color-field-name="severity_color_1"]' => 'D1C4E9',
-		'xpath://z-color-picker[@color-field-name="severity_color_2"]' => 'B39DDB' ,
-		'xpath://z-color-picker[@color-field-name="severity_color_3"]' => '9575CD',
-		'xpath://z-color-picker[@color-field-name="severity_color_4"]' => '673AB7',
-		'xpath://z-color-picker[@color-field-name="severity_color_5"]' => '4527A0'
+		'xpath://button[@id="lbl_problem_unack_color"]/..' => 'CC0000',
+		'xpath://button[@id="lbl_problem_ack_color"]/..'=> 'CC0000',
+		'xpath://button[@id="lbl_ok_unack_color"]/..'=> '009900',
+		'xpath://button[@id="lbl_ok_ack_color"]/..'=> '009900',
+		'xpath://button[@id="lbl_severity_color_0"]/..' => 'E8EAF6',
+		'xpath://button[@id="lbl_severity_color_1"]/..' => 'D1C4E9',
+		'xpath://button[@id="lbl_severity_color_2"]/..' => 'B39DDB' ,
+		'xpath://button[@id="lbl_severity_color_3"]/..' => '9575CD',
+		'xpath://button[@id="lbl_severity_color_4"]/..' => '673AB7',
+		'xpath://button[@id="lbl_severity_color_5"]/..' => '4527A0'
 	];
 
 	/**
@@ -126,30 +126,29 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 			'severity_name_4' => 32,
 			'severity_name_5' => 32
 		];
-
-		$color_pickers = [
-			'problem_unack_color',
-			'problem_ack_color',
-			'ok_unack_color',
-			'ok_ack_color',
-			'severity_color_0',
-			'severity_color_1',
-			'severity_color_2',
-			'severity_color_3',
-			'severity_color_4',
-			'severity_color_5'
-		];
-
 		foreach ($limits as $id => $limit) {
 			$this->assertEquals($limit, $this->query('id', $id)->one()->getAttribute('maxlength'));
 		}
 
 		$form->fill(['Use custom event status colours' => true]);
+
+		$color_pickers = [
+			'id:lbl_problem_unack_color',
+			'id:lbl_problem_ack_color',
+			'id:lbl_ok_unack_color',
+			'id:lbl_ok_ack_color',
+			'id:lbl_severity_color_0',
+			'id:lbl_severity_color_1',
+			'id:lbl_severity_color_2',
+			'id:lbl_severity_color_3',
+			'id:lbl_severity_color_4',
+			'id:lbl_severity_color_5'
+		];
 		foreach ($color_pickers as $selector) {
-			$overlay = $form->query('xpath:.//z-color-picker[@color-field-name='.CXPathHelper::escapeQuotes($selector).']')
-					->asColorPicker()->one()->open();
-			$this->assertEquals(6, $overlay->query('class:color-picker-input')->one()->getAttribute('maxlength'));
-			CColorPickerElement::close();
+			$form->query($selector)->one()->click()->waitUntilReady();
+			$overlay = $this->query('xpath://div[@id="color_picker"]')->asColorPicker()->one();
+			$this->assertEquals(6, $overlay->query('xpath:.//input')->one()->getAttribute('maxlength'));
+			$overlay->close();
 		}
 
 		$checkboxes = [
@@ -263,7 +262,7 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 					]
 				]
 			],
-			// #1 Unchecked checkboxes.
+			//  #1 Unchecked checkboxes.
 			[
 				[
 					'fields' => [
@@ -538,9 +537,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '0M',
 						'On status change triggers blink for' => '0M'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'A time unit is expected.',
-						'On status change triggers blink for' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "ok_period": a time unit is expected.',
+						'Incorrect value for field "blink_period": a time unit is expected.'
 					]
 				]
 			],
@@ -552,9 +551,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '0y',
 						'On status change triggers blink for' => '0y'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'A time unit is expected.',
-						'On status change triggers blink for' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "ok_period": a time unit is expected.',
+						'Incorrect value for field "blink_period": a time unit is expected.'
 					]
 				]
 			],
@@ -566,9 +565,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '86401',
 						'On status change triggers blink for' => '86401'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'Value must be between 0 and 86400s (1d).',
-						'On status change triggers blink for' => 'Value must be between 0 and 86400s (1d).'
+					'details' => [
+						'Incorrect value for field "ok_period": value must be one of 0-86400.',
+						'Incorrect value for field "blink_period": value must be one of 0-86400.'
 					]
 				]
 			],
@@ -580,9 +579,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '86401s',
 						'On status change triggers blink for' => '86401s'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'Value must be between 0 and 86400s (1d).',
-						'On status change triggers blink for' => 'Value must be between 0 and 86400s (1d).'
+					'details' => [
+						'Incorrect value for field "ok_period": value must be one of 0-86400.',
+						'Incorrect value for field "blink_period": value must be one of 0-86400.'
 					]
 				]
 			],
@@ -594,9 +593,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '1441m',
 						'On status change triggers blink for' => '1441m'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'Value must be between 0 and 86400s (1d).',
-						'On status change triggers blink for' => 'Value must be between 0 and 86400s (1d).'
+					'details' => [
+						'Incorrect value for field "ok_period": value must be one of 0-86400.',
+						'Incorrect value for field "blink_period": value must be one of 0-86400.'
 					]
 				]
 			],
@@ -608,9 +607,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '25h',
 						'On status change triggers blink for' => '25h'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'Value must be between 0 and 86400s (1d).',
-						'On status change triggers blink for' => 'Value must be between 0 and 86400s (1d).'
+					'details' => [
+						'Incorrect value for field "ok_period": value must be one of 0-86400.',
+						'Incorrect value for field "blink_period": value must be one of 0-86400.'
 					]
 				]
 			],
@@ -622,9 +621,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '2d',
 						'On status change triggers blink for' => '2d'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'Value must be between 0 and 86400s (1d).',
-						'On status change triggers blink for' => 'Value must be between 0 and 86400s (1d).'
+					'details' => [
+						'Incorrect value for field "ok_period": value must be one of 0-86400.',
+						'Incorrect value for field "blink_period": value must be one of 0-86400.'
 					]
 				]
 			],
@@ -636,9 +635,9 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Display OK triggers for' => '99999999999999999999999999999999',
 						'On status change triggers blink for' => '99999999999999999999999999999999'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'Value must be between 0 and 86400s (1d).',
-						'On status change triggers blink for' => 'Value must be between 0 and 86400s (1d).'
+					'details' => [
+						'Incorrect value for field "ok_period": value must be one of 0-86400.',
+						'Incorrect value for field "blink_period": value must be one of 0-86400.'
 					]
 				]
 			],
@@ -647,12 +646,13 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
+						'Use custom event status colours' => true,
 						'Display OK triggers for' => 'test',
 						'On status change triggers blink for' => 'test'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'A time unit is expected.',
-						'On status change triggers blink for' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "ok_period": a time unit is expected.',
+						'Incorrect value for field "blink_period": a time unit is expected.'
 					]
 				]
 			],
@@ -661,12 +661,33 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
+						'Use custom event status colours' => true,
 						'Display OK triggers for' => '!@#$%^&*()_+',
-						'On status change triggers blink for' => '!@#$%^&*()_+'
+						'On status change triggers blink for' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_problem_unack_color"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_problem_ack_color"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_ok_unack_color"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_ok_ack_color"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_severity_color_0"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_severity_color_1"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_severity_color_2"]/..' => '!@#$%^&*()_+' ,
+						'xpath://button[@id="lbl_severity_color_3"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_severity_color_4"]/..' => '!@#$%^&*()_+',
+						'xpath://button[@id="lbl_severity_color_5"]/..' => '!@#$%^&*()_+'
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'A time unit is expected.',
-						'On status change triggers blink for' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "problem_unack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "problem_ack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_unack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_ack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_period": a time unit is expected.',
+						'Incorrect value for field "blink_period": a time unit is expected.',
+						'Incorrect value for field "severity_color_0": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_1": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_2": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_3": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_4": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_5": a hexadecimal colour code (6 symbols) is expected.'
 					]
 				]
 			],
@@ -675,6 +696,7 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
+						'Use custom event status colours' => true,
 						'Display OK triggers for' => '',
 						'On status change triggers blink for' => '',
 						'Not classified' => '',
@@ -682,17 +704,37 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 						'Warning' => '',
 						'Average' => '',
 						'High' => '',
-						'Disaster' => ''
+						'Disaster' => '',
+						'xpath://button[@id="lbl_problem_unack_color"]/..' => '',
+						'xpath://button[@id="lbl_problem_ack_color"]/..'=> '',
+						'xpath://button[@id="lbl_ok_unack_color"]/..'=> '',
+						'xpath://button[@id="lbl_ok_ack_color"]/..'=> '',
+						'xpath://button[@id="lbl_severity_color_0"]/..' => '',
+						'xpath://button[@id="lbl_severity_color_1"]/..' => '',
+						'xpath://button[@id="lbl_severity_color_2"]/..' => '' ,
+						'xpath://button[@id="lbl_severity_color_3"]/..' => '',
+						'xpath://button[@id="lbl_severity_color_4"]/..' => '',
+						'xpath://button[@id="lbl_severity_color_5"]/..' => ''
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'This field cannot be empty.',
-						'On status change triggers blink for' => 'This field cannot be empty.',
-						'Not classified' => 'This field cannot be empty.',
-						'Information' => 'This field cannot be empty.',
-						'Warning' => 'This field cannot be empty.',
-						'Average' => 'This field cannot be empty.',
-						'High' => 'This field cannot be empty.',
-						'Disaster' => 'This field cannot be empty.'
+					'details' => [
+						'Incorrect value for field "problem_unack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "problem_ack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_unack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_ack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_period": cannot be empty.',
+						'Incorrect value for field "blink_period": cannot be empty.',
+						'Incorrect value for field "severity_name_0": cannot be empty.',
+						'Incorrect value for field "severity_color_0": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_name_1": cannot be empty.',
+						'Incorrect value for field "severity_color_1": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_name_2": cannot be empty.',
+						'Incorrect value for field "severity_color_2": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_name_3": cannot be empty.',
+						'Incorrect value for field "severity_color_3": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_name_4": cannot be empty.',
+						'Incorrect value for field "severity_color_4": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_name_5": cannot be empty.',
+						'Incorrect value for field "severity_color_5": a hexadecimal colour code (6 symbols) is expected.'
 					]
 				]
 			],
@@ -701,12 +743,33 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 				[
 					'expected' => TEST_BAD,
 					'fields' => [
+						'Use custom event status colours' => true,
 						'Display OK triggers for' => '-1',
-						'On status change triggers blink for' => '-1'
+						'On status change triggers blink for' => '-1',
+						'xpath://button[@id="lbl_problem_unack_color"]/..' => '-1    ',
+						'xpath://button[@id="lbl_problem_ack_color"]/..'=> '-1    ',
+						'xpath://button[@id="lbl_ok_unack_color"]/..'=> '-1    ',
+						'xpath://button[@id="lbl_ok_ack_color"]/..'=> '-1    ',
+						'xpath://button[@id="lbl_severity_color_0"]/..' => '-1    ',
+						'xpath://button[@id="lbl_severity_color_1"]/..' => '-1    ',
+						'xpath://button[@id="lbl_severity_color_2"]/..' => '-1    ' ,
+						'xpath://button[@id="lbl_severity_color_3"]/..' => '-1    ',
+						'xpath://button[@id="lbl_severity_color_4"]/..' => '-1    ',
+						'xpath://button[@id="lbl_severity_color_5"]/..' => '-1    '
 					],
-					'inline_errors' => [
-						'Display OK triggers for' => 'A time unit is expected.',
-						'On status change triggers blink for' => 'A time unit is expected.'
+					'details' => [
+						'Incorrect value for field "problem_unack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "problem_ack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_unack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_ack_color": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "ok_period": a time unit is expected.',
+						'Incorrect value for field "blink_period": a time unit is expected.',
+						'Incorrect value for field "severity_color_0": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_1": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_2": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_3": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_4": a hexadecimal colour code (6 symbols) is expected.',
+						'Incorrect value for field "severity_color_5": a hexadecimal colour code (6 symbols) is expected.'
 					]
 				]
 			],
@@ -741,56 +804,11 @@ class testFormAdministrationGeneralTrigDisplOptions extends testFormAdministrati
 
 	/**
 	 * TODO: Backup is needed because of DEV-1673, and can be removed after bug is fixed.
-	 * @backup settings
+	 * @backup config
 	 *
 	 * @dataProvider getCheckFormData
 	 */
 	public function testFormAdministrationGeneralTrigDisplOptions_CheckForm($data) {
 		$this->executeCheckForm($data, false);
-	}
-
-	public function getCheckColorPickerValidationData() {
-		return [
-			[
-				[
-					'value' => '!@#$%^&*()_+'
-				]
-			],
-			[
-				[
-					'value' => ''
-				]
-			],
-			[
-				[
-					'value' => '-1    '
-				]
-			]
-		];
-	}
-
-	/**
-	 * Check the validation of color-picker field values.
-	 *
-	 * @dataProvider getCheckColorPickerValidationData
-	 */
-	public function testFormAdministrationGeneralTrigDisplOptions_ValidateColors($data) {
-		$this->page->login()->open($this->config_link);
-		$form = $this->query($this->form_selector)->waitUntilVisible()->asForm()->one();
-
-		// Enable custom event color-pickers.
-		$form->fill(['Use custom event status colours' => true]);
-
-		// Separately fill all color-pickers and check form behavior.
-		$color_picker_names = ['problem_unack_color', 'problem_ack_color', 'ok_unack_color', 'ok_ack_color', 'severity_color_0',
-			'severity_color_1', 'severity_color_2', 'severity_color_3', 'severity_color_4', 'severity_color_5'
-		];
-		foreach ($color_picker_names as $field_name) {
-			$overlay = $form->query('xpath:.//z-color-picker[@color-field-name='.CXPathHelper::escapeQuotes($field_name).']')
-					->asColorPicker()->one()->open();
-			$overlay->query('class:color-picker-input')->one()->fill($data['value']);
-			$this->assertTrue(CColorPickerElement::isSubmitable(false));
-			CColorPickerElement::close();
-		}
 	}
 }

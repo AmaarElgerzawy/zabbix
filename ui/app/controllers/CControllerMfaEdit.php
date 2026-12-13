@@ -24,7 +24,6 @@ class CControllerMfaEdit extends CController {
 		$fields = [
 			'mfaid' =>			'db mfa.mfaid',
 			'type' =>			'in '.MFA_TYPE_TOTP.','.MFA_TYPE_DUO,
-			'existing_names' =>	'array',
 			'name' =>			'db mfa.name',
 			'hash_function' =>	'in '.TOTP_HASH_SHA1.','.TOTP_HASH_SHA256.','.TOTP_HASH_SHA512,
 			'code_length' =>	'in '.TOTP_CODE_LENGTH_6.','.TOTP_CODE_LENGTH_8,
@@ -67,13 +66,8 @@ class CControllerMfaEdit extends CController {
 			'user' => [
 				'debug_mode' => $this->getDebugMode()
 			],
-			'add_mfa_method' => 1,
-			'existing_names' =>	[]
+			'add_mfa_method' => 1
 		];
-
-		$data['js_validation_rules'] = (new CFormValidator(
-			CControllerMfaCheck::getValidationRules($this->getInput('existing_names', []))
-		))->getRules();
 
 		$this->getInputs($data, array_keys($data));
 

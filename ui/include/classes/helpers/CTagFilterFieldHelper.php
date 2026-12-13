@@ -16,26 +16,22 @@
 
 class CTagFilterFieldHelper {
 
-	public const FILTER_TYPE_TAG = 0;
-	public const FILTER_TYPE_APM_ATTRIBUTE = 1;
-
 	/**
 	 * @param array  $data
 	 * @param int    $data['evaltype']                (optional)
 	 * @param array  $data['tags']                    (optional)
-	 * @param string $data['tags'][]['tag']           if filter_type set to FILTER_TYPE_TAG
-	 * @param string $data['tags'][]['key']           if filter_type set to FILTER_TYPE_APM_ATTRIBUTE
+	 * @param string $data['tags'][]['tag']
 	 * @param int    $data['tags'][]['operator']
 	 * @param string $data['tags'][]['value']
 	 * @param array  $options
 	 * @param string $options['tag_field_name']       (optional)
 	 * @param string $options['evaltype_field_name']  (optional)
-	 * @param string $options['filter_type']          (optional)
 	 *
 	 * @return CTable
 	 */
 	public static function getTagFilterField(array $data = [], array $options = []): CTable {
 		$options += [
+			'tag_field_name' => 'filter_tags',
 			'evaltype_field_name' => 'filter_evaltype'
 		];
 
@@ -51,13 +47,39 @@ class CTagFilterFieldHelper {
 				(new CRadioButtonList($options['evaltype_field_name'], (int) $data['evaltype']))
 					->addValue(_('And/Or'), TAG_EVAL_TYPE_AND_OR)
 					->addValue(_('Or'), TAG_EVAL_TYPE_OR)
-					->setModern()
+					->setModern(true)
 					->setId($options['evaltype_field_name'])
 			))->setColSpan(4)
 		);
 
 		foreach (array_values($data['tags']) as $i => $tag) {
-			$tags_table->addRow(self::getTemplate($options, $i, $tag));
+			$tags_table->addRow([
+				(new CTextBox($options['tag_field_name'].'['.$i.'][tag]', $tag['tag']))
+					->setAttribute('placeholder', _('tag'))
+					->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH),
+				(new CSelect($options['tag_field_name'].'['.$i.'][operator]'))
+					->addOptions(CSelect::createOptionsFromArray([
+						TAG_OPERATOR_EXISTS => _('Exists'),
+						TAG_OPERATOR_EQUAL => _('Equals'),
+						TAG_OPERATOR_LIKE => _('Contains'),
+						TAG_OPERATOR_NOT_EXISTS => _('Does not exist'),
+						TAG_OPERATOR_NOT_EQUAL => _('Does not equal'),
+						TAG_OPERATOR_NOT_LIKE => _('Does not contain')
+					]))
+					->setValue((int) $tag['operator'])
+					->setFocusableElementId($options['tag_field_name'].'-'.$i.'-operator-select')
+					->setId($options['tag_field_name'].'_'.$i.'_operator'),
+				(new CTextBox($options['tag_field_name'].'['.$i.'][value]', $tag['value']))
+					->setAttribute('placeholder', _('value'))
+					->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+					->setId($options['tag_field_name'].'_'.$i.'_value'),
+				(new CCol(
+					(new CButton($options['tag_field_name'].'['.$i.'][remove]', _('Remove')))
+						->addClass(ZBX_STYLE_BTN_LINK)
+						->addClass('element-table-remove')
+						->removeId()
+				))->addClass(ZBX_STYLE_NOWRAP)
+			], 'form_row');
 		}
 
 		$tags_table->addRow(
@@ -73,42 +95,24 @@ class CTagFilterFieldHelper {
 	}
 
 	/**
-	 * Make tag filter field row template.
+	 * Make empty tag filter field row template.
 	 *
-	 * @param array      $options
-	 * @param string     $options['tag_field_name']  (optional)
-	 * @param int        $options['filter_type']     (optional)
-	 * @param string|int $index
-	 * @param string     $data['tags'][]['tag']      if filter_type set to FILTER_TYPE_TAG
-	 * @param string     $data['tags'][]['key']      if filter_type set to FILTER_TYPE_APM_ATTRIBUTE
-	 * @param int        $data['tags'][]['operator']
-	 * @param string     $data['tags'][]['value']
- *
-	 * @return CRow
+	 * @param array  $options
+	 * @param string $options['tag_field_name']  (optional)
+	 *
+	 * @return string
 	 */
-	public static function getTemplate(array $options = [], string|int $index = '#{rowNum}',
-			array $tag = []): CRow {
+	public static function getTemplate(array $options = []): string {
 		$options += [
-			'tag_field_name' => 'filter_tags',
-			'filter_type' => self::FILTER_TYPE_TAG
+			'tag_field_name' => 'filter_tags'
 		];
 
-		$name_placeholder = _('tag');
-		$name_key = 'tag';
-
-		if ($options['filter_type'] == self::FILTER_TYPE_APM_ATTRIBUTE) {
-			$name_placeholder = _('key');
-			$name_key = 'key';
-		}
-
 		return (new CRow([
-			(new CTextBox($options['tag_field_name'].'['.$index.']['.$name_key.']',
-				array_key_exists($name_key, $tag) ? $tag[$name_key] : ''
-			))
-				->setAttribute('placeholder', $name_placeholder)
-				->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH),
-			(new CSelect($options['tag_field_name'].'['.$index.'][operator]'))
-				->setId($options['tag_field_name'].'_'.$index.'_operator')
+			(new CTextBox($options['tag_field_name'].'[#{rowNum}][tag]'))
+				->setAttribute('placeholder', _('tag'))
+				->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+				->removeId(),
+			(new CSelect($options['tag_field_name'].'[#{rowNum}][operator]'))
 				->addOptions(CSelect::createOptionsFromArray([
 					TAG_OPERATOR_EXISTS => _('Exists'),
 					TAG_OPERATOR_EQUAL => _('Equals'),
@@ -117,17 +121,18 @@ class CTagFilterFieldHelper {
 					TAG_OPERATOR_NOT_EQUAL => _('Does not equal'),
 					TAG_OPERATOR_NOT_LIKE => _('Does not contain')
 				]))
-				->setValue(array_key_exists('operator', $tag) ? $tag['operator'] : TAG_OPERATOR_LIKE),
-			(new CTextBox($options['tag_field_name'].'['.$index.'][value]',
-				array_key_exists('value', $tag) ? $tag['value'] : ''
-			))
+				->setValue(TAG_OPERATOR_LIKE),
+			(new CTextBox($options['tag_field_name'].'[#{rowNum}][value]'))
 				->setAttribute('placeholder', _('value'))
-				->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH),
+				->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
+				->removeId(),
 			(new CCol(
-				(new CButton($options['tag_field_name'].'['.$index.'][remove]', _('Remove')))
+				(new CButton($options['tag_field_name'].'[#{rowNum}][remove]', _('Remove')))
 					->addClass(ZBX_STYLE_BTN_LINK)
 					->addClass('element-table-remove')
 			))->addClass(ZBX_STYLE_NOWRAP)
-		]))->addClass(ZBX_STYLE_FORM_ROW);
+		]))
+			->addClass('form_row')
+			->toString();
 	}
 }

@@ -13,24 +13,19 @@
 **/
 
 #include "vmware_event.h"
-
-#include "zbxcommon.h"
-
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-
 #include "vmware_internal.h"
-#include "vmware_shmem.h"
 
-#include "zbxalgo.h"
-#include "zbxnix.h"
 #include "zbxstr.h"
 #include "zbxtime.h"
-#include "zbxshmem.h"
+#include "vmware_shmem.h"
+#include "zbxnix.h"
 #include "zbxxml.h"
-
+#include "zbxalgo.h"
 #ifdef HAVE_LIBXML2
 #	include <libxml/xpath.h>
 #endif
+
+#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
 
 typedef struct
 {
@@ -1527,7 +1522,7 @@ out:
 			service->eventlog.data->events.values[0]->key : 0),
 			(NULL != service->eventlog.data && 0 != service->eventlog.data->events.values_num ?
 			service->eventlog.data->events.values[service->eventlog.data->events.values_num - 1]->key : 0),
-			shmem_free_sz, service->eventlog.end_time,
+			shmem_free_sz, (zbx_fs_time_t)service->eventlog.end_time,
 			(NULL != service->eventlog.data && NULL != service->eventlog.data->error ?
 			service->eventlog.data->error : "none"),
 			vmware_shmem_get_vmware_mem()->free_size, zbx_vmware_get_vmware()->strpool_sz,

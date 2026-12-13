@@ -83,13 +83,12 @@ class CWidgetSelectPopup {
 				cancel: true,
 				class: ZBX_STYLE_BTN_ALT,
 				action: () => {}
-			}]
-		}, {
-			trigger_element: document.activeElement
+			}],
+			element: document.activeElement ?? undefined
 		});
 
 		// Display the close button after the screen reader announces the dialog title.
-		this.#overlay.$dialogue.$head.$close_button.show();
+		this.#overlay.$dialogue.$close_btn.show();
 	}
 
 	/**

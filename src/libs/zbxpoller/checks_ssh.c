@@ -15,14 +15,12 @@
 #include "zbxcommon.h"
 
 #if defined(HAVE_SSH2) || defined(HAVE_SSH)
-#include "ssh_run.h"
-
-#include "zbxcacheconfig.h"
 #include "zbxpoller.h"
 #include "zbxcomms.h"
+
+#include "ssh_run.h"
+
 #include "zbxsysinfo.h"
-#include "zbxnum.h"
-#include "zbxstr.h"
 
 int	zbx_ssh_get_value(zbx_dc_item_t *item, const char *config_source_ip, const char *config_ssh_key_location,
 		AGENT_RESULT *result)
@@ -47,7 +45,7 @@ int	zbx_ssh_get_value(zbx_dc_item_t *item, const char *config_source_ip, const c
 	}
 #undef SSH_RUN_KEY
 
-	if (6 < get_rparams_num(&request))
+	if (5 < get_rparams_num(&request))
 	{
 		SET_MSG_RESULT(result, zbx_strdup(NULL, "Too many parameters."));
 		goto out;
@@ -81,7 +79,7 @@ int	zbx_ssh_get_value(zbx_dc_item_t *item, const char *config_source_ip, const c
 	ssh_options = get_rparam(&request, 4);
 
 	ret = ssh_run(item, result, ZBX_NULL2EMPTY_STR(encoding), ZBX_NULL2EMPTY_STR(ssh_options), item->timeout,
-			config_source_ip, config_ssh_key_location, get_rparam(&request, 5));
+			config_source_ip, config_ssh_key_location);
 out:
 	zbx_free_agent_request(&request);
 

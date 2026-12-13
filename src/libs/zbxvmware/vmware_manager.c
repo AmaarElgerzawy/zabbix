@@ -13,22 +13,19 @@
 **/
 
 #include "zbxvmware.h"
-#include "zbxthreads.h"
-
-#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
-
 #include "vmware_internal.h"
 
 #include "vmware_perfcntr.h"
 #include "vmware_event.h"
 
-#include "zbxtimekeeper.h"
 #include "zbxalgo.h"
 #include "zbxnix.h"
 #include "zbxself.h"
 #include "zbxtime.h"
 #include "zbxlog.h"
-#include "zbxcurl.h"
+#include "zbxthreads.h"
+
+#if defined(HAVE_LIBXML2) && defined(HAVE_LIBCURL)
 
 /******************************************************************************
  *                                                                            *
@@ -262,8 +259,6 @@ ZBX_THREAD_ENTRY(zbx_vmware_thread, args)
 
 	zbx_update_selfmon_counter(info, ZBX_PROCESS_STATE_BUSY);
 
-	zbx_curl_init();
-
 #define JOB_TIMEOUT	1
 #define STAT_INTERVAL	5	/* if a process is busy and does not sleep then update status not faster than */
 				/* once in STAT_INTERVAL seconds */
@@ -316,7 +311,7 @@ ZBX_THREAD_ENTRY(zbx_vmware_thread, args)
 
 	zbx_setproctitle("%s #%d [terminated]", get_process_type_string(process_type), process_num);
 	xmlCleanupParser();
-	zbx_curl_cleanup();
+	curl_global_cleanup();
 
 	while (1)
 		zbx_sleep(SEC_PER_MIN);
@@ -325,6 +320,6 @@ ZBX_THREAD_ENTRY(zbx_vmware_thread, args)
 #else
 	ZBX_UNUSED(args);
 	THIS_SHOULD_NEVER_HAPPEN;
-	zbx_exit(EXIT_SUCCESS);
+	zbx_thread_exit(EXIT_SUCCESS);
 #endif
 }

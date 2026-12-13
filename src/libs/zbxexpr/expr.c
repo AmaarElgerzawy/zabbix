@@ -15,6 +15,7 @@
 #include "zbxexpr.h"
 
 #include "zbxnum.h"
+#include "zbxstr.h"
 
 /******************************************************************************
  *                                                                            *
@@ -25,7 +26,7 @@
  *           !!! Don't forget to sync the code with PHP !!!                   *
  *                                                                            *
  ******************************************************************************/
-int	zbx_is_key_char(int c)
+int	zbx_is_key_char(unsigned char c)
 {
 	if (0 != isalnum(c))
 		return SUCCEED;

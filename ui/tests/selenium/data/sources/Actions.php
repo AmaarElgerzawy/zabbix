@@ -49,18 +49,6 @@ class Actions {
 			]
 		])['hostids'];
 
-		CDataHelper::call('proxygroup.create',
-			[
-				[
-					'name' => 'Proxy group \'&quot;&lt;s&gt; for Actions'
-				],
-				[
-					'name' => 'Proxy group абц 頑張って 😀 for Actions'
-				]
-			]
-		);
-		$proxy_groupids = CDataHelper::getIds('name');
-
 		CDataHelper::call('proxy.create',
 			[
 				[
@@ -333,11 +321,6 @@ class Actions {
 							'conditiontype' => ZBX_CONDITION_TYPE_PROXY,
 							'operator' => CONDITION_OPERATOR_EQUAL,
 							'value' => $proxyids['Proxy for Actions 2']
-						],
-						[
-							'conditiontype' => ZBX_CONDITION_TYPE_PROXY_GROUP,
-							'operator' => CONDITION_OPERATOR_EQUAL,
-							'value' => $proxy_groupids['Proxy group \'&quot;&lt;s&gt; for Actions']
 						]
 					]
 				],
@@ -468,34 +451,6 @@ class Actions {
 						'opmessage_grp' => [['usrgrpid' => self::ZABBIX_ADMIN_GROUPID]]
 					]
 				]
-			],
-			// Discovery action.
-			[
-				'name' => 'Discovery action with proxy groups',
-				'eventsource' => EVENT_SOURCE_DISCOVERY,
-				'filter' => [
-					'evaltype' => CONDITION_EVAL_TYPE_AND_OR,
-					'conditions' => [
-						[
-							'conditiontype' => ZBX_CONDITION_TYPE_PROXY_GROUP,
-							'operator' => CONDITION_OPERATOR_EQUAL,
-							'value' => $proxy_groupids['Proxy group абц 頑張って 😀 for Actions']
-						]
-					]
-				],
-				'operations' => [
-					[
-						'operationtype' => OPERATION_TYPE_MESSAGE,
-						'opmessage' => [
-							'mediatypeid' => self::EMAIL_MEDIATYPEID
-						],
-						'opmessage_grp' => [
-							[
-								'usrgrpid' => self::ZABBIX_ADMIN_GROUPID
-							]
-						]
-					]
-				]
 			]
 		]);
 		$actionids = CDataHelper::getIds('name');
@@ -513,7 +468,7 @@ class Actions {
 				' (101, 0, 0, 13545, 1329724790, 1, 0, 0);'
 		);
 
-		DBexecute('INSERT INTO alerts (alertid, actionid, eventid, userid, clock, mediatypeid, sendto, subject,'.
+		DBexecute('INSERT INTO alerts (alertid, actionid, eventid, userid, clock, mediatypeid, sendto, subject, '.
 				' message, status, retries, error, esc_step, alerttype, parameters) VALUES '.
 				'(1, '.zbx_dbstr($actionids['Trigger action 2']).', 101, 1, 1329724800, 1, \'igor.danoshaites@zabbix.com\','.
 				'\'PROBLEM: Value of item key1 > 5\', \'Event at 2012.02.20 10:00:00 Hostname: H1 Value of item key1 > 5:'.
@@ -537,7 +492,7 @@ class Actions {
 				'\'Command: H1:ls -la\', 1, 0, \'\', 1, 1, \'\'),'.
 				'(130, '.zbx_dbstr($actionids['Trigger action 2']).', 101, 9, 1597440000, 3, \'igor.danoshaites@zabbix.com\','.
 				'\'time_subject_2\', \'time_message_\', 1, 0, \'\', 1, 0, \'\'),'.
-				'(131, '.zbx_dbstr($actionids['Trigger action 3']).', 101, 1, 1329724870, 71, \'test.test@zabbix.com\','.
+				'(131, '.zbx_dbstr($actionids['Trigger action 3']).', 101, 1, 1329724870, 39, \'test.test@zabbix.com\','.
 				'\'subject here\', \'message here\', 1, 0, \'\', 1, 0, \'\'),'.
 				'(132, '.zbx_dbstr($actionids['Trigger action 3']).', 101, 9, 1329724880, 3, \'77777777\', \'subject here\','.
 				'\'message here\', 1, 0, \'\', 1, 0, \'\'),'.

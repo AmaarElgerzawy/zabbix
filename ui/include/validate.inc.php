@@ -60,6 +60,21 @@ function HEX($var = null) {
 	return 'preg_match("/^([a-zA-Z0-9]+)$/",{'.$var.'})&&';
 }
 
+function validate_port_list($str) {
+	foreach (explode(',', $str) as $port_range) {
+		$port_range = explode('-', $port_range);
+		if (count($port_range) > 2) {
+			return false;
+		}
+		foreach ($port_range as $port) {
+			if (!validatePortNumber($port)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 function calc_exp($fields, $field, $expression) {
 	if (strpos($expression, '{}') !== false) {
 		if (!isset($_REQUEST[$field])) {
@@ -306,7 +321,7 @@ function check_field(&$fields, &$field, $checks) {
 			return ZBX_VALID_OK;
 		}
 		elseif ($flags & P_ACT) {
-			$action = CRouter::getInstance()->getAction();
+			$action = APP::Component()->router->getAction();
 
 			$csrf_token_form = getRequest(CSRF_TOKEN_NAME, '');
 
@@ -484,6 +499,46 @@ function validateTimeSelectorPeriod($from, $to) {
 	}
 }
 
+function validatePortNumberOrMacro($port) {
+	return (validatePortNumber($port) || validateUserMacro($port));
+}
+
+function validatePortNumber($port) {
+	return validateNumber($port, ZBX_MIN_PORT_NUMBER, ZBX_MAX_PORT_NUMBER);
+}
+
+function validateNumber($value, $min = null, $max = null) {
+	if (!zbx_is_int($value)) {
+		return false;
+	}
+
+	if ($min !== null && $value < $min) {
+		return false;
+	}
+
+	if ($max !== null && $value > $max) {
+		return false;
+	}
+
+	return true;
+}
+
+function validateUserMacro($value) {
+	return (new CUserMacroParser())->parse($value) == CParser::PARSE_SUCCESS
+		|| (new CUserMacroFunctionParser())->parse($value) == CParser::PARSE_SUCCESS;
+}
+
+/**
+ * Validate, if unix time in (1970.01.01 00:00:01 - 2038.01.19 00:00:00).
+ *
+ * @param int $time
+ *
+ * @return bool
+ */
+function validateUnixTime($time) {
+	return (is_numeric($time) && $time > 0 && $time <= 2147464800);
+}
+
 /**
  * Validate if date and time are in correct range, e.g. month is not greater than 12 etc.
  *
@@ -560,29 +615,4 @@ function validateTimeUnit($value, $min, $max, $allow_zero, &$error, array $optio
 	}
 
 	return true;
-}
-
-/**
- * Validate PostgreSQL database ports. Parse the input string and then validate ports for each endpoint.
- *
- * @param string $input  Input string containing one or more endpoints with optional ports.
- *
- * @return string|null   Return the first invalid port or null if all ports are valid or not specified.
- */
-function validatePostgresqlDbPorts(string $input): ?string {
-	$endpoints = PostgresqlDbBackend::parseEndpoints($input);
-
-	if ($endpoints) {
-		$port_parser = new CPortParser();
-
-		foreach ($endpoints as $endpoint) {
-			$port = trim($endpoint['port']);
-
-			if ($port !== '' && $port_parser->parse($port) != CParser::PARSE_SUCCESS) {
-				return $port;
-			}
-		}
-	}
-
-	return null;
 }

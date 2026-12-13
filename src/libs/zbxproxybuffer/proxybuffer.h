@@ -16,6 +16,7 @@
 #define ZABBIX_PROXYBUFFER_H
 
 #include "zbxalgo.h"
+#include "zbxcommon.h"
 #include "zbxdbhigh.h"
 #include "zbxdbschema.h"
 #include "zbxjson.h"

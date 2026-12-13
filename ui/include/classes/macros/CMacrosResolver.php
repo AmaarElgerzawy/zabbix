@@ -22,7 +22,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	 * @const array
 	 */
 	const CONFIGS = [
-		'httpTestName' => ['host', 'interfaceWithPort', 'user'],
+		'httpTestName' => ['host', 'interfaceWithoutPort', 'user'],
 		'hostInterfaceIpDns' => ['host', 'agentInterface', 'user'],
 		'hostInterfaceIpDnsAgentPrimary' => ['host', 'user'],
 		'hostInterfaceDetailsSecurityname' => ['user'],
@@ -30,10 +30,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		'hostInterfaceDetailsPrivPassphrase' => ['user'],
 		'hostInterfaceDetailsContextName' => ['user'],
 		'hostInterfaceDetailsCommunity' => ['user'],
-		'hostInterfaceDetailsMaxRepetitions' => ['user'],
-		'hostInterfaceDetailsRetries' => ['user'],
 		'hostInterfacePort' => ['user'],
-		'widgetURL' => ['host', 'hostId', 'interfaceWithPort', 'user'],
+		'widgetURL' => ['host', 'hostId', 'interfaceWithoutPort', 'user'],
 		'widgetURLUser' => ['user']
 	];
 
@@ -42,7 +40,9 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	 *
 	 * Macros examples:
 	 * user: {$MACRO1}, {$MACRO2}, ...
-	 * host: {HOST.HOST}, {HOST.NAME}
+	 * host: {HOSTNAME}, {HOST.HOST}, {HOST.NAME}
+	 * ip: {IPADDRESS}, {HOST.IP}, {HOST.DNS}, {HOST.CONN}
+	 * item: {ITEM.LASTVALUE}, {ITEM.VALUE}
 	 *
 	 * @param array  $options
 	 * @param string $options['config']
@@ -66,25 +66,23 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		$types = [];
 
 		if (in_array('host', $config)) {
-			$types['macros']['host'] = ['{HOST.HOST}', '{HOST.NAME}'];
+			$types['macros']['host'] = ['{HOSTNAME}', '{HOST.HOST}', '{HOST.NAME}'];
 		}
 		if (in_array('hostId', $config)) {
 			$types['macros']['host'][] = '{HOST.ID}';
 		}
 		if (in_array('agentInterface', $config)) {
-			$types['macros']['interface'] = ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'];
+			$types['macros']['interface'] = ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'];
 		}
-		if (in_array('interfaceWithPort', $config)) {
-			$types['macros']['interface_with_port'] = ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}',
-				'{HOST.PORT}'
-			];
+		if (in_array('interfaceWithoutPort', $config)) {
+			$types['macros']['interface_without_port'] = ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'];
 		}
 		if (in_array('user', $config)) {
 			$types['usermacros'] = true;
 		}
 
 		$macro_values = [];
-		$macros = ['host' => [], 'interface' => [], 'interface_with_port' => [], 'usermacros' => []];
+		$macros = ['host' => [], 'interface' => [], 'interface_without_port' => [], 'usermacros' => []];
 
 		foreach ($data as $hostid => $texts) {
 			$matched_macros = self::extractMacros($texts, $types);
@@ -104,11 +102,11 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 			}
 		}
 
-		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values, 'host');
+		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values);
 		// Interface macros, macro should be resolved to main agent interface.
 		$macro_values = self::getMainAgentInterfaceMacrosByHostId($macros['interface'], $macro_values);
 		// Interface macros, macro should be resolved to interface with highest priority.
-		$macro_values = self::getInterfaceMacrosByHostId($macros['interface_with_port'], $macro_values);
+		$macro_values = self::getInterfaceMacrosByHostId($macros['interface_without_port'], $macro_values);
 		$macro_values = self::getUserMacros($macros['usermacros'], $macro_values);
 
 		foreach ($macro_values as $hostid => $values) {
@@ -135,12 +133,10 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	public static function resolveTriggerNames(array $triggers, array $options) {
 		$types = [
 			'macros_n' => [
-				'host' => ['{HOST.HOST}', '{HOST.NAME}'],
-				'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
-				'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.LASTVALUE.DATE}', '{ITEM.LASTVALUE.TIME}',
-					'{ITEM.LASTVALUE.TIMESTAMP}', '{ITEM.LASTVALUE.AGE}', '{ITEM.VALUE}', '{ITEM.VALUE.DATE}',
-					'{ITEM.VALUE.TIME}', '{ITEM.VALUE.TIMESTAMP}', '{ITEM.VALUE.AGE}', '{ITEM.LOG.DATE}',
-					'{ITEM.LOG.TIME}', '{ITEM.LOG.TIMESTAMP}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
+				'host' => ['{HOSTNAME}', '{HOST.HOST}', '{HOST.NAME}'],
+				'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+				'item' => ['{ITEM.LASTVALUE}', '{ITEM.VALUE}'],
+				'log' => ['{ITEM.LOG.DATE}', '{ITEM.LOG.TIME}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
 					'{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}', '{ITEM.LOG.EVENTID}'
 				]
 			],
@@ -149,7 +145,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		];
 
 		$macro_values = [];
-		$macros = ['host' => [], 'interface' => [], 'item_value' => [], 'references' => [], 'usermacros' => []];
+		$macros = ['host' => [], 'interface' => [], 'item' => [], 'references' => [], 'log' => [], 'usermacros' => []];
 
 		$original_triggers = $triggers;
 		$triggers = self::resolveTriggerExpressions($triggers,
@@ -194,7 +190,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 			// Get macro value.
 			$macro_values = self::getHostMacros($macros['host'], $macro_values);
 			$macro_values = self::getIpMacros($macros['interface'], $macro_values);
-			$macro_values = self::getItemValueMacros($macros['item_value'], $macro_values);
+			$macro_values = self::getItemMacros($macros['item'], $macro_values);
+			$macro_values = self::getItemLogMacros($macros['log'], $macro_values);
 			$macro_values = self::getTriggerUserMacros($macros['usermacros'], $macro_values);
 		}
 
@@ -211,7 +208,11 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	 * @param array  $triggers
 	 * @param string $triggers[<triggerid>]['expression']
 	 * @param string $triggers[<triggerid>][<sources>]     See $options['sources'].
+	 * @param int    $triggers[<triggerid>]['clock']       (optional)
+	 * @param int    $triggers[<triggerid>]['ns']          (optional)
 	 * @param array  $options
+	 * @param bool   $options['events']                    Resolve {ITEM.VALUE} macro using 'clock' and 'ns' fields.
+	 * @param bool   $options['html']
 	 * @param array  $options['sources']                   An array of trigger field names: 'comments', 'opdata'.
 	 *
 	 * @return array
@@ -219,12 +220,10 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	public static function resolveTriggerDescriptions(array $triggers, array $options) {
 		$types = [
 			'macros_n' => [
-				'host' => ['{HOST.HOST}', '{HOST.NAME}'],
-				'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
-				'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.LASTVALUE.DATE}', '{ITEM.LASTVALUE.TIME}',
-					'{ITEM.LASTVALUE.TIMESTAMP}', '{ITEM.LASTVALUE.AGE}', '{ITEM.VALUE}', '{ITEM.VALUE.DATE}',
-					'{ITEM.VALUE.TIME}', '{ITEM.VALUE.TIMESTAMP}', '{ITEM.VALUE.AGE}', '{ITEM.LOG.DATE}',
-					'{ITEM.LOG.TIME}', '{ITEM.LOG.TIMESTAMP}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
+				'host' => ['{HOSTNAME}', '{HOST.HOST}', '{HOST.NAME}'],
+				'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+				'item' => ['{ITEM.LASTVALUE}', '{ITEM.VALUE}'],
+				'log' => ['{ITEM.LOG.DATE}', '{ITEM.LOG.TIME}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
 					'{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}', '{ITEM.LOG.EVENTID}'
 				]
 			],
@@ -232,7 +231,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		];
 
 		$macro_values = [];
-		$macros = ['host' => [], 'interface' => [], 'item_value' => [], 'usermacros' => []];
+		$macros = ['host' => [], 'interface' => [], 'item' => [], 'log' => [], 'usermacros' => []];
 
 		// Find macros.
 		foreach ($triggers as $triggerid => $trigger) {
@@ -264,173 +263,49 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		// Get macro value.
 		$macro_values = self::getHostMacros($macros['host'], $macro_values);
 		$macro_values = self::getIpMacros($macros['interface'], $macro_values);
-		$macro_values = self::getItemValueMacros($macros['item_value'], $macro_values);
+		$macro_values = self::getItemMacros($macros['item'], $macro_values, $triggers, $options);
+		$macro_values = self::getItemLogMacros($macros['log'], $macro_values);
 		$macro_values = self::getTriggerUserMacros($macros['usermacros'], $macro_values);
-
-		foreach ($macro_values as $triggerid => $values) {
-			foreach ($options['sources'] as $source) {
-				$triggers[$triggerid][$source] = strtr($triggers[$triggerid][$source], $values);
-			}
-		}
-
-		return $triggers;
-	}
-
-	/**
-	 * Resolve macros based on events.
-	 *
-	 * @param array  $events
-	 * @param string $events[<eventid>]['triggerid']
-	 * @param string $events[<eventid>]['expression']
-	 * @param int    $events[<eventid>]['clock']
-	 * @param int    $events[<eventid>]['ns']
-	 * @param string $events[<eventid>][<sources>]     See $options['sources'].
-	 * @param array  $options
-	 * @param bool   $options['html']
-	 * @param array  $options['sources']               An array of trigger field names: 'comments', 'opdata'.
-	 * @param bool   $options['scope']                 'opdata', 'description, 'custom_text'
-	 *
-	 * @return array
-	 */
-	public static function resolveEventMacros(array $events, array $options) {
-		$types = match ($options['scope']) {
-			'opdata', 'description' => [
-				'macros_n' => [
-					'host' => ['{HOST.HOST}', '{HOST.NAME}'],
-					'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
-					'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.LASTVALUE.DATE}', '{ITEM.LASTVALUE.TIME}',
-						'{ITEM.LASTVALUE.TIMESTAMP}', '{ITEM.LASTVALUE.AGE}', '{ITEM.VALUE}', '{ITEM.VALUE.DATE}',
-						'{ITEM.VALUE.TIME}', '{ITEM.VALUE.TIMESTAMP}', '{ITEM.VALUE.AGE}', '{ITEM.LOG.DATE}',
-						'{ITEM.LOG.TIME}', '{ITEM.LOG.TIMESTAMP}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
-						'{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}', '{ITEM.LOG.EVENTID}'
-					]
-				],
-				'usermacros' => true
-			],
-			'custom_text' => [
-				'macros' => [
-					'trigger' => ['{TRIGGER.ID}', '{EVENT.ID}']
-				],
-				'macros_n' => [
-					'host' => ['{HOST.ID}', '{HOST.HOST}', '{HOST.NAME}', '{HOST.DESCRIPTION}'],
-					'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
-					'item' => ['{ITEM.DESCRIPTION}', '{ITEM.DESCRIPTION.ORIG}', '{ITEM.ID}', '{ITEM.KEY}',
-						'{ITEM.KEY.ORIG}', '{ITEM.NAME}', '{ITEM.NAME.ORIG}', '{ITEM.STATE}', '{ITEM.VALUETYPE}'
-					],
-					'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.LASTVALUE.DATE}', '{ITEM.LASTVALUE.TIME}',
-						'{ITEM.LASTVALUE.TIMESTAMP}', '{ITEM.LASTVALUE.AGE}', '{ITEM.VALUE}', '{ITEM.VALUE.DATE}',
-						'{ITEM.VALUE.TIME}', '{ITEM.VALUE.TIMESTAMP}', '{ITEM.VALUE.AGE}', '{ITEM.LOG.DATE}',
-						'{ITEM.LOG.TIME}', '{ITEM.LOG.TIMESTAMP}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
-						'{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}', '{ITEM.LOG.EVENTID}'
-					],
-					'inventory' => array_keys(self::getSupportedHostInventoryMacrosMap())
-				],
-				'usermacros' => true
-			]
-		};
-
-		$macro_values = [];
-		$macros = ['host' => [], 'interface' => [], 'item' => [], 'item_value' => [], 'inventory' => [],
-			'usermacros' => []
-		];
-
-		// Find macros.
-		foreach ($events as $eventid => $event) {
-			$functionids = self::findFunctions($event['expression']);
-
-			$texts = [];
-			foreach ($options['sources'] as $source) {
-				$texts[] = $event[$source];
-			}
-
-			$matched_macros = self::extractMacros($texts, $types);
-
-			if (array_key_exists('macros', $matched_macros)) {
-				foreach ($matched_macros['macros'] as $sub_type => $macro_data) {
-					foreach ($macro_data as $token => $data) {
-						$value = match ($data['macro']) {
-							'EVENT.ID' => $eventid,
-							'TRIGGER.ID' => $event['triggerid']
-						};
-						$macro_values[$eventid][$token] = array_key_exists('macrofunc', $data)
-							? CMacroFunction::calcMacrofunc($value, $data['macrofunc'])
-							: $value;
-					}
-				}
-			}
-
-			foreach ($matched_macros['macros_n'] as $sub_type => $macro_data) {
-				foreach ($macro_data as $token => $data) {
-					$macro_values[$eventid][$token] = UNRESOLVED_MACRO_STRING;
-
-					if (array_key_exists($data['f_num'], $functionids)) {
-						$macros[$sub_type][$functionids[$data['f_num']]][$data['macro']][] =
-							['token' => $token] + array_intersect_key($data, ['macrofunc' => null]);
-					}
-				}
-			}
-
-			if ($matched_macros['usermacros']) {
-				$macros['usermacros'][$event['triggerid']] =
-					['hostids' => [], 'macros' => $matched_macros['usermacros']];
-			}
-		}
-
-		// Get macro values by triggerid.
-		$macro_values_by_triggerid = [];
-		$macro_values_by_triggerid = self::getHostMacros($macros['host'], $macro_values_by_triggerid);
-		$macro_values_by_triggerid = self::getHostInventoryMacros($macros['inventory'], $macro_values_by_triggerid);
-		$macro_values_by_triggerid = self::getIpMacros($macros['interface'], $macro_values_by_triggerid);
-		$macro_values_by_triggerid = self::getItemMacros($macros['item'], $macro_values_by_triggerid);
-		$macro_values_by_triggerid = self::getTriggerUserMacros($macros['usermacros'], $macro_values_by_triggerid);
-
-		foreach ($events as $eventid => $event) {
-			if (array_key_exists($event['triggerid'], $macro_values_by_triggerid)) {
-				$macro_values[$eventid] = $macro_values_by_triggerid[$event['triggerid']] +
-					($macro_values[$eventid] ?? []);
-			}
-		}
-		$macro_values = self::getEventItemValueMacros($macros['item_value'], $macro_values, $events, $options['html']);
 
 		if ($options['html']) {
 			$types = self::transformToPositionTypes($types);
 
 			// Replace macros to value.
-			foreach ($macro_values as $eventid => $foo) {
-				$event = &$events[$eventid];
+			foreach ($macro_values as $triggerid => $foo) {
+				$trigger = &$triggers[$triggerid];
 
 				foreach ($options['sources'] as $source) {
-					$matched_macros = self::getMacroPositions($event[$source], $types);
+					$matched_macros = self::getMacroPositions($trigger[$source], $types);
 
 					$macro_string = [];
 					$pos_left = 0;
 
 					foreach ($matched_macros as $pos => $macro) {
-						if (array_key_exists($macro, $macro_values[$eventid])) {
+						if (array_key_exists($macro, $macro_values[$triggerid])) {
 							if ($pos_left != $pos) {
-								$macro_string[] = substr($event[$source], $pos_left, $pos - $pos_left);
+								$macro_string[] = substr($trigger[$source], $pos_left, $pos - $pos_left);
 							}
 
-							$macro_string[] = $macro_values[$eventid][$macro];
+							$macro_string[] = $macro_values[$triggerid][$macro];
 							$pos_left = $pos + strlen($macro);
 						}
 					}
-					$macro_string[] = substr($event[$source], $pos_left);
+					$macro_string[] = substr($trigger[$source], $pos_left);
 
-					$event[$source] = $macro_string;
+					$trigger[$source] = $macro_string;
 				}
 			}
-			unset($event);
+			unset($trigger);
 		}
 		else {
-			foreach ($macro_values as $eventid => $values) {
+			foreach ($macro_values as $triggerid => $values) {
 				foreach ($options['sources'] as $source) {
-					$events[$eventid][$source] = strtr($events[$eventid][$source], $values);
+					$triggers[$triggerid][$source] = strtr($triggers[$triggerid][$source], $values);
 				}
 			}
 		}
 
-		return $events;
+		return $triggers;
 	}
 
 	/**
@@ -455,10 +330,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 			'macros_n' => [
 				'host' => ['{HOST.ID}', '{HOST.HOST}', '{HOST.NAME}'],
 				'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
-				'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.LASTVALUE.DATE}', '{ITEM.LASTVALUE.TIME}',
-					'{ITEM.LASTVALUE.TIMESTAMP}', '{ITEM.LASTVALUE.AGE}', '{ITEM.VALUE}', '{ITEM.VALUE.DATE}',
-					'{ITEM.VALUE.TIME}', '{ITEM.VALUE.TIMESTAMP}', '{ITEM.VALUE.AGE}', '{ITEM.LOG.DATE}',
-					'{ITEM.LOG.TIME}', '{ITEM.LOG.TIMESTAMP}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
+				'item' => ['{ITEM.LASTVALUE}', '{ITEM.VALUE}'],
+				'log' => ['{ITEM.LOG.DATE}', '{ITEM.LOG.TIME}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
 					'{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}', '{ITEM.LOG.EVENTID}'
 				]
 			],
@@ -466,7 +339,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		];
 
 		$macro_values = [];
-		$macros = ['host' => [], 'interface' => [], 'item_value' => [], 'usermacros' => []];
+		$macros = ['host' => [], 'interface' => [], 'item' => [], 'log' => [], 'usermacros' => []];
 
 		$triggerid = $trigger['triggerid'];
 
@@ -504,7 +377,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 		// Get macro value.
 		$macro_values = self::getHostMacros($macros['host'], $macro_values);
 		$macro_values = self::getIpMacros($macros['interface'], $macro_values);
-		$macro_values = self::getItemValueMacros($macros['item_value'], $macro_values);
+		$macro_values = self::getItemMacros($macros['item'], $macro_values);
+		$macro_values = self::getItemLogMacros($macros['log'], $macro_values);
 		$macro_values = self::getTriggerUserMacros($macros['usermacros'], $macro_values);
 
 		$url = array_key_exists($triggerid, $macro_values)
@@ -633,18 +507,17 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 				// Selecting items.
 				if ($itemids) {
 					if ($options['html']) {
-						$sql = 'SELECT i.itemid,i.hostid,i.key_,i.type,i.flags,i.status,ir.state,id.lldruleid'.
+						$sql = 'SELECT i.itemid,i.hostid,i.key_,i.type,i.flags,i.status,ir.state,id.parent_itemid'.
 							' FROM items i'.
 								' LEFT JOIN item_rtdata ir ON i.itemid=ir.itemid'.
 								' LEFT JOIN item_discovery id ON i.itemid=id.itemid'.
-							' WHERE '.dbConditionId('i.itemid', array_keys($itemids));
+							' WHERE '.dbConditionInt('i.itemid', array_keys($itemids));
 					}
 					else {
 						$sql = 'SELECT i.itemid,i.hostid,i.key_'.
 							' FROM items i'.
-							' WHERE '.dbConditionId('i.itemid', array_keys($itemids));
+							' WHERE '.dbConditionInt('i.itemid', array_keys($itemids));
 					}
-
 					$result = DBselect($sql);
 
 					while ($row = DBfetch($result)) {
@@ -689,13 +562,12 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 					$function['hostid'] = $item['hostid'];
 					$function['host'] = $host['host'];
 					$function['key_'] = $item['key_'];
-
 					if ($options['html']) {
 						$function['type'] = $item['type'];
 						$function['flags'] = $item['flags'];
 						$function['status'] = $item['status'];
 						$function['state'] = $item['state'];
-						$function['lldruleid'] = $item['lldruleid'];
+						$function['parent_itemid'] = $item['parent_itemid'];
 					}
 				}
 				unset($function);
@@ -717,34 +589,28 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 								if ($function['type'] == ITEM_TYPE_HTTPTEST) {
 									$link = (new CSpan('/'.$function['host'].'/'.$function['key_']))->addClass($style);
 								}
-								elseif ($function['flags'] & ZBX_FLAG_DISCOVERY_PROTOTYPE) {
-									$item_url = (new CUrl('zabbix.php'))
-										->setArgument('action', 'popup')
-										->setArgument('popup', 'item.prototype.edit')
-										->setArgument('context', $options['context'])
-										->setArgument('itemid', $function['itemid'])
-										->setArgument('parent_discoveryid', $function['lldruleid'])
-										->getUrl();
-
+								elseif ($function['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 									$link = CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)
-										? (new CLink('/'.$function['host'].'/'.$function['key_'], $item_url))
+										? (new CLink('/'.$function['host'].'/'.$function['key_']))
 											->addClass($style)
 											->addClass(ZBX_STYLE_LINK_ALT)
+											->onClick('view.editItemPrototype(this, '.json_encode([
+												'context' => $options['context'],
+												'itemid' => $function['itemid'],
+												'parent_discoveryid' => $function['parent_itemid']
+											]).')')
 										: (new CSpan('/'.$function['host'].'/'.$function['key_']))
 											->addClass($style);
 								}
 								else {
-									$item_url = (new CUrl('zabbix.php'))
-										->setArgument('action', 'popup')
-										->setArgument('popup', 'item.edit')
-										->setArgument('context', $options['context'])
-										->setArgument('itemid', $function['itemid'])
-										->getUrl();
-
 									$link = CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)
-										? (new CLink('/'.$function['host'].'/'.$function['key_'], $item_url))
+										? (new CLink('/'.$function['host'].'/'.$function['key_']))
 											->addClass($style)
 											->addClass(ZBX_STYLE_LINK_ALT)
+											->onClick('view.editItem(this, '.json_encode([
+												'context' => $options['context'],
+												'itemid' => $function['itemid']
+											]).')')
 										: (new CSpan('/'.$function['host'].'/'.$function['key_']))
 											->addClass($style);
 								}
@@ -1012,8 +878,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	public static function resolveItemKeys(array $items) {
 		$types = [
 			'macros' => [
-				'host' => ['{HOST.HOST}', '{HOST.NAME}'],
-				'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}']
+				'host' => ['{HOSTNAME}', '{HOST.HOST}', '{HOST.NAME}'],
+				'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}']
 			],
 			'usermacros' => true
 		];
@@ -1106,16 +972,14 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	public static function resolveItemBasedWidgetMacros(array $items, array $fields): array {
 		$types = [
 			'macros' => [
-				'host' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
-				'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+				'host' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
+				'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
 				'item' => ['{ITEM.DESCRIPTION}', '{ITEM.DESCRIPTION.ORIG}', '{ITEM.ID}', '{ITEM.KEY}',
 					'{ITEM.KEY.ORIG}', '{ITEM.NAME}', '{ITEM.NAME.ORIG}', '{ITEM.STATE}', '{ITEM.VALUETYPE}'
 				],
-				'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.LASTVALUE.DATE}', '{ITEM.LASTVALUE.TIME}',
-					'{ITEM.LASTVALUE.TIMESTAMP}', '{ITEM.LASTVALUE.AGE}', '{ITEM.VALUE}', '{ITEM.VALUE.DATE}',
-					'{ITEM.VALUE.TIME}', '{ITEM.VALUE.TIMESTAMP}', '{ITEM.VALUE.AGE}', '{ITEM.LOG.DATE}',
-					'{ITEM.LOG.TIME}', '{ITEM.LOG.TIMESTAMP}', '{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}',
-					'{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}', '{ITEM.LOG.EVENTID}'
+				'item_value' => ['{ITEM.LASTVALUE}', '{ITEM.VALUE}', '{ITEM.LOG.DATE}', '{ITEM.LOG.TIME}',
+					'{ITEM.LOG.AGE}', '{ITEM.LOG.SOURCE}', '{ITEM.LOG.SEVERITY}', '{ITEM.LOG.NSEVERITY}',
+					'{ITEM.LOG.EVENTID}'
 				],
 				'inventory' => array_keys(self::getSupportedHostInventoryMacrosMap())
 			],
@@ -1162,29 +1026,20 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	/**
 	 * Resolve text-type column macros for top-hosts widget.
 	 *
-	 * @param array  $columns
-	 * @param array  $hostids
-	 * @param string $options['context']  'host', 'template'
+	 * @param array $columns
+	 * @param array $hostids
 	 *
 	 * @return array
 	 */
-	public static function resolveHostMacros(array $columns, array $hostids, array $options): array {
-		$types = match ($options['context']) {
-			'host' => [
-				'macros' => [
-					'host' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
-					'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
-					'inventory' => array_keys(self::getSupportedHostInventoryMacrosMap())
-				],
-				'usermacros' => true
+	public static function resolveWidgetTopHostsTextColumns(array $columns, array $hostids): array {
+		$types = [
+			'macros' => [
+				'host' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
+				'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+				'inventory' => array_keys(self::getSupportedHostInventoryMacrosMap())
 			],
-			'template' => [
-				'macros' => [
-					'host' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}']
-				],
-				'usermacros' => true
-			]
-		};
+			'usermacros' => true
+		];
 
 		$macro_values = [];
 		$macros = ['host' => [], 'interface' => [], 'inventory' => [], 'usermacros' => []];
@@ -1207,7 +1062,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 			}
 		}
 
-		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values, $options['context']);
+		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values);
 		$macro_values = self::getInterfaceMacrosByHostId($macros['interface'], $macro_values);
 		$macro_values = self::getInventoryMacrosByHostId($macros['inventory'], $macro_values);
 		$macro_values = self::getUserMacros($macros['usermacros'], $macro_values);
@@ -1456,8 +1311,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 				SYSMAP_ELEMENT_TYPE_HOST => [
 					'expr_macros_host' => true,
 					'macros' => [
-						'host' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
-						'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+						'host' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
+						'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'],
 						'inventory' => array_keys($inventory_macros),
 						'triggers' => self::aggr_triggers_macros
 					]
@@ -1469,8 +1324,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 						'triggers' => self::aggr_triggers_macros
 					],
 					'macros_n' => [
-						'host_n' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
-						'interface_n' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+						'host_n' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}', '{HOST.DESCRIPTION}'],
+						'interface_n' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'],
 						'inventory_n' => array_keys($inventory_macros)
 					]
 				]
@@ -1488,8 +1343,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 				],
 				SYSMAP_ELEMENT_TYPE_HOST => [
 					'macros' => [
-						'host' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}'],
-						'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+						'host' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}'],
+						'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'],
 						'inventory' => array_keys($inventory_macros)
 					]
 				],
@@ -1498,8 +1353,8 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 						'trigger' => ['{TRIGGER.ID}']
 					],
 					'macros_n' => [
-						'host_n' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}'],
-						'interface_n' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+						'host_n' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}'],
+						'interface_n' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'],
 						'inventory_n' => array_keys($inventory_macros)
 					]
 				]
@@ -1642,7 +1497,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 
 		$macro_values = self::getMapMacros($macros['map'], $macro_values);
 		$macro_values = self::getAggrTriggerMacros($macros['triggers'], $macro_values, $selements);
-		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values, 'host');
+		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values);
 		$macro_values = self::getInterfaceMacrosByHostId($macros['interface'], $macro_values);
 		$macro_values = self::getInventoryMacrosByHostId($macros['inventory'], $macro_values);
 
@@ -1995,10 +1850,10 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 	public static function resolveManualHostActionScripts(array $data, array $manualinput_values): array {
 		$types = [
 			'macros' => [
-				'host' => ['{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}'],
-				'interface' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+				'host' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.NAME}', '{HOST.HOST}'],
+				'interface' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'],
 				'inventory' => array_keys(self::getSupportedHostInventoryMacrosMap()),
-				'user_data' => ['{USER.USERNAME}', '{USER.FULLNAME}', '{USER.NAME}', '{USER.SURNAME}'],
+				'user_data' => ['{USER.ALIAS}', '{USER.USERNAME}', '{USER.FULLNAME}', '{USER.NAME}', '{USER.SURNAME}'],
 				'manualinput' => ['{MANUALINPUT}']
 			],
 			'usermacros' => true
@@ -2030,7 +1885,7 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 			}
 		}
 
-		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values, 'host');
+		$macro_values = self::getHostMacrosByHostId($macros['host'], $macro_values);
 		$macro_values = self::getInterfaceMacrosByHostId($macros['interface'], $macro_values);
 		$macro_values = self::getInventoryMacrosByHostId($macros['inventory'], $macro_values);
 		$macro_values = self::getUserDataMacros($macros['user_data'], $macro_values);
@@ -2128,12 +1983,12 @@ class CMacrosResolver extends CMacrosResolverGeneral {
 					'{EVENT.VALUE}', '{EVENT.CAUSE.ID}', '{EVENT.CAUSE.NAME}', '{EVENT.CAUSE.NSEVERITY}',
 					'{EVENT.CAUSE.SEVERITY}', '{EVENT.CAUSE.STATUS}', '{EVENT.CAUSE.VALUE}'
 				],
-				'user_data' => ['{USER.USERNAME}', '{USER.FULLNAME}', '{USER.NAME}', '{USER.SURNAME}'],
+				'user_data' => ['{USER.ALIAS}', '{USER.USERNAME}', '{USER.FULLNAME}', '{USER.NAME}', '{USER.SURNAME}'],
 				'manualinput' => ['{MANUALINPUT}']
 			],
 			'macros_n' => [
-				'host_n' => ['{HOST.ID}', '{HOST.HOST}', '{HOST.NAME}'],
-				'interface_n' => ['{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}', '{HOST.PORT}'],
+				'host_n' => ['{HOSTNAME}', '{HOST.ID}', '{HOST.HOST}', '{HOST.NAME}'],
+				'interface_n' => ['{IPADDRESS}', '{HOST.IP}', '{HOST.DNS}', '{HOST.CONN}'],
 				'inventory_n' => array_keys(self::getSupportedHostInventoryMacrosMap())
 			],
 			'usermacros' => true

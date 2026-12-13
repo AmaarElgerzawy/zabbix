@@ -29,8 +29,7 @@ class CItem extends CItemGeneral {
 		'description', 'inventory_link', 'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'posts',
 		'status_codes', 'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode', 'request_method',
 		'output_format', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', 'verify_peer', 'verify_host',
-		'allow_traps', 'state', 'error', 'parameters', 'lastclock', 'lastns', 'lastvalue', 'prevvalue', 'name_resolved',
-		'time_shift', 'lookback_limit', 'granularity', 'query'
+		'allow_traps', 'state', 'error', 'parameters', 'lastclock', 'lastns', 'lastvalue', 'prevvalue', 'name_resolved'
 	];
 
 	/**
@@ -55,7 +54,7 @@ class CItem extends CItemGeneral {
 		ITEM_TYPE_ZABBIX, ITEM_TYPE_TRAPPER, ITEM_TYPE_SIMPLE, ITEM_TYPE_INTERNAL, ITEM_TYPE_ZABBIX_ACTIVE,
 		ITEM_TYPE_EXTERNAL, ITEM_TYPE_DB_MONITOR, ITEM_TYPE_IPMI, ITEM_TYPE_SSH, ITEM_TYPE_TELNET, ITEM_TYPE_CALCULATED,
 		ITEM_TYPE_JMX, ITEM_TYPE_SNMPTRAP, ITEM_TYPE_DEPENDENT, ITEM_TYPE_HTTPAGENT, ITEM_TYPE_SNMP, ITEM_TYPE_SCRIPT,
-		ITEM_TYPE_BROWSER, ITEM_TYPE_TELEMETRY_QUERY
+		ITEM_TYPE_BROWSER
 	];
 
 	/**
@@ -67,8 +66,7 @@ class CItem extends CItemGeneral {
 		ITEM_VALUE_TYPE_LOG => ['logtimefmt'],
 		ITEM_VALUE_TYPE_UINT64 => ['units', 'trends', 'valuemapid', 'inventory_link'],
 		ITEM_VALUE_TYPE_TEXT => ['inventory_link'],
-		ITEM_VALUE_TYPE_BINARY => [],
-		ITEM_VALUE_TYPE_JSON => []
+		ITEM_VALUE_TYPE_BINARY => []
 	];
 
 	/**
@@ -92,7 +90,7 @@ class CItem extends CItemGeneral {
 	public function get($options = []) {
 		$sqlParts = [
 			'select'	=> ['items' => 'i.itemid'],
-			'from'		=> 'items i',
+			'from'		=> ['items' => 'items i'],
 			'where'		=> ['webtype' => 'i.type<>'.ITEM_TYPE_HTTPTEST, 'flags' => 'i.flags IN ('.ZBX_FLAG_DISCOVERY_NORMAL.','.ZBX_FLAG_DISCOVERY_CREATED.')'],
 			'group'		=> [],
 			'order'		=> [],
@@ -117,6 +115,8 @@ class CItem extends CItemGeneral {
 			'group'						=> null,
 			'host'						=> null,
 			'with_triggers'				=> null,
+			'evaltype'					=> TAG_EVAL_TYPE_AND_OR,
+			'tags'						=> null,
 			// filter
 			'filter'					=> null,
 			'search'					=> null,
@@ -128,8 +128,11 @@ class CItem extends CItemGeneral {
 			'output'					=> API_OUTPUT_EXTEND,
 			'selectHosts'				=> null,
 			'selectInterfaces'			=> null,
+			'selectTags'				=> null,
 			'selectTriggers'			=> null,
 			'selectGraphs'				=> null,
+			'selectDiscoveryRule'		=> null,
+			'selectItemDiscovery'		=> null,
 			'selectPreprocessing'		=> null,
 			'selectValueMap'			=> null,
 			'countOutput'				=> false,
@@ -141,8 +144,7 @@ class CItem extends CItemGeneral {
 			'limitSelects'				=> null
 		];
 		$options = zbx_array_merge($defOptions, $options);
-
-		self::validateGet($options);
+		$this->validateGet($options);
 
 		// editable + permission check
 		if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN && !$options['nopermissions']) {
@@ -150,8 +152,10 @@ class CItem extends CItemGeneral {
 				return $options['countOutput'] ? '0' : [];
 			}
 
-			$sqlParts['join']['hh'] = ['table' => 'host_hgset', 'using' => 'hostid'];
-			$sqlParts['join']['p'] = ['left_table' => 'hh', 'table' => 'permission', 'using' => 'hgsetid'];
+			$sqlParts['from'][] = 'host_hgset hh';
+			$sqlParts['from'][] = 'permission p';
+			$sqlParts['where'][] = 'i.hostid=hh.hostid';
+			$sqlParts['where'][] = 'hh.hgsetid=p.hgsetid';
 			$sqlParts['where'][] = 'p.ugsetid='.self::$userData['ugsetid'];
 
 			if ($options['editable']) {
@@ -205,8 +209,9 @@ class CItem extends CItemGeneral {
 		if (!is_null($options['groupids'])) {
 			zbx_value2array($options['groupids']);
 
-			$sqlParts['join']['hg'] = ['table' => 'hosts_groups', 'using' => 'hostid'];
+			$sqlParts['from']['hosts_groups'] = 'hosts_groups hg';
 			$sqlParts['where'][] = dbConditionInt('hg.groupid', $options['groupids']);
+			$sqlParts['where'][] = 'hg.hostid=i.hostid';
 
 			if ($options['groupCount']) {
 				$sqlParts['group']['hg'] = 'hg.groupid';
@@ -217,8 +222,9 @@ class CItem extends CItemGeneral {
 		if (!is_null($options['proxyids'])) {
 			zbx_value2array($options['proxyids']);
 
-			$sqlParts['join']['h'] = ['table' => 'hosts', 'using' => 'hostid'];
+			$sqlParts['from']['hosts'] = 'hosts h';
 			$sqlParts['where'][] = dbConditionId('h.proxyid', $options['proxyids']);
+			$sqlParts['where'][] = 'h.hostid=i.hostid';
 
 			if ($options['groupCount']) {
 				$sqlParts['group']['h'] = 'h.proxyid';
@@ -229,14 +235,15 @@ class CItem extends CItemGeneral {
 		if (!is_null($options['triggerids'])) {
 			zbx_value2array($options['triggerids']);
 
-			$sqlParts['join']['f'] = ['table' => 'functions', 'using' => 'itemid'];
+			$sqlParts['from']['functions'] = 'functions f';
 			$sqlParts['where'][] = dbConditionInt('f.triggerid', $options['triggerids']);
+			$sqlParts['where']['if'] = 'i.itemid=f.itemid';
 		}
 
 		// tags
-		if ($options['tags'] !== null) {
-			$sqlParts['where'][] = CApiTagHelper::getTagCondition($options['tags'], $options['evaltype'], ['i'],
-				'item_tag', 'itemid', $options['inheritedTags']
+		if ($options['tags'] !== null && $options['tags']) {
+			$sqlParts['where'][] = CApiTagHelper::addWhereCondition($options['tags'], $options['evaltype'], 'i',
+				'item_tag', 'itemid'
 			);
 		}
 
@@ -244,8 +251,9 @@ class CItem extends CItemGeneral {
 		if (!is_null($options['graphids'])) {
 			zbx_value2array($options['graphids']);
 
-			$sqlParts['join']['gi'] = ['table' => 'graphs_items', 'using' => 'itemid'];
+			$sqlParts['from']['graphs_items'] = 'graphs_items gi';
 			$sqlParts['where'][] = dbConditionInt('gi.graphid', $options['graphids']);
+			$sqlParts['where']['igi'] = 'i.itemid=gi.itemid';
 		}
 
 		// webitems
@@ -265,7 +273,8 @@ class CItem extends CItemGeneral {
 
 		// templated
 		if (!is_null($options['templated'])) {
-			$sqlParts['join']['h'] = ['table' => 'hosts', 'using' => 'hostid'];
+			$sqlParts['from']['hosts'] = 'hosts h';
+			$sqlParts['where']['hi'] = 'h.hostid=i.hostid';
 
 			if ($options['templated']) {
 				$sqlParts['where'][] = 'h.status='.HOST_STATUS_TEMPLATE;
@@ -277,7 +286,8 @@ class CItem extends CItemGeneral {
 
 		// monitored
 		if (!is_null($options['monitored'])) {
-			$sqlParts['join']['h'] = ['table' => 'hosts', 'using' => 'hostid'];
+			$sqlParts['from']['hosts'] = 'hosts h';
+			$sqlParts['where']['hi'] = 'h.hostid=i.hostid';
 
 			if ($options['monitored']) {
 				$sqlParts['where'][] = 'h.status='.HOST_STATUS_MONITORED;
@@ -341,7 +351,8 @@ class CItem extends CItemGeneral {
 			if (isset($options['filter']['host'])) {
 				zbx_value2array($options['filter']['host']);
 
-				$sqlParts['join']['h'] = ['table' => 'hosts', 'using' => 'hostid'];
+				$sqlParts['from']['hosts'] = 'hosts h';
+				$sqlParts['where']['hi'] = 'h.hostid=i.hostid';
 				$sqlParts['where']['h'] = dbConditionString('h.host', $options['filter']['host']);
 			}
 
@@ -353,14 +364,17 @@ class CItem extends CItemGeneral {
 
 		// group
 		if (!is_null($options['group'])) {
-			$sqlParts['join']['hg'] = ['table' => 'hosts_groups', 'using' => 'hostid'];
-			$sqlParts['join']['g'] = ['left_table' => 'hg', 'table' => 'hstgrp', 'using' => 'groupid'];
+			$sqlParts['from']['hstgrp'] = 'hstgrp g';
+			$sqlParts['from']['hosts_groups'] = 'hosts_groups hg';
+			$sqlParts['where']['ghg'] = 'g.groupid=hg.groupid';
+			$sqlParts['where']['hgi'] = 'hg.hostid=i.hostid';
 			$sqlParts['where'][] = ' g.name='.zbx_dbstr($options['group']);
 		}
 
 		// host
 		if (!is_null($options['host'])) {
-			$sqlParts['join']['h'] = ['table' => 'hosts', 'using' => 'hostid'];
+			$sqlParts['from']['hosts'] = 'hosts h';
+			$sqlParts['where']['hi'] = 'h.hostid=i.hostid';
 			$sqlParts['where'][] = ' h.host='.zbx_dbstr($options['host']);
 		}
 
@@ -425,7 +439,7 @@ class CItem extends CItemGeneral {
 				break;
 			}
 
-			$this->prepareChunkObjects($items_chunk, $options);
+			$this->prepareChunkObjects($items_chunk, $options, $sqlParts);
 
 			$items += $items_chunk;
 			$items_chunk = [];
@@ -439,31 +453,30 @@ class CItem extends CItemGeneral {
 		return $items;
 	}
 
-	private static function validateGet(array &$options): void {
-		$api_input_rules = ['type' => API_OBJECT, 'flags' => API_ALLOW_UNEXPECTED, 'fields' => [
-			// Filters.
-			'evaltype' =>				['type' => API_INT32, 'in' => implode(',', [TAG_EVAL_TYPE_AND_OR, TAG_EVAL_TYPE_OR]), 'default' => TAG_EVAL_TYPE_AND_OR],
-			'tags' =>					['type' => API_OBJECTS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null, 'fields' => [
-				'tag' =>					['type' => API_STRING_UTF8, 'flags' => API_REQUIRED],
-				'operator' =>				['type' => API_INT32, 'in' => implode(',', [TAG_OPERATOR_LIKE, TAG_OPERATOR_EQUAL, TAG_OPERATOR_NOT_LIKE, TAG_OPERATOR_NOT_EQUAL, TAG_OPERATOR_EXISTS, TAG_OPERATOR_NOT_EXISTS]), 'default' => TAG_OPERATOR_LIKE],
-				'value' =>					['type' => API_STRING_UTF8, 'default' => '']
-			]],
-			'inheritedTags' =>			['type' => API_BOOLEAN, 'default' => false],
-			// Output.
-			'selectValueMap' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', ['valuemapid', 'name', 'mappings'])],
-			'selectTags' =>				['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', ['tag', 'value']), 'default' => null],
-			'selectInheritedTags' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', self::INHERITED_TAG_OUTPUT_FIELDS), 'default' => null],
-			'selectDiscoveryData' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', self::DISCOVERY_DATA_OUTPUT_FIELDS), 'default' => null],
-			'selectDiscoveryRule' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', CDiscoveryRule::OUTPUT_FIELDS), 'default' => null],
-			'selectItemDiscovery' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_NORMALIZE | API_DEPRECATED, 'in' => implode(',', self::DISCOVERY_DATA_OUTPUT_FIELDS), 'default' => null]
+	/**
+	 * Validates the input parameters for the get() method.
+	 *
+	 * @param array $options
+	 *
+	 * @throws APIException if the input is invalid
+	 */
+	private function validateGet(array $options) {
+		// Validate input parameters.
+		$api_input_rules = ['type' => API_OBJECT, 'fields' => [
+			'selectValueMap' => ['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'valuemapid,name,mappings'],
+			'evaltype' => ['type' => API_INT32, 'in' => implode(',', [TAG_EVAL_TYPE_AND_OR, TAG_EVAL_TYPE_OR])]
 		]];
-
-		if (!CApiInputValidator::validate($api_input_rules, $options, '/', $error)) {
+		$options_filter = array_intersect_key($options, $api_input_rules['fields']);
+		if (!CApiInputValidator::validate($api_input_rules, $options_filter, '/', $error)) {
 			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
 		}
 	}
 
-	private function prepareChunkObjects(array &$items, array $options): void {
+	private function prepareChunkObjects(array &$items, array $options, array $sqlParts): void {
+		if (self::dbDistinct($sqlParts)) {
+			$items = $this->addNclobFieldValues($options, $items);
+		}
+
 		$items = $this->addRelatedObjects($options, $items);
 		$items = $this->unsetExtraFields($items, ['hostid', 'interfaceid', 'value_type', 'valuemapid'],
 			$options['output']
@@ -473,28 +486,8 @@ class CItem extends CItemGeneral {
 		self::prepareItemsForApi($items, false);
 
 		foreach ($items as &$item) {
-			if (array_key_exists('query', $item) && $item['query']) {
-				$item['query']['signal_type'] = (string) $item['query']['signal_type'];
-				$item['query']['metric_point_type'] = (string) $item['query']['metric_point_type'];
-				$item['query']['filter']['evaltype'] = (string) $item['query']['filter']['evaltype'];
-
-				foreach ($item['query']['aggregated_columns'] as &$column) {
-					$column['function'] = (string) $column['function'];
-				}
-				unset($column);
-
-				foreach ($item['query']['filter']['conditions'] as &$condition) {
-					$condition['operator'] = (string) $condition['operator'];
-				}
-				unset($condition);
-
-				$item['query'] = CItemTypeTelemetryQuery::resolveFilterFormulaFields($item['query']);
-			}
-
 			// Items share table with item prototypes. Therefore remove item unrelated fields.
 			unset($item['discover']);
-			// Make telemetry query field storage_mode inaccessible.
-			unset($item['storage_mode']);
 		}
 		unset($item);
 	}
@@ -543,9 +536,8 @@ class CItem extends CItemGeneral {
 			'type' =>			['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', self::SUPPORTED_ITEM_TYPES)],
 			'key_' =>			['type' => API_ITEM_KEY, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('items', 'key_')],
 			'value_type' =>		['type' => API_MULTIPLE, 'rules' => [
-									['if' => ['field' => 'type', 'in' => ITEM_TYPE_DEPENDENT], 'type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY, ITEM_VALUE_TYPE_JSON])],
-									['if' => ['field' => 'type', 'in' => ITEM_TYPE_CALCULATED], 'type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT])],
-									['else' => true, 'type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_JSON])]
+									['if' => ['field' => 'type', 'in' => ITEM_TYPE_DEPENDENT], 'type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY])],
+									['else' => true, 'type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT])]
 			]],
 			'units' =>			['type' => API_MULTIPLE, 'rules' => [
 									['if' => ['field' => 'value_type', 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_UINT64])], 'type' => API_STRING_UTF8, 'length' => DB::getFieldLength('items', 'units')],
@@ -601,8 +593,6 @@ class CItem extends CItemGeneral {
 
 		$ins_items_rtdata = [];
 		$ins_items_rtname = [];
-		$ins_item_template_cache = [];
-		$ins_template_caches = [];
 		$host_statuses = [];
 
 		foreach ($items as &$item) {
@@ -615,26 +605,6 @@ class CItem extends CItemGeneral {
 					'name_resolved' => $item['name']
 				];
 			}
-
-			if (!array_key_exists('ins_template_cache', $item)) {
-				$item['ins_template_cache'] = [$item['hostid']];
-			}
-			else {
-				$item['ins_template_cache'][] = $item['hostid'];
-			}
-
-			foreach ($item['ins_template_cache'] as $link_hostid) {
-				$ins_item_template_cache[] = [
-					'itemid' => $item['itemid'],
-					'link_hostid' => $link_hostid
-				];
-			}
-
-			if ($item['host_status'] == HOST_STATUS_TEMPLATE) {
-				$ins_template_caches[$item['itemid']] = $item['ins_template_cache'];
-			}
-
-			unset($item['ins_template_cache']);
 
 			$host_statuses[] = $item['host_status'];
 			unset($item['host_status']);
@@ -649,8 +619,6 @@ class CItem extends CItemGeneral {
 			DB::insertBatch('item_rtname', $ins_items_rtname, false);
 		}
 
-		DB::insertBatch('item_template_cache', $ins_item_template_cache, false);
-
 		self::updateParameters($items);
 		self::updatePreprocessing($items);
 		self::updateTags($items);
@@ -659,10 +627,6 @@ class CItem extends CItemGeneral {
 
 		foreach ($items as &$item) {
 			$item['host_status'] = array_shift($host_statuses);
-
-			if (array_key_exists($item['itemid'], $ins_template_caches)) {
-				$item['ins_template_cache'] = $ins_template_caches[$item['itemid']];
-			}
 		}
 		unset($item);
 	}
@@ -784,9 +748,8 @@ class CItem extends CItemGeneral {
 			'type' =>			['type' => API_INT32, 'in' => implode(',', self::SUPPORTED_ITEM_TYPES)],
 			'key_' =>			['type' => API_ITEM_KEY, 'length' => DB::getFieldLength('items', 'key_')],
 			'value_type' =>		['type' => API_MULTIPLE, 'rules' => [
-									['if' => ['field' => 'type', 'in' => ITEM_TYPE_DEPENDENT], 'type' => API_INT32, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY, ITEM_VALUE_TYPE_JSON])],
-									['if' => ['field' => 'type', 'in' => ITEM_TYPE_CALCULATED], 'type' => API_INT32, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT])],
-									['else' => true, 'type' => API_INT32, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_JSON])]
+									['if' => ['field' => 'type', 'in' => ITEM_TYPE_DEPENDENT], 'type' => API_INT32, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT, ITEM_VALUE_TYPE_BINARY])],
+									['else' => true, 'type' => API_INT32, 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_UINT64, ITEM_VALUE_TYPE_TEXT])]
 			]],
 			'units' =>			['type' => API_MULTIPLE, 'rules' => [
 									['if' => ['field' => 'value_type', 'in' => implode(',', [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_UINT64])], 'type' => API_STRING_UTF8, 'length' => DB::getFieldLength('items', 'units')],
@@ -886,14 +849,8 @@ class CItem extends CItemGeneral {
 		$upd_itemids = [];
 		$upd_items_rtname = [];
 		$upd_item_discoveries = [];
-		$ins_item_template_cache = [];
-		$del_item_template_cache = [];
-		$ins_template_caches = [];
-		$del_template_caches = [];
 
-		$internal_fields = array_flip(['itemid', 'type', 'key_', 'value_type', 'hostid', 'flags', 'host_status',
-			'ins_template_cache', 'del_template_cache'
-		]);
+		$internal_fields = array_flip(['itemid', 'type', 'key_', 'value_type', 'hostid', 'flags', 'host_status']);
 		$nested_object_fields = array_flip(['tags', 'preprocessing', 'parameters']);
 
 		self::prepareItemsForDb($items);
@@ -935,43 +892,6 @@ class CItem extends CItemGeneral {
 			else {
 				$item = array_intersect_key($item, $internal_fields + $nested_object_fields);
 			}
-
-			if (array_key_exists('ins_template_cache', $item)) {
-				$upd_itemids[$i] = $item['itemid'];
-
-				foreach ($item['ins_template_cache'] as $templateid) {
-					$ins_item_template_cache[] = [
-						'itemid' => $item['itemid'],
-						'link_hostid' => $templateid
-					];
-				}
-
-				$ins_template_caches[$i] = $item['ins_template_cache'];
-				unset($item['ins_template_cache']);
-			}
-			elseif (array_key_exists('del_template_cache', $item)) {
-				$upd_itemids[$i] = $item['itemid'];
-
-				usort($item['del_template_cache'], 'bccomp');
-				$key = implode('|', $item['del_template_cache']);
-
-				if (array_key_exists($key, $del_item_template_cache)) {
-					$del_item_template_cache[$key]['itemid'][] = $item['itemid'];
-				}
-				else {
-					$del_item_template_cache[$key] = [
-						'itemid' => [$item['itemid']],
-						'link_hostid' => []
-					];
-
-					foreach ($item['del_template_cache'] as $templateid) {
-						$del_item_template_cache[$key]['link_hostid'][] = $templateid;
-					}
-				}
-
-				$del_template_caches[$i] = $item['del_template_cache'];
-				unset($item['del_template_cache']);
-			}
 		}
 		unset($item);
 
@@ -990,18 +910,9 @@ class CItem extends CItemGeneral {
 			]);
 		}
 
-		if ($ins_item_template_cache) {
-			DB::insertBatch('item_template_cache', $ins_item_template_cache, false);
-		}
-
-		foreach ($del_item_template_cache as $_del_item_template_cache) {
-			DB::delete('item_template_cache', $_del_item_template_cache);
-		}
-
 		self::updateTags($items, $db_items, $upd_itemids);
 		self::updatePreprocessing($items, $db_items, $upd_itemids);
 		self::updateParameters($items, $db_items, $upd_itemids);
-		self::updateMapLinks($items, $db_items);
 
 		$items = array_intersect_key($items, $upd_itemids);
 		$db_items = array_intersect_key($db_items, array_flip($upd_itemids));
@@ -1010,38 +921,6 @@ class CItem extends CItemGeneral {
 		self::prepareItemsForApi($db_items);
 
 		self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_ITEM, $items, $db_items);
-
-		foreach ($ins_template_caches as $i => $template_cache) {
-			$items[$i]['ins_template_cache'] = $template_cache;
-		}
-
-		foreach ($del_template_caches as $i => $template_cache) {
-			$items[$i]['del_template_cache'] = $template_cache;
-		}
-	}
-
-	private static function updateMapLinks(array $items, array $db_items): void {
-		$itemids = [];
-
-		$num_types = [ITEM_VALUE_TYPE_FLOAT, ITEM_VALUE_TYPE_UINT64];
-		$text_types = [ITEM_VALUE_TYPE_STR, ITEM_VALUE_TYPE_LOG, ITEM_VALUE_TYPE_TEXT];
-
-		foreach ($items as $item) {
-			$db_item = $db_items[$item['itemid']];
-
-			if (!array_key_exists('value_type', $item) || $item['value_type'] == $db_item['value_type']) {
-				continue;
-			}
-
-			if ((in_array($db_item['value_type'], $num_types) && !in_array($item['value_type'], $num_types))
-					|| (in_array($db_item['value_type'], $text_types) && !in_array($item['value_type'], $text_types))) {
-				$itemids[] = $item['itemid'];
-			}
-		}
-
-		if ($itemids) {
-			API::Map()->unlinkItems($itemids);
-		}
 	}
 
 	/**
@@ -1145,8 +1024,6 @@ class CItem extends CItemGeneral {
 		}
 		unset($item);
 
-		self::addInsTemplateCaches($items);
-
 		self::inherit($items, [], $hostids);
 	}
 
@@ -1236,7 +1113,6 @@ class CItem extends CItemGeneral {
 			$_upd_items = self::getUpdChildObjectsUsingTemplateid($items_to_update, $db_items, $_upd_db_items);
 
 			self::checkDuplicates($_upd_items, $_upd_db_items);
-			self::validateInheritedTelemetryQueryItems($_upd_items, $_upd_db_items);
 
 			$upd_items = array_merge($upd_items, $_upd_items);
 			$upd_db_items += $_upd_db_items;
@@ -1523,15 +1399,23 @@ class CItem extends CItemGeneral {
 			$item = [
 				'itemid' => $row['itemid'],
 				'templateid' => 0
-			] + array_intersect_key($row, $internal_fields);
+			];
 
 			if ($row['host_status'] == HOST_STATUS_TEMPLATE) {
-				$item['uuid'] = generateUuidV4();
-				$tpl_itemids[$i] = $row['itemid'];
+				$item += ['uuid' => generateUuidV4()];
 			}
 
 			if ($row['valuemapid'] != 0) {
-				$item['valuemapid'] = 0;
+				$item += ['valuemapid' => 0];
+
+				if ($row['host_status'] == HOST_STATUS_TEMPLATE) {
+					$tpl_itemids[$i] = $row['itemid'];
+					$item += array_intersect_key($row, $internal_fields);
+				}
+			}
+
+			if ($row['host_status'] != HOST_STATUS_TEMPLATE || $row['valuemapid'] == 0) {
+				unset($row['type']);
 			}
 
 			$items[$i++] = $item;
@@ -1539,8 +1423,6 @@ class CItem extends CItemGeneral {
 		}
 
 		if ($items) {
-			self::addDelTemplateCaches($items, $db_items);
-
 			self::updateForce($items, $db_items);
 
 			if ($tpl_itemids) {
@@ -1829,11 +1711,64 @@ class CItem extends CItemGeneral {
 			}
 		}
 
-		self::addRelatedTags($options, $result);
-		self::addRelatedInheritedTags($options, $result);
-		self::addRelatedDiscoveryRules($options, $result);
-		self::addRelatedItemDiscovery($options, $result);
-		self::addRelatedDiscoveryData($options, $result);
+		// adding discoveryrule
+		if ($options['selectDiscoveryRule'] !== null && $options['selectDiscoveryRule'] != API_OUTPUT_COUNT) {
+			$discoveryRules = [];
+			$relationMap = new CRelationMap();
+			// discovered items
+			$dbRules = DBselect(
+				'SELECT id1.itemid,id2.parent_itemid'.
+					' FROM item_discovery id1,item_discovery id2,items i'.
+					' WHERE '.dbConditionInt('id1.itemid', $itemids).
+					' AND id1.parent_itemid=id2.itemid'.
+					' AND i.itemid=id1.itemid'.
+					' AND i.flags='.ZBX_FLAG_DISCOVERY_CREATED
+			);
+			while ($rule = DBfetch($dbRules)) {
+				$relationMap->addRelation($rule['itemid'], $rule['parent_itemid']);
+			}
+
+			// item prototypes
+			// TODO: this should not be in the item API
+			$dbRules = DBselect(
+				'SELECT id.parent_itemid,id.itemid'.
+					' FROM item_discovery id,items i'.
+					' WHERE '.dbConditionInt('id.itemid', $itemids).
+					' AND i.itemid=id.itemid'.
+					' AND i.flags='.ZBX_FLAG_DISCOVERY_PROTOTYPE
+			);
+			while ($rule = DBfetch($dbRules)) {
+				$relationMap->addRelation($rule['itemid'], $rule['parent_itemid']);
+			}
+
+			$related_ids = $relationMap->getRelatedIds();
+
+			if ($related_ids) {
+				$discoveryRules = API::DiscoveryRule()->get([
+					'output' => $options['selectDiscoveryRule'],
+					'itemids' => $related_ids,
+					'nopermissions' => true,
+					'preservekeys' => true
+				]);
+			}
+
+			$result = $relationMap->mapOne($result, $discoveryRules, 'discoveryRule');
+		}
+
+		// adding item discovery
+		if ($options['selectItemDiscovery'] !== null) {
+			$itemDiscoveries = API::getApiService()->select('item_discovery', [
+				'output' => $this->outputExtend($options['selectItemDiscovery'], ['itemdiscoveryid', 'itemid']),
+				'filter' => ['itemid' => array_keys($result)],
+				'preservekeys' => true
+			]);
+			$relationMap = $this->createRelationMap($itemDiscoveries, 'itemid', 'itemdiscoveryid');
+
+			$itemDiscoveries = $this->unsetExtraFields($itemDiscoveries, ['itemid', 'itemdiscoveryid'],
+				$options['selectItemDiscovery']
+			);
+			$result = $relationMap->mapOne($result, $itemDiscoveries, 'itemDiscovery');
+		}
 
 		$requested_output = array_filter([
 			'lastclock' => $this->outputIsRequested('lastclock', $options['output']),
@@ -1876,29 +1811,31 @@ class CItem extends CItemGeneral {
 			unset($item);
 		}
 
+		// Adding item tags.
+		if ($options['selectTags'] !== null) {
+			$options['selectTags'] = ($options['selectTags'] !== API_OUTPUT_EXTEND)
+				? (array) $options['selectTags']
+				: ['tag', 'value'];
+
+			$options['selectTags'] = array_intersect(['tag', 'value'], $options['selectTags']);
+			$requested_output = array_flip($options['selectTags']);
+
+			$db_tags = DBselect(
+				'SELECT '.implode(',', array_merge($options['selectTags'], ['itemid'])).
+				' FROM item_tag'.
+				' WHERE '.dbConditionInt('itemid', $itemids)
+			);
+
+			array_walk($result, function (&$item) {
+				$item['tags'] = [];
+			});
+
+			while ($db_tag = DBfetch($db_tags)) {
+				$result[$db_tag['itemid']]['tags'][] = array_intersect_key($db_tag, $requested_output);
+			}
+		}
+
 		return $result;
-	}
-
-	private static function addRelatedItemDiscovery(array $options, array &$result): void {
-		if ($options['selectItemDiscovery'] === null) {
-			return;
-		}
-
-		foreach ($result as &$item) {
-			$item['itemDiscovery'] = [];
-		}
-		unset($item);
-
-		$_options = [
-			'output' => array_merge(['itemid'], $options['selectItemDiscovery']),
-			'filter' => ['itemid' => array_keys($result)]
-		];
-		$resource = DBselect(DB::makeSql('item_discovery', $_options));
-
-		while ($item_discovery = DBfetch($resource)) {
-			$result[$item_discovery['itemid']]['itemDiscovery'] =
-				array_diff_key($item_discovery, array_flip(['itemid']));
-		}
 	}
 
 	protected function applyQueryOutputOptions($tableName, $tableAlias, array $options, array $sqlParts) {
@@ -1908,13 +1845,15 @@ class CItem extends CItemGeneral {
 				|| $this->outputIsRequested('error', $options['output'])))
 				|| (is_array($options['search']) && array_key_exists('error', $options['search']))
 				|| (is_array($options['filter']) && array_key_exists('state', $options['filter']))) {
-			$sqlParts['join']['ir'] = ['type' => 'left', 'table' => 'item_rtdata', 'using' => 'itemid'];
+			$sqlParts['left_join'][] = ['alias' => 'ir', 'table' => 'item_rtdata', 'using' => 'itemid'];
+			$sqlParts['left_table'] = ['alias' => $this->tableAlias, 'table' => $this->tableName];
 		}
 
 		if ((!$options['countOutput'] && $this->outputIsRequested('name_resolved', $options['output']))
 				|| (is_array($options['search']) && array_key_exists('name_resolved', $options['search']))
 				|| (is_array($options['filter']) && array_key_exists('name_resolved', $options['filter']))) {
-			$sqlParts['join']['irn'] = ['type' => 'left', 'table' => 'item_rtname', 'using' => 'itemid'];
+			$sqlParts['left_join'][] = ['alias' => 'irn', 'table' => 'item_rtname', 'using' => 'itemid'];
+			$sqlParts['left_table'] = ['alias' => $this->tableAlias, 'table' => $this->tableName];
 		}
 
 		if (!$options['countOutput']) {
@@ -1964,14 +1903,10 @@ class CItem extends CItemGeneral {
 	 */
 	public static function deleteForce(array $db_items): void {
 		self::addInheritedItems($db_items);
-		self::addDependentItems($db_items, $db_lld_rules, $db_lld_rule_prototypes, $db_item_prototypes);
+		self::addDependentItems($db_items, $db_lld_rules, $db_item_prototypes);
 
 		if ($db_lld_rules) {
 			CDiscoveryRule::deleteForce($db_lld_rules);
-		}
-
-		if ($db_lld_rule_prototypes) {
-			CDiscoveryRulePrototype::deleteForce($db_lld_rule_prototypes);
 		}
 
 		if ($db_item_prototypes) {
@@ -1984,9 +1919,9 @@ class CItem extends CItemGeneral {
 		self::resetGraphsYAxis($del_itemids);
 		self::deleteFromFavoriteGraphs($del_itemids);
 
-		API::Map()->unlinkItems($del_itemids);
-
 		self::deleteAffectedTriggers($del_itemids);
+
+		self::clearHistoryAndTrends($del_itemids);
 
 		DB::delete('item_preproc', ['itemid' => $del_itemids]);
 		DB::delete('item_tag', ['itemid' => $del_itemids]);
@@ -2005,13 +1940,11 @@ class CItem extends CItemGeneral {
 	 *
 	 * @param array      $db_items
 	 * @param array|null $db_lld_rules
-	 * @param array|null $db_lld_rule_prototypes
 	 * @param array|null $db_item_prototypes
 	 */
 	protected static function addDependentItems(array &$db_items, ?array &$db_lld_rules = null,
-			?array &$db_lld_rule_prototypes = null, ?array &$db_item_prototypes = null): void {
+			?array &$db_item_prototypes = null): void {
 		$db_lld_rules = [];
-		$db_lld_rule_prototypes = [];
 		$db_item_prototypes = [];
 
 		$master_itemids = array_keys($db_items);
@@ -2026,15 +1959,10 @@ class CItem extends CItemGeneral {
 			$master_itemids = [];
 
 			while ($row = DBfetch($result)) {
-				if (in_array($row['flags'], [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED])) {
-					$db_lld_rules[$row['itemid']] = $row;
+				if ($row['flags'] == ZBX_FLAG_DISCOVERY_RULE) {
+					$db_lld_rules[$row['itemid']] = array_diff_key($row, array_flip(['flags']));
 				}
-				elseif (in_array($row['flags'], [ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE_CREATED])) {
-					$master_itemids[] = $row['itemid'];
-
-					$db_lld_rule_prototypes[$row['itemid']] = $row;
-				}
-				elseif (in_array($row['flags'], [ZBX_FLAG_DISCOVERY_PROTOTYPE, ZBX_FLAG_DISCOVERY_PROTOTYPE_CREATED])) {
+				elseif ($row['flags'] == ZBX_FLAG_DISCOVERY_PROTOTYPE) {
 					$master_itemids[] = $row['itemid'];
 
 					$db_item_prototypes[$row['itemid']] = array_diff_key($row, array_flip(['flags']));
@@ -2084,5 +2012,50 @@ class CItem extends CItemGeneral {
 			'source' => 'itemid',
 			'value_id' => $del_itemids
 		]);
+	}
+
+	/**
+	 * Clear the history and trends of the given items.
+	 *
+	 * @param array $del_itemids
+	 */
+	private static function clearHistoryAndTrends(array $del_itemids): void {
+		global $DB;
+
+		$table_names = ['events'];
+
+		$timescale_extension = $DB['TYPE'] === ZBX_DB_POSTGRESQL
+			&& CHousekeepingHelper::get(CHousekeepingHelper::DB_EXTENSION) === ZBX_DB_EXTENSION_TIMESCALEDB;
+
+		if (CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_MODE) == 1
+				&& (!$timescale_extension || CHousekeepingHelper::get(CHousekeepingHelper::HK_HISTORY_GLOBAL) == 0)) {
+			$table_names = array_merge($table_names, CHistoryManager::getTableName());
+		}
+
+		if (CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS_MODE) == 1
+				&& (!$timescale_extension || CHousekeepingHelper::get(CHousekeepingHelper::HK_TRENDS_GLOBAL) == 0)) {
+			array_push($table_names, 'trends', 'trends_uint');
+		}
+
+		$ins_housekeeper = [];
+
+		foreach ($del_itemids as $del_itemid) {
+			foreach ($table_names as $table_name) {
+				$ins_housekeeper[] = [
+					'tablename' => $table_name,
+					'field' => 'itemid',
+					'value' => $del_itemid
+				];
+
+				if (count($ins_housekeeper) == ZBX_DB_MAX_INSERTS) {
+					DB::insertBatch('housekeeper', $ins_housekeeper);
+					$ins_housekeeper = [];
+				}
+			}
+		}
+
+		if ($ins_housekeeper) {
+			DB::insertBatch('housekeeper', $ins_housekeeper);
+		}
 	}
 }

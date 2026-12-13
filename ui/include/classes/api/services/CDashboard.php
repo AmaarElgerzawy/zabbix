@@ -64,10 +64,10 @@ class CDashboard extends CDashboardGeneral {
 
 		$sql_parts = [
 			'select' => ['dashboard' => 'd.dashboardid'],
-			'from' => 'dashboard d',
+			'from' => ['dashboard' => 'dashboard d'],
 			'where' => ['d.templateid IS NULL'],
-			'group' => [],
-			'order' => []
+			'order' => [],
+			'group' => []
 		];
 
 		if (!$options['countOutput'] && $options['output'] === API_OUTPUT_EXTEND) {

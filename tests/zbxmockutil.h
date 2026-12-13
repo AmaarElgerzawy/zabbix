@@ -29,7 +29,6 @@ zbx_mock_handle_t	zbx_mock_get_object_member_handle(zbx_mock_handle_t object, co
 zbx_uint64_t	zbx_mock_get_parameter_uint64(const char *path);
 int		zbx_mock_get_parameter_int(const char *path);
 zbx_uint64_t	zbx_mock_get_object_member_uint64(zbx_mock_handle_t object, const char *name);
-zbx_uint32_t	zbx_mock_get_parameter_uint32(const char *path);
 
 double	zbx_mock_get_parameter_float(const char *path);
 double	zbx_mock_get_object_member_float(zbx_mock_handle_t object, const char *name);
@@ -43,10 +42,7 @@ void	zbx_mock_str_to_token_search(const char *str, int *out);
 int	zbx_mock_str_to_item_type(const char *str);
 int	zbx_mock_str_to_family(const char *str);
 
-void	zbx_mock_extract_yaml_values_str(const char *path, zbx_vector_str_t *values);
-void	zbx_mock_extract_yaml_values_ptr (zbx_mock_handle_t hdata, zbx_vector_ptr_t *values);
 void	zbx_mock_extract_yaml_values_uint64(zbx_mock_handle_t hdata, zbx_vector_uint64_t *values);
-void	zbx_mock_extract_yaml_values_int32(zbx_mock_handle_t hdata, zbx_vector_int32_t *values);
 void	zbx_mock_extract_yaml_values_dbl(zbx_mock_handle_t hdata, zbx_vector_dbl_t *values);
 
 #endif

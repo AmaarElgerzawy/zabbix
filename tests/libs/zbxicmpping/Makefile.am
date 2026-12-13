@@ -16,7 +16,7 @@ ICMPPING_LIBS = \
 	$(SERVER_GROUPED_LIBS) \
 	$(MOCK_DATA_DEPS) \
 	$(MOCK_TEST_DEPS) \
-	$(CMOCKA_LIBS) $(YAML_LIBS) $(TLS_LIBS) $(ZLIB_LIBS) $(ARES_LIBS)
+	$(CMOCKA_LIBS) $(YAML_LIBS) $(TLS_LIBS) $(ZLIB_LIBS)
 
 line_process_SOURCES = \
 	line_process.c \
@@ -28,7 +28,7 @@ line_process_WRAP_FUNCS = \
 	-Wl,--wrap=zbx_fgets
 
 line_process_LDADD = $(ICMPPING_LIBS)
-line_process_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS) $(ZLIB_LDFLAGS) $(ARES_LDFLAGS)
+line_process_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS) $(ZLIB_LDFLAGS)
 
 line_process_CFLAGS = \
 	-I@top_srcdir@/tests \
@@ -50,14 +50,13 @@ get_interval_option_WRAP_FUNCS = \
 	-Wl,--wrap=write
 
 get_interval_option_LDADD = $(ICMPPING_LIBS)
-get_interval_option_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS) $(ARES_LDFLAGS)
+get_interval_option_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS)
 
 get_interval_option_CFLAGS = \
 	-I@top_srcdir@/tests \
 	$(get_interval_option_WRAP_FUNCS) \
 	$(CMOCKA_CFLAGS) \
 	$(YAML_CFLAGS) \
-	$(TLS_CFLAGS) \
-	$(ARES_CFLAGS)
+	$(TLS_CFLAGS)
 
 endif

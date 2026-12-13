@@ -30,7 +30,7 @@ class CWidgetFieldTagsView extends CWidgetFieldView {
 		}
 
 		$view = (new CTable())
-			->setId('tags_table_'.zbx_formatDomId($this->field->getName()))
+			->setId('tags_table_'.$this->field->getName())
 			->addClass('table-tags')
 			->addClass(ZBX_STYLE_TABLE_INITIAL_WIDTH);
 
@@ -56,30 +56,30 @@ class CWidgetFieldTagsView extends CWidgetFieldView {
 
 	public function getJavaScript(): string {
 		return '
-			CWidgetForm.addField(
-				new CWidgetFieldTags('.json_encode([
-					'name' => $this->field->getName(),
-					'form_name' => $this->form_name,
-					'field_id' => zbx_formatDomId($this->field->getName())
-				]).')
-			);
+			jQuery("#tags_table_'.$this->field->getName().'")
+				.dynamicRows({template: "#'.$this->field->getName().'-row-tmpl", allow_empty: true})
+				.on("afteradd.dynamicRows", function() {
+					const rows = this.querySelectorAll(".form_row");
+					new CTagFilterItem(rows[rows.length - 1]);
+				});
+
+			// Init existing fields once loaded.
+			document.querySelectorAll("#tags_table_'.$this->field->getName().' .form_row").forEach(row => {
+				new CTagFilterItem(row);
+			});
 		';
 	}
 
 	public function getTemplates(): array {
 		return [
-			new CTemplateTag(zbx_formatDomId($this->field->getName()).'-row-tmpl',
-				$this->getRowTemplate(CWidgetFieldTags::DEFAULT_TAG)
-			)
+			new CTemplateTag($this->field->getName().'-row-tmpl', $this->getRowTemplate(CWidgetFieldTags::DEFAULT_TAG))
 		];
 	}
 
 	private function getRowTemplate(array $tag, $row_num = '#{rowNum}'): CRow {
-		$id = zbx_formatDomId($this->field->getName());
-
 		return (new CRow([
 			(new CTextBox($this->field->getName().'['.$row_num.'][tag]', $tag['tag']))
-				->addClass('table-tags-input')
+				->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
 				->setAriaRequired($this->isRequired())
 				->setEnabled(!$this->isDisabled() || $row_num === '#{rowNum}')
 				->setAttribute('placeholder', _('tag')),
@@ -93,14 +93,13 @@ class CWidgetFieldTagsView extends CWidgetFieldView {
 					TAG_OPERATOR_NOT_LIKE => _('Does not contain')
 				]))
 				->setValue($tag['operator'])
-				->setWidthAuto()
-				->setFocusableElementId($id.'-'.$row_num.'-operator-select')
-				->setId($id.'_'.$row_num.'_operator')
+				->setFocusableElementId($this->field->getName().'-'.$row_num.'-operator-select')
+				->setId($this->field->getName().'_'.$row_num.'_operator')
 				->setDisabled($this->isDisabled() && $row_num !== '#{rowNum}'),
 			(new CTextBox($this->field->getName().'['.$row_num.'][value]', $tag['value']))
-				->addClass('table-tags-input')
+				->setWidth(ZBX_TEXTAREA_FILTER_SMALL_WIDTH)
 				->setAriaRequired($this->isRequired())
-				->setId($id.'_'.$row_num.'_value')
+				->setId($this->field->getName().'_'.$row_num.'_value')
 				->setEnabled(!$this->isDisabled() || $row_num === '#{rowNum}')
 				->setAttribute('placeholder', _('value')),
 			(new CCol(

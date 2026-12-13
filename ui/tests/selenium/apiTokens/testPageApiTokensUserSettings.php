@@ -87,6 +87,7 @@ class testPageApiTokensUserSettings extends testPageApiTokens {
 				'Created at' => '2021-01-01 00:00:01',
 				'Last accessed at' => '2021-01-01 00:00:04',
 				'Status' => 'Disabled'
+
 			],
 			[
 				'Name' => 'Checking sp aces in names',
@@ -108,7 +109,6 @@ class testPageApiTokensUserSettings extends testPageApiTokens {
 				'Created at' => '2021-01-01 00:00:01',
 				'Last accessed at' => '2021-01-01 00:00:02',
 				'Status' => 'Enabled'
-
 			],
 			[
 				'Name' => 'Token that will expire in 2 days',

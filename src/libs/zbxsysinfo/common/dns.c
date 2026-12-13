@@ -16,6 +16,8 @@
 #include "ip_reverse.h"
 #include "../sysinfo.h"
 
+#include "zbxsysinfo.h"
+
 #include "zbxtime.h"
 #include "zbxstr.h"
 #include "zbxnum.h"

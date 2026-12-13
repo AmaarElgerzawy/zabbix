@@ -33,10 +33,7 @@ final class CImportConverterFactory extends CRegistryFactory {
 		'5.4' => 'C54ImportConverter',
 		'6.0' => 'C60ImportConverter',
 		'6.2' => 'C62ImportConverter',
-		'6.4' => 'C64ImportConverter',
-		'7.0' => 'C70ImportConverter',
-		'7.2' => 'C72ImportConverter',
-		'7.4' => 'C74ImportConverter'
+		'6.4' => 'C64ImportConverter'
 	];
 
 	public function __construct() {

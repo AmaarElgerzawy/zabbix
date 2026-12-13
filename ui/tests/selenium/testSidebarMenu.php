@@ -64,24 +64,6 @@ class testSidebarMenu extends CWebTest {
 			],
 			[
 				[
-					'section' => 'APM',
-					'page' => 'Traces'
-				]
-			],
-			[
-				[
-					'section' => 'APM',
-					'page' => 'Metrics'
-				]
-			],
-			[
-				[
-					'section' => 'APM',
-					'page' => 'Logs'
-				]
-			],
-			[
-				[
 					'section' => 'Services',
 					'page' => 'Services'
 				]
@@ -189,7 +171,7 @@ class testSidebarMenu extends CWebTest {
 			[
 				[
 					'section' => 'Data collection',
-					'page' => 'Event processing'
+					'page' => 'Event correlation'
 				]
 			],
 			[
@@ -257,22 +239,6 @@ class testSidebarMenu extends CWebTest {
 			],
 			[
 				[
-					'section' => 'Users',
-					'page' => 'Devices'
-				]
-			],
-			[
-				[
-					'section' => 'Administration',
-					'page' => 'Data source',
-					'third_level' =>
-					[
-						"APM"
-					]
-				]
-			],
-			[
-				[
 					'section' => 'Administration',
 					'page' => 'General',
 					'third_level' =>
@@ -328,25 +294,14 @@ class testSidebarMenu extends CWebTest {
 			[
 				[
 					'section' => 'User settings',
-					'page' => 'Profile'
-				]
-			],
-			[
-				[
-					'section' => 'User settings',
-					'page' => 'Notifications'
+					'page' => 'Profile',
+					'header' => 'User profile: Zabbix Administrator'
 				]
 			],
 			[
 				[
 					'section' => 'User settings',
 					'page' => 'API tokens'
-				]
-			],
-			[
-				[
-					'section' => 'User settings',
-					'page' => 'Devices'
 				]
 			]
 		];
@@ -443,8 +398,8 @@ class testSidebarMenu extends CWebTest {
 		return [
 			[
 				[
-					'section' => 'Subscriptions',
-					'link' => 'https://www.zabbix.com/subscriptions'
+					'section' => 'Support',
+					'link' => 'https://www.zabbix.com/support'
 				]
 			],
 			[

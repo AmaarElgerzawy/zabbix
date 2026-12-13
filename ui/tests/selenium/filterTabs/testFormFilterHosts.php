@@ -23,7 +23,7 @@ require_once __DIR__.'/../common/testFormFilter.php';
 class testFormFilterHosts extends testFormFilter {
 
 	public $url = 'zabbix.php?action=host.view';
-	public $table_selector = 'id:datatable-hosts';
+	public $table_selector = 'class:list-table';
 
 	public static function getCheckCreatedFilterData() {
 		return [
@@ -144,7 +144,7 @@ class testFormFilterHosts extends testFormFilter {
 	 * @dataProvider getCheckCreatedFilterData
 	 */
 	public function testFormFilterHosts_CheckCreatedFilter($data) {
-		$this->createFilter($data, 'filter-create', 'zabbix', $this->table_selector);
+		$this->createFilter($data, 'filter-create', 'zabbix');
 		$this->checkFilters($data, $this->table_selector);
 	}
 
@@ -152,30 +152,22 @@ class testFormFilterHosts extends testFormFilter {
 		return [
 			[
 				[
-					'filter' => [
-						'Name' => 'Test name',
-						'Host groups' => ['Zabbix servers'],
-						'IP' => '192.168.10.1',
-						'DNS' => 'test.name',
-						'Port' => '10055',
-						'Average' => true,
-						'Warning' => true
-					]
+					'Name' => 'Test name',
+					'Host groups' => ['Zabbix servers'],
+					'IP' => '192.168.10.1',
+					'DNS' => 'test.name',
+					'Port' => '10055',
+					'Average' => true,
+					'Warning' => true
 				]
 			],
 			[
 				[
-					'filter' => [
-						'Port' => '10050',
-						'Not classified' => true,
-						'Information' => true,
-						'Status' => 'Enabled'
-					],
-					'header_settings' => [
-						'Problems' => [
-							'Show suppressed problems' => true
-						]
-					]
+					'Port' => '10050',
+					'Not classified' => true,
+					'Information' => true,
+					'Status' => 'Enabled',
+					'Show suppressed problems' => true
 				]
 			]
 		];
@@ -187,7 +179,7 @@ class testFormFilterHosts extends testFormFilter {
 	 * @dataProvider getCheckRememberedFilterData
 	 */
 	public function testFormFilterHosts_CheckRememberedFilter($data) {
-		$this->checkRememberedFilters($data, $this->table_selector);
+		$this->checkRememberedFilters($data);
 	}
 
 	/**
